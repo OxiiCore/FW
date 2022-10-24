@@ -1,0 +1,226 @@
+
+#include <stdio.h>
+#include <string.h>
+#include "esp_system.h"
+#include "esp_log.h"
+#include "esp_vfs_dev.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include "esp_wifi.h"
+#include "lwip/opt.h"
+#include "lwip/err.h"
+#include "lwip/sys.h"
+
+#if IP_NAPT
+#include "lwip/lwip_napt.h"
+#endif
+
+#include "wifi_repeater.h"
+
+#define TAG "Wifi_Repeater"
+
+/* FreeRTOS event group to signal when we are connected*/
+EventGroupHandle_t wifi_repeater_event_group;
+
+extern infoDataActiveDevice_t wait_time_active, time_actived;
+extern bool begin_active_device, end_active_device;
+extern Wifi_State wifiState;
+extern bool returnConfigWifi;
+extern bool time_waitConnect;
+extern char IP_Device[20];
+int connect_count = 0;
+
+char* ssid = NULL;
+char* passwd = NULL;
+char* ap_ssid = NULL;
+char* ap_passwd = NULL;
+
+char g_WifiRepeater_Name[32], g_WifiRepeater_Password[32];
+
+dataInfoWifiRepeater_t infoWifiRepeater;
+
+char* param_set_default(const char* def_val) 
+{
+    char * retval = (char *)malloc(strlen(def_val)+1);
+    strcpy(retval, def_val);
+    return retval;
+}
+
+static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
+{
+  switch(event->event_id) {
+    case SYSTEM_EVENT_STA_START:
+        esp_wifi_connect();
+        break;
+    case SYSTEM_EVENT_STA_GOT_IP:
+        ESP_LOGI(TAG, "got ip:" IPSTR, IP2STR(&event->event_info.got_ip.ip_info.ip));
+        sprintf(IP_Device, "%d.%d.%d.%d", IP2STR(&event->event_info.got_ip.ip_info.ip));
+        wifiState = Wifi_State_Got_IP;
+        time_waitConnect = false;
+        xEventGroupSetBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
+        MQTT_Start();
+        // BLE_startBleControlMode(); // tạm thời ngắt BLE để tăng tính ổn định cho wifi repeater
+        // uartVoice_sendWifiState(); // tạm thời không dùng đến
+        break;
+    case WIFI_EVENT_STA_CONNECTED:
+        ESP_LOGI(TAG,"connecting...");
+        time_waitConnect = true;
+        break;
+    case SYSTEM_EVENT_STA_DISCONNECTED:
+        ESP_LOGI(TAG,"disconnected - retry to connect to the AP");
+        wifiState = Wifi_State_Started;
+        time_waitConnect = false;
+        xEventGroupClearBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
+        // uartVoice_sendWifiState(); // tạm thời không dùng đến
+        break;
+    case SYSTEM_EVENT_AP_STACONNECTED:
+        connect_count++;
+        ESP_LOGI(TAG,"%d. station connected", connect_count);
+        break;
+    case SYSTEM_EVENT_AP_STADISCONNECTED:
+        connect_count--;
+        ESP_LOGI(TAG,"station disconnected - %d remain", connect_count);
+        break;
+    default:
+        break;
+  }
+  return ESP_OK;
+}
+
+void Flash_saveWifiRepeater()
+{
+    strcpy(infoWifiRepeater.WifiRepeater_Name, g_new_ssid);
+    strcpy(infoWifiRepeater.WifiRepeater_Password, g_new_pwd);
+    ESP_LOGI(TAG, "Have wifi, Station_Name: %s, Station_Password: %s", infoWifiRepeater.WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Password);
+    FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+}
+
+void Flash_loadWifiRepeater()
+{
+    FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater);
+    strcpy(g_WifiRepeater_Name,infoWifiRepeater.WifiRepeater_Name);
+    strcpy(g_WifiRepeater_Password,infoWifiRepeater.WifiRepeater_Password);
+    ESP_LOGI(TAG, "Load wifi, Station_Name: %s, Station_Password: %s", infoWifiRepeater.WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Password);
+}
+
+void Change_wifiNormalOrRepeater()
+{
+    if(infoWifiRepeater.check_wifiRepeater){
+        ESP_LOGW(TAG, "Enable Wifi Repeater");
+        FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+        MQTT_PublishWifiRepeaterState(1, 1);
+    }
+    else{
+        ESP_LOGW(TAG, "Disable Wifi Repeater");
+        FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+        MQTT_PublishWifiRepeaterState(1, 0);
+    }
+    if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+    vTaskDelay(100/ portTICK_RATE_MS);
+    esp_restart();
+}
+
+void Check_infoWifiRepeater()
+{
+    FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater);
+    FlashHandler_getData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi);
+    vTaskDelay(10/ portTICK_RATE_MS);
+}
+
+void Update_stateWifiRepeater()
+{
+    if(infoWifiRepeater.check_wifiRepeater) {
+        MQTT_PublishWifiRepeaterState(1, 1);
+        ESP_LOGW(TAG, "Wifi Mode: Repeater");
+    }
+    else {
+        MQTT_PublishWifiRepeaterState(1, 0);
+        ESP_LOGW(TAG, "Wifi Mode: Normal");
+    }
+}
+
+void Wifi_repeaterSetup()
+{
+    ssid = param_set_default(g_WifiRepeater_Name);
+    passwd = param_set_default(g_WifiRepeater_Password);
+    ap_ssid = param_set_default("Smarthiz-Repeater");
+    ap_passwd = param_set_default(g_WifiRepeater_Password);
+}
+
+void Wifi_repeaterInit(const char* ssid, const char* passwd, const char* ap_ssid, const char* ap_passwd)
+{
+    ip_addr_t dnsserver;
+    wifi_repeater_event_group = xEventGroupCreate();
+    tcpip_adapter_init();
+    ESP_ERROR_CHECK(esp_event_loop_init(wifi_repeater_event_handler, NULL));
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+
+    /* ESP WIFI CONFIG */
+    wifi_config_t wifi_config = { 0 };
+    wifi_config_t ap_config = {
+        .ap = {
+            .channel = 0,
+            .authmode = WIFI_AUTH_WPA2_PSK,
+            .ssid_hidden = 0,
+            .max_connection = 8,
+            .beacon_interval = 100,
+        }
+    };
+
+    strlcpy((char*)ap_config.sta.ssid, ap_ssid, sizeof(ap_config.sta.ssid));
+    if (strlen(ap_passwd) < 8) {
+        ap_config.ap.authmode = WIFI_AUTH_OPEN;
+    } else {
+	    strlcpy((char*)ap_config.sta.password, ap_passwd, sizeof(ap_config.sta.password));
+    }
+
+    if (strlen(ssid) > 0) {
+        strlcpy((char*)wifi_config.sta.ssid, ssid, sizeof(wifi_config.sta.ssid));
+        strlcpy((char*)wifi_config.sta.password, passwd, sizeof(wifi_config.sta.password));
+        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA) );
+        ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config) );
+        ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config) );
+    } else {
+        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP) );
+        ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config) );        
+    }
+
+    // Enable DNS (offer) for dhcp server
+    dhcps_offer_t dhcps_dns_value = OFFER_DNS;
+    dhcps_set_option_info(6, &dhcps_dns_value, sizeof(dhcps_dns_value));
+
+    // Set custom dns server address for dhcp server
+    dnsserver.u_addr.ip4.addr = htonl(MY_DNS_IP_ADDR);
+    dnsserver.type = IPADDR_TYPE_V4;
+    dhcps_dns_setserver(&dnsserver);
+
+    xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT, pdFALSE, pdTRUE, JOIN_TIMEOUT_MS / portTICK_PERIOD_MS);
+    ESP_ERROR_CHECK(esp_wifi_start());
+
+    if (strlen(ssid) > 0) {
+        ESP_LOGI(TAG, "wifi_init_apsta finished.");
+        ESP_LOGI(TAG, "connect to ap SSID: %s ", ssid);
+    } else {
+        ESP_LOGW(TAG, "wifi_init_ap with default finished.");      
+    }
+}
+
+void Wifi_repeaterEnableNAT()
+{
+#if IP_NAPT
+    u32_t napt_netif_ip = MY_SERVER_IP_ADDR;
+    ip_napt_enable(htonl(napt_netif_ip), 1);
+    ESP_LOGI(TAG, "NAT is enabled");
+#endif
+}
+
+void WIFI_startWifiRepeaterMode()
+{
+    Flash_loadWifiRepeater();
+    Wifi_repeaterSetup();
+    Wifi_repeaterInit(ssid, passwd, ap_ssid, ap_passwd);
+    Wifi_getMacStr();
+    // setProductId_defaultMac(); // set ProductId theo SN mạch ở nhà máy
+    Wifi_repeaterEnableNAT();
+}

@@ -1,0 +1,629 @@
+#include "Gateway_config.h"
+#include "nvs_flash.h"
+#include "Global.h"
+#include "freertos/queue.h"
+#include "driver/gpio.h"
+#include "Wifi_handler.h"
+#include "HttpHandler.h"
+#include "MqttHandler.h"
+#include "HTG_Utility.h"
+#include "OutputControl.h"
+#include "BLE_handler.h"
+#include "DateTime.h"
+#include "esp32/rom/rtc.h"
+#include "WatchDog.h"
+#include "UART_Handler.h"
+#include "OTA_http.h"
+#include "FlashHandle.h"
+#include "BLD_mcu.h"
+#include "UartVoice.h"
+#include "BLD_mcuVoice.h"
+#include "rmtDriver.h"
+#include "BLE_handler.h"
+#include "esp_wifi.h"
+#include "IRSender.h"
+#include "driver/rmt.h"
+#include "remoteControl.h"
+#include "IRrecord.h"
+#include "myCronJob.h"
+#include "voiceAuto.h"
+#include "irRemoteLib.h"
+#include "irDecode.h"
+#include "voiceAuto.h"
+#include "timeCheck.h"
+#include "wifi_repeater.h"
+// #include "BLE_Mesh_handler.h"
+#define TAG "Main App"
+#ifndef DISABLE_LOG_I
+#define MAIN_LOG_INFO_ON
+#endif
+#ifdef MAIN_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#endif
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+extern SemaphoreHandle_t smpRmt;
+extern EventGroupHandle_t wifi_event_group;
+uint8_t g_registerStatus = NOT_REGISTER;  //not register
+char g_macDevice[6];
+char g_product_Id[PRODUCT_ID_LEN];
+char g_password[PASSWORD_LEN] = HTTP_PWD;
+extern bool g_enTest;
+extern bool isWifiCofg;
+extern bool needSendFirmVer;
+extern bool needSendFirmVerMqtt; 
+extern bool g_isMqttConnected;
+extern bool g_newInfoWifiPass;
+extern bool mcuFirmVer;
+extern bool irRecording;
+extern bool irSending;
+extern bool isRmtInRx;;
+extern bool isLearningIr;
+extern uint8_t isIrIdSetting;
+extern bool needStopRecordToSend; 
+extern icon_enale_t iconEnable;
+uint16_t beaconMajor_WifiState = 1000;
+uint16_t beaconMinor_DataWifiState = 0; //0 - disconnected , 1- connected
+extern uint32_t _power_multiplier;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern infoDataActiveDevice_t wait_time_active, time_actived;
+bool check_ble_mesh = false;    // set default ble mesh
+bool begin_active_device = false, end_active_device = false;    // check active device
+bool needUpdateWifiInfo = true;
+bool needUpdateDataActived = true;
+bool getInfoWifiMobileToEsp = false;
+bool returnConfigWifi = false;
+bool isIrTestFactory = true;
+bool time_waitConnect = false;
+char IP_Device[20];
+uint32_t time_countWaitConnect = 0;
+uint32_t timeOutConfigWifi = 0;
+wifi_config_t getDataCfgWifi;
+
+typedef enum 
+{
+    STATE_IR_NONE = 0,
+    STATE_IR_RX,
+    STATE_IR_TX,
+    STATE_IX_MAX
+} ir_state_t;
+ir_state_t irState = STATE_IR_NONE;
+RingbufHandle_t rb = NULL;
+uint16_t timeoutCnt = 0;
+#define TIME_TASK_IR 200
+
+void checkDataSwitch()
+{
+    printf("Model: %d,ProductId_default: %s,FW_Version: %d,Mode_Factory: %d,Power_Calib: %d\n", MODEL_VER_NUMBER, g_product_Id, FIRM_VER, infoWifiRepeater.checkFactoryDefault, _power_multiplier);
+    esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
+    printf("Wifi_Mode: %d,SSID: %s, PW: %s,Return: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi);
+}
+
+void app_irTask()
+{
+    switch (irState)
+    {
+        case STATE_IR_NONE:
+        {
+            //get RMT RX ringbuffer
+            if(rmt_get_ringbuf_handle(RMT_RX_CHANNEL, &rb) == ESP_OK) //rb tro den ringbuf da creat o rmt_driver_install
+            {
+                irState = STATE_IR_RX;
+                printf("change to IR RX\n");
+                rmt_rx_start(RMT_RX_CHANNEL, 1);
+                irRecording = true;
+            }
+            vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
+            break;
+        }
+        case STATE_IR_RX:
+        {
+            size_t rx_size = 0;
+            //try to receive data from ringbuffer.
+            //RMT driver will push all the data it receives to its ringbuffer.
+            //We just need to parse the value and return the spaces of ringbuffer.
+            rmt_item32_t* item = (rmt_item32_t*) xRingbufferReceive(rb, &rx_size, TIME_TASK_IR/portTICK_PERIOD_MS); //ringbuffer luu theo byte
+            raw_pul_t raw_test = {NULL, 0};
+            if(item) {
+                printf("RMT RX: size %d\n",rx_size/2);
+                if(rx_size/2 <= 10)
+                {
+                    printf("ignore for noise\n");
+                    vRingbufferReturnItem(rb, (void*) item);
+                    break;
+                }
+                raw_test.len = 0;    
+                raw_test.buf = (uint16_t*)malloc(sizeof(uint16_t)*MAX_PULSE_U16_LEN_BUFFER); 
+                if(raw_test.buf == NULL)    
+                {
+                    log_error("pulse ir malloc fail");
+                    vRingbufferReturnItem(rb, (void*) item);
+                    break;
+                }
+
+                for(int i = 0; i< rx_size/4; i++)
+                {
+                    uint16_t mark_us = 0, space_us = 0;
+                    mark_us = (uint32_t)(item[i].duration0) * 10 / RMT_TICK_10_US;
+                    space_us = (uint32_t)(item[i].duration1) * 10 / RMT_TICK_10_US;
+
+                    if(isLearningIr || isIrIdSetting)
+                    {
+                        printf("item %4d: +%5d, -%5d\n",i,mark_us, space_us);
+                    }
+                    if(rx_size/2 > MAX_PULSE_U16_LEN_BUFFER)
+                    {
+                        
+                        continue;
+                    }
+                    raw_test.buf[raw_test.len] = mark_us;
+                    raw_test.buf[raw_test.len +1] = space_us;
+                    raw_test.len += 2; 
+                }
+                //after parsing the data, return spaces to ringbuffer.
+                vRingbufferReturnItem(rb, (void*) item);
+                if(raw_test.len > 10)
+                {
+                    irDecodeData_t decode = irRemoteLib_decodeTest((uint16_t*)raw_test.buf, raw_test.len);
+                    // mode test IR,dùng để test cho jig,không chạy mode này khi hoạt động bình thường
+                    if (g_enTest)
+                    {
+                        remoteControl_testFactory((uint16_t*)raw_test.buf, raw_test.len);
+                    }
+                    else if(isLearningIr || isIrIdSetting) // vào học lệnh
+                    {
+                        if(isIrIdSetting){
+                            irDecode_setDecode(decode,(ir_decode_id_t)(isIrIdSetting - 1));
+                            remoteControl_idSettingLearnRequest(0); //exit
+                        }
+                        if(isLearningIr){
+                            remoteControl_learnReturnCode((uint16_t*)raw_test.buf, raw_test.len);
+                            remoteControl_updateMode(false);
+                        }
+                        isLearningIr = false;
+                        isIrIdSetting = false;
+                    }
+                    else
+                    {
+                        irDecode_checkMatchData(decode);
+                    }
+                    free(raw_test.buf);
+                    raw_test.len = 0;
+                    break;
+                }
+                free(raw_test.buf);
+                raw_test.len = 0;
+                
+            } else {
+                if(isLearningIr || isIrIdSetting)
+                {
+                    timeoutCnt++;
+                    Out_setLedIdx(LED_STATUS_IR, timeoutCnt%2);
+                    printf("%d\n",100-timeoutCnt);
+                }
+                else 
+                {
+                    if(timeoutCnt > 0)
+                    {
+                        Out_setLedIdx(LED_STATUS_IR, 0);
+                    }
+                    timeoutCnt = 0;
+                }
+
+                if(needStopRecordToSend)
+                {
+                    IRrecord_stop();
+                    irRecording = false;
+                    irState = STATE_IR_TX;
+                    needStopRecordToSend = false;
+                    break;
+                }
+
+                if((isLearningIr || isIrIdSetting) && (timeoutCnt >= 100)) 
+                {
+                    if(isLearningIr)
+                    {
+                        remoteControl_updateMode(false);
+                        isLearningIr = false;
+                    }
+                    if(isIrIdSetting)
+                    {
+                        remoteControl_idSettingLearnRequest(0); //exit
+                        isIrIdSetting = false;
+                    }
+                    timeoutCnt = 0;
+                    if(raw_test.buf != NULL)
+                    {
+                        free(raw_test.buf);
+                        raw_test.len = 0;
+                    }
+                    break;
+                }
+            }
+            break;
+        }
+        case STATE_IR_TX:
+        {
+            if(irSending)
+            {
+                for(int i = 0; i < 5; i++)
+                {
+                    Out_setLedIdx(LED_STATUS_IR, 1);
+                    vTaskDelay(50/portTICK_PERIOD_MS);
+                    Out_setLedIdx(LED_STATUS_IR, 0);
+                    vTaskDelay(50/portTICK_PERIOD_MS);
+                }
+                irSending = false;
+            }
+            //get RMT RX ringbuffer
+            if(rmt_get_ringbuf_handle(RMT_RX_CHANNEL, &rb) == ESP_OK) //rb tro den ringbuf da creat o rmt_driver_install
+            {
+                printf("change to IR RX\n");
+                irState = STATE_IR_RX;
+                rmt_rx_start(RMT_RX_CHANNEL, 1);
+                irRecording = true;
+            }
+            vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+void printResetReason()
+{
+    // ESP_LOGI(TAG, "FW ver: 1.1.1 --------------------------------------------------------------- \n");
+    ESP_LOGI(TAG, "reset reason is: [%d] \n", rtc_get_reset_reason(0));
+    ESP_LOGI(TAG, "Firmware ver: %d \n", FIRM_VER);
+}
+
+void app_taskCommon(void *arg)
+{
+    uint32_t timeOutConfigFactoryDefault = 0;
+    uint32_t timeChangeBleMesh = 0;
+    uint32_t timeWifiDisconected = 0;
+    uint32_t timeReconnectWifi = 0;
+    uint32_t timeCountRetryToConnect = 0;
+    uint32_t timeLedWifi = 0, timeLedIr = 0;
+    uint16_t cntTask1s = 0, cntTask100ms = 0;
+    uint8_t processWifiDisconnect = 0;
+    time_t now;
+    struct tm timeinfo;
+    bool cronjobIsStarted = false;
+    BLE_beaconSetBeacon(beaconMajor_WifiState,beaconMinor_DataWifiState);
+    irRemoteLib_registerFuncHardwareIrSend(IRSender_sendRaw);
+    irRemoteLib_initReveive();
+    BLE_advWhenHaveWifi(false);
+   while(1)
+    {
+        if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault)
+        {
+            Out_ledWaitConnect();
+            if (infoWifiRepeater.checkFactoryDefault || isWifiCofg)
+            {
+                if (processWifiDisconnect == 1)
+                {
+                    if (timeCountRetryToConnect == 0) timeCountRetryToConnect = xTaskGetTickCount();
+                    if ((xTaskGetTickCount() - timeCountRetryToConnect) > 5000)
+                    {
+                        Wifi_retryToConnect();
+                        timeCountRetryToConnect = xTaskGetTickCount();
+                    }
+                }
+            }
+            else if (returnConfigWifi && (processWifiDisconnect != 0))
+            {
+                if (timeCountRetryToConnect == 0) timeCountRetryToConnect = xTaskGetTickCount();
+                if ((xTaskGetTickCount() - timeCountRetryToConnect) > 5000)
+                {
+                    Wifi_retryToConnect();
+                    timeCountRetryToConnect = xTaskGetTickCount();
+                }
+            }
+            if (infoWifiRepeater.check_wifiRepeater)
+            {
+                infoWifiRepeater.check_wifiRepeater = false;
+                infoWifiRepeater.changeWifi_Buffer = true;
+                Change_wifiNormalOrRepeater();
+            }
+            if (infoWifiRepeater.changeWifi_Buffer)
+            {
+                infoWifiRepeater.changeWifi_Buffer = false;
+                FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+            }
+            if(timeOutConfigWifi == 0)
+            {
+                Wifi_startConfigMode();
+                g_newInfoWifiPass = false;
+                // uartVoice_sendWifiState(); // tạm thời không dùng đến
+                timeOutConfigWifi = xTaskGetTickCount();
+            }
+            if (g_haveWifiList)
+            {
+                BLE_start();
+                g_haveWifiList = false;
+                // processWifiDisconnect = 2;
+            }
+            if (g_haveNewSsid)
+            {
+                g_haveNewSsid = false;
+                GatewayConfig_haveWifiFromBLE(g_new_ssid, g_new_pwd);
+                Flash_saveWifiRepeater();
+                processWifiDisconnect = 1;
+            }
+            if (getInfoWifiMobileToEsp) // kiểm tra xem mobile có gửi thông tin ssid,password hay không
+            {
+                if (timeOutConfigFactoryDefault == 0) timeOutConfigFactoryDefault = xTaskGetTickCount();
+                if ((xTaskGetTickCount() - timeOutConfigFactoryDefault) > 20000) 
+                {
+                    uartVoice_sendMeassage("[WIFI_STATE,0]");
+                    if (!infoWifiRepeater.checkFactoryDefault) 
+                    {
+                        isWifiCofg = false;
+                        returnConfigWifi = true;
+                        FlashHandler_setData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi, sizeof(returnConfigWifi));
+                    }
+                    Out_ledFailConnect();
+                    log_info("timeout config wifi 20s, restart...\n");
+                    if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+                    esp_restart();
+                }
+            }
+            else if(!infoWifiRepeater.checkFactoryDefault && !returnConfigWifi)
+            {
+                if((xTaskGetTickCount() - timeOutConfigWifi) > 120000)
+                {
+                    isWifiCofg = false;
+                    // uartVoice_sendWifiState(); // tạm thời không dùng đến
+                    log_info("timeout config wifi 2min, restart...\n");
+                    if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+                    esp_restart();
+                }
+            }
+        }
+        if (infoWifiRepeater.changeWifi_Buffer) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
+        {
+            vTaskDelay(50/ portTICK_RATE_MS);
+            isWifiCofg = true;
+            timeOutConfigWifi = 0;
+        }
+        if(time_waitConnect) // thiết bị reconnect vào router khi router bị treo or full IP
+        {
+            if (time_countWaitConnect == 0) time_countWaitConnect = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - time_countWaitConnect) > WIFI_RECONNECT_INTERVAL)
+            {
+                log_info("time out wifi wait connect...");
+                Wifi_reConnect();
+                log_info("reconnect...");
+                time_countWaitConnect = 0;
+            }
+        }
+        
+        if (getWifiState() != Wifi_State_Got_IP)
+        {
+            // thời điểm mất kết nối
+            if (timeWifiDisconected == 0)
+            {
+                timeWifiDisconected = xTaskGetTickCount();
+                timeReconnectWifi = timeWifiDisconected;
+            }
+            else
+            {
+                if (!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
+                {
+                    // sau 1 khoảng thời gian, reconect wifi
+                    if ((xTaskGetTickCount() - timeReconnectWifi) > WIFI_RECONNECT_INTERVAL)
+                    {
+                        // Wifi_retryToConnect();
+                        esp_wifi_connect();
+                        timeReconnectWifi = xTaskGetTickCount();
+                    }
+                    // return config wifi khi module nếu mất kết nối quá lâu
+                    if ((xTaskGetTickCount() - timeWifiDisconected) > MAX_TIME_NOT_CONNECTED)
+                    {
+                        // if (processWifiDisconnect == 0)
+                        // {
+                        //     log_info("return config wifi when disconnect to wifi 30s");
+                        //     if (!infoWifiRepeater.check_wifiRepeater) returnConfigWifi = true;
+                        //     timeOutConfigWifi = 0;
+                        // }
+                    }
+                }
+            }
+        }       
+        else
+        {
+            timeWifiDisconected = 0;
+            // if (processWifiDisconnect != 0)
+            // {
+            //     timeCountRetryToConnect = 0;
+            //     processWifiDisconnect = 0;
+            //     returnConfigWifi = false;
+            // }
+        }
+        
+        if(!g_enTest &&  (xTaskGetTickCount() > 60000))
+        {
+            UART_releaseUart(); //uart test, release vi k dung trong luc chay
+            isIrTestFactory = false;
+        }
+
+        if(cntTask100ms++ >= 1)
+        {
+            cntTask100ms = 0;
+            if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
+            {
+                if(getWifiState() == Wifi_State_Got_IP)
+                {
+                    if(beaconMinor_DataWifiState == 0)
+                    {
+                        beaconMinor_DataWifiState = 1;
+                        BLE_advWhenHaveWifi(true);
+                    }
+                }
+                else
+                {
+                    if(beaconMinor_DataWifiState == 1)
+                    {
+                        beaconMinor_DataWifiState = 0;
+                        BLE_advWhenHaveWifi(false);
+                    }
+                }
+            }
+
+            if (timeinfo.tm_year < (2016 - 1900))
+            {
+                if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
+                {
+                    //wait nofify sntp, neu get duoc time thi chay schedule
+                    Out_setLedWifi((getWifiState() == Wifi_State_Got_IP) ? COLOR_WIFI_BLUE : COLOR_WIFI_YELLOW);
+                }
+            }
+            else
+            {
+                bool isEnableIcon = true;
+                if(iconEnable.enable == false)
+                {
+                    if(iconEnable.range[0] < iconEnable.range[1]) //vd 6h -> 18h
+                    {
+                        if(timeinfo.tm_hour >= iconEnable.range[0] && timeinfo.tm_hour < iconEnable.range[1])
+                        {
+                            isEnableIcon = false;
+                        }
+                    }
+                    else    //vd 22h ->5h
+                    {
+                        if(timeinfo.tm_hour >= iconEnable.range[1] && timeinfo.tm_hour < iconEnable.range[0])
+                        {
+                            
+                        }
+                        else
+                        {
+                            isEnableIcon = false;
+                        }
+                    }
+                }
+                if(!isEnableIcon)
+                {
+                    Out_setLedWifi(COLOR_WIFI_NONE);
+                }
+                else 
+                {
+                    if(getWifiState() == Wifi_State_Got_IP)
+                    {
+                        Out_setLedWifi(COLOR_WIFI_BLUE);
+                    }
+                    else
+                    {
+                        Out_setLedWifi(COLOR_WIFI_YELLOW);
+                    }
+                }
+            }
+        }
+
+        if(cntTask1s++ >= 5)
+        {
+            cntTask1s = 0;
+            time(&now);
+            localtime_r(&now, &timeinfo);
+            if (timeinfo.tm_year > (2016 - 1900))
+            {
+                if(cronjobIsStarted == false)
+                {
+                    myCronJob_start();
+                    cronjobIsStarted = true;
+                }
+            }
+        }
+        
+
+        if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
+        {
+            // không cần gửi thông tin FW lên server bằng http
+            // Http_sendFirmWareVer();
+            // needSendFirmVer = false;
+        }
+        if(needSendFirmVerMqtt && g_isMqttConnected)
+        {
+            MQTT_PublishVersion(HARD_VER, FIRM_VER, mcuFirmVer, COMMON_VER);
+            needSendFirmVerMqtt = false;
+        }
+        if(needUpdateWifiInfo && g_isMqttConnected)
+        {
+            char data[100];			
+			sprintf(data,"{\"SSID\":\"%s\",\"MAC\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"IP\":\"%s\"}", 
+                                getDataCfgWifi.sta.ssid, 
+                                g_macDevice[0], g_macDevice[1], g_macDevice[2], g_macDevice[3], g_macDevice[4], g_macDevice[5], 
+                                IP_Device);
+            MQTT_PublishInfoWifi(data);
+            Update_stateWifiRepeater();
+            needUpdateWifiInfo = false;
+        }
+        // sau khi kích hoạt,khi công tắc online sẽ gửi thông tin đã active lên server
+        if(needUpdateDataActived && begin_active_device && !end_active_device && g_isMqttConnected)
+        {
+            char data[50];			
+			sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"0\"}", time_actived.hour, time_actived.minute, time_actived.second);
+			MQTT_PublishTimeActiveDevice(data);
+            needUpdateDataActived = false;
+        }
+
+        // vTaskDelay(10/portTICK_PERIOD_MS);
+        app_irTask();
+    }
+}
+
+void app_start()
+{
+    if ((!begin_active_device) || (!end_active_device)) timerActiveDeviceStart();
+    if (!infoWifiRepeater.check_wifiRepeater) 
+    {
+        BLE_startBleControlMode(); // khi chạy mode wifi repeater thì không chạy BLE
+        Wifi_start();
+    }
+    else WIFI_startWifiRepeaterMode();
+    IRrecord_start();
+    // timerIrTestFactoryStart(); // tạm thời không dùng đến
+    checkDataSwitch();
+    xTaskCreate(app_taskCommon,"appTask", 5*1024, NULL, 5, NULL);
+}
+
+extern "C" {
+    void app_main();
+}
+
+
+void app_main()
+{
+    FlashHandler_init();
+    printResetReason();
+    Out_initAllOutput();
+    // UART_Init(); // khóa mode test
+    UartVoice_Init();
+    Check_infoWifiRepeater();
+    if (!infoWifiRepeater.check_wifiRepeater) 
+    {
+        Wifi_init();
+        // setProductId_defaultMac(); // set ProductId theo SN mạch ở nhà máy
+    }
+    FlashHandle_initInfoPwd();
+    myCronJob_init();
+    voiceAuto_init();
+    MQTT_Init();
+    initDateTime();  
+    rmtDriver_receive();
+    irDecode_Init();
+    app_start();
+
+    while (1)
+    {
+        printf("Free heap: %d bytes\n", xPortGetFreeHeapSize());
+        vTaskDelay(5000/ portTICK_RATE_MS);
+    }
+    // end test code-------------------------------------------------
+
+    return;
+}
+

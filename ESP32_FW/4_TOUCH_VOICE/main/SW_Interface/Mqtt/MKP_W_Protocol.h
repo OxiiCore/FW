@@ -1,0 +1,54 @@
+#ifndef MKP_W_PROTOCOL_H
+#define MKP_W_PROTOCOL_H
+#include "Global.h"
+#include "cJSON.h"
+
+extern "C" {
+#define PROPERTY_CODE_W_SWITCH   "W_SWITCH"
+#define PROPERTY_CODE_LOCK_TOUCH "lock_touch"
+#define PROPERTY_CODE_ERROR_BLINK "W_ERR_BLINK"
+#define PROPERTY_CODE_WIFI_REPEATER  "wifi_repeater"
+#define PROPERTY_CODE_CALL_SWITCH  "locateSwitch"
+#define PROPERTY_CODE_ACTIVE_DEVICE  "activeUse"
+#define PROPERTY_CODE_CHANGE_WIFI  "wifi_update"
+#define PROPERTY_CODE_INFO_WIFI  "wifi_info"
+#define PROPERTY_CODE_IR_SAVE_LOCAL  "save-data-ir"
+#define PROPERTY_CODE_UPDATE_IR_LOCAL  "saveDataIR"
+
+#define PROPERTY_RC_TEST        "RC_TEST"
+#define PROPERTY_RC_LEARN       "RC_LEARN"       
+#define PROPERTY_RC_LEARN_RETURN "RC_LEARN_RETURN"
+
+
+#define PRO_CODE_F_CRONJOB	"f_cronjob"
+#define PRO_CODE_F_JOBCURRENT	"f_cronjob_current"
+#define PRO_CODE_F_CRONJOB_SETTING	"f_cronjob_setting"
+
+#define PRO_CODE_F_ICON_ENABLE	"f_icon_enable"
+
+#define PRO_CODE_F_VOICE_SETTING	"f_voice_setting"
+
+#define PRO_CODE_F_IR_SEND	"IRsend"
+#define PRO_CODE_F_IR_HVAC	"IRhvac"
+
+#define PRO_CODE_F_IR_ID_SETTING "IRidSetting"
+
+#define SW_JOB_VALUE_REQUEST 2
+#define SW_JOB_VALUE_OK 1
+#define SW_JOB_VALUE_FAIL 0
+enum
+{
+	INDEX_UP,
+	INDEX_PRO_CODE,
+	INDEX_LEN_DATA
+};
+
+
+void PROTO_processCertificate(char* topic, char* data);
+void PROTO_processCmd(char *data);
+bool handleDataMsgFromUart(uint8_t* data_in, char* value_iro);
+void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode);
+void PROTO_getCronJob(uint8_t valueSend);
+
+}
+#endif

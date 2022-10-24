@@ -1,0 +1,29 @@
+#D:\MAKIPOS\PROJECT\SHARITEK\SMH\SRT_SW_MCU\SRT_SW_MCU_MSP_TOUCH\SRT_SW_MCU_MSP_TOUCH/.plotProps/MSP430FR2512IPW16_BarPlot.props Plotter Data
+#Tue Jul 12 15:21:08 ICT 2022
+Signal.alias.Touch\ Threshold=
+Signal.alias.GRID=
+xlabel=Time
+Delta=on
+horiz_data_grid=true
+ylabel=Channel Data
+vert_data_grid=false
+Signal.alias.Lta=
+GRID=on
+labelFont=helvetica-BOLD-12
+Signal.alias.Count=
+xrangetype=false
+Lta=on
+Count=on
+titleFont=helvetica-BOLD-24
+xmin=-1.000000
+xmax=5.000000
+legendFont=helvetica-BOLD-14
+ymin=0.000000
+Prox\ Threshold=on
+ymax=1000.000000
+yrangetype=false
+graphtype=PtsCon
+Touch\ Threshold=on
+Signal.alias.Prox\ Threshold=
+persistence=2000
+Signal.alias.Delta=

@@ -1,0 +1,219 @@
+#include "voiceAuto.h"
+
+#include "Global.h"
+#include "UartVoice.h"
+#include "FlashHandle.h"
+
+bool voiceAutoCheckModeDefault = true;
+
+voiceAutoRule_t voiceRule = {
+    0
+    //for test
+    // {"d":[  {"lid": 1,"map":{"state_0":[4,8],"state_1":[7,3]}},
+    //     {"lid": 2,"map":{"state_0":[4,14],"state_1":[13,3]}},
+    //     {"lid": 3,"map":{"state_0":[4,6],"state_1":[5,3]}},
+    //     {"lid": 4,"map":{"state_0":[4,12],"state_1":[11,3]}}
+    //  ]
+    // }
+};
+void voiceAuto_logVoiceAutoRule()
+{
+    printf("Log voice rule, num of rule: %d, size %d\n", MAX_VOICE_LOCAL_ID, sizeof(voiceRule));
+    for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+    {
+        printf("Lid: [%d].\n",i+1);
+        printf("   State 0: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_0);
+        for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_0; j++)
+        {
+            printf("%d, ",voiceRule.ruleList[i].mapIdList[0][j]);
+        }
+        printf("\n   State 1: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_1);
+        for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_1; j++)
+        {
+            printf("%d, ",voiceRule.ruleList[i].mapIdList[1][j]);
+        }
+        printf("\n");
+    }
+}
+void voiceAuto_init()
+{
+    if(!FlashHandler_getVoiceSettingInStore())
+    {
+        FlashHandler_saveVoiceSettingInStore();
+    }
+    FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT,KEY_VOICE_AUTO_DEFAULT,&voiceAutoCheckModeDefault);
+    voiceAuto_logVoiceAutoRule();
+}
+void voiceAuto_checkRule(int16_t mapId)
+{
+    if (voiceAutoCheckModeDefault)
+    {
+        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+        {
+            if(mapId == BAT_DEN)
+            {
+                uartVoice_sendSwitchState(i+1, 1);
+                vTaskDelay(10/ portTICK_RATE_MS);
+            }
+            else if(mapId == TAT_DEN)
+            {
+                uartVoice_sendSwitchState(i+1, 0);
+                vTaskDelay(10/ portTICK_RATE_MS);
+            }
+        }
+    }
+    else
+    {
+        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+        {
+            bool isInState_0 = false;
+            for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_0; j++)
+            {
+                if(mapId == voiceRule.ruleList[i].mapIdList[0][j])
+                {
+                    //co the check neu on thi off
+                    uartVoice_sendSwitchState(i+1, 0);
+                    isInState_0 = true; //neu id co trong lenh tat roi thi k co trong lenh bat nua
+                    break;
+                }
+            }
+            if(isInState_0)
+            {
+                continue;
+            }
+            for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_1; j++)
+            {
+                if(mapId == voiceRule.ruleList[i].mapIdList[1][j])
+                {
+                    //co the check neu off thi on
+                    uartVoice_sendSwitchState(i+1, 1);
+                    break;
+                }
+            }
+        }
+    }
+}
+/*
+{"d":[  {"lid": 1,"map":{"state_0":[1,2],"state_1":[3,4]}},
+        {"lid": 2,"map":{"state_0":[1,2],"state_1":[3,4]}},
+        {"lid": 3,"map":{"state_0":[1,2],"state_1":[3,4]}},
+        {"lid": 4,"map":{"state_0":[1,2],"state_1":[3,4]}}
+     ]
+}
+
+
+*/
+bool voiceAuto_parseRule(cJSON* msg)
+{
+    bool isNew = false;
+    if(cJSON_IsArray(msg))
+    {
+        uint8_t numLid = cJSON_GetArraySize(msg);
+        if(numLid > MAX_VOICE_LOCAL_ID)
+        {
+            return false;
+        }
+
+
+        bool haveLid[MAX_VOICE_LOCAL_ID] = {false, false, false, false};
+        for(uint8_t i = 0; i < numLid; i++)
+        {
+            cJSON* item = cJSON_GetArrayItem(msg, i);
+            if(cJSON_HasObjectItem(item, "lid") && cJSON_HasObjectItem(item, "map"))
+            {
+                uint8_t lid = cJSON_GetObjectItem(item,"lid")->valueint;
+                haveLid[lid - 1] = true;
+                if((voiceRule.ruleList[lid - 1].numMapIdState_0 == 0 && voiceRule.ruleList[lid - 1].numMapIdState_1 == 0))
+                {
+                    isNew = true;
+                }
+
+                cJSON* map = cJSON_GetObjectItem(item, "map");
+                if(cJSON_HasObjectItem(map,"state_0"))
+                {
+                    cJSON* arr_0 = cJSON_GetObjectItem(map,"state_0");
+                    uint8_t numState_0 = cJSON_GetArraySize(arr_0);
+                    // printf("arr 0 size: %d\n", numState_0);
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_0 != numState_0)
+                    {
+                        isNew = true;
+                        voiceRule.ruleList[lid - 1].numMapIdState_0 = numState_0;
+                    }
+                    for(uint8_t j = 0; j < numState_0; j++)
+                    {
+                        if(voiceRule.ruleList[lid - 1].mapIdList[0][j] != cJSON_GetArrayItem(arr_0,j)->valueint)
+                        {
+                            isNew = true;
+                            voiceRule.ruleList[lid - 1].mapIdList[0][j] = cJSON_GetArrayItem(arr_0,j)->valueint;
+                        }
+                    }
+                }
+                else
+                {
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_0 > 0)
+                    {
+                        voiceRule.ruleList[lid - 1].numMapIdState_0 = 0;
+                        isNew = true;
+                    }
+                }
+                if(cJSON_HasObjectItem(map,"state_1"))
+                {
+                    cJSON* arr_1 = cJSON_GetObjectItem(map,"state_1");
+                    uint8_t numState_1 = cJSON_GetArraySize(arr_1);
+                    // printf("arr 1 size: %d\n", numState_1);
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_1 != numState_1)
+                    {
+                        isNew = true;
+                        voiceRule.ruleList[lid - 1].numMapIdState_1 = numState_1;
+                    }
+                    for(uint8_t j = 0; j < numState_1; j++)
+                    {
+                        if(voiceRule.ruleList[lid - 1].mapIdList[1][j] != cJSON_GetArrayItem(arr_1,j)->valueint)
+                        {
+                            isNew = true;
+                            voiceRule.ruleList[lid - 1].mapIdList[1][j] = cJSON_GetArrayItem(arr_1,j)->valueint;
+                        }
+                    }
+                }
+                else {
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_1 > 0)
+                    {
+                        voiceRule.ruleList[lid - 1].numMapIdState_1 = 0;
+                        isNew = true;
+                    }
+                }
+            }
+            
+        }
+        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+        {
+            if(!haveLid[i])
+            {
+                if(voiceRule.ruleList[i].numMapIdState_0 > 0 || voiceRule.ruleList[i].numMapIdState_1 > 0)
+                {
+                    voiceRule.ruleList[i].numMapIdState_0 = 0;
+                    voiceRule.ruleList[i].numMapIdState_1 = 0;
+                    isNew = true;
+                }
+            }
+        }
+
+        if(!isNew)
+        {
+            printf("all voice rule is exist\n");          
+        }   
+        voiceAuto_logVoiceAutoRule();
+        if(isNew)
+        {
+            if(!FlashHandler_saveVoiceSettingInStore())
+            {
+                return false;
+            }
+        }
+        
+    }
+    else{
+        return false;
+    }
+    return true;
+}

@@ -1,0 +1,27 @@
+#D:\MAKIPOS\PROJECT\SHARITEK\SMH\SRT_SW_MCU\SRT_SW_MCU_MSP_TOUCH\SRT_SW_MCU_MSP_TOUCH/.plotProps/BTN01_OscilloscopePlot.props Plotter Data
+#Fri Jun 17 13:57:24 ICT 2022
+Signal.alias.E00\ Prox=
+xlabel=Time
+horiz_data_grid=true
+ylabel=Channel Data
+vert_data_grid=false
+E00\ Delta=off
+Signal.alias.E00\ Delta=
+labelFont=helvetica-BOLD-12
+xrangetype=true
+xmin=0.000000
+titleFont=helvetica-BOLD-24
+xmax=10.000000
+E00\ Touch=off
+Signal.alias.E00\ Lta=
+legendFont=helvetica-BOLD-14
+E00\ Count=on
+ymin=0.000000
+Signal.alias.E00\ Touch=
+Signal.alias.E00\ Count=
+ymax=10.000000
+yrangetype=true
+graphtype=PtsCon
+persistence=2000
+E00\ Prox=off
+E00\ Lta=on

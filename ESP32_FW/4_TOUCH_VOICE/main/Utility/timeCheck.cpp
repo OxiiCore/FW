@@ -1,0 +1,135 @@
+
+#include "timeCheck.h"
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include "esp_timer.h"
+#include "esp_log.h"
+#include "sdkconfig.h"
+#include "FlashHandle.h"
+#include "Wifi_handler.h"
+#include "MqttHandler.h"
+#include "remoteControl.h"
+#include "IRrecord.h"
+
+#define TAG "time_check"
+
+extern bool begin_active_device, end_active_device;
+extern char g_product_Id[30];
+
+esp_timer_handle_t periodic_timer, IR_test_timer;
+infoDataActiveDevice_t wait_time_active, time_actived;
+
+const esp_timer_create_args_t periodic_timer_args = {
+    .callback = &activeDevice,
+    /* name is optional, but may help identify the timer when debugging */
+    .name = "periodic"
+};
+
+const esp_timer_create_args_t IR_timer_test_factory = {
+    .callback = &remoteControl_IrTestFactory,
+    /* name is optional, but may help identify the timer when debugging */
+    .name = "testIR"
+};
+
+uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime)
+{
+	if(newTime >= oldTime)
+	{
+		return (newTime - oldTime);
+	}else
+	{
+		return (newTime + (0xffffffff - oldTime) + 1);
+	}
+}
+
+bool timeIsAfter(uint32_t newTime,uint32_t oldTime)
+{
+	return (elapsedTime(newTime , oldTime) < 100000)? true:false;
+}
+
+void timerIrTestFactoryStart()
+{
+	ESP_ERROR_CHECK(esp_timer_create(&IR_timer_test_factory, &IR_test_timer));
+	ESP_ERROR_CHECK(esp_timer_start_periodic(IR_test_timer, 1000)); // a periodic timer which will run every 1ms
+	ESP_LOGW(TAG, "Start timer test IR");
+}
+
+void timerIrTestFactoryStop()
+{
+	ESP_ERROR_CHECK(esp_timer_stop(IR_test_timer));
+    ESP_ERROR_CHECK(esp_timer_delete(IR_test_timer));
+	ESP_LOGW(TAG, "Stop timer test IR");
+}
+
+void timerActiveDeviceStart()
+{
+	ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
+	ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer, 1000000)); // a periodic timer which will run every 1s
+	ESP_LOGW(TAG, "Start timer active device");
+}
+
+void timerActiveDeviceStop()
+{
+	ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
+    ESP_ERROR_CHECK(esp_timer_delete(periodic_timer));
+	ESP_LOGW(TAG, "Stop timer active device");
+}
+
+void activeDevice(void* arg)
+{
+	if (!begin_active_device){
+		wait_time_active.second++;
+    	if (wait_time_active.second == 60) {
+        	wait_time_active.second = 0;
+        	wait_time_active.minute++;
+    	}
+    	if (wait_time_active.minute == 60) {
+        	wait_time_active.minute = 0;
+        	wait_time_active.hour++;
+    	}
+		if (wait_time_active.hour == 48){
+			char data[50] = "{\"time\":\"00:00:00\",\"confirm\":\"0\"}";
+			begin_active_device = true; 					// sau 48h sẽ kích hoạt bảo hành
+			FlashHandler_setData(NAME_BEGIN_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &begin_active_device, sizeof(begin_active_device));
+			MQTT_PublishTimeActiveDevice(data);
+			ESP_LOGW(TAG, "Device used enough 48h");
+		}
+	}
+	else {
+		time_actived.second++;
+    	if (time_actived.second == 60) {
+        	time_actived.second = 0;
+        	time_actived.minute++;
+    	}
+    	if (time_actived.minute == 60) {
+        	time_actived.minute = 0;
+        	time_actived.hour++;
+    	}
+		if (end_active_device){
+			char data[50];
+			sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"1\"}", time_actived.hour, time_actived.minute, time_actived.second);
+			MQTT_PublishTimeActiveDevice(data);
+			FlashHandler_setData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device, sizeof(end_active_device));
+			FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived));
+			ESP_LOGI(TAG, "Device SN: %s actived success", g_product_Id);
+			ESP_LOGI(TAG, "End timer active device");
+			timerActiveDeviceStop();
+		}
+		else if ((time_actived.hour % 2) == 0 && (time_actived.minute == 0) && (time_actived.second == 0)) {
+				char data[50];			// sau khi kích hoặt,nếu không nhận được phản hồi server,sau 2h sẽ gửi lại 1 lần
+				sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"0\"}", time_actived.hour, time_actived.minute, time_actived.second);
+				MQTT_PublishTimeActiveDevice(data);
+				FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived));
+			}
+	}
+}
+
+void Flash_loadDataActiveDevice()
+{
+	FlashHandler_getData(NAME_BEGIN_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &begin_active_device);
+	FlashHandler_getData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device);
+	FlashHandler_getData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active);
+	FlashHandler_getData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived);
+	printf("begin: %d,end: %d,time actived: %d:%d:%d\n",begin_active_device, end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
+}
