@@ -917,7 +917,7 @@ void BLE_StopBLE()
     //     return;
     // }
 }
-void BLE_releaseBle()
+void BLE_releaseBleWifiNormal()
 {
     if(!inited) return;
     inited = false;
@@ -926,6 +926,18 @@ void BLE_releaseBle()
     registeredConfigService = false;
     esp_bluedroid_disable();
     esp_bluedroid_deinit();
+    esp_bt_controller_disable();
+    esp_bt_controller_deinit();
+    esp_bt_mem_release(ESP_BT_MODE_BTDM);
+    printf("release ble done\n");
+}
+
+void BLE_releaseBleWifiRepeater()
+{
+    inited = false;
+    s_bleControlConnected = false;
+    g_bleConfigConnected = false;
+    registeredConfigService = false;
     esp_bt_controller_disable();
     esp_bt_controller_deinit();
     esp_bt_mem_release(ESP_BT_MODE_BTDM);

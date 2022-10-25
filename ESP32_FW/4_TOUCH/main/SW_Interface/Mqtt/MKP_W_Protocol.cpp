@@ -15,6 +15,7 @@
 #include "myCronJob.h"
 #include "irRemoteLib.h"
 #include "wifi_repeater.h"
+#include "gateway_config.h"
 #ifndef DISABLE_LOG_ALL
 #define MKP_W_Protocol_LOG_INFO_ON
 #endif
@@ -32,10 +33,14 @@
 #define EVT_UPDATE_FIRMWARE "UF"
 extern char topic_filter[4][30];
 extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern bool begin_active_device, end_active_device;
-extern bool voiceAutoCheckModeDefault;
-extern bool isWifiCofg;
-extern uint32_t timeOutConfigWifi;
+extern bool end_active_device;
+extern uint16_t mcuFirmVer;
+extern bool needCheckVersionEspOTA;
+char *linkFileEsp, *linkFileRa;
+bool checkStateOtaMcu = false;
+bool checkStateOtaEsp = false;
+VersionFwOld VersionFwOld_t;
+uint8_t caseUpdateFw;
 
 void PROTO_getCronJob(uint8_t valueSend)
 {
@@ -85,6 +90,170 @@ void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode)
     }
         
 }
+
+static void PROTO_processUF(void *arg)
+{
+	char dataUpdateFirmware[100];
+
+	if (strcmp(linkFileRa, "none") != 0)
+	{
+		checkStateOtaMcu = true;
+
+#if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
+		OTA_http_DoOTA(linkFileRa, PHASE_OTA_MCU_VOICE);
+#elif ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
+		// OTA_http_DoOTA(linkFileRa, PHASE_OTA_MCU);	
+		checkStateOtaMcu = false;
+		switch (VersionFwOld_t.caseUpdateFw)
+		{
+			case 2:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":-1,\"UpdateEsp\":\"none\",\"End\":1}");
+				break;
+			case 3:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":-1,\"UpdateEsp\":0,\"End\":1}");
+				break;
+		}
+		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+		goto endProcessUF;
+#endif		
+		while (checkStateOtaMcu)
+		{
+			log_info("Updating Firmware MCU...");
+			vTaskDelay(10000/ portTICK_RATE_MS);
+		}
+
+		vTaskDelay(10000/ portTICK_RATE_MS); // chờ 10s để quá trình OTA mcu kết thúc hoàn toàn
+		if (VersionFwOld_t.VersionRaOld != mcuFirmVer)
+		{
+			switch (VersionFwOld_t.caseUpdateFw)
+			{
+				case 2:
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":\"none\",\"End\":0}");
+					break;
+				case 3:
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":0}");
+					break;
+			}
+			MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+			VersionFwOld_t.VersionRaOld = mcuFirmVer;
+			FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t));
+		}
+		else 
+		{
+			switch (VersionFwOld_t.caseUpdateFw)
+			{
+				case 2:
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":\"none\",\"End\":1}");
+					break;
+				case 3:
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":0,\"End\":1}");
+					break;
+			}
+			MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+			goto endProcessUF;
+		}
+	}
+
+	if (strcmp(linkFileEsp, "none") != 0)
+	{
+		needCheckVersionEspOTA = false;
+		checkStateOtaEsp = true;
+		FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp));
+		OTA_http_DoOTA(linkFileEsp, PHASE_OTA_ESP);
+		goto endProcessUF;
+	}
+
+	switch (VersionFwOld_t.caseUpdateFw)
+	{
+		case 2:
+			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":\"none\",\"End\":1}");
+			break;
+		case 3:
+			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":1}");
+			break;
+	}
+	MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+
+endProcessUF:
+	free(linkFileEsp);
+	free(linkFileRa);
+	vTaskDelay(100/portTICK_PERIOD_MS);
+    vTaskDelete(NULL);
+}
+
+void PROTO_progressUpdateFirmware()
+{
+	char dataUpdateFirmware[100];
+	if ((strcmp(linkFileRa, "none") == 0) && (strcmp(linkFileEsp, "none") == 0))
+	{
+		sprintf(dataUpdateFirmware,"{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":\"none\",\"End\":1}");
+		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+		free(linkFileEsp);
+		free(linkFileRa);
+		return;
+	}
+	else 
+	{
+		if (strcmp(linkFileRa, "none") == 0)
+		{ 
+			VersionFwOld_t.caseUpdateFw = 1;
+			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":0}");
+		}
+		else if (strcmp(linkFileEsp, "none") == 0) 
+		{
+			VersionFwOld_t.caseUpdateFw = 2;
+			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":\"none\",\"End\":0}");
+		}
+		else 
+		{
+			VersionFwOld_t.caseUpdateFw = 3;
+			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":0,\"End\":0}");
+		}
+	}
+	MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+
+	VersionFwOld_t.VersionEspOld = FIRM_VER;
+	VersionFwOld_t.VersionRaOld = mcuFirmVer;
+	FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t));
+
+	xTaskCreate(PROTO_processUF,"processUF", 2048, NULL, 5, NULL);
+}
+
+void checkUpdateVerFwEsp()
+{
+	char dataUpdateFirmware[100];
+    if (VersionFwOld_t.VersionEspOld != FIRM_VER)
+    {
+	   	switch (VersionFwOld_t.caseUpdateFw)
+		{
+			case 1:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":1,\"End\":1}");
+				break;
+			case 3:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":1,\"End\":1}");
+				break;
+		}
+	    MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+        VersionFwOld_t.VersionEspOld = FIRM_VER;
+        FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t));
+    }
+	else
+	{
+		switch (VersionFwOld_t.caseUpdateFw)
+		{
+			case 1:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":1}");
+				break;
+			case 3:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":1}");
+				break;
+		}
+		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+	}
+    checkStateOtaEsp = false;
+    FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp));
+}
+
 /*tach du lieu nhan duoc mqtt server
 */
 void PROTO_processCmd(char *data)
@@ -125,11 +294,7 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
-				if(cJSON_GetObjectItem(msgObject,"d")->valueint) 
-				{
-					isWifiCofg = true;
-					timeOutConfigWifi = 0;
-				}
+				if(cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_W_SWITCH) == 0)
@@ -249,35 +414,20 @@ void PROTO_processCmd(char *data)
 	}
 	else if (strcmp(topic_filter[EVENT_TYPE], EVT_UPDATE_FIRMWARE) == 0) //event type: update firmware UF
 	{
-		// linkDownLoad[0] = '\0';
-		// strcpy(linkDownLoad, cJSON_GetObjectItem(msgObject, "link")->valuestring);
-		char *linkFile = cJSON_GetObjectItem(msgObject, "link")->valuestring;
-		// log_info("link file: %s", linkDownLoad);
-		if (cJSON_HasObjectItem(msgObject, "type"))
+		if(cJSON_HasObjectItem(msgObject, "linkOTAesp"))
 		{
-			int type = cJSON_GetObjectItem(msgObject, "type")->valueint;
-			if(type == 0)
-			{
-				OTA_http_DoOTA(linkFile, PHASE_OTA_ESP);
-			}
-			else if(type == 1)
-			{
-#if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
-				OTA_http_DoOTA(linkFile, PHASE_OTA_MCU_VOICE);
-#elif ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
-				OTA_http_DoOTA(linkFile, PHASE_OTA_MCU);
-#else 
-#endif
-			}
-			else if(type == 2)
-			{
-				
-			}
-		}
-		else{
-			OTA_http_DoOTA(linkFile, PHASE_OTA_ESP);
-		}
-		
+			linkFileEsp = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAesp")->valuestring) + 1);
+            strcpy(linkFileEsp, cJSON_GetObjectItem(msgObject, "linkOTAesp")->valuestring);
+			log_info("linkOTAesp: %s", linkFileEsp);
+        }
+		if(cJSON_HasObjectItem(msgObject, "linkOTAmcu"))
+		{
+			linkFileRa = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAmcu")->valuestring) + 1);
+            strcpy(linkFileRa, cJSON_GetObjectItem(msgObject, "linkOTAmcu")->valuestring);
+			log_info("linkOTAmcu: %s", linkFileRa);
+        }
+
+		PROTO_progressUpdateFirmware();
 	}
 	else if (strcmp(topic_filter[EVENT_TYPE], EVT_SCHEDULE_CHANGE) == 0) //event type: schedule change SC
 	{
@@ -328,7 +478,7 @@ void PROTO_processCertificate(char* topic, char* data)
 			if(status == 1)
 			{
 				printf("only get cert one time for code test\n");
-				BLE_releaseBle();
+				BLE_releaseBleWifiNormal();
 				if(cJSON_HasObjectItem(msgObject, "payload"))
 				{
 					cJSON *payload = cJSON_GetObjectItem(msgObject, "payload");
@@ -447,7 +597,7 @@ void PROTO_processCertificate(char* topic, char* data)
 									{
 										infoWifiRepeater.checkStateWifiDefault = false;
 										infoWifiRepeater.check_wifiRepeater = true;
-										FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+										Flash_saveInfoRepeater();
 									}
                                     vTaskDelay(1000/portTICK_PERIOD_MS);
                                     esp_restart();

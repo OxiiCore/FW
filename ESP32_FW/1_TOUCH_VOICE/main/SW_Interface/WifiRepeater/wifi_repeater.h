@@ -38,6 +38,8 @@ typedef struct
 #define WIFI_REPEATER_HANDLER_IS_CONECTED  (xEventGroupGetBits(wifi_repeater_event_group) & REPEATER_CONNECTED_BIT)
 #define WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT,false, true, portMAX_DELAY)& REPEATER_CONNECTED_BIT)  == 0)
 
+void Flash_saveInfoRepeater();
+void Flash_saveReturnConfigWifi();
 void Flash_saveWifiRepeater();
 void Flash_loadWifiRepeater();
 void Change_wifiNormalOrRepeater();

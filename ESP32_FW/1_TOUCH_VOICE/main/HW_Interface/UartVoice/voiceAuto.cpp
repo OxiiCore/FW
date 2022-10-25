@@ -41,7 +41,7 @@ void voiceAuto_init()
     {
         FlashHandler_saveVoiceSettingInStore();
     }
-    FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT,KEY_VOICE_AUTO_DEFAULT,&voiceAutoCheckModeDefault);
+    Flash_loadVoiceAutoDefault();
     voiceAuto_logVoiceAutoRule();
 }
 void voiceAuto_checkRule(int16_t mapId)
@@ -216,4 +216,24 @@ bool voiceAuto_parseRule(cJSON* msg)
         return false;
     }
     return true;
+}
+
+void Flash_saveVoiceAutoDefault()
+{
+    if (FlashHandler_setData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault, sizeof(voiceAutoCheckModeDefault))){
+        printf("Set voice auto default success\n");
+    }
+    else {
+        printf("Set voice auto default fail\n");
+    }
+}
+
+void Flash_loadVoiceAutoDefault()
+{
+    if (FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault)){
+        printf("Get voice auto default success\n");
+    }
+    else {
+        printf("Get voice auto default: no data\n");
+    }
 }

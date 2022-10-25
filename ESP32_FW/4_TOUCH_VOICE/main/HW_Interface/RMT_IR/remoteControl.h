@@ -5,34 +5,40 @@
 
 extern "C" {
 
-typedef struct 
-{
-    char Protocol_Local[30];
-    uint8_t Bit_Local;
-    uint8_t Repeat_Local;
-    uint8_t MapID_Local;
-}dataIrLocal;
-
-enum updateStateIrLocal
-{
-    FULL = -1,
-    FAILURE,
-    SUCCESS,
-    ERASE,
-};
-
 #define PROPERTY_PROTOCOL "Protocol"
 #define PROPERTY_BITS "Bits"
 #define PROPERTY_DATA "Data"
 #define PROPERTY_REPEAT "Repeat"
 #define PROPERTY_STATE "Status"
 
-#define MAX_IR_COMMON 20
-#define MAX_IR_DATA 1000
-#define MAX_IR_COMMAND 50
+#define MAX_IR_COMMON 15
+#define MAX_IR_PRIVATE 600
+#define MAX_IR_COMMAND 40
 #define NAME_IRDATA_COMMON "ir_common"
-#define NAME_IRDATA_DATA "ir_data"
+#define NAME_IRDATA_PRIVATE "ir_private"
 #define KEY_IRDATA "ir_key_local"
+
+typedef struct 
+{
+    char Protocol_Local[25];
+    uint8_t Bit_Local;
+    uint8_t Repeat_Local;
+    uint8_t MapID_Local;
+}dataIrLocalCommon;
+
+typedef struct 
+{
+    uint64_t Data_Local;
+    char Key_dataLocal[8];
+}dataIrLocalPrivate;
+
+enum updateStateIrLocal
+{
+    FULL_MEMORY = -1,
+    SAVE_FAIL,
+    SAVE_SUCCESS,
+    ERASE_SUCCESS,
+};
 
 void remoteControl_irProcessDataSaveLocal(char* irData);
 void remoteControl_eraseDataIrLocal();

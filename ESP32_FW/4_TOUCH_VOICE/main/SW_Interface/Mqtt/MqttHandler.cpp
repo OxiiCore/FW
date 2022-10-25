@@ -511,6 +511,17 @@ void MQTT_PublishIrSaveLocal(uint8_t localId, int8_t state)
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
 	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
+void MQTT_PublishStateUpdateFirmware(char* data)
+{
+	char* pData = (char*)malloc(strlen(data) + 20);
+    char pubTopicName[100] = {0};
+	sprintf(pData, "{\"d\":%s}",data);
+
+    pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_UPDATE_FIRMWARE,pubTopicName);
+    MQTT_PublishToDeviceTopic(pubTopicName,pData); 
+	MQTT_PublishToServerMkp(pubTopicName,pData);     
+	free(pData);                                   
+}
 void MQTT_PublishDataIR(char* data, char* property)
 {
 	char* pData = (char*)malloc(strlen(data) + 20);

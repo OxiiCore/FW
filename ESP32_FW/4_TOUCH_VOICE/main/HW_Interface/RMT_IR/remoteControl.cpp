@@ -19,16 +19,17 @@ uint8_t isIrIdSetting = false;
 extern bool isIrTestFactory;
 bool isIrTestFactory_Tx = false;
 unsigned char* isIrTestDataBuffer;
-dataIrLocal dataIrLocal_Store[MAX_IR_COMMON];
-uint64_t Data_Local[MAX_IR_DATA];
+dataIrLocalCommon dataIrLocalCommon_Store[MAX_IR_COMMON];
+dataIrLocalPrivate dataIrLocalPrivate_Store[MAX_IR_PRIVATE];
 char *data;
 
 void remoteControl_irProcessDataSaveLocal(char* irData)
 {
+    struct {char irDataTemp[40];} irDataTemp_List[40];
     char protocol[30];
-    char *ptr_tok;
+    char *ptr_tok = NULL, *ptr_Data = NULL;
     uint8_t bits = 0, repeat = 0;
-    uint16_t i = 0, j = 0;
+    uint16_t i = 0, j = 0, k = 0;
 
     cJSON *msgIrLocal = cJSON_Parse(irData);
 	if (msgIrLocal == NULL)
@@ -63,69 +64,70 @@ void remoteControl_irProcessDataSaveLocal(char* irData)
             if ((cJSON_GetObjectItem(itemIr, PROPERTY_STATE)->valueint) == 0) 
             {
                 remoteControl_eraseDataIrLocal();
-                free(data);
-                cJSON_Delete(msgIrLocal);
-                MQTT_PublishIrSaveLocal(1, ERASE);
-                return;
+                MQTT_PublishIrSaveLocal(1, ERASE_SUCCESS);
+                goto endProcess;
             }
         }
     }
 
     for (i = 0; i < MAX_IR_COMMON; i++){
-        if (dataIrLocal_Store[i].MapID_Local == 0){
-            strcpy(dataIrLocal_Store[i].Protocol_Local, protocol);
-            dataIrLocal_Store[i].Bit_Local = bits;
-            dataIrLocal_Store[i].Repeat_Local = repeat;
-            dataIrLocal_Store[i].MapID_Local = i + 1;
-            ESP_LOGI(TAG,"protocol: %s,bits: %d,repeat: %d,mapID: %d", dataIrLocal_Store[i].Protocol_Local, 
-                                                                        dataIrLocal_Store[i].Bit_Local, 
-                                                                        dataIrLocal_Store[i].Repeat_Local, 
-                                                                        dataIrLocal_Store[i].MapID_Local);
+        if (dataIrLocalCommon_Store[i].MapID_Local == 0){
+            strcpy(dataIrLocalCommon_Store[i].Protocol_Local, protocol);
+            dataIrLocalCommon_Store[i].Bit_Local = bits;
+            dataIrLocalCommon_Store[i].Repeat_Local = repeat;
+            dataIrLocalCommon_Store[i].MapID_Local = i + 1;
+            ESP_LOGI(TAG,"protocol: %s,bits: %d,repeat: %d,mapID: %d", dataIrLocalCommon_Store[i].Protocol_Local, 
+                                                                        dataIrLocalCommon_Store[i].Bit_Local, 
+                                                                        dataIrLocalCommon_Store[i].Repeat_Local, 
+                                                                        dataIrLocalCommon_Store[i].MapID_Local);
 
-            if (FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IRDATA_COMMON, KEY_IRDATA, &dataIrLocal_Store, sizeof(dataIrLocal_Store))){
+            if (FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IRDATA_COMMON, KEY_IRDATA, &dataIrLocalCommon_Store, sizeof(dataIrLocalCommon_Store))){
                 ESP_LOGI(TAG,"Set IR local common success");
             }
             else {
                 ESP_LOGE(TAG,"Set IR local common fail");
-                free(data);
-                cJSON_Delete(msgIrLocal);
-                MQTT_PublishIrSaveLocal(1, FAILURE);
-                return;
+                MQTT_PublishIrSaveLocal(1, SAVE_FAIL);
+                goto endProcess;
             }
 
             ptr_tok = strtok(data,",");
             while (ptr_tok != NULL)
             {
-                for (j = (i*MAX_IR_COMMAND); j < ((i*MAX_IR_COMMAND) + MAX_IR_COMMAND); j++){
-                    if (Data_Local[j] == 0){
-                        Data_Local[j] = strtoull(ptr_tok, NULL, 0);
-                        break;
-                    }
-                }
-                if (j == ((i*MAX_IR_COMMAND) + MAX_IR_COMMAND)) break;
-                ESP_LOGI(TAG,"data[%d]: %llx", j, Data_Local[j]);
+                strcpy(irDataTemp_List[j].irDataTemp, ptr_tok);
+                ESP_LOGI(TAG,"%d.command[%d]: %s\n", i, j, irDataTemp_List[j].irDataTemp);
                 ptr_tok = strtok(NULL,",");
+                j++;
+                if (j == MAX_IR_COMMAND) break;
             }
-            if (FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IRDATA_DATA, KEY_IRDATA, &Data_Local, sizeof(Data_Local))){
-                ESP_LOGI(TAG,"Set data IR local success");
+            for (k = 0; k < j; k++)
+            {
+                ptr_Data = strtok(irDataTemp_List[k].irDataTemp, "/");
+                dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Data_Local = strtoull(ptr_Data, NULL, 0);
+                // ESP_LOGI(TAG,"%d.data[%d]: %llx\n", i, i*MAX_IR_COMMAND + k, dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Data_Local);
+                ptr_Data = strtok(NULL,"/");
+                strcpy(dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Key_dataLocal, ptr_Data);
+                // ESP_LOGI(TAG,"%d.key[%d]: %s\n", i, i*MAX_IR_COMMAND + k, dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Key_dataLocal);
+            }
+
+            if (FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IRDATA_PRIVATE, KEY_IRDATA, &dataIrLocalPrivate_Store, sizeof(dataIrLocalPrivate_Store))){
+                ESP_LOGI(TAG,"Set IR local private success");
             }
             else {
-                ESP_LOGE(TAG,"Set data IR local fail");
-                free(data);
-                cJSON_Delete(msgIrLocal);
-                MQTT_PublishIrSaveLocal(1, FAILURE);
-                return;
+                ESP_LOGE(TAG,"Set IR local private fail");
+                MQTT_PublishIrSaveLocal(1, SAVE_FAIL);
+                goto endProcess;
             }
-            free(data);
-            cJSON_Delete(msgIrLocal);
-            MQTT_PublishIrSaveLocal(1, SUCCESS);
-            return;
+            MQTT_PublishIrSaveLocal(1, SAVE_SUCCESS);
+           goto endProcess;
         }
     }
+    MQTT_PublishIrSaveLocal(1, FULL_MEMORY);
+    ESP_LOGW(TAG,"Full memory data");
+
+endProcess:
     free(data);
     cJSON_Delete(msgIrLocal);
-    MQTT_PublishIrSaveLocal(1, FULL);
-    ESP_LOGW(TAG,"Full memory data");
+    
 }
 
 void remoteControl_eraseDataIrLocal()
@@ -136,14 +138,15 @@ void remoteControl_eraseDataIrLocal()
     nvs_flash_init_partition(PARTITION_IRDATA);
     for (int cnt1 = 0; cnt1 < MAX_IR_COMMON; cnt1++)
     {
-        strcpy(dataIrLocal_Store[cnt1].Protocol_Local, "");
-        dataIrLocal_Store[cnt1].Bit_Local = 0;
-        dataIrLocal_Store[cnt1].Repeat_Local = 0;
-        dataIrLocal_Store[cnt1].MapID_Local = 0;
+        strcpy(dataIrLocalCommon_Store[cnt1].Protocol_Local, "");
+        dataIrLocalCommon_Store[cnt1].Bit_Local = 0;
+        dataIrLocalCommon_Store[cnt1].Repeat_Local = 0;
+        dataIrLocalCommon_Store[cnt1].MapID_Local = 0;
     }
-    for (int cnt2 = 0; cnt2 < MAX_IR_DATA; cnt2++)
+    for (int cnt2 = 0; cnt2 < MAX_IR_PRIVATE; cnt2++)
     {
-        Data_Local[cnt2] = 0;
+        dataIrLocalPrivate_Store[cnt2].Data_Local = 0;
+        strcpy(dataIrLocalPrivate_Store[cnt2].Key_dataLocal, "");
     }
 }
 

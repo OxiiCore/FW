@@ -22,8 +22,7 @@
 /* FreeRTOS event group to signal when we are connected*/
 EventGroupHandle_t wifi_repeater_event_group;
 
-extern infoDataActiveDevice_t wait_time_active, time_actived;
-extern bool begin_active_device, end_active_device;
+extern bool begin_active_device;
 extern Wifi_State wifiState;
 extern bool returnConfigWifi;
 extern bool time_waitConnect;
@@ -87,12 +86,32 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
   return ESP_OK;
 }
 
+void Flash_saveInfoRepeater()
+{
+    if (FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater))){
+        ESP_LOGI(TAG, "Set info repeater success");
+    }
+    else {
+        ESP_LOGE(TAG, "Set info repeater fail");
+    }
+}
+
+void Flash_saveReturnConfigWifi()
+{
+    if (FlashHandler_setData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi, sizeof(returnConfigWifi))){
+        ESP_LOGI(TAG, "Set return config wifi success");
+    }
+    else {
+        ESP_LOGE(TAG, "Set return config wifi fail");
+    }
+}
+
 void Flash_saveWifiRepeater()
 {
     strcpy(infoWifiRepeater.WifiRepeater_Name, g_new_ssid);
     strcpy(infoWifiRepeater.WifiRepeater_Password, g_new_pwd);
     ESP_LOGI(TAG, "Have wifi, Station_Name: %s, Station_Password: %s", infoWifiRepeater.WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Password);
-    FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+    Flash_saveInfoRepeater();
 }
 
 void Flash_loadWifiRepeater()
@@ -107,15 +126,15 @@ void Change_wifiNormalOrRepeater()
 {
     if(infoWifiRepeater.check_wifiRepeater){
         ESP_LOGW(TAG, "Enable Wifi Repeater");
-        FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+        Flash_saveInfoRepeater();
         MQTT_PublishWifiRepeaterState(1, 1);
     }
     else{
         ESP_LOGW(TAG, "Disable Wifi Repeater");
-        FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+        Flash_saveInfoRepeater();
         MQTT_PublishWifiRepeaterState(1, 0);
     }
-    if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+    if (!begin_active_device) Flash_saveWaitTimeActive();
     vTaskDelay(100/ portTICK_RATE_MS);
     esp_restart();
 }

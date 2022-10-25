@@ -21,6 +21,7 @@
 #include "voiceAuto.h"
 #include "timeCheck.h"
 #include "remoteControl.h"
+#include "MKP_W_Protocol.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -63,8 +64,10 @@ typedef struct DataInfoIdStr
  ******************************************************************************/
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
-extern dataIrLocal dataIrLocal_Store[MAX_IR_COMMON];
-extern uint64_t Data_Local[MAX_IR_DATA];
+extern dataIrLocalCommon dataIrLocalCommon_Store[MAX_IR_COMMON];
+extern dataIrLocalPrivate dataIrLocalPrivate_Store[MAX_IR_PRIVATE];
+extern VersionFwOld VersionFwOld_t;
+extern bool checkStateOtaEsp;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
@@ -90,6 +93,7 @@ void FlashHandler_init()
     nvs_flash_init_partition(PARTITION_IRDATA);
     FlashHandler_checkStateNvsDefault();
     FlashHandler_getDataIrLocal();
+    FlashHandler_getOldVersionFirmware();
 }
 
 void FlashHandler_checkStateNvsDefault()
@@ -120,31 +124,59 @@ void FlashHandler_checkStateNvsDefault()
 
 void FlashHandler_getDataIrLocal()
 {
-    printf("size of dataIrLocal_Store: %d\n", sizeof(dataIrLocal_Store));
-    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IRDATA_COMMON, KEY_IRDATA, &dataIrLocal_Store)) 
+    uint16_t countCmdIR = 0;
+    printf("size of data Ir local common: %d\n", sizeof(dataIrLocalCommon_Store));
+    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IRDATA_COMMON, KEY_IRDATA, &dataIrLocalCommon_Store)) 
     {
-        ESP_LOGI("FLASH_HANDLER", "Get IR local common success");
+        log_info("Get IR local common success");
         for (int i = 0; i < MAX_IR_COMMON; i++){
-            printf("protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrLocal_Store[i].Protocol_Local, 
-                                                                    dataIrLocal_Store[i].Bit_Local, 
-                                                                    dataIrLocal_Store[i].Repeat_Local, 
-                                                                    dataIrLocal_Store[i].MapID_Local);
+            printf("protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrLocalCommon_Store[i].Protocol_Local, 
+                                                                    dataIrLocalCommon_Store[i].Bit_Local, 
+                                                                    dataIrLocalCommon_Store[i].Repeat_Local, 
+                                                                    dataIrLocalCommon_Store[i].MapID_Local);
         }
     }
     else ESP_LOGW("FLASH_HANDLER", "IR local common: no data");
 
-    printf("size of Data_Local: %d\n", sizeof(Data_Local));
-    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IRDATA_DATA, KEY_IRDATA, &Data_Local)) 
+    printf("size of data Ir local private: %d\n", sizeof(dataIrLocalPrivate_Store));
+    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IRDATA_PRIVATE, KEY_IRDATA, &dataIrLocalPrivate_Store)) 
     {
-        ESP_LOGI("FLASH_HANDLER", "Get data IR local success");
-        // for (int j = 0; j < MAX_IR_DATA; j++){
-        //     if (Data_Local[j] != 0)
-        //     {
-        //         printf("data[%d]: %llx\n", j, Data_Local[j]);
-        //     }
-        // }
+        log_info("Get IR local private success");
+        for (int j = 0; j < MAX_IR_PRIVATE; j++){
+            if (dataIrLocalPrivate_Store[j].Data_Local != 0) {
+                countCmdIR++;
+                // printf("data[%d]: %llx,key: %s\n", j, dataIrLocalPrivate_Store[j].Data_Local, dataIrLocalPrivate_Store[j].Key_dataLocal);
+            }
+        }
+        printf("count cmd: %d\n", countCmdIR);
     }
-    else ESP_LOGW("FLASH_HANDLER", "IR local data: no data");
+    else ESP_LOGW("FLASH_HANDLER", "IR local private: no data");
+}
+
+void FlashHandler_getOldVersionFirmware()
+{
+    if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
+        log_info("Get Old version firmware success");
+    }
+    else {
+        ESP_LOGW("FLASH_HANDLER", "Get Old version firmware: no data");
+    }
+    if (FlashHandler_getData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp)){
+        log_info("Get state version firmware esp success");
+    }
+    else {
+        ESP_LOGW("FLASH_HANDLER", "Get state version firmware esp: no data");
+    }
+}
+
+void FlashHandler_saveStateNvsFlashDefault()
+{
+    if (FlashHandler_setData(NAMESPACE_NVS_DEFAULT, KEY_NVS_DEFAULT, &checkStateNvsFlash, sizeof(checkStateNvsFlash))){
+        log_info("Set state nvs flash default success");
+    }
+    else {
+        log_err("Set state nvs flash default fail");
+    }
 }
 
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)

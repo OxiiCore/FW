@@ -42,8 +42,7 @@ extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
 extern bool checkStateNvsFlash;
 extern uint32_t timeOutConfigWifi;
-extern infoDataActiveDevice_t wait_time_active, time_actived;
-extern bool begin_active_device, end_active_device;
+extern bool begin_active_device;
 /*******************************************************************************
 * Variables
 ******************************************************************************/
@@ -91,7 +90,7 @@ void GatewayConfig_addDeviceToUserDone(int result)
 void GatewayConfig_recievedBleDone()
 {
 	uartVoice_sendMeassage("[WIFI_STATE,0]");
-	if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+	if (!begin_active_device) Flash_saveWaitTimeActive();
 	esp_restart();
 }
 
@@ -107,9 +106,9 @@ void GatewayConfig_wifiConnectDone()
 		if(g_newInfoWifiPass)
 		{
 			infoWifiRepeater.checkFactoryDefault = false;
-			FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+			Flash_saveInfoRepeater();
 			checkStateNvsFlash = true;
-        	FlashHandler_setData(NAMESPACE_NVS_DEFAULT, KEY_NVS_DEFAULT, &checkStateNvsFlash, sizeof(checkStateNvsFlash));
+        	FlashHandler_saveStateNvsFlashDefault();
 			state_bleWifi = true;
 			BLE_sentToMobile(BLE_MES_WIFI_OK);
 		}
@@ -119,7 +118,7 @@ void GatewayConfig_wifiConnectDone()
 		if(g_newInfoWifiPass)
 		{
 			returnConfigWifi = false;
-        	FlashHandler_setData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi, sizeof(returnConfigWifi));
+        	Flash_saveReturnConfigWifi();
 			state_bleWifi = true;
 			BLE_sentToMobile(BLE_MES_WIFI_OK);
 		}

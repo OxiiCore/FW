@@ -30,6 +30,7 @@
 #include "irDecode.h"
 #include "timeCheck.h"
 #include "wifi_repeater.h"
+#include "MKP_W_Protocol.h"
 // #include "BLE_Mesh_handler.h"
 #define TAG "Main App"
 #ifndef DISABLE_LOG_I
@@ -53,7 +54,7 @@ extern bool needSendFirmVer;
 extern bool needSendFirmVerMqtt; 
 extern bool g_isMqttConnected;
 extern bool g_newInfoWifiPass;
-extern bool mcuFirmVer;
+extern uint16_t mcuFirmVer;
 extern bool irRecording;
 extern bool irSending;
 extern bool isRmtInRx;;
@@ -64,16 +65,16 @@ extern icon_enale_t iconEnable;
 uint16_t beaconMajor_WifiState = 1000;
 uint16_t beaconMinor_DataWifiState = 0; //0 - disconnected , 1- connected
 extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern infoDataActiveDevice_t wait_time_active, time_actived;
+extern bool checkStateOtaEsp;
 bool check_ble_mesh = false;    // set default ble mesh
 bool begin_active_device = false, end_active_device = false;    // check active device
 bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
+bool needCheckVersionEspOTA = true;
 bool getInfoWifiMobileToEsp = false;
 bool returnConfigWifi = false;
 bool isIrTestFactory = true;
 bool time_waitConnect = false;
-char IP_Device[20];
 uint32_t time_countWaitConnect = 0;
 uint32_t timeOutConfigWifi = 0;
 wifi_config_t getDataCfgWifi;
@@ -279,11 +280,9 @@ void printResetReason()
 void app_taskCommon(void *arg)
 {
     uint32_t timeOutConfigFactoryDefault = 0;
-    uint32_t timeChangeBleMesh = 0;
     uint32_t timeWifiDisconected = 0;
     uint32_t timeReconnectWifi = 0;
     uint32_t timeCountRetryToConnect = 0;
-    uint32_t timeLedWifi = 0, timeLedIr = 0;
     uint16_t cntTask1s = 0, cntTask100ms = 0;
     uint8_t processWifiDisconnect = 0;
     time_t now;
@@ -328,7 +327,7 @@ void app_taskCommon(void *arg)
             if (infoWifiRepeater.changeWifi_Buffer)
             {
                 infoWifiRepeater.changeWifi_Buffer = false;
-                FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater));
+                Flash_saveInfoRepeater();
             }
             if(timeOutConfigWifi == 0)
             {
@@ -360,11 +359,11 @@ void app_taskCommon(void *arg)
                     {
                         isWifiCofg = false;
                         returnConfigWifi = true;
-                        FlashHandler_setData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi, sizeof(returnConfigWifi));
+                        Flash_saveReturnConfigWifi();
                     }
                     Out_ledFailConnect();
                     log_info("timeout config wifi 20s, restart...\n");
-                    if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+                    if (!begin_active_device) Flash_saveWaitTimeActive();
                     esp_restart();
                 }
             }
@@ -375,7 +374,7 @@ void app_taskCommon(void *arg)
                     isWifiCofg = false;
                     // uartVoice_sendWifiState(); // tạm thời không dùng đến
                     log_info("timeout config wifi 2min, restart...\n");
-                    if (!begin_active_device) FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active));
+                    if (!begin_active_device) Flash_saveWaitTimeActive();
                     esp_restart();
                 }
             }
@@ -383,8 +382,7 @@ void app_taskCommon(void *arg)
         if (infoWifiRepeater.changeWifi_Buffer) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
         {
             vTaskDelay(50/ portTICK_RATE_MS);
-            isWifiCofg = true;
-            timeOutConfigWifi = 0;
+            GatewayConfig_init();
         }
         if(time_waitConnect) // thiết bị reconnect vào router khi router bị treo or full IP
         {
@@ -535,7 +533,6 @@ void app_taskCommon(void *arg)
             }
         }
         
-
         if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
         {
             // không cần gửi thông tin FW lên server bằng http
@@ -549,22 +546,20 @@ void app_taskCommon(void *arg)
         }
         if(needUpdateWifiInfo && g_isMqttConnected)
         {
-            char data[100];			
-			sprintf(data,"{\"SSID\":\"%s\",\"MAC\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"IP\":\"%s\"}", 
-                                getDataCfgWifi.sta.ssid, 
-                                g_macDevice[0], g_macDevice[1], g_macDevice[2], g_macDevice[3], g_macDevice[4], g_macDevice[5], 
-                                IP_Device);
-            MQTT_PublishInfoWifi(data);
+            Wifi_updateInfoWifi();
             Update_stateWifiRepeater();
             needUpdateWifiInfo = false;
         }
         // sau khi kích hoạt,khi công tắc online sẽ gửi thông tin đã active lên server
         if(needUpdateDataActived && begin_active_device && !end_active_device && g_isMqttConnected)
         {
-            char data[50];			
-			sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"0\"}", time_actived.hour, time_actived.minute, time_actived.second);
-			MQTT_PublishTimeActiveDevice(data);
+            updateInfoActiveDevice();
             needUpdateDataActived = false;
+        }
+        if (needCheckVersionEspOTA && checkStateOtaEsp && g_isMqttConnected)
+        {
+            checkUpdateVerFwEsp();
+            needCheckVersionEspOTA = false;
         }
 
         // vTaskDelay(10/portTICK_PERIOD_MS);

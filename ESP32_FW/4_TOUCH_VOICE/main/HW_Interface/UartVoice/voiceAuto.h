@@ -32,5 +32,8 @@ void voiceAuto_logVoiceAutuRule();
 
 void voiceAuto_checkRule(int16_t mapId);
 bool voiceAuto_parseRule(cJSON* msg);
+void Flash_saveVoiceAutoDefault();
+void Flash_loadVoiceAutoDefault();
+
 }
 #endif

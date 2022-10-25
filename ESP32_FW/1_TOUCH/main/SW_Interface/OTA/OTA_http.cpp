@@ -14,6 +14,7 @@
 #include "MqttHandler.h"
 #include "BLE_handler.h"
 #include "wifi_repeater.h"
+#include "MKP_W_Protocol.h"
 #ifndef DISABLE_LOG_I
 #define HTTP_LOG_INFO_ON
 #endif
@@ -53,6 +54,7 @@ char *s_checkUpdateDataStr = NULL;
 uint16_t s_checkUpdateDataOffset = 0;
 extern bool needSendFirmVer;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern bool checkStateOtaMcu;
 
 bool isCheckVoiceUpdate = false;
 bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime);
@@ -625,9 +627,14 @@ static void otaTask_v2(void *arg)
     // char linkDownLoad[255] = {0};
     // strcpy(linkDownLoad,(char *)arg);
     // log_info("otaTask link: %s",linkDownLoad);
-    if (!infoWifiRepeater.check_wifiRepeater) WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
-    else WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
-    BLE_releaseBle();
+    if (!infoWifiRepeater.check_wifiRepeater) {
+        WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
+        BLE_releaseBleWifiNormal();
+    }
+    else {
+        WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
+        BLE_releaseBleWifiRepeater();
+    }
     uint8_t retryTime = 0;
     for (retryTime = 0; retryTime < 3; retryTime++)
     {
@@ -666,13 +673,18 @@ static void otaTask_v2(void *arg)
         
         vTaskDelay(10000 / portTICK_RATE_MS);
     }
-    if(retryTime >= 3 && (otaPhase == PHASE_OTA_MCU || otaPhase == PHASE_OTA_MCU_VOICE))
+    if(retryTime >= 3 && (otaPhase == PHASE_OTA_MCU || otaPhase == PHASE_OTA_MCU_VOICE || otaPhase == PHASE_OTA_ESP))
     {
-        if(otaPhase == PHASE_OTA_MCU_VOICE)
+        if(otaPhase == PHASE_OTA_ESP)
+        {
+            checkUpdateVerFwEsp();
+        }
+        else if(otaPhase == PHASE_OTA_MCU_VOICE)
         {
             bldMcuVoice_updateStatusMqtt(BLD_VOICE_STT_DOWNLOAD_FAIL);
+            checkStateOtaMcu = false;
         }
-        else  if(otaPhase == PHASE_OTA_MCU){
+        else if(otaPhase == PHASE_OTA_MCU){
             bldMcu_updateStatusMqtt(BLD_STT_DOWNLOAD_FAIL);
         }
     }

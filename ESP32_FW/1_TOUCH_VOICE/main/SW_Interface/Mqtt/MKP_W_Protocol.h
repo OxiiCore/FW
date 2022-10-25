@@ -18,6 +18,7 @@ extern "C" {
 #define PROPERTY_CODE_INFO_WIFI  "wifi_info"
 #define PROPERTY_CODE_IR_SAVE_LOCAL  "save-data-ir"
 #define PROPERTY_CODE_UPDATE_IR_LOCAL  "saveDataIR"
+#define PROPERTY_CODE_UPDATE_FIRMWARE  "processUpdateFirmware"
 
 
 #define PROPERTY_RC_TEST        "RC_TEST"
@@ -41,6 +42,18 @@ extern "C" {
 #define SW_JOB_VALUE_REQUEST 2
 #define SW_JOB_VALUE_OK 1
 #define SW_JOB_VALUE_FAIL 0
+
+#define NAME_VERSION_FW_OLD "ver_fw_old"
+#define NAME_VERSION_FW_ESP "ver_fw_esp"
+#define KEY_VERSION_FW_OLD "update_fw"
+
+typedef struct
+{
+	uint16_t VersionEspOld;
+	uint16_t VersionRaOld;
+	uint8_t caseUpdateFw;
+}VersionFwOld;
+
 enum
 {
 	INDEX_UP,
@@ -50,6 +63,7 @@ enum
 
 
 void PROTO_processCertificate(char* topic, char* data);
+void checkUpdateVerFwEsp();
 void PROTO_processCmd(char *data);
 bool handleDataMsgFromUart(uint8_t* data_in, char* value_iro);
 void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode);

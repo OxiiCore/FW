@@ -91,7 +91,7 @@ void activeDevice(void* arg)
 		if (wait_time_active.hour == 48){
 			char data[50] = "{\"time\":\"00:00:00\",\"confirm\":\"0\"}";
 			begin_active_device = true; 					// sau 48h sẽ kích hoạt bảo hành
-			FlashHandler_setData(NAME_BEGIN_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &begin_active_device, sizeof(begin_active_device));
+			Flash_saveBeginActive();
 			MQTT_PublishTimeActiveDevice(data);
 			ESP_LOGW(TAG, "Device used enough 48h");
 		}
@@ -110,19 +110,24 @@ void activeDevice(void* arg)
 			char data[50];
 			sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"1\"}", time_actived.hour, time_actived.minute, time_actived.second);
 			MQTT_PublishTimeActiveDevice(data);
-			FlashHandler_setData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device, sizeof(end_active_device));
-			FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived));
+			Flash_saveEndActived();
+			Flash_saveTimeActived();
 			ESP_LOGI(TAG, "Device SN: %s actived success", g_product_Id);
 			ESP_LOGI(TAG, "End timer active device");
 			timerActiveDeviceStop();
 		}
 		else if ((time_actived.hour % 2) == 0 && (time_actived.minute == 0) && (time_actived.second == 0)) {
-				char data[50];			// sau khi kích hoặt,nếu không nhận được phản hồi server,sau 2h sẽ gửi lại 1 lần
-				sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"0\"}", time_actived.hour, time_actived.minute, time_actived.second);
-				MQTT_PublishTimeActiveDevice(data);
-				FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived));
+				updateInfoActiveDevice();
+				Flash_saveTimeActived();
 			}
 	}
+}
+
+void updateInfoActiveDevice()
+{
+	char data[50];			
+	sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"0\"}", time_actived.hour, time_actived.minute, time_actived.second);
+	MQTT_PublishTimeActiveDevice(data);
 }
 
 void Flash_loadDataActiveDevice()
@@ -132,4 +137,44 @@ void Flash_loadDataActiveDevice()
 	FlashHandler_getData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active);
 	FlashHandler_getData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived);
 	printf("begin: %d,end: %d,time actived: %d:%d:%d\n",begin_active_device, end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
+}
+
+void Flash_saveBeginActive()
+{
+    if (FlashHandler_setData(NAME_BEGIN_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &begin_active_device, sizeof(begin_active_device))){
+        ESP_LOGI(TAG, "Set begin active success");
+    }
+    else {
+        ESP_LOGE(TAG, "Set begin active fail");
+    }
+}
+
+void Flash_saveEndActived()
+{
+    if (FlashHandler_setData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device, sizeof(end_active_device))){
+        ESP_LOGI(TAG, "Set end actived success");
+    }
+    else {
+        ESP_LOGE(TAG, "Set end actived fail");
+    }
+}
+
+void Flash_saveWaitTimeActive()
+{
+    if (FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active))){
+        ESP_LOGI(TAG, "Set wait time active success");
+    }
+    else {
+        ESP_LOGE(TAG, "Set wait time active fail");
+    }
+}
+
+void Flash_saveTimeActived()
+{
+    if (FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived))){
+        ESP_LOGI(TAG, "Set time actived success");
+    }
+    else {
+        ESP_LOGE(TAG, "Set time actived fail");
+    }
 }

@@ -64,7 +64,8 @@ extern bool isWifiCofg;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
 extern bool time_waitConnect;
-extern char IP_Device[20];
+extern wifi_config_t getDataCfgWifi;
+char IP_Device[20];
 
 /*******************************************************************************
  * Code
@@ -345,5 +346,18 @@ void Wifi_checkRssi()
         printf("rssi:%d\r\n", wifidata.rssi);
         MQTT_PublishRssi(wifidata.rssi);
     }
+}
+void Wifi_updateInfoWifi()
+{
+    char data[100];			
+	sprintf(data,"{\"SSID\":\"%s\",\"MAC\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"IP\":\"%s\"}", getDataCfgWifi.sta.ssid, 
+                                                                                                g_macDevice[0], 
+                                                                                                g_macDevice[1], 
+                                                                                                g_macDevice[2], 
+                                                                                                g_macDevice[3], 
+                                                                                                g_macDevice[4], 
+                                                                                                g_macDevice[5], 
+                                                                                                IP_Device);
+    MQTT_PublishInfoWifi(data);
 }
 /***********************************************/

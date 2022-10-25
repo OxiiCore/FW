@@ -42,7 +42,8 @@ void BLE_startBleControlMode();
 void BLE_sendToBleControlChar(const char *sentMes);
 void BLE_setPropertyData(const char *pcode, const char *pdata);
 void BLE_reAdvertising();
-void BLE_releaseBle();
+void BLE_releaseBleWifiNormal();
+void BLE_releaseBleWifiRepeater();
 /* Callback functions ------------------------------------------------------- */
 void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
 void BLE_advWhenHaveWifi(bool isHaveWifi);

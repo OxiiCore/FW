@@ -59,6 +59,7 @@ void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state);
 void MQTT_PublishTimeActiveDevice(char* data);
 void MQTT_PublishInfoWifi(char* data);
 void MQTT_PublishIrSaveLocal(uint8_t localId, int8_t state);
+void MQTT_PublishStateUpdateFirmware(char* data);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);
 int MQTT_publishData(char* pValue, char* pCode);

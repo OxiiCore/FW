@@ -40,6 +40,8 @@ uint16_t ra_mcu_hard = 0;
 
 extern bool dataIsCorrect;
 extern bool isCheckStateWhenOta;
+extern bool checkStateOtaMcu;
+
 #define NUM_RECORDABLE_AREAS 4      //co the get  lai trong resp get signature
 typedef struct 
 {
@@ -553,6 +555,7 @@ static void bldMcu_task3(void *prg)
         BootModeRelease(OK);
     ota_done1:
         log_info("Done");
+        checkStateOtaMcu = false;
         vTaskDelay(100/portTICK_PERIOD_MS);
         vTaskDelete(NULL);  
     }
@@ -565,6 +568,7 @@ void bldMcuVoice_taskUpdate()
     if(g_mcuVoiceOtaRunning) return;
     if(dataIsCorrect == false) {
         bldMcuVoice_updateStatusMqtt(BLD_VOICE_STT_DOWNLOAD_FAIL);
+        checkStateOtaMcu = false;
         return;
     }
     xTaskCreate(bldMcu_task3, "bldMcu_task3", 4096, NULL, 5, NULL);

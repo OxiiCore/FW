@@ -49,6 +49,7 @@ void Wifi_getInfoStaCfg();
 void setProductId_defaultMac();
 void Wifi_autoCfg();
 void Wifi_retryToConnect();
+void Wifi_updateInfoWifi();
 /* Extern variable ------------------------------------------------------- */
 extern EventGroupHandle_t wifi_event_group;
 extern bool g_haveWifiList;
