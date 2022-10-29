@@ -105,6 +105,16 @@ void remoteControl_irProcessDataSaveLocal(char* irData)
                 dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Data_Local = strtoull(ptr_Data, NULL, 0);
                 // ESP_LOGI(TAG,"%d.data[%d]: %llx\n", i, i*MAX_IR_COMMAND + k, dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Data_Local);
                 ptr_Data = strtok(NULL,"/");
+                if (ptr_Data == NULL) 
+                {
+                    ESP_LOGE(TAG,"Data IR invalid");
+                    strcpy(dataIrLocalCommon_Store[i].Protocol_Local, "");
+                    dataIrLocalCommon_Store[i].Bit_Local = 0;
+                    dataIrLocalCommon_Store[i].Repeat_Local = 0;
+                    dataIrLocalCommon_Store[i].MapID_Local = 0;
+                    MQTT_PublishIrSaveLocal(1, DATA_INVALID);
+                    goto endProcess;
+                }
                 strcpy(dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Key_dataLocal, ptr_Data);
                 // ESP_LOGI(TAG,"%d.key[%d]: %s\n", i, i*MAX_IR_COMMAND + k, dataIrLocalPrivate_Store[i*MAX_IR_COMMAND + k].Key_dataLocal);
             }

@@ -268,7 +268,7 @@ void Wifi_startScan() {
 }
 
 void Wifi_startConnect(char* ssid, char*password) {
-    if(wifiState == Wifi_State_Got_IP && !isWifiCofg) //timeout config 
+    if(wifiState == Wifi_State_Got_IP && !isWifiCofg && !returnConfigWifi) //timeout config 
     {
         disableReconnect = false;
         printf("Wifi got IP exist!!!\n");

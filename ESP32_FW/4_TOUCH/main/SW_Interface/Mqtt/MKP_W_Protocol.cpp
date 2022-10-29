@@ -136,7 +136,7 @@ static void PROTO_processUF(void *arg)
 			}
 			MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
 			VersionFwOld_t.VersionRaOld = mcuFirmVer;
-			FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t));
+			Flash_saveOldVersionFirmware();
 		}
 		else 
 		{
@@ -158,7 +158,7 @@ static void PROTO_processUF(void *arg)
 	{
 		needCheckVersionEspOTA = false;
 		checkStateOtaEsp = true;
-		FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp));
+		Flash_saveStateOtaEsp();
 		OTA_http_DoOTA(linkFileEsp, PHASE_OTA_ESP);
 		goto endProcessUF;
 	}
@@ -214,7 +214,7 @@ void PROTO_progressUpdateFirmware()
 
 	VersionFwOld_t.VersionEspOld = FIRM_VER;
 	VersionFwOld_t.VersionRaOld = mcuFirmVer;
-	FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t));
+	Flash_saveOldVersionFirmware();
 
 	xTaskCreate(PROTO_processUF,"processUF", 2048, NULL, 5, NULL);
 }
@@ -235,7 +235,7 @@ void checkUpdateVerFwEsp()
 		}
 	    MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
         VersionFwOld_t.VersionEspOld = FIRM_VER;
-        FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t));
+        Flash_saveOldVersionFirmware();
     }
 	else
 	{
@@ -251,7 +251,27 @@ void checkUpdateVerFwEsp()
 		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
 	}
     checkStateOtaEsp = false;
-    FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp));
+    Flash_saveStateOtaEsp();
+}
+
+void Flash_saveOldVersionFirmware()
+{
+    if (FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t))){
+        ESP_LOGI(TAG,"Set old version firmware success");
+    }
+    else {
+        ESP_LOGE(TAG,"Set old version firmware fail");
+    }
+}
+
+void Flash_saveStateOtaEsp()
+{
+    if (FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp))){
+        ESP_LOGI(TAG,"Set state ota esp success");
+    }
+    else {
+        ESP_LOGE(TAG,"Set state ota esp fail");
+    }
 }
 
 /*tach du lieu nhan duoc mqtt server

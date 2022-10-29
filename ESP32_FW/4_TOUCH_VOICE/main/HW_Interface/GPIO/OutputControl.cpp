@@ -153,7 +153,7 @@ void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop)
 void Out_testFactoryLed()
 {
 	Out_setAllLed(1);
-	vTaskDelay(2500/ portTICK_RATE_MS);
+	vTaskDelay(1500/ portTICK_RATE_MS);
 	Out_setAllLed(0);
 }
 

@@ -62,6 +62,8 @@ enum
 
 void PROTO_processCertificate(char* topic, char* data);
 void checkUpdateVerFwEsp();
+void Flash_saveOldVersionFirmware();
+void Flash_saveStateOtaEsp();
 void PROTO_processCmd(char *data);
 bool handleDataMsgFromUart(uint8_t* data_in, char* value_iro);
 void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode);

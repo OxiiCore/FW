@@ -38,6 +38,7 @@ enum updateStateIrLocal
     SAVE_FAIL,
     SAVE_SUCCESS,
     ERASE_SUCCESS,
+    DATA_INVALID,
 };
 
 void remoteControl_irProcessDataSaveLocal(char* irData);

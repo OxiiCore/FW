@@ -74,6 +74,7 @@ bool begin_active_device = false, end_active_device = false;    // check active 
 bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
 bool needCheckVersionEspOTA = true;
+bool needCheckChangeWifiBuffer = true;
 bool getInfoWifiMobileToEsp = false;
 bool returnConfigWifi = false;
 bool isIrTestFactory = true;
@@ -98,7 +99,7 @@ void checkDataSwitch()
 {
     printf("Model: %d,ProductId_default: %s,FW_Version: %d,Mode_Factory: %d,Power_Calib: %d\n", MODEL_VER_NUMBER, g_product_Id, FIRM_VER, infoWifiRepeater.checkFactoryDefault, _power_multiplier);
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
-    printf("Wifi_Mode: %d,SSID: %s, PW: %s,Return: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi);
+    printf("Wifi_Mode: %d,SSID: %s, PW: %s,Return: %d,Buffer: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi, infoWifiRepeater.changeWifi_Buffer);
 }
 
 void app_irTask()
@@ -377,15 +378,21 @@ void app_taskCommon(void *arg)
                     isWifiCofg = false;
                     // uartVoice_sendWifiState(); // tạm thời không dùng đến
                     log_info("timeout config wifi 2min, restart...\n");
+                    if (infoWifiRepeater.changeWifi_Buffer) // khi chuyển từ wifi repeater sang wifi thường mà không cấu hình,sau thời gian time out sẽ chuyển về wifi repeater
+                    {
+                        infoWifiRepeater.changeWifi_Buffer = false;
+                        infoWifiRepeater.check_wifiRepeater = true;
+                        Flash_saveInfoRepeater();
+                    }
                     if (!begin_active_device) Flash_saveWaitTimeActive();
                     esp_restart();
                 }
             }
         }
-        if (infoWifiRepeater.changeWifi_Buffer) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
+        if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
         {
-            vTaskDelay(50/ portTICK_RATE_MS);
             GatewayConfig_init();
+            needCheckChangeWifiBuffer = false;
         }
         if(time_waitConnect) // thiết bị reconnect vào router khi router bị treo or full IP
         {

@@ -90,6 +90,12 @@ void GatewayConfig_addDeviceToUserDone(int result)
 void GatewayConfig_recievedBleDone()
 {
 	uartVoice_sendMeassage("[WIFI_STATE,0]");
+	if (infoWifiRepeater.changeWifi_Buffer) // sau khi chuyển mode wifi để cấu hình lại wifi,cầu hình thành công sẽ chuyển về mode repeater
+	{
+		infoWifiRepeater.changeWifi_Buffer = false;
+        infoWifiRepeater.check_wifiRepeater = true;
+        Flash_saveInfoRepeater();
+	}
 	if (!begin_active_device) Flash_saveWaitTimeActive();
 	esp_restart();
 }

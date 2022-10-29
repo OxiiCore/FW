@@ -37,11 +37,11 @@ void voiceAuto_logVoiceAutoRule()
 }
 void voiceAuto_init()
 {
+    Flash_loadVoiceAutoDefault();
     if(!FlashHandler_getVoiceSettingInStore())
     {
         FlashHandler_saveVoiceSettingInStore();
-    }
-    Flash_loadVoiceAutoDefault();
+    }   
     voiceAuto_logVoiceAutoRule();
 }
 void voiceAuto_checkRule(int16_t mapId)
