@@ -5,18 +5,21 @@
 
 extern "C" {
 
+#define PROPERTY_VENDOR "Vendor"
 #define PROPERTY_PROTOCOL "Protocol"
 #define PROPERTY_BITS "Bits"
 #define PROPERTY_DATA "Data"
 #define PROPERTY_REPEAT "Repeat"
 #define PROPERTY_STATE "Status"
 
-#define MAX_IR_COMMON 15
-#define MAX_IR_PRIVATE 600
-#define MAX_IR_COMMAND 40
-#define NAME_IRDATA_COMMON "ir_common"
-#define NAME_IRDATA_PRIVATE "ir_private"
-#define KEY_IRDATA "ir_key_local"
+#define MAX_IR_AC 10
+#define MAX_IR_NON_AC_COMMON 14
+#define MAX_IR_NON_AC_PRIVATE 560
+#define MAX_IR_NON_AC_COMMAND 40
+#define NAME_IR_NON_AC_COMMON "irCommon"
+#define NAME_IR_NON_AC_PRIVATE "irPrivate"
+#define NAME_IR_AC_DATA "irAcData"
+#define KEY_IR_DATA "irKeyLocal"
 
 typedef struct 
 {
@@ -24,25 +27,33 @@ typedef struct
     uint8_t Bit_Local;
     uint8_t Repeat_Local;
     uint8_t MapID_Local;
-}dataIrLocalCommon;
+}dataIrNonAcLocalCommon;
 
 typedef struct 
 {
     uint64_t Data_Local;
     char Key_dataLocal[8];
-}dataIrLocalPrivate;
+}dataIrNonAcLocalPrivate;
+
+typedef struct
+{
+    char nameIrAcLocal[30];
+    uint8_t mapIdIrAcLocal;
+}dataIrAcLocal;
 
 enum updateStateIrLocal
 {
     FULL_MEMORY = -1,
     SAVE_FAIL,
     SAVE_SUCCESS,
-    ERASE_SUCCESS,
+    DELETE_SUCCESS,
     DATA_INVALID,
 };
 
-void remoteControl_irProcessDataSaveLocal(char* irData);
-void remoteControl_eraseDataIrLocal();
+void remoteControl_processIrAcSaveLocal(char* irData);
+void remoteControl_processIrNonAcSaveLocal(char* irData);
+void remoteControl_deleteDataIrAcLocal();
+void remoteControl_deleteDataIrNonAcLocal();
 void remoteControl_controlDevice(char* deviceId, char* property, char * data);
 void remoteControl_learnRequest(uint8_t isEnable);
 void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len);

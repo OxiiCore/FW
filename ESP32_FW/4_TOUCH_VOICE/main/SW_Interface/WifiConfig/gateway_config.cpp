@@ -92,6 +92,9 @@ void GatewayConfig_recievedBleDone()
 	uartVoice_sendMeassage("[WIFI_STATE,0]");
 	if (infoWifiRepeater.changeWifi_Buffer) // sau khi chuyển mode wifi để cấu hình lại wifi,cầu hình thành công sẽ chuyển về mode repeater
 	{
+		isWifiCofg = false;
+		printf("return wifi repeater after 1s\n");
+		vTaskDelay(1000 / portTICK_RATE_MS);
 		infoWifiRepeater.changeWifi_Buffer = false;
         infoWifiRepeater.check_wifiRepeater = true;
         Flash_saveInfoRepeater();

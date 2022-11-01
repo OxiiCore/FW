@@ -12,8 +12,8 @@ extern "C" {
 #define PROPERTY_CODE_ACTIVE_DEVICE  "activeUse"
 #define PROPERTY_CODE_CHANGE_WIFI  "wifi_update"
 #define PROPERTY_CODE_INFO_WIFI  "wifi_info"
-#define PROPERTY_CODE_IR_SAVE_LOCAL  "save-data-ir"
-#define PROPERTY_CODE_UPDATE_IR_LOCAL  "saveDataIR"
+#define PROPERTY_CODE_SAVE_IR_AC  "saveAcIR"
+#define PROPERTY_CODE_SAVE_IR_NONAC  "saveNonAcIR"
 #define PROPERTY_CODE_UPDATE_FIRMWARE  "processUpdateFirmware"
 
 #define PROPERTY_RC_TEST        "RC_TEST"

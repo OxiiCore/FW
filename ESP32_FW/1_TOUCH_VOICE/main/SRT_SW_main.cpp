@@ -328,11 +328,6 @@ void app_taskCommon(void *arg)
                 infoWifiRepeater.changeWifi_Buffer = true;
                 Change_wifiNormalOrRepeater();
             }
-            if (infoWifiRepeater.changeWifi_Buffer)
-            {
-                infoWifiRepeater.changeWifi_Buffer = false;
-                Flash_saveInfoRepeater();
-            }
             if(timeOutConfigWifi == 0)
             {
                 Wifi_startConfigMode();

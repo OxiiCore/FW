@@ -62,8 +62,9 @@ typedef struct DataInfoIdStr
  ******************************************************************************/
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
-extern dataIrLocalCommon dataIrLocalCommon_Store[MAX_IR_COMMON];
-extern dataIrLocalPrivate dataIrLocalPrivate_Store[MAX_IR_PRIVATE];
+extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
+extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
+extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 extern VersionFwOld VersionFwOld_t;
 extern bool checkStateOtaEsp;
 /*******************************************************************************
@@ -122,33 +123,43 @@ void FlashHandler_checkStateNvsDefault()
 
 void FlashHandler_getDataIrLocal()
 {
-    uint16_t countCmdIR = 0;
-    printf("size of data Ir local common: %d\n", sizeof(dataIrLocalCommon_Store));
-    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IRDATA_COMMON, KEY_IRDATA, &dataIrLocalCommon_Store)) 
+    uint16_t countCmdIrNonAc = 0;
+    printf("size of data IR Non AC local common: %d\n", sizeof(dataIrNonAcLocalCommon_Store));
+    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store)) 
     {
-        log_info("Get IR local common success");
-        for (int i = 0; i < MAX_IR_COMMON; i++){
-            printf("protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrLocalCommon_Store[i].Protocol_Local, 
-                                                                    dataIrLocalCommon_Store[i].Bit_Local, 
-                                                                    dataIrLocalCommon_Store[i].Repeat_Local, 
-                                                                    dataIrLocalCommon_Store[i].MapID_Local);
+        log_info("Get IR Non AC local common success");
+        for (int i = 0; i < MAX_IR_NON_AC_COMMON; i++){
+            printf("protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
+                                                                    dataIrNonAcLocalCommon_Store[i].Bit_Local, 
+                                                                    dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
+                                                                    dataIrNonAcLocalCommon_Store[i].MapID_Local);
         }
     }
-    else ESP_LOGW("FLASH_HANDLER", "IR local common: no data");
+    else ESP_LOGW("FLASH_HANDLER", "IR Non AC local common: no data");
 
-    printf("size of data Ir local private: %d\n", sizeof(dataIrLocalPrivate_Store));
-    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IRDATA_PRIVATE, KEY_IRDATA, &dataIrLocalPrivate_Store)) 
+    printf("size of data IR Non AC local private: %d\n", sizeof(dataIrNonAcLocalPrivate_Store));
+    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store)) 
     {
-        log_info("Get IR local private success");
-        for (int j = 0; j < MAX_IR_PRIVATE; j++){
-            if (dataIrLocalPrivate_Store[j].Data_Local != 0) {
-                countCmdIR++;
-                // printf("data[%d]: %llx,key: %s\n", j, dataIrLocalPrivate_Store[j].Data_Local, dataIrLocalPrivate_Store[j].Key_dataLocal);
+        log_info("Get IR Non AC local private success");
+        for (int j = 0; j < MAX_IR_NON_AC_PRIVATE; j++){
+            if (dataIrNonAcLocalPrivate_Store[j].Data_Local != 0) {
+                countCmdIrNonAc++;
+                // printf("data[%d]: %llx,key: %s\n", j, dataIrNonAcLocalPrivate_Store[j].Data_Local, dataIrNonAcLocalPrivate_Store[j].Key_dataLocal);
             }
         }
-        printf("count cmd: %d\n", countCmdIR);
+        printf("count cmd IR Non AC: %d\n", countCmdIrNonAc);
     }
-    else ESP_LOGW("FLASH_HANDLER", "IR local private: no data");
+    else ESP_LOGW("FLASH_HANDLER", "IR Non AC local private: no data");
+
+    printf("size of data IR AC local: %d\n", sizeof(dataIrAcLocal_Store));
+    if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store)) 
+    {
+        log_info("Get IR AC local success");
+        for (int k = 0; k < MAX_IR_AC; k++){
+            printf("vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].nameIrAcLocal, dataIrAcLocal_Store[k].mapIdIrAcLocal);
+        }
+    }
+    else ESP_LOGW("FLASH_HANDLER", "IR AC local: no data");
 }
 
 void FlashHandler_getOldVersionFirmware()

@@ -470,9 +470,13 @@ void PROTO_processCmd(char *data)
 				remoteControl_idSettingLearnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_IR_SAVE_LOCAL) == 0)
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
 		{
-			remoteControl_irProcessDataSaveLocal(data);
+			remoteControl_processIrNonAcSaveLocal(data);
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_AC) == 0)
+		{
+			remoteControl_processIrAcSaveLocal(data);
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_VOICE_SETTING) == 0)
 		{
