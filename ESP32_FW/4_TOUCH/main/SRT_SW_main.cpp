@@ -66,6 +66,7 @@ uint16_t beaconMajor_WifiState = 1000;
 uint16_t beaconMinor_DataWifiState = 0; //0 - disconnected , 1- connected
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool checkStateOtaEsp;
+extern bool endProcessBuffer;
 bool check_ble_mesh = false;    // set default ble mesh
 bool begin_active_device = false, end_active_device = false;    // check active device
 bool needUpdateWifiInfo = true;
@@ -321,9 +322,11 @@ void app_taskCommon(void *arg)
             }
             if (infoWifiRepeater.check_wifiRepeater)
             {
+                ESP_LOGW(TAG,"Turn-off repeater when begin config wifi");
                 infoWifiRepeater.check_wifiRepeater = false;
                 infoWifiRepeater.changeWifi_Buffer = true;
-                Change_wifiNormalOrRepeater();
+                Flash_saveInfoRepeater();
+                esp_restart();
             }
             if(timeOutConfigWifi == 0)
             {
@@ -381,10 +384,20 @@ void app_taskCommon(void *arg)
                 }
             }
         }
-        if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
+        if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi && !endProcessBuffer) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
         {
             GatewayConfig_init();
             needCheckChangeWifiBuffer = false;
+        }
+        if (endProcessBuffer) // biến kết thúc bộ đệm chuyển wifi repeater khi config wifi thành công
+        {
+            ESP_LOGW(TAG,"Turn-on repeater when config wifi done");
+            endProcessBuffer = false;
+            infoWifiRepeater.changeWifi_Buffer = false;
+            infoWifiRepeater.check_wifiRepeater = true;
+            Flash_saveInfoRepeater();
+            if (!begin_active_device) Flash_saveWaitTimeActive();
+            esp_restart();
         }
         if(time_waitConnect) // thiết bị reconnect vào router khi router bị treo or full IP
         {

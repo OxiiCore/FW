@@ -611,7 +611,7 @@ bool FlashHandler_saveMcuPassword()
 void FlashHandle_initInfoPwd()
 {
     if (!FlashHandler_getDeviceInfoInStore())
-        {
+    {
         FlashHandler_saveDeviceInfoInStore();      //luu pwd random, id default la MAC nen phai goi sau ham get MAC, khi scan ma vach thi change id
     }
     if(!FlashHandler_getRegisterStt())

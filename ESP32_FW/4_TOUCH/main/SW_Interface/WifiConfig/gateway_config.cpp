@@ -48,6 +48,7 @@ extern bool begin_active_device;
 ******************************************************************************/
 bool isWifiCofg;
 bool g_newInfoWifiPass = false;
+bool endProcessBuffer = false;
 /*******************************************************************************
  * BLE handler Call back
  ******************************************************************************/
@@ -93,11 +94,8 @@ void GatewayConfig_recievedBleDone()
 	if (infoWifiRepeater.changeWifi_Buffer) // sau khi chuyển mode wifi để cấu hình lại wifi,cầu hình thành công sẽ chuyển về mode repeater
 	{
 		isWifiCofg = false;
-		printf("return wifi repeater after 1s\n");
-		vTaskDelay(1000 / portTICK_RATE_MS);
-		infoWifiRepeater.changeWifi_Buffer = false;
-        infoWifiRepeater.check_wifiRepeater = true;
-        Flash_saveInfoRepeater();
+		endProcessBuffer = true;
+		return;
 	}
 	if (!begin_active_device) Flash_saveWaitTimeActive();
 	esp_restart();
@@ -138,10 +136,11 @@ void GatewayConfig_wifiConnectDone()
  ************************************************/
 void GatewayConfig_init()
 {
+	ESP_LOGW(GATEWAY_CONFIG_TAG, "Gateway Config Init");
 	if (isWifiCofg)
 	{
 		BLE_reAdvertising();
-		ESP_LOGW(GATEWAY_CONFIG_TAG, "Config is alredy runing");
+		ESP_LOGW(GATEWAY_CONFIG_TAG, "Config wifi is running");
 		return;
 	}
 	isWifiCofg = true;
