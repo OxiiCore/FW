@@ -57,6 +57,7 @@
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern bool g_enTest;
 extern bool returnConfigWifi;
+extern bool checkVoiceAutoLocalSend;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
@@ -605,7 +606,8 @@ void UartVoice_dataHandle(char *data, uint16_t len)
         strncpy(bufCmdStr, cmdStr_start, cmdStr_end - cmdStr_start);
         printf("VOICE_CMD_STR:%s\n",bufCmdStr);
         voiceAuto_checkRule(cmdIndex);
-        UartVoice_logVoiceCommand(bufCmdStr, cmdIndex);
+        if (!checkVoiceAutoLocalSend) UartVoice_logVoiceCommand(bufCmdStr, cmdIndex);
+        checkVoiceAutoLocalSend = false;
     }
 }
 static void UartVoice_rxTask(void *arg)

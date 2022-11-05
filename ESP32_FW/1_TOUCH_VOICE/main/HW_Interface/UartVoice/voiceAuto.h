@@ -10,6 +10,8 @@ extern "C" {
 #define NAME_VOICE_AUTO_DEFAULT "voice_au"
 #define KEY_VOICE_AUTO_DEFAULT "default"
 
+#define KEY_IR_POWER "KPOWER"
+
 typedef struct 
 {
     uint8_t numMapIdState_0;
@@ -25,7 +27,11 @@ typedef struct
 enum
 {
     BAT_DEN = 3,
-    TAT_DEN
+    TAT_DEN,
+    BAT_TIVI,
+    TAT_TIVI,
+    BAT_DIEU_HOA,
+    TAT_DIEU_HOA,
 };
 
 void voiceAuto_init();

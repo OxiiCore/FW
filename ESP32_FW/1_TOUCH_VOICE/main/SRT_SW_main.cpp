@@ -70,6 +70,7 @@ extern uint32_t _power_multiplier;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
+extern bool checkEndCmdIR;
 bool check_ble_mesh = false;    // set default ble mesh
 bool begin_active_device = false, end_active_device = false;    // check active device
 bool needUpdateWifiInfo = true;
@@ -266,6 +267,7 @@ void app_irTask()
                 irState = STATE_IR_RX;
                 rmt_rx_start(RMT_RX_CHANNEL, 1);
                 irRecording = true;
+                checkEndCmdIR = true;
             }
             vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
             break;

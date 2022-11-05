@@ -11,13 +11,17 @@
 #include "MqttHandler.h"
 #include "remoteControl.h"
 #include "IRrecord.h"
+#include "MKP_W_Protocol.h"
 
 #define TAG "time_check"
 
 extern bool begin_active_device, end_active_device;
 extern char g_product_Id[30];
+extern bool checkStateIrSendCmd;
+bool checkEndCmdIR = false;
+uint8_t maxTimeEndCmdIr = 0;
 
-esp_timer_handle_t periodic_timer, IR_test_timer;
+esp_timer_handle_t periodic_timer, IR_test_timer, IR_send_timer;
 infoDataActiveDevice_t wait_time_active, time_actived;
 
 const esp_timer_create_args_t periodic_timer_args = {
@@ -30,6 +34,12 @@ const esp_timer_create_args_t IR_timer_test_factory = {
     .callback = &remoteControl_IrTestFactory,
     /* name is optional, but may help identify the timer when debugging */
     .name = "testIR"
+};
+
+const esp_timer_create_args_t IR_timer_send_cmd = {
+    .callback = &irCountTimeSendCmd,
+    /* name is optional, but may help identify the timer when debugging */
+    .name = "irSend"
 };
 
 uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime)
@@ -74,6 +84,20 @@ void timerActiveDeviceStop()
 	ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
     ESP_ERROR_CHECK(esp_timer_delete(periodic_timer));
 	ESP_LOGW(TAG, "Stop timer active device");
+}
+
+void timerIrSendCmdStart()
+{
+	ESP_ERROR_CHECK(esp_timer_create(&IR_timer_send_cmd, &IR_send_timer));
+	ESP_ERROR_CHECK(esp_timer_start_periodic(IR_send_timer, 100000)); // a periodic timer which will run every 100ms
+	ESP_LOGW(TAG, "Start timer IR send command");
+}
+
+void timerIrSendCmdStop()
+{
+	ESP_ERROR_CHECK(esp_timer_stop(IR_send_timer));
+    ESP_ERROR_CHECK(esp_timer_delete(IR_send_timer));
+	ESP_LOGW(TAG, "Stop timer IR send command");
 }
 
 void activeDevice(void* arg)
@@ -177,4 +201,16 @@ void Flash_saveTimeActived()
     else {
         ESP_LOGE(TAG, "Set time actived fail");
     }
+}
+
+void irCountTimeSendCmd(void* arg)
+{
+	maxTimeEndCmdIr++;
+	if (checkEndCmdIR || (maxTimeEndCmdIr >= 30))
+	{
+		maxTimeEndCmdIr = 0;
+		checkEndCmdIR = false;
+		checkStateIrSendCmd = false;
+		timerIrSendCmdStop();
+	}
 }

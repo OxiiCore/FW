@@ -61,7 +61,9 @@ enum
 	INDEX_LEN_DATA
 };
 
-
+void PROTO_replyIrSend(char* data);
+void PROTO_replyIrHvac(char* data);
+void PROTO_replyIrErrorCode(int error, char* propertyCode);
 void PROTO_processCertificate(char* topic, char* data);
 void checkUpdateVerFwEsp();
 void Flash_saveOldVersionFirmware();

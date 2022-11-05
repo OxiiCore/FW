@@ -499,25 +499,25 @@ void MQTT_PublishInfoWifi(char* data)
 	MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
-void MQTT_PublishIrAcSaveLocal(uint8_t localId, int8_t state)
+void MQTT_PublishIrAcSaveLocal(char* vendor, int8_t state)
 {
 	char localIdStr[10];
-	sprintf(localIdStr,"%d",localId);
+	sprintf(localIdStr,"%d",1);
     char pData[50] = "[]";
     char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}",state);
+    sprintf((char*)pData,"{\"d\":{\"Vendor\":\"%s\",\"Status\":%d}}", vendor, state);
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_SAVE_IR_AC,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
 	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
-void MQTT_PublishIrNonAcSaveLocal(uint8_t localId, int8_t state)
+void MQTT_PublishIrNonAcSaveLocal(char* protocol, int8_t state)
 {
 	char localIdStr[10];
-	sprintf(localIdStr,"%d",localId);
+	sprintf(localIdStr,"%d",1);
     char pData[50] = "[]";
     char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}",state);
+    sprintf((char*)pData,"{\"d\":{\"Protocol\":\"%s\",\"Status\":%d}}", protocol, state);
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_SAVE_IR_NONAC,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   

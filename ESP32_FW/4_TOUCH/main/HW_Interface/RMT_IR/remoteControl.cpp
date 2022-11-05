@@ -44,7 +44,7 @@ void remoteControl_processIrAcSaveLocal(char* irData)
             strcpy(vendor, cJSON_GetObjectItem(itemIr, PROPERTY_VENDOR)->valuestring);
             if (vendor == NULL){
                 ESP_LOGE(TAG,"Data IR AC invalid");
-                MQTT_PublishIrAcSaveLocal(1, DATA_INVALID);
+                MQTT_PublishIrAcSaveLocal(vendor, DATA_INVALID);
                 goto endProcess;
             }
         }
@@ -53,7 +53,7 @@ void remoteControl_processIrAcSaveLocal(char* irData)
             if ((cJSON_GetObjectItem(itemIr, PROPERTY_STATE)->valueint) == 0) 
             {
                 remoteControl_deleteDataIrAcLocal();
-                MQTT_PublishIrAcSaveLocal(1, DELETE_SUCCESS);
+                MQTT_PublishIrAcSaveLocal(vendor, DELETE_SUCCESS);
                 goto endProcess;
             }
         }
@@ -66,18 +66,18 @@ void remoteControl_processIrAcSaveLocal(char* irData)
             ESP_LOGI(TAG,"vendor: %s,mapID: %d", dataIrAcLocal_Store[i].nameIrAcLocal, dataIrAcLocal_Store[i].mapIdIrAcLocal);
             if (FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store, sizeof(dataIrAcLocal_Store))){
                 ESP_LOGI(TAG,"Set IR AC local success");
-                MQTT_PublishIrAcSaveLocal(1, SAVE_SUCCESS);
+                MQTT_PublishIrAcSaveLocal(vendor, SAVE_SUCCESS);
                 goto endProcess;
             }
             else {
                 ESP_LOGE(TAG,"Set IR AC local fail");
-                MQTT_PublishIrAcSaveLocal(1, SAVE_FAIL);
+                MQTT_PublishIrAcSaveLocal(vendor, SAVE_FAIL);
                 goto endProcess;
             }
         }
     }
     ESP_LOGW(TAG,"IR AC full memory");
-    MQTT_PublishIrAcSaveLocal(1, FULL_MEMORY);
+    MQTT_PublishIrAcSaveLocal(vendor, FULL_MEMORY);
 
 endProcess:
     cJSON_Delete(msgIrLocal);
@@ -124,7 +124,7 @@ void remoteControl_processIrNonAcSaveLocal(char* irData)
             if ((cJSON_GetObjectItem(itemIr, PROPERTY_STATE)->valueint) == 0) 
             {
                 remoteControl_deleteDataIrNonAcLocal();
-                MQTT_PublishIrNonAcSaveLocal(1, DELETE_SUCCESS);
+                MQTT_PublishIrNonAcSaveLocal(protocol, DELETE_SUCCESS);
                 goto endProcess;
             }
         }
@@ -146,7 +146,7 @@ void remoteControl_processIrNonAcSaveLocal(char* irData)
             }
             else {
                 ESP_LOGE(TAG,"SSet IR Non AC local common fail");
-                MQTT_PublishIrNonAcSaveLocal(1, SAVE_FAIL);
+                MQTT_PublishIrNonAcSaveLocal(protocol, SAVE_FAIL);
                 goto endProcess;
             }
 
@@ -172,7 +172,7 @@ void remoteControl_processIrNonAcSaveLocal(char* irData)
                     dataIrNonAcLocalCommon_Store[i].Bit_Local = 0;
                     dataIrNonAcLocalCommon_Store[i].Repeat_Local = 0;
                     dataIrNonAcLocalCommon_Store[i].MapID_Local = 0;
-                    MQTT_PublishIrNonAcSaveLocal(1, DATA_INVALID);
+                    MQTT_PublishIrNonAcSaveLocal(protocol, DATA_INVALID);
                     goto endProcess;
                 }
                 strcpy(dataIrNonAcLocalPrivate_Store[i*MAX_IR_NON_AC_COMMAND + k].Key_dataLocal, ptr_Data);
@@ -184,14 +184,14 @@ void remoteControl_processIrNonAcSaveLocal(char* irData)
             }
             else {
                 ESP_LOGE(TAG,"Set IR Non AC local private fail");
-                MQTT_PublishIrNonAcSaveLocal(1, SAVE_FAIL);
+                MQTT_PublishIrNonAcSaveLocal(protocol, SAVE_FAIL);
                 goto endProcess;
             }
-            MQTT_PublishIrNonAcSaveLocal(1, SAVE_SUCCESS);
+            MQTT_PublishIrNonAcSaveLocal(protocol, SAVE_SUCCESS);
            goto endProcess;
         }
     }
-    MQTT_PublishIrNonAcSaveLocal(1, FULL_MEMORY);
+    MQTT_PublishIrNonAcSaveLocal(protocol, FULL_MEMORY);
     ESP_LOGW(TAG,"IR Non AC full memory");
 
 endProcess:

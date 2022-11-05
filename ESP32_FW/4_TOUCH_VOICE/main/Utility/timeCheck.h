@@ -25,6 +25,8 @@ void timerIrTestFactoryStart();
 void timerIrTestFactoryStop();
 void timerActiveDeviceStart();
 void timerActiveDeviceStop();
+void timerIrSendCmdStart();
+void timerIrSendCmdStop();
 void activeDevice(void* arg);
 void updateInfoActiveDevice();
 void Flash_loadDataActiveDevice();
@@ -32,6 +34,7 @@ void Flash_saveBeginActive();
 void Flash_saveEndActived();
 void Flash_saveWaitTimeActive();
 void Flash_saveTimeActived();
+void irCountTimeSendCmd(void* arg);
 
 }
 
