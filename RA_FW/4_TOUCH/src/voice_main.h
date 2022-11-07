@@ -69,7 +69,13 @@ enum
     VOICE_MAP_ID_LOC_KHONG_KHI = 15,
     VOICE_MAP_ID_TAT_LOC_KHONG_KHI = 16,
     VOICE_MAP_ID_ROT_NUOC_NONG = 17,
-    VOICE_MAP_ID_ROT_NUOC_LANH = 18
+    VOICE_MAP_ID_ROT_NUOC_LANH = 18,
+    VOICE_MAP_ID_TANG_AM_LUONG = 19,
+    VOICE_MAP_ID_GIAM_AM_LUONG = 20,
+    VOICE_MAP_ID_TANG_KENH = 21,
+    VOICE_MAP_ID_GIAM_KENH = 22,
+    VOICE_MAP_ID_TANG_NHIET_DO = 23,
+    VOICE_MAP_ID_GIAM_NHIET_DO = 24
 };
 /*******************************************************************************
  Exported global variables

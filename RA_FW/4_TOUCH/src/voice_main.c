@@ -1129,7 +1129,7 @@ void voice_testFactoryLed()
 {
     espUart_sendMeassage("[MCU_TEST_LED,1]");
     ledVoice_setFade(true);
-    R_BSP_SoftwareDelay(2000, BSP_DELAY_UNITS_MILLISECONDS);
+    R_BSP_SoftwareDelay(1500, BSP_DELAY_UNITS_MILLISECONDS);
     ledVoice_setFade(false);
 }
 /*******************************************************************************
