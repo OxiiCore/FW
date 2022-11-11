@@ -22,6 +22,7 @@
 #define TAG "BLE_Mesh_handler"
 
 extern bool check_wifiRepeater;
+extern bool begin_active_device;
 uint8_t dev_uuid[16];
 uint8_t count_element = 0, count_group = 0;
 uint16_t sensor_prop_id;
@@ -241,6 +242,7 @@ static void BLE_Mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
     case ESP_BLE_MESH_NODE_PROV_RESET_EVT:
         ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_RESET_EVT");
         BLE_Mesh_nvs_erase(NVS_BLE_MESH_HANDLE, NVS_BLE_MESH_KEY);
+        if (!begin_active_device) Flash_saveWaitTimeActive();
         esp_restart();
         break;
     case ESP_BLE_MESH_NODE_SET_UNPROV_DEV_NAME_COMP_EVT:

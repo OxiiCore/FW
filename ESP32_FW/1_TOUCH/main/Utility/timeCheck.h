@@ -35,6 +35,7 @@ void Flash_saveEndActived();
 void Flash_saveWaitTimeActive();
 void Flash_saveTimeActived();
 void irCountTimeSendCmd(void* arg);
+bool checIrSendCommand();
 
 }
 

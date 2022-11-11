@@ -34,13 +34,12 @@
 #define EVT_UPDATE_FIRMWARE "UF"
 extern char topic_filter[4][30];
 extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern bool end_active_device;
+extern bool begin_active_device, end_active_device;
 extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
 char *linkFileEsp, *linkFileRa;
 bool checkStateOtaMcu = false;
 bool checkStateOtaEsp = false;
-bool checkStateIrSendCmd = false;
 VersionFwOld VersionFwOld_t;
 uint8_t caseUpdateFw;
 
@@ -349,11 +348,7 @@ void PROTO_processCmd(char *data)
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_TEST) == 0)
 		{
-			if (checkStateIrSendCmd) goto deleteMsgObject;
-			else {
-				timerIrSendCmdStart();
-				checkStateIrSendCmd = true;
-			}
+			if (checIrSendCommand()) goto deleteMsgObject;
 			remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
@@ -397,11 +392,7 @@ void PROTO_processCmd(char *data)
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_SEND) == 0)
 		{
-			if (checkStateIrSendCmd) goto deleteMsgObject;
-			else {
-				timerIrSendCmdStart();
-				checkStateIrSendCmd = true;
-			}
+			if (checIrSendCommand()) goto deleteMsgObject;
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				cJSON* irSend = cJSON_GetObjectItem(msgObject,"d");
@@ -418,11 +409,7 @@ void PROTO_processCmd(char *data)
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_HVAC) == 0)
 		{
-			if (checkStateIrSendCmd) goto deleteMsgObject;
-			else {
-				timerIrSendCmdStart();
-				checkStateIrSendCmd = true;
-			}
+			if (checIrSendCommand()) goto deleteMsgObject;
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				cJSON* irHvac = cJSON_GetObjectItem(msgObject,"d");
@@ -642,6 +629,7 @@ void PROTO_processCertificate(char* topic, char* data)
 										Flash_saveInfoRepeater();
 									}
                                     vTaskDelay(1000/portTICK_PERIOD_MS);
+									if (!begin_active_device) Flash_saveWaitTimeActive();
                                     esp_restart();
                                 }
 

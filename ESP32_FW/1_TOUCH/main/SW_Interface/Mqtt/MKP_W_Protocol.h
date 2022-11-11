@@ -19,6 +19,7 @@ extern "C" {
 #define PROPERTY_CODE_SAVE_IR_AC  "saveAcIR"
 #define PROPERTY_CODE_SAVE_IR_NONAC  "saveNonAcIR"
 #define PROPERTY_CODE_UPDATE_FIRMWARE  "processUpdateFirmware"
+#define PROPERTY_CODE_UPDATE_MODEL  "model"
 
 
 #define PROPERTY_RC_TEST        "RC_TEST"

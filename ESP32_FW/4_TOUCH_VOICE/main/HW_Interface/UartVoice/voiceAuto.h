@@ -10,6 +10,10 @@ extern "C" {
 #define KEY_VOICE_AUTO_DEFAULT "default"
 
 #define KEY_IR_POWER "KPOWER"
+#define KEY_IR_VOL_UP "KVOLUP"
+#define KEY_IR_VOL_DOWN "KVOLDW"
+#define KEY_IR_CH_UP "KCHUP"
+#define KEY_IR_CH_DOWN "KCHDW"
 
 typedef struct 
 {
@@ -31,6 +35,14 @@ enum
     TAT_TIVI,
     BAT_DIEU_HOA,
     TAT_DIEU_HOA,
+    SUOI_AM,
+    LAM_MAT,
+    TANG_AM_LUONG = 19,
+    GIAM_AM_LUONG,
+    TANG_KENH,
+    GIAM_KENH,
+    TANG_NHIET_DO,
+    GIAM_NHIET_DO
 };
 
 void voiceAuto_init();

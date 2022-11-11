@@ -18,52 +18,106 @@ extern bool checkStateIrSendCmd;
 bool voiceAutoCheckModeDefault = true;
 bool checkVoiceAutoLocalSend = false;
 
-void voiceAuto_sendIrNonAcLocal()
+struct voiceAutoLocal 
+{
+    uint8_t temperature = 24;
+    char mode[10] = "Cool";
+    char power[5] = "Off";
+    char fan[10] = "Medium";
+} voiceLocalIr;
+
+void voiceAuto_irNonAcLocalSendCmd(char* ir_dataRaw)
 {
     uint32_t countTimeEndCmd = 0;
+                    
+    cJSON *msgIr = cJSON_Parse(ir_dataRaw);
+    cJSON* irSend = cJSON_GetObjectItem(msgIr,"d");
+    int error = irRemoteLib_controlIrSend(irSend); 
+	if(error == 0) {
+		PROTO_replyIrSend(ir_dataRaw);
+        checkVoiceAutoLocalSend = true;
+	}
+	else {
+		PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
+	}
+
+    cJSON_Delete(msgIr);
+    while (checkVoiceAutoLocalSend)
+    {
+        if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
+        if (!checkStateIrSendCmd) {
+            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
+            countTimeEndCmd = 0;
+            break;
+        }
+    }
+}
+
+void voiceAuto_irAcLocalSendCmd(char* ir_dataRaw)
+{
+    uint32_t countTimeEndCmd = 0;
+
+    cJSON *msgIr = cJSON_Parse(ir_dataRaw);
+    cJSON* irHvac = cJSON_GetObjectItem(msgIr,"d");
+	int error = irRemoteLib_controlIrHvac(irHvac); 
+	if(error == 0)
+	{
+		PROTO_replyIrHvac(ir_dataRaw);
+        checkVoiceAutoLocalSend = true;
+	}
+	else{
+		PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
+	}
+    cJSON_Delete(msgIr);
+    while (checkVoiceAutoLocalSend)
+    {
+        if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
+        if (!checkStateIrSendCmd) {
+            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
+            countTimeEndCmd = 0;
+            break;
+        }
+    }
+}
+
+void voiceAuto_sendIrNonAcLocal(int16_t mapId)
+{
+    char data[100];
     for (int t = 0; t < MAX_IR_NON_AC_COMMON; t++)
     {
         if (dataIrNonAcLocalCommon_Store[t].MapID_Local != 0)
         {
+            if (checIrSendCommand()) return;
             for (int m = (t*MAX_IR_NON_AC_COMMAND); m < (t*MAX_IR_NON_AC_COMMAND + MAX_IR_NON_AC_COMMAND); m++)
             {
-                if (strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER) == 0)
-                {
-                    char data[100];
-                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, 
-                                                                                                                    dataIrNonAcLocalCommon_Store[t].Bit_Local, 
-                                                                                                                    dataIrNonAcLocalPrivate_Store[m].Data_Local, 
-                                                                                                                    dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER) == 0) && ((mapId == BAT_TIVI) || (mapId == TAT_TIVI))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
-                    if (checkStateIrSendCmd) return;
-			        else {
-				        timerIrSendCmdStart();
-				        checkStateIrSendCmd = true;
-			        }
-                    
-                    cJSON *msgIr = cJSON_Parse(data);
-                    cJSON* irSend = cJSON_GetObjectItem(msgIr,"d");
-                    int error = irRemoteLib_controlIrSend(irSend); 
-				    if(error == 0)
-				    {
-					    PROTO_replyIrSend(data);
-                        checkVoiceAutoLocalSend = true;
-				    }
-				    else
-                    {
-					    PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
-				    }
-
-                    cJSON_Delete(msgIr);
-                    while (checkVoiceAutoLocalSend)
-                    {
-                        if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
-                        if (!checkStateIrSendCmd) {
-                            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
-                            countTimeEndCmd = 0;
-                            break;
-                        }
-                    }
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_UP) == 0) && ((mapId == TANG_AM_LUONG))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_DOWN) == 0) && ((mapId == GIAM_AM_LUONG))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_CH_UP) == 0) && ((mapId == TANG_KENH))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_CH_DOWN) == 0) && ((mapId == GIAM_KENH))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
                     break;
                 }
             }
@@ -73,52 +127,66 @@ void voiceAuto_sendIrNonAcLocal()
 
 void voiceAuto_sendIrAcLocal(int16_t mapId)
 {
+    char data[100];
     uint32_t countTimeEndCmd = 0;
+    bool confirm_temperature = false;
+
     for (int t = 0; t < MAX_IR_AC; t++)
     {
         if (dataIrAcLocal_Store[t].mapIdIrAcLocal != 0)
         {
-            char data[100], cmd[20];
+            if (checIrSendCommand()) return;
             switch (mapId)
             {
                 case BAT_DIEU_HOA:
-                    sprintf(cmd,"on");
+                    strcpy(voiceLocalIr.power,"On");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
                     break;
                 case TAT_DIEU_HOA:
-                    sprintf(cmd,"off");
+                    strcpy(voiceLocalIr.power,"Off");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power);
+                    break;
+                case SUOI_AM:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    strcpy(voiceLocalIr.mode,"Heat");
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature = 28;
+                        confirm_temperature = true;
+                    }
+                    strcpy(voiceLocalIr.fan,"Max");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                    break;
+                case LAM_MAT:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    strcpy(voiceLocalIr.mode,"Cool");
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature = 20;
+                        confirm_temperature = true;
+                    }
+                    strcpy(voiceLocalIr.fan,"Max");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                    break;
+                case TANG_NHIET_DO:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature++;
+                        confirm_temperature = true;
+                    }
+                    if (voiceLocalIr.temperature >= 32) voiceLocalIr.temperature = 32;
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    break;
+                case GIAM_NHIET_DO:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature--;
+                        confirm_temperature = true;
+                    }
+                    if (voiceLocalIr.temperature <= 16) voiceLocalIr.temperature = 16;
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
                     break;
             }
-            
-            sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, cmd);
             ESP_LOGW(TAG,"%s", data);
-
-            if (checkStateIrSendCmd) return;
-			else {
-				    timerIrSendCmdStart();
-				    checkStateIrSendCmd = true;
-			}
-                    
-            cJSON *msgIr = cJSON_Parse(data);
-            cJSON* irHvac = cJSON_GetObjectItem(msgIr,"d");
-			int error = irRemoteLib_controlIrHvac(irHvac); 
-			if(error == 0)
-			{
-				PROTO_replyIrHvac(data);
-                checkVoiceAutoLocalSend = true;
-			}
-			else{
-				PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
-			}
-            cJSON_Delete(msgIr);
-            while (checkVoiceAutoLocalSend)
-            {
-                if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
-                if (!checkStateIrSendCmd) {
-                    printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
-                    countTimeEndCmd = 0;
-                    break;
-                }
-            }
+            voiceAuto_irAcLocalSendCmd(data);
         }
     }
 }
@@ -209,19 +277,44 @@ void voiceAuto_checkRule(int16_t mapId)
             }
         }
 
+        // voice thực hiện cho data IR local
         switch (mapId)
         {
             case BAT_TIVI:
-                voiceAuto_sendIrNonAcLocal();
+                voiceAuto_sendIrNonAcLocal(BAT_TIVI);
                 break;
             case TAT_TIVI:
-                voiceAuto_sendIrNonAcLocal();
+                voiceAuto_sendIrNonAcLocal(TAT_TIVI);
                 break;
             case BAT_DIEU_HOA:
                 voiceAuto_sendIrAcLocal(BAT_DIEU_HOA);
                 break;
             case TAT_DIEU_HOA:
                 voiceAuto_sendIrAcLocal(TAT_DIEU_HOA);
+                break;
+            case SUOI_AM:
+                voiceAuto_sendIrAcLocal(SUOI_AM);
+                break;
+            case LAM_MAT:
+                voiceAuto_sendIrAcLocal(LAM_MAT);
+                break;
+            case TANG_AM_LUONG:
+                voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
+                break;
+            case GIAM_AM_LUONG:
+                voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG);
+                break;
+            case TANG_KENH:
+                voiceAuto_sendIrNonAcLocal(TANG_KENH);
+                break;
+            case GIAM_KENH:
+                voiceAuto_sendIrNonAcLocal(GIAM_KENH);
+                break;
+            case TANG_NHIET_DO:
+                voiceAuto_sendIrAcLocal(TANG_NHIET_DO);
+                break;
+            case GIAM_NHIET_DO:
+                voiceAuto_sendIrAcLocal(GIAM_NHIET_DO);
                 break;
         }
     }
@@ -365,6 +458,7 @@ void Flash_loadVoiceAutoDefault()
 {
     if (FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault)){
         printf("Get voice auto default success\n");
+        printf("Voice auto default: %s\n", (voiceAutoCheckModeDefault == true) ? "true" : "false");
     }
     else {
         printf("Get voice auto default: no data\n");

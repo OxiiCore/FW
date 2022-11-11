@@ -55,6 +55,7 @@ void MQTT_SetPropertyCode(char *propertyCode);
 void MQTT_PublishRssi(int8_t newRssi);
 void MQTT_PublishVersion(uint16_t hardver, uint16_t firmver, uint16_t mcuFirmver, uint16_t commonVer);
 void MQTT_PublishSwitchState(uint8_t localId, uint8_t state);
+void MQTT_PublishInfoModel(uint8_t localId, uint8_t model);
 void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state);
 void MQTT_PublishTimeActiveDevice(char* data);
 void MQTT_PublishInfoWifi(char* data);

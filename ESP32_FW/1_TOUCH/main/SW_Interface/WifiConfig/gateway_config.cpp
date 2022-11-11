@@ -85,6 +85,7 @@ void GatewayConfig_addDeviceToUserDone(int result)
 	}
 	vTaskDelay(10000 / portTICK_RATE_MS);
 	isWifiCofg = false;
+	if (!begin_active_device) Flash_saveWaitTimeActive();
 	esp_restart(); // for test ---------------------------------------------
 }
 

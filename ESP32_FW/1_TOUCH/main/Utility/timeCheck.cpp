@@ -17,7 +17,7 @@
 
 extern bool begin_active_device, end_active_device;
 extern char g_product_Id[30];
-extern bool checkStateIrSendCmd;
+bool checkStateIrSendCmd = false;
 bool checkEndCmdIR = false;
 uint8_t maxTimeEndCmdIr = 0;
 
@@ -116,6 +116,7 @@ void activeDevice(void* arg)
 			char data[50] = "{\"time\":\"00:00:00\",\"confirm\":\"0\"}";
 			begin_active_device = true; 					// sau 48h sẽ kích hoạt bảo hành
 			Flash_saveBeginActive();
+			Flash_saveWaitTimeActive();
 			MQTT_PublishTimeActiveDevice(data);
 			ESP_LOGW(TAG, "Device used enough 48h");
 		}
@@ -160,7 +161,8 @@ void Flash_loadDataActiveDevice()
 	FlashHandler_getData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device);
 	FlashHandler_getData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active);
 	FlashHandler_getData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived);
-	printf("begin: %d,end: %d,time actived: %d:%d:%d\n",begin_active_device, end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
+	printf("Begin: %d,time wait active: %d:%d:%d\n",begin_active_device, wait_time_active.hour, wait_time_active.minute, wait_time_active.second);
+	printf("End: %d,time actived: %d:%d:%d\n", end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
 }
 
 void Flash_saveBeginActive()
@@ -212,5 +214,15 @@ void irCountTimeSendCmd(void* arg)
 		checkEndCmdIR = false;
 		checkStateIrSendCmd = false;
 		timerIrSendCmdStop();
+	}
+}
+
+bool checIrSendCommand()
+{
+	if (checkStateIrSendCmd) return true;
+	else {
+		timerIrSendCmdStart();
+		checkStateIrSendCmd = true;
+		return false;
 	}
 }

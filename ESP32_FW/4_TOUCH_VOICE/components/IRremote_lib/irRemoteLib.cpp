@@ -608,10 +608,10 @@ uint32_t IrRemoteCmndIrHvacJson(cJSON* irData)
     val = cJSON_GetObjectItem(root,PSTR(D_JSON_IRHVAC_SWINGH));
     if (val) { state.swingh = IRac::strToSwingH(val->valuestring); }
   }
-  if(cJSON_HasObjectItem(root,PSTR(D_JSON_IRHVAC_TEMP)))
+  if(cJSON_HasObjectItem(root,D_JSON_IRHVAC_TEMP))
   {
-    val = cJSON_GetObjectItem(root,PSTR(D_JSON_IRHVAC_TEMP));
-    if (val) { state.degrees = val->valuedouble; }
+    val = cJSON_GetObjectItem(root,D_JSON_IRHVAC_TEMP);
+    if (val) { state.degrees = atof(val->valuestring); }
   }
   // AddLog(LOG_LEVEL_DEBUG, PSTR("model %d, mode %d, fanspeed %d, swingv %d, swingh %d"),
   //             state.model, state.mode, state.fanspeed, state.swingv, state.swingh);

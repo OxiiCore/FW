@@ -144,7 +144,7 @@ void FlashHandler_getDataIrLocal()
         for (int j = 0; j < MAX_IR_NON_AC_PRIVATE; j++){
             if (dataIrNonAcLocalPrivate_Store[j].Data_Local != 0) {
                 countCmdIrNonAc++;
-                // printf("data[%d]: %llx,key: %s\n", j, dataIrNonAcLocalPrivate_Store[j].Data_Local, dataIrNonAcLocalPrivate_Store[j].Key_dataLocal);
+                // printf("data[%d]: 0x%llx,key: %s\n", j, dataIrNonAcLocalPrivate_Store[j].Data_Local, dataIrNonAcLocalPrivate_Store[j].Key_dataLocal);
             }
         }
         printf("count cmd IR Non AC: %d\n", countCmdIrNonAc);

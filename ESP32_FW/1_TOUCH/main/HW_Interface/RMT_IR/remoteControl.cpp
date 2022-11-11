@@ -163,7 +163,7 @@ void remoteControl_processIrNonAcSaveLocal(char* irData)
             {
                 ptr_Data = strtok(irDataTemp_List[k].irDataTemp, "/");
                 dataIrNonAcLocalPrivate_Store[i*MAX_IR_NON_AC_COMMAND + k].Data_Local = strtoull(ptr_Data, NULL, 0);
-                // ESP_LOGI(TAG,"%d.data[%d]: %llx\n", i, i*MAX_IR_NON_AC_COMMAND + k, dataIrNonAcLocalPrivate_Store[i*MAX_IR_NON_AC_COMMAND + k].Data_Local);
+                // ESP_LOGI(TAG,"%d.data[%d]: 0x%llx\n", i, i*MAX_IR_NON_AC_COMMAND + k, dataIrNonAcLocalPrivate_Store[i*MAX_IR_NON_AC_COMMAND + k].Data_Local);
                 ptr_Data = strtok(NULL,"/");
                 if (ptr_Data == NULL) 
                 {

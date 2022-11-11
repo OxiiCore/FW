@@ -134,8 +134,8 @@ void Change_wifiNormalOrRepeater()
         Flash_saveInfoRepeater();
         MQTT_PublishWifiRepeaterState(1, 0);
     }
-    if (!begin_active_device) Flash_saveWaitTimeActive();
     vTaskDelay(100/ portTICK_RATE_MS);
+    if (!begin_active_device) Flash_saveWaitTimeActive();
     esp_restart();
 }
 
@@ -160,9 +160,11 @@ void Update_stateWifiRepeater()
 
 void Wifi_repeaterSetup()
 {
+    char ap_ssid_temp[50] = "Smarthiz-";
     ssid = param_set_default(g_WifiRepeater_Name);
     passwd = param_set_default(g_WifiRepeater_Password);
-    ap_ssid = param_set_default("Smarthiz-Repeater");
+    strcat(ap_ssid_temp, g_WifiRepeater_Name);
+    ap_ssid = param_set_default(ap_ssid_temp);
     ap_passwd = param_set_default(g_WifiRepeater_Password);
 }
 

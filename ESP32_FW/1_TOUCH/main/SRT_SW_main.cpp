@@ -97,9 +97,9 @@ uint16_t timeoutCnt = 0;
 
 void checkDataSwitch()
 {
-    printf("Model: %d,ProductId_default: %s,FW_Version: %d,Mode_Factory: %d,Power_Calib: %d\n", MODEL_VER_NUMBER, g_product_Id, FIRM_VER, infoWifiRepeater.checkFactoryDefault, _power_multiplier);
+    printf("Model: %d,SN: %s,Common_Ver: %d,FW_Ver: %d,Hard_Ver: %d,Factory_Default: %d,Power_Calib: %d\n", MODEL_VER_NUMBER, g_product_Id, COMMON_VER, FIRM_VER, HARD_VER, infoWifiRepeater.checkFactoryDefault, _power_multiplier);
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
-    printf("Wifi_Mode: %d,SSID: %s, PW: %s,Return: %d,Buffer: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi, infoWifiRepeater.changeWifi_Buffer);
+    printf("Wifi_Mode: %d,SSID: %s, PW: %s,Wifi_Return: %d,Wifi_Buffer: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi, infoWifiRepeater.changeWifi_Buffer);
 }
 
 void app_irTask()
@@ -329,6 +329,7 @@ void app_taskCommon(void *arg)
                 infoWifiRepeater.check_wifiRepeater = false;
                 infoWifiRepeater.changeWifi_Buffer = true;
                 Flash_saveInfoRepeater();
+                if (!begin_active_device) Flash_saveWaitTimeActive();
                 esp_restart();
             }
             if(timeOutConfigWifi == 0)
@@ -560,6 +561,7 @@ void app_taskCommon(void *arg)
         if(needSendFirmVerMqtt && g_isMqttConnected)
         {
             MQTT_PublishVersion(HARD_VER, FIRM_VER, mcuFirmVer, COMMON_VER);
+            MQTT_PublishInfoModel(1, MODEL_VER_NUMBER);
             needSendFirmVerMqtt = false;
         }
         if(needUpdateWifiInfo && g_isMqttConnected)

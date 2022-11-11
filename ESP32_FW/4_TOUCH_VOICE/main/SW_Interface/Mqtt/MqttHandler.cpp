@@ -465,6 +465,18 @@ void MQTT_PublishSwitchState(uint8_t localId, uint8_t state)
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
 	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
+void MQTT_PublishInfoModel(uint8_t localId, uint8_t model)
+{
+	char localIdStr[10];
+	sprintf(localIdStr,"%d",localId);
+    char pData[50] = "[]";
+    char pubTopicName[100] = {0};
+    sprintf((char*)pData,"{\"d\":%d}",model);
+
+    pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_UPDATE_MODEL,pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName,pData);   
+	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+}
 void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state)
 {
 	char localIdStr[10];

@@ -55,6 +55,7 @@ uint16_t s_checkUpdateDataOffset = 0;
 extern bool needSendFirmVer;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool checkStateOtaMcu;
+extern bool begin_active_device;
 
 bool isCheckVoiceUpdate = false;
 bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime);
@@ -430,6 +431,7 @@ void initOTA()
     if (err != ESP_OK)
     {
         log_info("esp_ota_begin failed, error=%d", err);
+        if (!begin_active_device) Flash_saveWaitTimeActive();
         esp_restart();
     }
     log_info("esp_ota_begin succeeded");
@@ -440,15 +442,18 @@ void endOTA()
     if (esp_ota_end(update_handle) != ESP_OK)
     {
         log_info("esp_ota_end failed!");
+        if (!begin_active_device) Flash_saveWaitTimeActive();
         esp_restart();
     }
     esp_err_t err = esp_ota_set_boot_partition(update_partition);
     if (err != ESP_OK)
     {
         log_info("esp_ota_set_boot_partition failed! err=0x%x", err);
+        if (!begin_active_device) Flash_saveWaitTimeActive();
         esp_restart();
     }
     log_info("Prepare to restart system!");
+    if (!begin_active_device) Flash_saveWaitTimeActive();
     esp_restart();
     return;
 }
@@ -486,6 +491,7 @@ static void otaTask(void *arg)
         if(needSendFirmVerMqtt && g_isMqttConnected)
         {
             MQTT_PublishVersion(HARD_VER, FIRM_VER, mcuFirmVer, COMMON_VER);
+            MQTT_PublishInfoModel(1, MODEL_VER_NUMBER);
             needSendFirmVerMqtt = false;
         }
         if (isWifiCofg)
