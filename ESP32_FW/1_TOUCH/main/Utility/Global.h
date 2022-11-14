@@ -26,12 +26,14 @@ extern "C" {
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define DEVICE_NAME            "SRT_SMSW"
-#define COMMON_VER (3020)
+#define COMMON_VER (3021)
 #define VER_STRING "1.1.3"
-#define FIRM_VER (2020)
+#define FIRM_VER (2021)
 #define HARD_VER 2      //dvt de thanh 2
 
 #define PARTITION_IRDATA "irdata"
+
+#define MODEL_NAME "SMT_FW_NO_VOICE_1_TOUCH"
 
 #define   MODEL_VER_MCU_RA_VOICE_4_NUT  1
 #define   MODEL_VER_MCU_RA_VOICE_1_NUT  2

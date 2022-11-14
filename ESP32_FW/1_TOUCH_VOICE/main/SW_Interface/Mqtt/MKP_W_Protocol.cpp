@@ -289,6 +289,178 @@ void Flash_saveStateOtaEsp()
     }
 }
 
+bool checkInfoLinkFileOtaEsp(char* linkEsp)
+{
+	char* findStrEsp;
+	char* infoFileBin;
+	char* infoVersion;
+
+	findStrEsp = strstr(linkEsp, "ESP-");
+	if (findStrEsp == NULL) {
+		ESP_LOGE(TAG,"Link file esp invalid");
+		return false;
+	}
+	else {
+		ESP_LOGI(TAG,"Name file: %s", findStrEsp);
+		
+		infoFileBin = strtok(findStrEsp, "-");
+		ESP_LOGI(TAG,"MCU name: %s", infoFileBin);
+
+		infoFileBin = strtok(NULL, "-");
+		if (infoFileBin == NULL) {
+			ESP_LOGE(TAG,"Link file esp invalid");
+			return false;
+		}
+		else {
+			if (strcmp(infoFileBin, MODEL_NAME) == 0) {
+				ESP_LOGI(TAG,"Model: %s", infoFileBin);
+
+				infoFileBin = strtok(NULL, "-");
+				if (infoFileBin == NULL) {
+					ESP_LOGE(TAG,"Link file esp invalid");
+					return false;
+				}
+				else {
+					ESP_LOGI(TAG,"Common verion name: %s", infoFileBin);
+
+					infoVersion = strtok(infoFileBin, "_");
+					if (infoVersion == NULL) {
+						ESP_LOGE(TAG,"Link file esp invalid");
+						return false;
+					}
+					else {
+						if (strcmp(infoVersion, "CVER") == 0) {
+							ESP_LOGI(TAG,"Type verion: %s", infoVersion);
+							
+							infoVersion = strtok(NULL, "_");
+							if (infoVersion != NULL) {
+								int checkVerTemp = 0;
+								checkVerTemp = atoi(infoVersion);
+								if (checkVerTemp > COMMON_VER) {
+									ESP_LOGI(TAG,"Common verion: %d", checkVerTemp);
+									return true;
+								}
+								else {
+									ESP_LOGE(TAG,"Common version invalid");
+									return false;
+								}
+							}
+							else {
+								ESP_LOGE(TAG,"Common version invalid");
+								return false;
+							}
+						}
+						else {
+							ESP_LOGE(TAG,"Common version name invalid");
+							return false;
+						}
+					}
+				}
+			}
+			else {
+				ESP_LOGE(TAG,"Model invalid");
+				return false;
+			}
+		}
+	}
+}
+
+bool checkInfoLinkFileOtaRa(char* linkRa)
+{
+	char* findStrRa;
+	char* infoFileBin;
+	char* infoVersion;
+
+	findStrRa = strstr(linkRa, "RA-");
+	if (findStrRa == NULL) {
+		ESP_LOGE(TAG,"Link file ra invalid");
+		return false;
+	}
+	else {
+		ESP_LOGI(TAG,"Name file: %s", findStrRa);
+		
+		infoFileBin = strtok(findStrRa, "-");
+		ESP_LOGI(TAG,"MCU name: %s", infoFileBin);
+
+		infoFileBin = strtok(NULL, "-");
+		if (infoFileBin == NULL) {
+			ESP_LOGE(TAG,"Link file ra invalid");
+			return false;
+		}
+		else {
+			if (strcmp(infoFileBin, MODEL_NAME) == 0) {
+				ESP_LOGI(TAG,"Model: %s", infoFileBin);
+
+				infoFileBin = strtok(NULL, "-");
+				if (infoFileBin == NULL) {
+					ESP_LOGE(TAG,"Link file ra invalid");
+					return false;
+				}
+				else {
+					ESP_LOGI(TAG,"Common verion name: %s", infoFileBin);
+
+					infoVersion = strtok(infoFileBin, "_");
+					if (infoVersion == NULL) {
+						ESP_LOGE(TAG,"Link file ra invalid");
+						return false;
+					}
+					else {
+						if (strcmp(infoVersion, "CVER") == 0) {
+							ESP_LOGI(TAG,"Type verion: %s", infoVersion);
+							
+							infoVersion = strtok(NULL, "_");
+							if (infoVersion != NULL) {
+								int checkVerTemp = 0;
+								checkVerTemp = atoi(infoVersion);
+								if (checkVerTemp > COMMON_VER) {
+									ESP_LOGI(TAG,"Common verion: %d", checkVerTemp);
+									return true;
+								}
+								else {
+									ESP_LOGE(TAG,"Common version invalid");
+									return false;
+								}
+							}
+							else {
+								ESP_LOGE(TAG,"Common version invalid");
+								return false;
+							}
+						}
+						else {
+							ESP_LOGE(TAG,"Common version name invalid");
+							return false;
+						}
+					}
+				}
+			}
+			else {
+				ESP_LOGE(TAG,"Model invalid");
+				return false;
+			}
+		}
+	}
+}
+
+bool checkInfoLinkFileOta()
+{
+	char linkFileEsp_t[300], linkFileRa_t[300];
+	bool checkLinkFileEsp = false, checkLinkFileRa = false;
+
+	if (strcmp(linkFileEsp, "none") == 0) checkLinkFileEsp = true;
+	else {
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkInfoLinkFileOtaEsp(linkFileEsp_t);
+	}
+	if (strcmp(linkFileRa, "none") == 0) checkLinkFileRa = true;
+	else {
+		strcpy(linkFileRa_t, linkFileRa);
+		checkLinkFileRa = checkInfoLinkFileOtaRa(linkFileRa_t);
+	}
+
+	if (checkLinkFileEsp && checkLinkFileRa) return true;
+	else return false;
+}
+
 /*tach du lieu nhan duoc mqtt server
 */
 void PROTO_processCmd(char *data)
@@ -528,7 +700,13 @@ void PROTO_processCmd(char *data)
 			log_info("linkOTAmcu: %s", linkFileRa);
         }
 
-		PROTO_progressUpdateFirmware();
+		if (checkInfoLinkFileOta()) PROTO_progressUpdateFirmware();
+		else {
+			char dataCheckLinkOta[5] = "-1";
+			MQTT_PublishStateUpdateFirmware(dataCheckLinkOta);
+			free(linkFileEsp);
+			free(linkFileRa);
+		}
 	}
 	else if (strcmp(topic_filter[EVENT_TYPE], EVT_SCHEDULE_CHANGE) == 0) //event type: schedule change SC
 	{
