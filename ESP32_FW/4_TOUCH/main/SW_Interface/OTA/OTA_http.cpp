@@ -54,7 +54,6 @@ char *s_checkUpdateDataStr = NULL;
 uint16_t s_checkUpdateDataOffset = 0;
 extern bool needSendFirmVer;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern bool checkStateOtaMcu;
 extern bool begin_active_device;
 
 bool isCheckVoiceUpdate = false;
@@ -688,7 +687,6 @@ static void otaTask_v2(void *arg)
         else if(otaPhase == PHASE_OTA_MCU_VOICE)
         {
             bldMcuVoice_updateStatusMqtt(BLD_VOICE_STT_DOWNLOAD_FAIL);
-            checkStateOtaMcu = false;
         }
         else if(otaPhase == PHASE_OTA_MCU){
             bldMcu_updateStatusMqtt(BLD_STT_DOWNLOAD_FAIL);

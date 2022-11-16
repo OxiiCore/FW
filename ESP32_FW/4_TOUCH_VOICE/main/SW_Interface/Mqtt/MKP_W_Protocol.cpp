@@ -40,10 +40,9 @@ extern bool voiceAutoCheckModeDefault;
 extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
 char *linkFileEsp, *linkFileRa;
-bool checkStateOtaMcu = false;
-bool checkStateOtaEsp = false;
+bool checkStateOtaMcu = false, checkStateOtaEsp = false;
+bool checkLinkFileEsp = false, checkLinkFileRa = false;
 VersionFwOld VersionFwOld_t;
-uint8_t caseUpdateFw;
 
 void PROTO_getCronJob(uint8_t valueSend)
 {
@@ -101,63 +100,52 @@ void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode)
 static void PROTO_processUF(void *arg)
 {
 	char dataUpdateFirmware[100];
+	bool reCheckLinkEsp = false;
 
 	if (strcmp(linkFileRa, "none") != 0)
 	{
 		checkStateOtaMcu = true;
 
-#if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
 		OTA_http_DoOTA(linkFileRa, PHASE_OTA_MCU_VOICE);
-#elif ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
-		// OTA_http_DoOTA(linkFileRa, PHASE_OTA_MCU);
-		checkStateOtaMcu = false;
-		switch (VersionFwOld_t.caseUpdateFw)
-		{
-			case 2:
-				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":-1,\"UpdateEsp\":\"none\",\"End\":1}");
-				break;
-			case 3:
-				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":-1,\"UpdateEsp\":0,\"End\":1}");
-				break;
-		}
-		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
-		goto endProcessUF;
-#endif		
 		while (checkStateOtaMcu)
 		{
 			log_info("Updating Firmware MCU...");
 			vTaskDelay(10000/ portTICK_RATE_MS);
 		}
-
 		vTaskDelay(10000/ portTICK_RATE_MS); // chờ 10s để quá trình OTA mcu kết thúc hoàn toàn
-		if (VersionFwOld_t.VersionRaOld != mcuFirmVer)
+
+		if (VersionFwOld_t.VersionMcuOld != mcuFirmVer)
 		{
+			if (strcmp(linkFileEsp, "none") == 0) reCheckLinkEsp = true;
+			else VersionFwOld_t.confirmOtaRa = true;
 			switch (VersionFwOld_t.caseUpdateFw)
 			{
 				case 2:
-					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":\"none\",\"End\":0}");
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":\"none\",\"End\":%d}", (reCheckLinkEsp == true) ? 1 : 0);
 					break;
-				case 3:
-					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":0}");
+				case 4:
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":%d}", (reCheckLinkEsp == true) ? 1 : 0);
 					break;
 			}
 			MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
-			VersionFwOld_t.VersionRaOld = mcuFirmVer;
+			VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 			Flash_saveOldVersionFirmware();
+			if (reCheckLinkEsp) goto endProcessUF;
 		}
 		else 
 		{
+			if (strcmp(linkFileEsp, "none") == 0) reCheckLinkEsp = true;
 			switch (VersionFwOld_t.caseUpdateFw)
 			{
 				case 2:
-					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":\"none\",\"End\":1}");
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":\"none\",\"End\":%d}", (reCheckLinkEsp == true) ? 1 : 0);
 					break;
-				case 3:
-					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":0,\"End\":1}");
+				case 4:
+					sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":0,\"End\":%d}", (reCheckLinkEsp == true) ? 1 : 0);
 					break;
 			}
 			MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
-			goto endProcessUF;
+			if (reCheckLinkEsp) goto endProcessUF;
 		}
 	}
 
@@ -167,19 +155,7 @@ static void PROTO_processUF(void *arg)
 		checkStateOtaEsp = true;
 		Flash_saveStateOtaEsp();
 		OTA_http_DoOTA(linkFileEsp, PHASE_OTA_ESP);
-		goto endProcessUF;
 	}
-
-	switch (VersionFwOld_t.caseUpdateFw)
-	{
-		case 2:
-			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":\"none\",\"End\":1}");
-			break;
-		case 3:
-			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":1}");
-			break;
-	}
-	MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
 
 endProcessUF:
 	free(linkFileEsp);
@@ -191,36 +167,22 @@ endProcessUF:
 void PROTO_progressUpdateFirmware()
 {
 	char dataUpdateFirmware[100];
-	if ((strcmp(linkFileRa, "none") == 0) && (strcmp(linkFileEsp, "none") == 0))
+	switch (VersionFwOld_t.caseUpdateFw)
 	{
-		sprintf(dataUpdateFirmware,"{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":\"none\",\"End\":1}");
-		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
-		free(linkFileEsp);
-		free(linkFileRa);
-		return;
-	}
-	else 
-	{
-		if (strcmp(linkFileRa, "none") == 0)
-		{ 
-			VersionFwOld_t.caseUpdateFw = 1;
-			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":0}");
-		}
-		else if (strcmp(linkFileEsp, "none") == 0) 
-		{
-			VersionFwOld_t.caseUpdateFw = 2;
+		case 2:
 			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":\"none\",\"End\":0}");
-		}
-		else 
-		{
-			VersionFwOld_t.caseUpdateFw = 3;
+			break;
+		case 3:
+			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":0}");
+			break;
+		case 4:
 			sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":0,\"UpdateEsp\":0,\"End\":0}");
-		}
+			break;
 	}
 	MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
 
 	VersionFwOld_t.VersionEspOld = FIRM_VER;
-	VersionFwOld_t.VersionRaOld = mcuFirmVer;
+	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 	Flash_saveOldVersionFirmware();
 
 	xTaskCreate(PROTO_processUF,"processUF", 2048, NULL, 5, NULL);
@@ -233,29 +195,32 @@ void checkUpdateVerFwEsp()
     {
 	   	switch (VersionFwOld_t.caseUpdateFw)
 		{
-			case 1:
+			case 3:
 				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":1,\"End\":1}");
 				break;
-			case 3:
-				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":1,\"End\":1}");
+			case 4:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":%d,\"UpdateEsp\":1,\"End\":1}", (VersionFwOld_t.confirmOtaRa == true) ? 1 : 0);
 				break;
 		}
 	    MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
         VersionFwOld_t.VersionEspOld = FIRM_VER;
+		VersionFwOld_t.confirmOtaRa = false;
         Flash_saveOldVersionFirmware();
     }
 	else
 	{
 		switch (VersionFwOld_t.caseUpdateFw)
 		{
-			case 1:
+			case 3:
 				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":1}");
 				break;
-			case 3:
-				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":1,\"UpdateEsp\":0,\"End\":1}");
+			case 4:
+				sprintf(dataUpdateFirmware,"{\"Begin\":1,\"UpdateMcu\":%d,\"UpdateEsp\":0,\"End\":1}", (VersionFwOld_t.confirmOtaRa == true) ? 1 : 0);
 				break;
 		}
 		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+		VersionFwOld_t.confirmOtaRa = false;
+    	Flash_saveOldVersionFirmware();
 	}
     checkStateOtaEsp = false;
     Flash_saveStateOtaEsp();
@@ -436,21 +401,60 @@ bool checkInfoLinkFileOtaRa(char* linkRa)
 bool checkInfoLinkFileOta()
 {
 	char linkFileEsp_t[300], linkFileRa_t[300];
-	bool checkLinkFileEsp = false, checkLinkFileRa = false;
 
-	if (strcmp(linkFileEsp, "none") == 0) checkLinkFileEsp = true;
-	else {
-		strcpy(linkFileEsp_t, linkFileEsp);
-		checkLinkFileEsp = checkInfoLinkFileOtaEsp(linkFileEsp_t);
+	if ((strcmp(linkFileEsp, "none") == 0) && (strcmp(linkFileRa, "none") == 0)) VersionFwOld_t.caseUpdateFw = 1;
+	else if ((strcmp(linkFileEsp, "none") == 0) && (strcmp(linkFileRa, "none") != 0)) VersionFwOld_t.caseUpdateFw = 2;
+	else if ((strcmp(linkFileEsp, "none") != 0) && (strcmp(linkFileRa, "none") == 0)) VersionFwOld_t.caseUpdateFw = 3;
+	else if ((strcmp(linkFileEsp, "none") != 0) && (strcmp(linkFileRa, "none") != 0)) VersionFwOld_t.caseUpdateFw = 4;
+
+	if (VersionFwOld_t.caseUpdateFw == 1) {
+		ESP_LOGE(TAG,"None link file");
+		return false;
 	}
-	if (strcmp(linkFileRa, "none") == 0) checkLinkFileRa = true;
-	else {
+	else if (VersionFwOld_t.caseUpdateFw == 2) {
 		strcpy(linkFileRa_t, linkFileRa);
 		checkLinkFileRa = checkInfoLinkFileOtaRa(linkFileRa_t);
+		return checkLinkFileRa;
 	}
+	else if (VersionFwOld_t.caseUpdateFw == 3) {
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkInfoLinkFileOtaEsp(linkFileEsp_t);
+		return checkLinkFileEsp;
+	}
+	else if (VersionFwOld_t.caseUpdateFw == 4) {
+		strcpy(linkFileRa_t, linkFileRa);
+		checkLinkFileRa = checkInfoLinkFileOtaRa(linkFileRa_t);
 
-	if (checkLinkFileEsp && checkLinkFileRa) return true;
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkInfoLinkFileOtaEsp(linkFileEsp_t);
+
+		if (checkLinkFileEsp && checkLinkFileRa) return true;
+		else return false;
+	}
 	else return false;
+}
+
+void caseUpdateCheckLinkOta()
+{
+	char dataCheckLinkOta[100];
+	switch (VersionFwOld_t.caseUpdateFw)
+	{
+		case 1:
+			sprintf(dataCheckLinkOta,"{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":\"none\",\"End\":1}");
+			break;
+		case 2:
+			sprintf(dataCheckLinkOta,"{\"Begin\":0,\"UpdateMcu\":-1,\"UpdateEsp\":\"none\",\"End\":1}");
+			break;
+		case 3:
+			sprintf(dataCheckLinkOta,"{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":-1,\"End\":1}");
+			break;
+		case 4:
+			sprintf(dataCheckLinkOta,"{\"Begin\":0,\"UpdateMcu\":%d,\"UpdateEsp\":%d,\"End\":1}", (checkLinkFileRa == false) ? -1 : 0, (checkLinkFileEsp == false) ? -1 : 0);
+			break;
+	}
+	MQTT_PublishStateUpdateFirmware(dataCheckLinkOta);
+	free(linkFileEsp);
+	free(linkFileRa);
 }
 
 /*tach du lieu nhan duoc mqtt server
@@ -664,12 +668,7 @@ void PROTO_processCmd(char *data)
         }
 
 		if (checkInfoLinkFileOta()) PROTO_progressUpdateFirmware();
-		else {
-			char dataCheckLinkOta[5] = "-1";
-			MQTT_PublishStateUpdateFirmware(dataCheckLinkOta);
-			free(linkFileEsp);
-			free(linkFileRa);
-		}
+		else caseUpdateCheckLinkOta();
 	}
 	else if (strcmp(topic_filter[EVENT_TYPE], EVT_SCHEDULE_CHANGE) == 0) //event type: schedule change SC
 	{

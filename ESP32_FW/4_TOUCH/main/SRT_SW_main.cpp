@@ -96,7 +96,7 @@ uint16_t timeoutCnt = 0;
 
 void checkDataSwitch()
 {
-    printf("Model: %d,SN: %s,Common_Ver: %d,FW_Ver: %d,Hard_Ver: %d,Factory_Default: %d\n", MODEL_VER_NUMBER, g_product_Id, COMMON_VER, FIRM_VER, HARD_VER, infoWifiRepeater.checkFactoryDefault);
+    printf("Model: %s,SN: %s,Common_Ver: %d,FW_Ver: %d,Hard_Ver: %d,Factory_Default: %d\n", MODEL_NAME, g_product_Id, COMMON_VER, FIRM_VER, HARD_VER, infoWifiRepeater.checkFactoryDefault);
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
     printf("Wifi_Mode: %d,SSID: %s, PW: %s,Wifi_Return: %d,Wifi_Buffer: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi, infoWifiRepeater.changeWifi_Buffer);
 }

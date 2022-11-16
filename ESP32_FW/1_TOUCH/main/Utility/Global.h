@@ -26,9 +26,9 @@ extern "C" {
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define DEVICE_NAME            "SRT_SMSW"
-#define COMMON_VER (3021)
+#define COMMON_VER (3022)
 #define VER_STRING "1.1.3"
-#define FIRM_VER (2021)
+#define FIRM_VER (2022)
 #define HARD_VER 2      //dvt de thanh 2
 
 #define PARTITION_IRDATA "irdata"

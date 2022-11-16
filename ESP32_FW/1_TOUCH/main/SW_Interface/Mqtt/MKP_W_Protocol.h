@@ -49,8 +49,7 @@ extern "C" {
 typedef struct
 {
 	uint16_t VersionEspOld;
-	uint16_t VersionRaOld;
-	uint8_t caseUpdateFw;
+	uint16_t VersionMcuOld;
 }VersionFwOld;
 
 enum
