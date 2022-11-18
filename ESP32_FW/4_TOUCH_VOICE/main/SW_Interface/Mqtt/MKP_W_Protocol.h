@@ -41,15 +41,30 @@ extern "C" {
 
 #define NAME_VERSION_FW_OLD "ver_fw_old"
 #define NAME_VERSION_FW_ESP "ver_fw_esp"
+#define NAME_CONFIRM_END_OTA "cf_end_ota"
 #define KEY_VERSION_FW_OLD "update_fw"
+
+#define MAX_LEN_COMMON 12
+#define MIN_LEN_COMMON 9
+#define MAX_LEN_ESP 10
+#define MIN_LEN_ESP 8
+#define MAX_LEN_RA 7
+#define MIN_LEN_RA 4 
+#define MAX_LEN_MSP 11
+#define MIN_LEN_MSP 5
 
 typedef struct
 {
 	uint16_t VersionEspOld;
 	uint16_t VersionMcuOld;
-	uint8_t caseUpdateFw;
-	bool confirmOtaRa = false;
+	uint8_t caseUpdateFw = 0;
 }VersionFwOld;
+
+typedef struct 
+{
+	bool state = false;
+	char dataSend[100];
+}ConfirmEndOta;
 
 enum
 {
@@ -63,8 +78,10 @@ void PROTO_replyIrHvac(char* data);
 void PROTO_replyIrErrorCode(int error, char* propertyCode);
 void PROTO_processCertificate(char* topic, char* data);
 void checkUpdateVerFwEsp();
+void checkEndOtaFromServer();
 void Flash_saveOldVersionFirmware();
 void Flash_saveStateOtaEsp();
+void Flash_saveStateEndOta();
 void PROTO_processCmd(char *data);
 bool handleDataMsgFromUart(uint8_t* data_in, char* value_iro);
 void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode);

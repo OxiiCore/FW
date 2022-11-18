@@ -68,6 +68,7 @@ uint16_t beaconMajor_WifiState = 1000;
 uint16_t beaconMinor_DataWifiState = 0; //0 - disconnected , 1- connected
 extern uint32_t _power_multiplier;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
 extern bool checkEndCmdIR;
@@ -77,6 +78,7 @@ bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
 bool needCheckVersionEspOTA = true;
 bool needCheckChangeWifiBuffer = true;
+bool needCheckStateEndOta = true;
 bool getInfoWifiMobileToEsp = false;
 bool returnConfigWifi = false;
 bool isIrTestFactory = true;
@@ -577,6 +579,11 @@ void app_taskCommon(void *arg)
         {
             updateInfoActiveDevice();
             needUpdateDataActived = false;
+        }
+        if (needCheckStateEndOta && ConfirmEndOta_t.state && g_isMqttConnected)
+        {
+            checkEndOtaFromServer();
+            needCheckStateEndOta = false;
         }
 
         // vTaskDelay(10/portTICK_PERIOD_MS);

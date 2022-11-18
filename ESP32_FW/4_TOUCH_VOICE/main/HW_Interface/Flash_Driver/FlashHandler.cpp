@@ -65,6 +65,7 @@ extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON]
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 extern VersionFwOld VersionFwOld_t;
+extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 /*******************************************************************************
  * Variables
@@ -165,15 +166,25 @@ void FlashHandler_getOldVersionFirmware()
 {
     if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
         log_info("Get Old version firmware success");
+        printf("Old Version ESP: %d\n", VersionFwOld_t.VersionEspOld);
+        printf("Old Version MCU: %d\n", VersionFwOld_t.VersionMcuOld);
     }
     else {
         ESP_LOGW("FLASH_HANDLER", "Get Old version firmware: no data");
     }
     if (FlashHandler_getData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp)){
         log_info("Get state version firmware esp success");
+        printf("State OTA ESP: %d\n", checkStateOtaEsp);
     }
     else {
         ESP_LOGW("FLASH_HANDLER", "Get state version firmware esp: no data");
+    }
+    if (FlashHandler_getData(NAME_CONFIRM_END_OTA, KEY_VERSION_FW_OLD, &ConfirmEndOta_t)){
+        log_info("Get state end ota success");
+        printf("State End OTA: %d\n", ConfirmEndOta_t.state);
+    }
+    else {
+        ESP_LOGW("FLASH_HANDLER", "Get state end ota: no data");
     }
 }
 
