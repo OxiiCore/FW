@@ -582,6 +582,11 @@ void app_taskCommon(void *arg)
             updateInfoActiveDevice();
             needUpdateDataActived = false;
         }
+        if (needCheckVersionEspOTA && checkStateOtaEsp && g_isMqttConnected)
+        {
+            checkUpdateVerFwEsp();
+            needCheckVersionEspOTA = false;
+        }
         if (needCheckStateEndOta && ConfirmEndOta_t.state && g_isMqttConnected)
         {
             checkEndOtaFromServer();
