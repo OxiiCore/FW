@@ -23,6 +23,9 @@ extern "C" {
 
 #define DYNAMIC_PW_LEN  8
 
+#define NAMESPACE_DATA_POWER "data_power"
+#define KEY_DATA_POWER "power_mcu"
+
 /* Exported types ------------------------------------------------------------*/
 enum {
     WIFI_STATE_TO_MCU_DISCONNECT = 0,
@@ -30,6 +33,12 @@ enum {
     WIFI_STATE_TO_MCU_CONFIG,
     WIFI_STATE_TO_MCU_CONFIG_CONNECT
 };
+
+typedef struct
+{
+    uint32_t pulse = 0;
+    uint32_t wh = 0;
+}infoGetPowerMcu;
 
 /* Exported functions ------------------------------------------------------- */
 void UartVoice_Init();

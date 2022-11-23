@@ -22,6 +22,7 @@
 #include "timeCheck.h"
 #include "remoteControl.h"
 #include "MKP_W_Protocol.h"
+#include "UartVoice.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -73,7 +74,6 @@ extern bool checkStateOtaEsp;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
-bool checkStateNvsFlash = false;
 
 /*******************************************************************************
  * Local Function Prototypes
@@ -93,35 +93,8 @@ void FlashHandler_init()
 {
     nvs_flash_init();
     nvs_flash_init_partition(PARTITION_IRDATA);
-    FlashHandler_checkStateNvsDefault();
     FlashHandler_getDataIrLocal();
     FlashHandler_getOldVersionFirmware();
-}
-
-void FlashHandler_checkStateNvsDefault()
-{
-    esp_err_t err, err_t;
-    bool getPower, getDevInfo;
-    FlashHandler_getData(NAMESPACE_NVS_DEFAULT, KEY_NVS_DEFAULT, &checkStateNvsFlash);
-    printf("nvs default: %s\n", (checkStateNvsFlash == true ? "true" : "false"));
-    if (!checkStateNvsFlash) 
-    {
-        getPower = FlashHandler_getPowerMutiplier();
-        getDevInfo = FlashHandler_getDeviceInfoInStore();
-        vTaskDelay(100/ portTICK_RATE_MS);
-        err = nvs_flash_erase();
-        err_t = nvs_flash_erase_partition(PARTITION_IRDATA);
-        if((err == ESP_OK) && (err_t == ESP_OK))
-        {
-            printf("erase partition nvs OK\n");
-            vTaskDelay(100/ portTICK_RATE_MS);
-            nvs_flash_init();
-            nvs_flash_init_partition(PARTITION_IRDATA);
-            if(getPower) FlashHandler_savePowerMutiplier();
-            if(getDevInfo) FlashHandler_saveDeviceInfoInStore();
-        }
-        else printf("erase partition nvs Fail\n");
-    }
 }
 
 void FlashHandler_getDataIrLocal()
@@ -169,8 +142,7 @@ void FlashHandler_getOldVersionFirmware()
 {
     if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
         log_info("Get Old version firmware success");
-        printf("Old Version ESP: %d\n", VersionFwOld_t.VersionEspOld);
-        printf("Old Version MCU: %d\n", VersionFwOld_t.VersionMcuOld);
+        printf("Old Version ESP: %d\n\rOld Version MCU: %d\n", VersionFwOld_t.VersionEspOld, VersionFwOld_t.VersionMcuOld);
     }
     else {
         ESP_LOGW("FLASH_HANDLER", "Get Old version firmware: no data");
@@ -188,16 +160,6 @@ void FlashHandler_getOldVersionFirmware()
     }
     else {
         ESP_LOGW("FLASH_HANDLER", "Get state end ota: no data");
-    }
-}
-
-void FlashHandler_saveStateNvsFlashDefault()
-{
-    if (FlashHandler_setData(NAMESPACE_NVS_DEFAULT, KEY_NVS_DEFAULT, &checkStateNvsFlash, sizeof(checkStateNvsFlash))){
-        log_info("Set state nvs flash default success");
-    }
-    else {
-        log_err("Set state nvs flash default fail");
     }
 }
 
@@ -645,11 +607,41 @@ void FlashHandle_initInfoPwd()
     {
         FlashHandler_savePowerMutiplier();
     }
+    if(!FlashHandler_getPowerInStore())
+    {
+        FlashHandler_savePowerInStore();
+    }
     bldMcu_initPw();
     Flash_loadDataActiveDevice();
 }
 
-
+extern infoGetPowerMcu dataPowerMcu;
+bool FlashHandler_getPowerInStore()
+{
+    if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_DATA_POWER,&dataPowerMcu))
+    {
+        printf("got power ok\n\r fulse: %d\n\r wh: %d\n\r", dataPowerMcu.pulse, dataPowerMcu.wh);
+        return true;
+    }
+    else
+    {
+        printf("get power fail\n");
+        return false;
+    }
+}
+bool FlashHandler_savePowerInStore()
+{
+    if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_DATA_POWER,&dataPowerMcu,sizeof(dataPowerMcu)))
+    {
+        log_info("save power ok");
+        return true;
+    }
+    else
+    {
+        log_err("save power false");
+        return false;
+    }
+}
 
 extern mqtt_certKey_t certKeyMqtt;
 bool FlashHandler_getCertKeyMqttInStore()

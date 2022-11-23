@@ -40,7 +40,6 @@ extern bool g_enTest;
 extern bool needSendFirmVer;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
-extern bool checkStateNvsFlash;
 extern uint32_t timeOutConfigWifi;
 extern bool begin_active_device;
 /*******************************************************************************
@@ -115,8 +114,6 @@ void GatewayConfig_wifiConnectDone()
 		{
 			infoWifiRepeater.checkFactoryDefault = false;
 			Flash_saveInfoRepeater();
-			checkStateNvsFlash = true;
-        	FlashHandler_saveStateNvsFlashDefault();
 			state_bleWifi = true;
 			BLE_sentToMobile(BLE_MES_WIFI_OK);
 		}

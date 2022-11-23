@@ -272,12 +272,12 @@ void bld_createGetPartitionFileDownload(uint8_t phase)
 
 static void log_buf_mcuRsp(uint8_t* buf, uint16_t len)
 {
-    log_info("msp mcu bsl pw: ");
+    printf("msp mcu bsl pw:\n");
     for (int i = 0; i < len; i++)
     {
         printf("%02X ", buf[i]);
     }
-    log_info("\n");
+    printf("\n");
 }
 
 uint16_t msp_crc16(char* pData, int length)

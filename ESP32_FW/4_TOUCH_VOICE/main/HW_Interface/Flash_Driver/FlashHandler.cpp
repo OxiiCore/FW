@@ -70,7 +70,6 @@ extern bool checkStateOtaEsp;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
-bool checkStateNvsFlash = false;
 
 /*******************************************************************************
  * Local Function Prototypes
@@ -90,35 +89,8 @@ void FlashHandler_init()
 {
     nvs_flash_init();
     nvs_flash_init_partition(PARTITION_IRDATA);
-    FlashHandler_checkStateNvsDefault();
     FlashHandler_getDataIrLocal();
     FlashHandler_getOldVersionFirmware();
-}
-
-void FlashHandler_checkStateNvsDefault()
-{
-    esp_err_t err, err_t;
-    bool getPower, getDevInfo;
-    FlashHandler_getData(NAMESPACE_NVS_DEFAULT, KEY_NVS_DEFAULT, &checkStateNvsFlash);
-    printf("nvs default: %s\n", (checkStateNvsFlash == true ? "true" : "false"));
-    if (!checkStateNvsFlash) 
-    {
-        // getPower = FlashHandler_getPowerMutiplier(); // công tắc 4 nút không có calib
-        getDevInfo = FlashHandler_getDeviceInfoInStore();
-        vTaskDelay(100/ portTICK_RATE_MS);
-        err = nvs_flash_erase();
-        err_t = nvs_flash_erase_partition(PARTITION_IRDATA);
-        if((err == ESP_OK) && (err_t == ESP_OK))
-        {
-            printf("erase partition nvs OK\n");
-            vTaskDelay(100/ portTICK_RATE_MS);
-            nvs_flash_init();
-            nvs_flash_init_partition(PARTITION_IRDATA);
-            // if(getPower) FlashHandler_savePowerMutiplier(); // công tắc 4 nút không có calib
-            if(getDevInfo) FlashHandler_saveDeviceInfoInStore();
-        }
-        else printf("erase partition nvs Fail\n");
-    }
 }
 
 void FlashHandler_getDataIrLocal()
@@ -166,8 +138,7 @@ void FlashHandler_getOldVersionFirmware()
 {
     if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
         log_info("Get Old version firmware success");
-        printf("Old Version ESP: %d\n", VersionFwOld_t.VersionEspOld);
-        printf("Old Version MCU: %d\n", VersionFwOld_t.VersionMcuOld);
+        printf("Old Version ESP: %d\n\rOld Version MCU: %d\n", VersionFwOld_t.VersionEspOld, VersionFwOld_t.VersionMcuOld);
     }
     else {
         ESP_LOGW("FLASH_HANDLER", "Get Old version firmware: no data");
@@ -185,16 +156,6 @@ void FlashHandler_getOldVersionFirmware()
     }
     else {
         ESP_LOGW("FLASH_HANDLER", "Get state end ota: no data");
-    }
-}
-
-void FlashHandler_saveStateNvsFlashDefault()
-{
-    if (FlashHandler_setData(NAMESPACE_NVS_DEFAULT, KEY_NVS_DEFAULT, &checkStateNvsFlash, sizeof(checkStateNvsFlash))){
-        log_info("Set state nvs flash default success");
-    }
-    else {
-        log_err("Set state nvs flash default fail");
     }
 }
 

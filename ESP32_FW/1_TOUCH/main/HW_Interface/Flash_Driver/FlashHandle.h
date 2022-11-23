@@ -14,15 +14,11 @@
 extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
-#define NAMESPACE_NVS_DEFAULT "infonvs"
-#define KEY_NVS_DEFAULT "default"
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 void FlashHandler_init();
-void FlashHandler_checkStateNvsDefault();
 void FlashHandler_getDataIrLocal();
 void FlashHandler_getOldVersionFirmware();
-void FlashHandler_saveStateNvsFlashDefault();
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore);
 bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* key,void* dataStore);
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize);
@@ -38,6 +34,8 @@ bool FlashHandler_getMcuOtaStt();
 bool FlashHandler_saveMcuOtaStt();
 bool FlashHandler_saveMcuPassword();
 bool FlashHandler_getMcuPassword();
+bool FlashHandler_getPowerInStore();
+bool FlashHandler_savePowerInStore();
 bool FlashHandler_getCertKeyMqttInStore();
 bool FlashHandler_saveCertKeyMqttInStore();
 bool FlashHandler_saveEnvironmentMqttInStore();

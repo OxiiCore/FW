@@ -23,6 +23,7 @@
 #include "MKP_W_Protocol.h"
 #include "BleControl.h"
 #include "hlw8012.h"
+#include "FlashHandle.h"
 // #include "BLE_Mesh_handler.h"
 /*******************************************************************************
  * Definitions
@@ -72,6 +73,7 @@ bool needSendFirmVer = false;
 uint8_t g_switchState[NUM_SWITCH] = {0,0,0,0};
 uint8_t g_lockState = 0;
 bool isCheckStateWhenOta = false;
+infoGetPowerMcu dataPowerMcu;
 /*******************************************************************************
  * Local Function Prototypes
  ******************************************************************************/
@@ -434,11 +436,14 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
     else if(strcmp(property, PROPERTY_CODE_ENERGY) == 0)
     {
         //code sau them calib sx
-        int pulse = atoi(data);
-        uint32_t wh =  hlw8012_getEnergy_Ws(pulse)/3600;
-        printf("pulse cnt: %u, wh: %u\n", pulse, wh);
+        uint32_t pulse = atoi(data);
+        uartVoice_sendConfirmEnergy(1);
+        dataPowerMcu.pulse += pulse;
+        dataPowerMcu.wh =  hlw8012_getEnergy_Ws(dataPowerMcu.pulse)/3600;
+        FlashHandler_savePowerInStore();
+        printf("pulse cnt: %u, wh: %u\n", dataPowerMcu.pulse, dataPowerMcu.wh);
         char wh_str[10]; 
-        siprintf(wh_str,"%d",wh);
+        sprintf(wh_str,"%d",dataPowerMcu.wh);
         if(!g_enTest)
         {
             MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);

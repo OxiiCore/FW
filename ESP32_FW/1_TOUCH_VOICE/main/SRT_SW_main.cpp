@@ -76,6 +76,7 @@ bool check_ble_mesh = false;    // set default ble mesh
 bool begin_active_device = false, end_active_device = false;    // check active device
 bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
+bool needUpdateCronJobSetting = true;
 bool needCheckVersionEspOTA = true;
 bool needCheckChangeWifiBuffer = true;
 bool needCheckStateEndOta = true;
@@ -101,8 +102,9 @@ uint16_t timeoutCnt = 0;
 
 void checkDataSwitch()
 {
-    printf("Model: %s,SN: %s,Common_Ver: %d,FW_Ver: %d,Hard_Ver: %d,Factory_Default: %d,Power_Calib: %d\n", MODEL_NAME, g_product_Id, COMMON_VER, FIRM_VER, HARD_VER, infoWifiRepeater.checkFactoryDefault, _power_multiplier);
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
+    printf("Model: %s,ID: %s,PW: %s,Factory_Default: %d,Power_Calib: %d\n", MODEL_NAME, g_product_Id, g_password, infoWifiRepeater.checkFactoryDefault, _power_multiplier);
+    printf("Common_Ver: %d,FW_Ver: %d,Hard_Ver: %d\n", COMMON_VER, FIRM_VER, HARD_VER);
     printf("Wifi_Mode: %d,SSID: %s, PW: %s,Wifi_Return: %d,Wifi_Buffer: %d\n", infoWifiRepeater.check_wifiRepeater, getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password, returnConfigWifi, infoWifiRepeater.changeWifi_Buffer);
 }
 
@@ -584,6 +586,11 @@ void app_taskCommon(void *arg)
         {
             checkEndOtaFromServer();
             needCheckStateEndOta = false;
+        }
+        if (needUpdateCronJobSetting && g_isMqttConnected)
+        {
+            cron_job_reportAllJob();
+            needUpdateCronJobSetting = false;
         }
 
         // vTaskDelay(10/portTICK_PERIOD_MS);

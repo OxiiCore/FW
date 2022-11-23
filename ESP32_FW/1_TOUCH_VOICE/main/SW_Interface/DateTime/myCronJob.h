@@ -52,5 +52,7 @@ void myCronJob_start();
 void myCronJob_scheduleAllJob();
 bool myCronJob_getJobCallback(cJSON* jobObject);
 void cron_job_reportJobCurrent(int job_idx);
+void cron_job_reportAllJob();
+
 }
 #endif

@@ -18,7 +18,7 @@
 #define log_err(format, ...)
 #endif
 #define TIME_ONE_HOUR   3600000//3600000 //ms
-#define JOB_PWR_MONITOR "0 50 23 * * *" //23h50p hang ngay
+#define JOB_PWR_MONITOR "0 59 23 * * *" //23h59p hang ngay
 my_jobs_t myJobs = {0};
 cron_job * jobs[MAX_NUM_CRONJOB] = {0};
 cron_job * jobPwrMonitor = NULL;
@@ -33,8 +33,27 @@ bool isInOneHourRightNow = false;
 uint32_t timeUntilInOneHourRightNow = 0;
 uint32_t lastTimeCheckedRightNow = 0;
 int lastIdxJustRun = -1;
+extern infoGetPowerMcu dataPowerMcu;
+
 void myCron_checkJobRightNow();
 
+bool cron_job_checkSchNoRepeat(char *data_sch)
+{
+    char *second, *minute, *hour, *dayOfMonth, *month, *dayOfWeek;
+    char  job_temp[30];
+
+    strcpy(job_temp, data_sch);
+    second = strtok(job_temp, " "); minute = strtok(NULL, " "); hour = strtok(NULL, " ");
+    dayOfMonth = strtok(NULL, " "); month = strtok(NULL, " "); dayOfWeek = strtok(NULL, " ");
+
+    if ((strcmp(second, "?") == 0) || (strcmp(second, "*") == 0)) return false;
+    else if ((strcmp(minute, "?") == 0) || (strcmp(minute, "*") == 0)) return false;
+    else if ((strcmp(hour, "?") == 0) || (strcmp(hour, "*") == 0)) return false;
+    else if ((strcmp(dayOfMonth, "?") == 0) || (strcmp(dayOfMonth, "*") == 0)) return false;
+    else if ((strcmp(month, "?") == 0) || (strcmp(month, "*") == 0)) return false;
+    else if (strcmp(dayOfWeek, "?") != 0) return false;
+    else return true;
+}
 void cron_job_reportJobCurrent(int job_idx)
 {
     char bufJob[150] = "";
@@ -56,7 +75,43 @@ void cron_job_reportJobCurrent(int job_idx)
     }
     MQTT_publishWithData(bufJob, PRO_CODE_F_JOBCURRENT);
 }
-
+void cron_job_reportAllJob()
+{
+    char bufMainJob[1000] = "";
+    if(myJobs.numJob == 0)
+    {
+        strcpy(bufMainJob,"{\"d\":{\"total\":0,\"sch\":[]}}");
+    }
+    else 
+    {
+        sprintf(bufMainJob,"{\"d\":{\"total\":%d,\"sch\":[", myJobs.numJob);
+        char bufSubJob[100] = "";
+        for (uint8_t cnt_job = 0; cnt_job < myJobs.numJob; cnt_job++) 
+        {
+            sprintf(bufSubJob,"{\"e\":%d,\"j\":\"%s\",\"d\":[",myJobs.jobList[cnt_job].isActive,myJobs.jobList[cnt_job].job);
+            char bufSub[25] = "";
+            for(uint8_t cnt_cmdJob = 0; cnt_cmdJob < myJobs.jobList[cnt_job].numCmd; cnt_cmdJob++)
+            {
+                sprintf(bufSub,"{\"lid\":%d,\"d\":%d},", myJobs.jobList[cnt_job].cmds[cnt_cmdJob].lid,myJobs.jobList[cnt_job].cmds[cnt_cmdJob].state);
+                strcat(bufSubJob, bufSub);
+            }
+            bufSubJob[strlen(bufSubJob) - 1] = '\0'; //remove ','
+            strcat(bufSubJob, "]},");
+            strcat(bufMainJob, bufSubJob);
+        }
+        bufMainJob[strlen(bufMainJob) - 1] = '\0'; //remove ','
+        strcat(bufMainJob, "]}}");
+    }
+    MQTT_publishWithData(bufMainJob, PRO_CODE_F_CRONJOB_SETTING);
+}
+void cron_job_sendDataPowerDaily()
+{
+    uartVoice_sendGetEnergy();
+    vTaskDelay(5000/ portTICK_RATE_MS);
+    dataPowerMcu.pulse = 0;
+    dataPowerMcu.wh = 0;
+    FlashHandler_savePowerInStore();
+}
 void cron_job_pwrMonitor_callback(cron_job *job)
 {
   /* DO YOUR WORK IN HERE */
@@ -72,6 +127,7 @@ void cron_job_pwrMonitor_callback(cron_job *job)
     printf("CALLBACK PWR MONITOR\n AT TIME: %s SHOULD RUN AT: %s WITH DATA: %d \n", buffer,buffer2,(unsigned int)job->data);
     printf("time: %d-%d-%d\n", timeinfo.tm_mday,timeinfo.tm_mon+1,timeinfo.tm_year);
     //uartMcu_sendGetPowerDaily(timeinfo.tm_mday, timeinfo.tm_mon+1, timeinfo.tm_year);
+    cron_job_sendDataPowerDaily();
     return;
 }
 void cron_job_timer_callback(cron_job *job)
@@ -95,7 +151,12 @@ void cron_job_timer_callback(cron_job *job)
         uartVoice_sendSwitchState(myJobs.jobList[idx].cmds[j].lid,myJobs.jobList[idx].cmds[j].state);
     }
     printf("\n");
+    if (cron_job_checkSchNoRepeat(myJobs.jobList[idx].job)) {
+        myJobs.jobList[idx].isActive = 0;
+        FlashHandler_saveMyJobsInStore();
+    }
     cron_job_reportJobCurrent(idx);
+    cron_job_reportAllJob();
     return;
 }
 extern bool g_isMqttConnected;
