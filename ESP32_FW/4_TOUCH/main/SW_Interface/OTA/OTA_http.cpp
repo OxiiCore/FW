@@ -632,14 +632,9 @@ static void otaTask_v2(void *arg)
     // char linkDownLoad[255] = {0};
     // strcpy(linkDownLoad,(char *)arg);
     // log_info("otaTask link: %s",linkDownLoad);
-    if (!infoWifiRepeater.check_wifiRepeater) {
-        WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
-        BLE_releaseBleWifiNormal();
-    }
-    else {
-        WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
-        BLE_releaseBleWifiRepeater();
-    }
+    if (!infoWifiRepeater.check_wifiRepeater) WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
+    else  WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
+    BLE_releaseBle();
     uint8_t retryTime = 0;
     for (retryTime = 0; retryTime < 3; retryTime++)
     {

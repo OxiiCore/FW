@@ -886,7 +886,7 @@ void PROTO_processCertificate(char* topic, char* data)
 			if(status == 1)
 			{
 				printf("only get cert one time for code test\n");
-				BLE_releaseBleWifiNormal();
+				BLE_releaseBle();
 				if(cJSON_HasObjectItem(msgObject, "payload"))
 				{
 					cJSON *payload = cJSON_GetObjectItem(msgObject, "payload");

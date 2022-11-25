@@ -10,7 +10,9 @@
 #include "driver.h"
 #include "uartMcu.h"
 extern buffer_t g_espUart;
-#define HARD_VER_NUM  2//doi het sw evt thanh hw1, dvt hw2
+
+/*Hardware design by MKP*/
+#define HARD_VER_NUM  2
 #define VERSION_SOFTWARE 3
 #define MODEL_NUM MODEL_RA_VOICE_4_NUT
 #define MAX_LEN_CMD_NAME (15)

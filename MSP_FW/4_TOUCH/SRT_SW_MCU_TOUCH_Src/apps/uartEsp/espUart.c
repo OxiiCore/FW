@@ -13,7 +13,9 @@
 #include "userGpio.h"
 #include "eusci_a_uart.h"
 #include "config.h"
-#define HARD_VER_NUM "2"        //doi het sw evt thanh hw1, dvt hw2
+
+/*Hardware design by MKP*/
+#define HARD_VER_NUM "2"
 #define VERSION_SOFTWARE "2"
 #define MODEL_NUM "1"       //MODEL_MSP_4_NUT
 

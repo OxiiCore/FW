@@ -223,7 +223,7 @@ void UART_handleRequestCertificate(uint8_t* data_in)
         return;
     }
     //close ble to increase heap size
-    // BLE_releaseBleWifiNormal();
+    // BLE_releaseBle();
     if(MQTT_PublishRequestGetCeritificate(g_product_Id) == -1)
     {
         UART_sendRightNow("[RQS_CERTIFI,1,]");   //fail
