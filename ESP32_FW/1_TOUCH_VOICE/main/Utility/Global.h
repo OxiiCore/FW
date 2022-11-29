@@ -25,9 +25,9 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define DEVICE_NAME            "SRT_SMSW"
+#define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define COMMON_VER (3024)
-#define VER_STRING "1.1.3"
+#define VER_STRING "3.0.2.4"
 #define FIRM_VER (2024)
 /*Hardware design by MKP*/
 #define HARD_VER 2
