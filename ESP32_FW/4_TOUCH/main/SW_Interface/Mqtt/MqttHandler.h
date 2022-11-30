@@ -6,14 +6,14 @@ extern "C" {
 
 // #define DISABLE_SERVER_MKP  //disable mqtt MKP free dc khoang 15k ram
 
-// #define AWS_PHASE_PRODUCTION
-// #define ENVIR_STR    "PROD"
+#define AWS_PHASE_PRODUCTION
+#define ENVIR_STR    "PROD"
 
 // #define AWS_PHASE_DEVERLOP
 // #define ENVIR_STR    "DEV"
 
-#define AWS_PHASE_STAGING
-#define ENVIR_STR    "STG"
+// #define AWS_PHASE_STAGING
+// #define ENVIR_STR    "STG"
 
 enum s_topic_filter
 {
