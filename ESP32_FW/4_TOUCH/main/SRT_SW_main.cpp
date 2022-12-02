@@ -526,7 +526,7 @@ void app_taskCommon(void *arg)
                 {
                     Out_setLedWifi(COLOR_WIFI_NONE);
                 }
-                else 
+                else if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
                 {
                     if(getWifiState() == Wifi_State_Got_IP)
                     {
