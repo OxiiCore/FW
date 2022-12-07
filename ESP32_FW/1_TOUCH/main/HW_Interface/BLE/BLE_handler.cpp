@@ -181,6 +181,7 @@ bool s_bleControlConnected = false;
 ComMode_t g_comMode = COM_MODE_WIFI;
 char g_new_ssid[32], g_new_pwd[32];
 bool g_haveNewSsid = false;
+bool confirmBleStart = false;
 extern bool isWifiCofg;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool getInfoWifiMobileToEsp;
@@ -876,6 +877,7 @@ void BLE_start()
         printf("change advertising data config wifi\n");
         esp_ble_gap_config_adv_data(&config_adv_data);
     }
+    confirmBleStart = true;
     return;
 }
 
@@ -1207,5 +1209,9 @@ void BLE_advWhenHaveWifi(bool isHaveWifi)
     }
 }
 
-
+void BLE_sendInfoWhenBleStart()
+{
+    log_info("send confirm blufi when have list wifi");
+    MQTT_PublishBlufi(1, 1);
+}
 /***********************************************/

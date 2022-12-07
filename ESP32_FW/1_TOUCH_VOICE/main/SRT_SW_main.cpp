@@ -72,6 +72,7 @@ extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
 extern bool checkEndCmdIR;
+extern bool confirmBleStart;
 bool check_ble_mesh = false;    // set default ble mesh
 bool begin_active_device = false, end_active_device = false;    // check active device
 bool needUpdateWifiInfo = true;
@@ -295,7 +296,7 @@ void app_taskCommon(void *arg)
     uint32_t timeReconnectWifi = 0;
     uint32_t timeCountRetryToConnect = 0;
     uint16_t cntTask1s = 0, cntTask100ms = 0;
-    uint8_t processWifiDisconnect = 0;
+    uint8_t retryConnectWhenNewWifi = 0;
     time_t now;
     struct tm timeinfo;
     bool cronjobIsStarted = false;
@@ -303,27 +304,15 @@ void app_taskCommon(void *arg)
     irRemoteLib_registerFuncHardwareIrSend(IRSender_sendRaw);
     irRemoteLib_initReveive();
     BLE_advWhenHaveWifi(false);
-   while(1)
+    while(1)
     {
         if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault)
         {
             Out_ledWaitConnect();
-            if (infoWifiRepeater.checkFactoryDefault || isWifiCofg)
-            {
-                if (processWifiDisconnect == 1)
-                {
-                    if (timeCountRetryToConnect == 0) timeCountRetryToConnect = xTaskGetTickCount();
-                    if ((xTaskGetTickCount() - timeCountRetryToConnect) > 5000)
-                    {
-                        Wifi_retryToConnect();
-                        timeCountRetryToConnect = xTaskGetTickCount();
-                    }
-                }
-            }
-            else if (returnConfigWifi && (processWifiDisconnect != 0))
+            if (retryConnectWhenNewWifi == 1) // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
             {
                 if (timeCountRetryToConnect == 0) timeCountRetryToConnect = xTaskGetTickCount();
-                if ((xTaskGetTickCount() - timeCountRetryToConnect) > 5000)
+                if ((xTaskGetTickCount() - timeCountRetryToConnect) > WIFI_RECONNECT_NEW_WIFI)
                 {
                     Wifi_retryToConnect();
                     timeCountRetryToConnect = xTaskGetTickCount();
@@ -349,19 +338,23 @@ void app_taskCommon(void *arg)
             {
                 BLE_start();
                 g_haveWifiList = false;
-                // processWifiDisconnect = 2;
+            }
+            if (confirmBleStart && g_isMqttConnected) // khi config wifi,sau khi scan xong và có danh sách wifi và ble start thành công,khi có kết nối server mạch sẽ gửi info cho app
+            {
+                BLE_sendInfoWhenBleStart();
+                confirmBleStart = false;
             }
             if (g_haveNewSsid)
             {
                 g_haveNewSsid = false;
                 GatewayConfig_haveWifiFromBLE(g_new_ssid, g_new_pwd);
                 Flash_saveWifiRepeater();
-                processWifiDisconnect = 1;
+                retryConnectWhenNewWifi = 1;
             }
             if (getInfoWifiMobileToEsp) // kiểm tra xem mobile có gửi thông tin ssid,password hay không
             {
                 if (timeOutConfigFactoryDefault == 0) timeOutConfigFactoryDefault = xTaskGetTickCount();
-                if ((xTaskGetTickCount() - timeOutConfigFactoryDefault) > 20000) 
+                if ((xTaskGetTickCount() - timeOutConfigFactoryDefault) > TIME_OUT_GET_DATA_WIFI) 
                 {
                     uartVoice_sendMeassage("[WIFI_STATE,0]");
                     if (!infoWifiRepeater.checkFactoryDefault) 
@@ -378,7 +371,7 @@ void app_taskCommon(void *arg)
             }
             else if(!infoWifiRepeater.checkFactoryDefault && !returnConfigWifi)
             {
-                if((xTaskGetTickCount() - timeOutConfigWifi) > 120000)
+                if((xTaskGetTickCount() - timeOutConfigWifi) > TIME_OUT_CONFIG_WIFI)
                 {
                     isWifiCofg = false;
                     // uartVoice_sendWifiState(); // tạm thời không dùng đến
@@ -443,12 +436,7 @@ void app_taskCommon(void *arg)
                     // return config wifi khi module nếu mất kết nối quá lâu
                     if ((xTaskGetTickCount() - timeWifiDisconected) > MAX_TIME_NOT_CONNECTED)
                     {
-                        // if (processWifiDisconnect == 0)
-                        // {
-                        //     log_info("return config wifi when disconnect to wifi 30s");
-                        //     if (!infoWifiRepeater.check_wifiRepeater) returnConfigWifi = true;
-                        //     timeOutConfigWifi = 0;
-                        // }
+                        // hiện tại chưa xử lý
                     }
                 }
             }
@@ -456,21 +444,16 @@ void app_taskCommon(void *arg)
         else
         {
             timeWifiDisconected = 0;
-            // if (processWifiDisconnect != 0)
-            // {
-            //     timeCountRetryToConnect = 0;
-            //     processWifiDisconnect = 0;
-            //     returnConfigWifi = false;
-            // }
         }
         
-        if(!g_enTest &&  (xTaskGetTickCount() > 60000))
-        {
-            UART_releaseUart(); //uart test, release vi k dung trong luc chay
-            isIrTestFactory = false;
-        }
+        // hiện tại không chạy vì không sử dụng chương trình chạy trên Jig test
+        // if(!g_enTest &&  (xTaskGetTickCount() > 60000))
+        // {
+        //     UART_releaseUart(); //uart test, release vi k dung trong luc chay
+        //     isIrTestFactory = false;
+        // }
 
-        if(cntTask100ms++ >= 1)
+        if(cntTask100ms++ >= 10)
         {
             cntTask100ms = 0;
             if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
@@ -558,12 +541,12 @@ void app_taskCommon(void *arg)
             }
         }
         
-        if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
-        {
-            // không cần gửi thông tin FW lên server bằng http
-            // Http_sendFirmWareVer();
-            // needSendFirmVer = false;
-        }
+        // không cần gửi thông tin FW lên server bằng http
+        // if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
+        // {
+        //     Http_sendFirmWareVer();
+        //     needSendFirmVer = false;
+        // }
         if(needSendFirmVerMqtt && g_isMqttConnected)
         {
             MQTT_PublishVersion(HARD_VER, FIRM_VER, mcuFirmVer, COMMON_VER);
@@ -598,8 +581,7 @@ void app_taskCommon(void *arg)
             needUpdateCronJobSetting = false;
         }
 
-        // vTaskDelay(10/portTICK_PERIOD_MS);
-        app_irTask();
+        app_irTask(); // task xử lý IR
     }
 }
 
@@ -650,7 +632,7 @@ void app_main()
         printf("Free heap: %d bytes\n", xPortGetFreeHeapSize());
         vTaskDelay(5000/ portTICK_RATE_MS);
     }
-    // end test code-------------------------------------------------
+    /*******************************End_Code*******************************/
 
     return;
 }

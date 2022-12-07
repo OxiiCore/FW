@@ -4,8 +4,6 @@
 #include "cJSON.h"
 extern "C" {
 
-// #define DISABLE_SERVER_MKP  //disable mqtt MKP free dc khoang 15k ram
-
 #define AWS_PHASE_PRODUCTION
 #define ENVIR_STR    "PROD"
 
@@ -57,6 +55,7 @@ void MQTT_PublishVersion(uint16_t hardver, uint16_t firmver, uint16_t mcuFirmver
 void MQTT_PublishSwitchState(uint8_t localId, uint8_t state);
 void MQTT_PublishInfoModel(uint8_t localId, uint8_t model);
 void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state);
+void MQTT_PublishBlufi(uint8_t localId, uint8_t state);
 void MQTT_PublishTimeActiveDevice(char* data);
 void MQTT_PublishInfoWifi(char* data);
 void MQTT_PublishIrAcSaveLocal(char* vendor, int8_t state);

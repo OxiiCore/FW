@@ -28,9 +28,9 @@ extern "C" {
 #define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_NO_VOICE_4_TOUCH"
 
-#define COMMON_VER (3024)
-#define VER_STRING "3.0.2.4"
-#define FIRM_VER (2024)
+#define COMMON_VER (3025)
+#define VER_STRING "3.0.2.5"
+#define FIRM_VER (2025)
 /*Hardware design by MKP*/
 #define HARD_VER 2
 
@@ -50,7 +50,7 @@ extern "C" {
 #define DISABLE_SERVER_MKP
 #define NO_DEFINE_SERVER
 
-#define HTTP_PWD "mkpsmarthome"
+#define HTTP_PWD "Smarthiz"
 #define PASSWORD_LEN 20
 #define PRODUCT_ID_LEN 30
 

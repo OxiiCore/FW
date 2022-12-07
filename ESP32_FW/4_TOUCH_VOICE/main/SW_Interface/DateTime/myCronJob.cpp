@@ -18,7 +18,7 @@
 #define log_err(format, ...)
 #endif
 #define TIME_ONE_HOUR   3600000//3600000 //ms
-#define JOB_PWR_MONITOR "0 59 23 * * *" //23h59p hang ngay
+#define JOB_PWR_MONITOR "0-2 59 23 * * *" //23h59p hang ngay
 my_jobs_t myJobs = {0};
 cron_job * jobs[MAX_NUM_CRONJOB] = {0};
 cron_job * jobPwrMonitor = NULL;
@@ -27,14 +27,12 @@ bool taskjobrun = false;
 /*for check cronjob*/
 bool isNeedCheckJobInOneHour = false;
 bool isJobRunningCheck = false;
+bool isInOneHourRightNow = false;
+int lastIdxJustRun = -1;
 uint8_t idxCurrentJobNeedCheck = 0;
 uint32_t timeStartNeedCheckJob = 0;
-bool isInOneHourRightNow = false;
 uint32_t timeUntilInOneHourRightNow = 0;
 uint32_t lastTimeCheckedRightNow = 0;
-int lastIdxJustRun = -1;
-
-void myCron_checkJobRightNow();
 
 bool cron_job_checkSchNoRepeat(char *data_sch)
 {

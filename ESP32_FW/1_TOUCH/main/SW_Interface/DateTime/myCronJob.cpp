@@ -18,7 +18,7 @@
 #define log_err(format, ...)
 #endif
 #define TIME_ONE_HOUR   3600000//3600000 //ms
-#define JOB_PWR_MONITOR "0 59 23 * * *" //23h59p hang ngay
+#define JOB_PWR_MONITOR "0-2 59 23 * * *" //23h59p hang ngay
 my_jobs_t myJobs = {0};
 cron_job * jobs[MAX_NUM_CRONJOB] = {0};
 cron_job * jobPwrMonitor = NULL;
@@ -27,15 +27,14 @@ bool taskjobrun = false;
 /*for check cronjob*/
 bool isNeedCheckJobInOneHour = false;
 bool isJobRunningCheck = false;
+bool isInOneHourRightNow = false;
+bool confirmSendDataPowerDaily = false;
+int lastIdxJustRun = -1;
 uint8_t idxCurrentJobNeedCheck = 0;
 uint32_t timeStartNeedCheckJob = 0;
-bool isInOneHourRightNow = false;
 uint32_t timeUntilInOneHourRightNow = 0;
 uint32_t lastTimeCheckedRightNow = 0;
-int lastIdxJustRun = -1;
 extern infoGetPowerMcu dataPowerMcu;
-
-void myCron_checkJobRightNow();
 
 bool cron_job_checkSchNoRepeat(char *data_sch)
 {
@@ -106,11 +105,13 @@ void cron_job_reportAllJob()
 }
 void cron_job_sendDataPowerDaily()
 {
+    confirmSendDataPowerDaily = true;
     uartVoice_sendGetEnergy();
     vTaskDelay(5000/ portTICK_RATE_MS);
     dataPowerMcu.pulse = 0;
     dataPowerMcu.wh = 0;
     FlashHandler_savePowerInStore();
+    confirmSendDataPowerDaily = false;
 }
 void cron_job_pwrMonitor_callback(cron_job *job)
 {
@@ -127,7 +128,7 @@ void cron_job_pwrMonitor_callback(cron_job *job)
     printf("CALLBACK PWR MONITOR\n AT TIME: %s SHOULD RUN AT: %s WITH DATA: %d \n", buffer,buffer2,(unsigned int)job->data);
     printf("time: %d-%d-%d\n", timeinfo.tm_mday,timeinfo.tm_mon+1,timeinfo.tm_year);
     //uartMcu_sendGetPowerDaily(timeinfo.tm_mday, timeinfo.tm_mon+1, timeinfo.tm_year);
-    cron_job_sendDataPowerDaily();
+    if (!confirmSendDataPowerDaily) cron_job_sendDataPowerDaily();
     return;
 }
 void cron_job_timer_callback(cron_job *job)

@@ -39,6 +39,8 @@ extern bool begin_active_device, end_active_device;
 extern bool voiceAutoCheckModeDefault;
 extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
+extern bool isWifiCofg;
+extern bool returnConfigWifi;
 char *linkFileEsp, *linkFileRa;
 bool checkStateOtaMcu = false, checkStateOtaEsp = false;
 bool checkLinkFileEsp = false, checkLinkFileRa = false;
@@ -599,6 +601,12 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
+				if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) 
+				{
+					ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
+					MQTT_PublishWifiRepeaterState(1, RUNNING_CONFIG);
+					goto deleteMsgObject;
+				}
 				if(cJSON_GetObjectItem(msgObject,"d")->valueint) infoWifiRepeater.check_wifiRepeater = true;
 				else infoWifiRepeater.check_wifiRepeater = false;
 				Change_wifiNormalOrRepeater();

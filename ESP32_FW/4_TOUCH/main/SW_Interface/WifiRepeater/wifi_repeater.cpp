@@ -127,12 +127,12 @@ void Change_wifiNormalOrRepeater()
     if(infoWifiRepeater.check_wifiRepeater){
         ESP_LOGW(TAG, "Enable Wifi Repeater");
         Flash_saveInfoRepeater();
-        MQTT_PublishWifiRepeaterState(1, 1);
+        MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
     }
     else{
         ESP_LOGW(TAG, "Disable Wifi Repeater");
         Flash_saveInfoRepeater();
-        MQTT_PublishWifiRepeaterState(1, 0);
+        MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
     }
     vTaskDelay(100/ portTICK_RATE_MS);
     if (!begin_active_device) Flash_saveWaitTimeActive();
@@ -149,11 +149,11 @@ void Check_infoWifiRepeater()
 void Update_stateWifiRepeater()
 {
     if(infoWifiRepeater.check_wifiRepeater) {
-        MQTT_PublishWifiRepeaterState(1, 1);
+        MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
         ESP_LOGW(TAG, "Wifi Mode: Repeater");
     }
     else {
-        MQTT_PublishWifiRepeaterState(1, 0);
+        MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
         ESP_LOGW(TAG, "Wifi Mode: Normal");
     }
 }

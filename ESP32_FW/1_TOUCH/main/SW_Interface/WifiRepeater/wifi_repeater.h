@@ -25,6 +25,13 @@ typedef struct
     bool changeWifi_Buffer = false;
 } dataInfoWifiRepeater_t;
 
+enum statusWifiRepeater
+{   
+    REPEATER_OFF = 0,
+    REPEATER_ON,
+    RUNNING_CONFIG
+};
+
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"
 #define KEY_WIFI_REPEATER "Repeater"
 #define NAMESPACE_RETURN_WIFI "return"
