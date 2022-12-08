@@ -145,7 +145,7 @@ void bldMcuVoice_updateStatusMqtt(bld_voice_status_t stt)
 
     pubTopicFromProductId(g_product_Id,"UP","1","MCU_VOICE_OTA_STATUS",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-    MQTT_PublishToServerMkp(pubTopicName,pData); 
+    // MQTT_PublishToServerMkp(pubTopicName,pData); 
 }
 //offset_rx130: 0->7FFFF (512k)
 bool bldVoice_binDataReadFromPartition(size_t offset_ra, void* dst, size_t size)

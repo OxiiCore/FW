@@ -192,7 +192,7 @@ void UartVoice_updateFirmVer()
 
     pubTopicFromProductId(g_product_Id,"UP","1","mcu_voice_firmVer",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-    MQTT_PublishToServerMkp(pubTopicName,pData);  
+    // MQTT_PublishToServerMkp(pubTopicName,pData);  
 }
 void UartVoice_logVoiceCommand(char* cmdStr, int cmdId)
 {
@@ -202,7 +202,7 @@ void UartVoice_logVoiceCommand(char* cmdStr, int cmdId)
 
     pubTopicFromProductId(g_product_Id,"UP","1","f_voiceSwitch",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-    MQTT_PublishToServerMkp(pubTopicName,pData);  
+    // MQTT_PublishToServerMkp(pubTopicName,pData);  
 }
 void UartVoice_getRaInfo()
 {

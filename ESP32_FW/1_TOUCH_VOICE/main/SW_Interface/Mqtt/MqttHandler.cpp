@@ -418,7 +418,7 @@ void MQTT_PublishReasonReset()
     sprintf((char*)pData,"{\"d\":%d}",rtc_get_reset_reason(0));
 
     pubTopicFromProductId(g_product_Id,"UP","0","reasonReset",pubTopicName); 
-    MQTT_PublishToServerMkp(pubTopicName,pData);                                     
+    // MQTT_PublishToServerMkp(pubTopicName,pData);                                     
 }
 void MQTT_PublishVersion(uint16_t hardver, uint16_t firmver, uint16_t mcuFirmver, uint16_t commonVer)
 {
@@ -432,7 +432,7 @@ void MQTT_PublishVersion(uint16_t hardver, uint16_t firmver, uint16_t mcuFirmver
 
     pubTopicFromProductId(g_product_Id,"UP","1","f_version",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-    MQTT_PublishToServerMkp(pubTopicName,pData);                                    
+    // MQTT_PublishToServerMkp(pubTopicName,pData);                                    
 }
 
 void MQTT_PublishRssi(int8_t newRssi)
@@ -447,7 +447,7 @@ void MQTT_PublishRssi(int8_t newRssi)
 
     pubTopicFromProductId(g_product_Id,"UP","0","rssi",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishSwitchState(uint8_t localId, uint8_t state)
 {
@@ -463,7 +463,7 @@ void MQTT_PublishSwitchState(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_W_SWITCH,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishInfoModel(uint8_t localId, uint8_t model)
 {
@@ -475,7 +475,7 @@ void MQTT_PublishInfoModel(uint8_t localId, uint8_t model)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_UPDATE_MODEL,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state)
 {
@@ -487,7 +487,7 @@ void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_WIFI_REPEATER,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishBlufi(uint8_t localId, uint8_t state)
 {
@@ -499,7 +499,7 @@ void MQTT_PublishBlufi(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_UPDATE_BLUFI,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishTimeActiveDevice(char* data)
 {
@@ -509,7 +509,7 @@ void MQTT_PublishTimeActiveDevice(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVE_DEVICE,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);     
+	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishInfoWifi(char* data)
@@ -520,7 +520,7 @@ void MQTT_PublishInfoWifi(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_INFO_WIFI,pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);     
+	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishIrAcSaveLocal(char* vendor, int8_t state)
@@ -533,7 +533,7 @@ void MQTT_PublishIrAcSaveLocal(char* vendor, int8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_SAVE_IR_AC,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishIrNonAcSaveLocal(char* protocol, int8_t state)
 {
@@ -545,7 +545,7 @@ void MQTT_PublishIrNonAcSaveLocal(char* protocol, int8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_SAVE_IR_NONAC,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishStateUpdateFirmware(char* data)
 {
@@ -555,7 +555,7 @@ void MQTT_PublishStateUpdateFirmware(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_UPDATE_FIRMWARE,pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);     
+	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishDataIR(char* data, char* property)
@@ -566,7 +566,7 @@ void MQTT_PublishDataIR(char* data, char* property)
 
     pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);     
+	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);
 }
 void MQTT_PublishDataCommon(char* data, char* property)
@@ -577,13 +577,13 @@ void MQTT_PublishDataCommon(char* data, char* property)
 
     pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);     
+	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 }
 int MQTT_publishWithData(char* pData, char* pCode)
 {
     char pubTopicName[100] = {0};
 	pubTopicFromProductId(g_product_Id,"UP","1",pCode,pubTopicName); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);
+	// MQTT_PublishToServerMkp(pubTopicName,pData);
 
 	if(!g_mqttHaveNewCertificate)
 	{
@@ -602,7 +602,7 @@ int MQTT_publishData(char* pValue, char* pCode)
     char pubTopicName[100] = {0};
 	sprintf((char*)pData,"{\"d\":%s}",pValue);
 	pubTopicFromProductId(g_product_Id,"UP","1",pCode,pubTopicName); 
-	MQTT_PublishToServerMkp(pubTopicName,pData);
+	// MQTT_PublishToServerMkp(pubTopicName,pData);
 
 	if(!g_mqttHaveNewCertificate)
 	{
