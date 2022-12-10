@@ -4,14 +4,14 @@
 #include "cJSON.h"
 extern "C" {
 
-#define AWS_PHASE_PRODUCTION
-#define ENVIR_STR    "PROD"
+// #define AWS_PHASE_PRODUCTION
+// #define ENVIR_STR    "PROD"
 
 // #define AWS_PHASE_DEVERLOP
 // #define ENVIR_STR    "DEV"
 
-// #define AWS_PHASE_STAGING
-// #define ENVIR_STR    "STG"
+#define AWS_PHASE_STAGING
+#define ENVIR_STR    "STG"
 
 enum s_topic_filter
 {
@@ -45,7 +45,7 @@ bool FlashHandler_saveCertKeyMqttInStore();
 void MqttHandle_startCheckNewCerificate();
 
 void MQTT_PublishReasonReset();
-int MQTT_PublishToServerMkp(char* pubTopicName,char* pubData);
+// int MQTT_PublishToServerMkp(char* pubTopicName,char* pubData);
 int MQTT_PublishToDeviceTopic(char *pubTopicName,char *pubData);
 void MQTT_PublishToThisDeviceTopic(char *pubData);
 void MQTT_PublishDataCommon(char* data, char* property);

@@ -22,6 +22,8 @@
 #include "remoteControl.h"
 #include "MKP_W_Protocol.h"
 #include "UartVoice.h"
+#include "wifi_repeater.h"
+#include "gateway_config.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -92,7 +94,11 @@ void FlashHandler_init()
     nvs_flash_init();
     nvs_flash_init_partition(PARTITION_IRDATA);
     FlashHandler_getDataIrLocal();
-    FlashHandler_getOldVersionFirmware();
+    FlashHandler_getDataOtaInStore();
+    Flash_loadDataActiveDevice();
+    Flash_loadInfoRepeater();
+    Flash_loadReturnConfigWifi();
+    Flash_loadInfoWifiDisconnect();
 }
 
 void FlashHandler_getDataIrLocal()
@@ -136,7 +142,7 @@ void FlashHandler_getDataIrLocal()
     else ESP_LOGW("FLASH_HANDLER", "IR AC local: no data");
 }
 
-void FlashHandler_getOldVersionFirmware()
+void FlashHandler_getDataOtaInStore()
 {
     if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
         log_info("Get Old version firmware success");
@@ -609,7 +615,6 @@ void FlashHandle_initInfoPwd()
         FlashHandler_savePowerInStore();
     }
     bldMcu_initPw();
-    Flash_loadDataActiveDevice();
 }
 
 extern infoGetPowerMcu dataPowerMcu;
