@@ -34,6 +34,8 @@ enum statusWifiRepeater
 
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"
 #define KEY_WIFI_REPEATER "Repeater"
+#define NAMESPACE_RETURN_WIFI "return"
+#define KEY_RETURN_WIFI "wifi"
 
 #define WIFI_REPEATER_CONNECTED_BIT BIT0
 #define REPEATER_CONNECTED_BIT BIT0
@@ -44,15 +46,16 @@ enum statusWifiRepeater
 #define WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT,false, true, portMAX_DELAY)& REPEATER_CONNECTED_BIT)  == 0)
 
 void Flash_saveInfoRepeater();
-void Flash_loadInfoRepeater();
-void Wifi_saveConfigWifiRepeater();
-void Wifi_loadConfigWifiRepeater();
+void Flash_saveReturnConfigWifi();
+void Flash_saveWifiRepeater();
+void Flash_loadWifiRepeater();
 void Change_wifiNormalOrRepeater();
+void Check_infoWifiRepeater();
 void Update_stateWifiRepeater();
 void Wifi_repeaterSetup();
 void Wifi_repeaterInit(const char* ssid, const char* passwd, const char* ap_ssid, const char* ap_passwd);
 void Wifi_repeaterEnableNAT();
-void Wifi_startWifiRepeaterMode();
+void WIFI_startWifiRepeaterMode();
 
 #ifdef __cplusplus
 }

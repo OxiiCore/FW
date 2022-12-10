@@ -186,7 +186,6 @@ extern bool isWifiCofg;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool getInfoWifiMobileToEsp;
 extern bool returnConfigWifi;
-extern dataInfoWifiDisconnect infoWifiDisconnect;
 //-----------service for config wifi------------//
 extern uint16_t Wifi_ListSsidLen;
 uint8_t *wifi_list_char_str = NULL;     //chuyen sang malloc de vao config wifi moi cap phat
@@ -701,7 +700,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
     case ESP_GATTS_STOP_EVT:
         break;
     case ESP_GATTS_CONNECT_EVT:
-        uartVoice_sendMeassage(LED_SWITCH_BLINK_ON);
+        uartVoice_sendMeassage("[WIFI_STATE,2]");
         if(isWifiCofg) break;
         ESP_LOGI(GATTS_TAG, "B:CONNECT_EVT, conn_id %d, remote %02x:%02x:%02x:%02x:%02x:%02x:",
                  param->connect.conn_id,
@@ -732,7 +731,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
         }
         break;
     case ESP_GATTS_DISCONNECT_EVT:
-        uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
+        uartVoice_sendMeassage("[WIFI_STATE,0]");
         s_bleControlConnected = false;
         log_info("B: ESP_GATTS_DISCONNECT_EVT");
         if(isWifiCofg) break;
@@ -1005,7 +1004,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         g_new_ssid[paramIndexList[1] - paramIndexList[0] - 1] = '\0';
         memcpy(g_new_pwd, cmdLine + paramIndexList[1], (cmdLineLen - paramIndexList[1]));
         g_new_pwd[cmdLineLen - paramIndexList[1]] = '\0';
-        if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect)
+        if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault)
         {
             g_haveNewSsid = true;
             g_comMode = COM_MODE_WIFI;
@@ -1198,12 +1197,12 @@ void BLE_advWhenHaveWifi(bool isHaveWifi)
 {
     if(isHaveWifi)
     {
-        ESP_LOGW("BLE_HANDLER","stop ble adv when connect");
+        log_info("stop ble adv when connect");
         esp_ble_gap_stop_advertising();
     }
     else
     {
-        ESP_LOGW("BLE_HANDLER","start ble adv when disconnect");
+        log_info("start ble adv when disconnect");
         test_adv_params.adv_type = ADV_TYPE_IND;
         test_manufacturer[0] = isHaveWifi;
         esp_ble_gap_config_adv_data(&bleControl_adv_data);

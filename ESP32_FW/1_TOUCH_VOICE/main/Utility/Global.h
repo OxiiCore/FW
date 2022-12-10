@@ -54,9 +54,6 @@ extern "C" {
 #define PASSWORD_LEN 20
 #define PRODUCT_ID_LEN 30
 
-#define LED_SWITCH_BLINK_ON "[WIFI_STATE,2]"
-#define LED_SWITCH_BLINK_OFF "[WIFI_STATE,0]"
-
 typedef enum
 {
     COM_MODE_WIFI,

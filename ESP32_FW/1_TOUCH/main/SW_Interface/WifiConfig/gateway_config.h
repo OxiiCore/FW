@@ -16,16 +16,7 @@
 extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
-#define NAMESPACE_RETURN_WIFI "return"
-#define KEY_RETURN_WIFI "wifi"
-#define NAMESPACE_TIME_OUT_WIFI_DISCONNECT "time_out_wifi"
-#define KEY_TIME_OUT_WIFI_DISCONNECT "dis_connect"
 /* Exported macro ------------------------------------------------------------*/
-typedef struct 
-{
-    bool confirmWifiDisconnect = false;
-    uint8_t wifiMode = 0;
-} dataInfoWifiDisconnect;
 /* Exported functions ------------------------------------------------------- */
 void GatewayConfig_start();
 void GatewayConfig(const char *userID);
@@ -35,12 +26,6 @@ void GatewayConfig_wifiConnectDone();
 void GatewayConfig_recievedBleDone();
 void GatewayConfig_haveUserInfo(const char *userID);
 void GatewayConfig_addDeviceToUserDone(int result);
-void GatewayConfig_processWifiDisconnect();
-void Flash_saveReturnConfigWifi();
-void Flash_loadReturnConfigWifi();
-void Flash_saveInfoWifiDisconnect();
-void Flash_loadInfoWifiDisconnect();
-
 }
 //
 #endif /* __GATEWAY_CONFIG_H */

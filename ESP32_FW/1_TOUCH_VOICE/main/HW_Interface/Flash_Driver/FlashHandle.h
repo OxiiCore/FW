@@ -18,7 +18,7 @@ extern "C" {
 /* Exported functions ------------------------------------------------------- */
 void FlashHandler_init();
 void FlashHandler_getDataIrLocal();
-void FlashHandler_getDataOtaInStore();
+void FlashHandler_getOldVersionFirmware();
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore);
 bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* key,void* dataStore);
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize);

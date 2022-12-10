@@ -101,6 +101,45 @@ void Out_setLedWifi(uint8_t color)
 		gpio_set_level(ledTable[LED_STATUS_WIFI_BLUE], 0);
 		gpio_set_level(ledTable[LED_STATUS_WIFI_YELLOW], 1);
 	}
+	else{
+
+	}
+}
+extern bool OTA_run;
+extern bool isWifiCofg;
+extern bool g_enTest;
+extern bool g_isMqttConnected;
+static void led_task(void *pvParameter)
+{
+	//vTaskDelay(7000 / portTICK_RATE_MS);
+	while(1)
+	{
+		if(isWifiCofg || g_enTest)
+		{
+			vTaskDelay(200 / portTICK_RATE_MS);
+			continue;
+		}
+
+		if(g_isMqttConnected)
+		{
+			Out_setAllLed(1);
+			vTaskDelay(200 / portTICK_RATE_MS);
+			Out_setAllLed(0);
+			vTaskDelay(1800 / portTICK_RATE_MS);
+		}
+		else
+		{	
+			Out_setAllLed(1);
+			vTaskDelay(1000 / portTICK_RATE_MS);
+		}
+	}
+	vTaskDelete(NULL);
+}
+
+void Out_LedIndicate()
+{
+	Out_initAllOutput();
+	xTaskCreate(&led_task, "led_task", 2048, NULL, 5, NULL);
 }
 
 void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop)
@@ -120,17 +159,10 @@ void Out_testFactoryLed()
 
 void Out_ledWaitConnect()
 {
-	static uint32_t timeCountLedToggle = 0;
-	if (timeCountLedToggle == 0)
-	{
-		timeCountLedToggle = xTaskGetTickCount();
-		Out_setLedWifi(COLOR_WIFI_BLUE);
-	}
-	if ((xTaskGetTickCount() - timeCountLedToggle) > 800)
-	{
-		Out_setLedWifi(COLOR_WIFI_YELLOW);
-		if ((xTaskGetTickCount() - timeCountLedToggle) > 1600) timeCountLedToggle = 0;
-	}
+	Out_setLedWifi(COLOR_WIFI_BLUE);
+    vTaskDelay(1000/ portTICK_RATE_MS);
+    Out_setLedWifi(COLOR_WIFI_YELLOW);
+    vTaskDelay(1000/ portTICK_RATE_MS);
 }
 
 void Out_ledFailConnect()

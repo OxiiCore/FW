@@ -671,7 +671,7 @@ void UartVoice_Init()
     uart_set_pin(UART_NUM_VOICE, VOICE_TXD_PIN, VOICE_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
     xTaskCreate(UartVoice_rxTask, "UartVoice_rxTask", 1024 * 5, NULL, 5, NULL);
-    uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
+    uartVoice_sendMeassage("[WIFI_STATE,0]");
 }
 
 /***********************************************/
