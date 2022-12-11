@@ -22,9 +22,6 @@ enum
     LED_STATUS_WIFI_BLUE,
     NUM_OF_LED
 };
-// 18 19 21 v2
-// 15 18 19 v3.1.2
-
 
 typedef struct
 {

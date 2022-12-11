@@ -302,6 +302,12 @@ int nonacRemoteCtrl_controlNonAc(char* base64Code)
 
 void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len)
 {
+    if ((buf == NULL) && (len == 0))
+    {
+        MQTT_PublishDataIR("none", PROPERTY_RC_LEARN_RETURN);
+        return;
+    }
+
     unsigned char * pulEncoded = base64_encode((const unsigned char*)buf,(size_t)sizeof(uint16_t)*len,(size_t*)NULL);
     printf("lenPul(2byte): %d, encoded: %s, lenStr: %d\n",len, pulEncoded, strlen((char*)pulEncoded));
 

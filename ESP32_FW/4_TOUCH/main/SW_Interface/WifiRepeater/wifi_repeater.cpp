@@ -22,12 +22,11 @@
 /* FreeRTOS event group to signal when we are connected*/
 EventGroupHandle_t wifi_repeater_event_group;
 
-extern bool begin_active_device;
 extern Wifi_State wifiState;
-extern bool returnConfigWifi;
+extern bool begin_active_device;
 extern bool time_waitConnect;
 extern char IP_Device[20];
-int connect_count = 0;
+uint8_t connect_count = 0;
 
 char* ssid = NULL;
 char* passwd = NULL;
@@ -96,30 +95,28 @@ void Flash_saveInfoRepeater()
     }
 }
 
-void Flash_saveReturnConfigWifi()
+void Flash_loadInfoRepeater()
 {
-    if (FlashHandler_setData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi, sizeof(returnConfigWifi))){
-        ESP_LOGI(TAG, "Set return config wifi success");
-    }
-    else {
-        ESP_LOGE(TAG, "Set return config wifi fail");
-    }
+    FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater);
+    printf("Repeater_Name: %s,Repeater_PW: %s,Wifi_Mode: %d,State_Default: %d,Factory_Default: %d,Wifi_Buffer: %d\n", infoWifiRepeater.WifiRepeater_Name, 
+                                                                                                                        infoWifiRepeater.WifiRepeater_Password,
+                                                                                                                        infoWifiRepeater.check_wifiRepeater,
+                                                                                                                        infoWifiRepeater.checkStateWifiDefault,
+                                                                                                                        infoWifiRepeater.checkFactoryDefault,
+                                                                                                                        infoWifiRepeater.changeWifi_Buffer);
 }
 
-void Flash_saveWifiRepeater()
+void Wifi_saveConfigWifiRepeater()
 {
     strcpy(infoWifiRepeater.WifiRepeater_Name, g_new_ssid);
     strcpy(infoWifiRepeater.WifiRepeater_Password, g_new_pwd);
-    ESP_LOGI(TAG, "Have wifi, Station_Name: %s, Station_Password: %s", infoWifiRepeater.WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Password);
     Flash_saveInfoRepeater();
 }
 
-void Flash_loadWifiRepeater()
+void Wifi_loadConfigWifiRepeater()
 {
-    FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater);
-    strcpy(g_WifiRepeater_Name,infoWifiRepeater.WifiRepeater_Name);
-    strcpy(g_WifiRepeater_Password,infoWifiRepeater.WifiRepeater_Password);
-    ESP_LOGI(TAG, "Load wifi, Station_Name: %s, Station_Password: %s", infoWifiRepeater.WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Password);
+    strcpy(g_WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Name);
+    strcpy(g_WifiRepeater_Password, infoWifiRepeater.WifiRepeater_Password);
 }
 
 void Change_wifiNormalOrRepeater()
@@ -137,13 +134,6 @@ void Change_wifiNormalOrRepeater()
     vTaskDelay(100/ portTICK_RATE_MS);
     if (!begin_active_device) Flash_saveWaitTimeActive();
     esp_restart();
-}
-
-void Check_infoWifiRepeater()
-{
-    FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater);
-    FlashHandler_getData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi);
-    vTaskDelay(10/ portTICK_RATE_MS);
 }
 
 void Update_stateWifiRepeater()
@@ -236,9 +226,9 @@ void Wifi_repeaterEnableNAT()
 #endif
 }
 
-void WIFI_startWifiRepeaterMode()
+void Wifi_startWifiRepeaterMode()
 {
-    Flash_loadWifiRepeater();
+    Wifi_loadConfigWifiRepeater();
     Wifi_repeaterSetup();
     Wifi_repeaterInit(ssid, passwd, ap_ssid, ap_passwd);
     Wifi_getMacStr();

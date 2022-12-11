@@ -64,6 +64,7 @@ extern bool isWifiCofg;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
 extern bool time_waitConnect;
+extern dataInfoWifiDisconnect infoWifiDisconnect;
 extern wifi_config_t getDataCfgWifi;
 char IP_Device[20];
 
@@ -105,9 +106,9 @@ static void event_handler(void* arg, esp_event_base_t event_base,
         {
             log_info("Wifi list string malloc fail");
         }
-        log_info("======================================================================\n");
+        log_info("========================================================================================\n");
         log_info("             SSID             |    RSSI    |           AUTH           |       MAC       \n");
-        log_info("======================================================================\n");
+        log_info("========================================================================================\n");
         for (i = 0; i < apCount; i++)
         {
             char *authmode;
@@ -289,7 +290,7 @@ void Wifi_startConnect(char* ssid, char*password) {
     };
     strcpy((char *)wifi_config.sta.ssid, ssid);
     strcpy((char *)wifi_config.sta.password, password);
-    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect) ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
     ESP_ERROR_CHECK(esp_wifi_connect());
 }
 
@@ -359,5 +360,14 @@ void Wifi_updateInfoWifi()
                                                                                                 g_macDevice[5], 
                                                                                                 IP_Device);
     MQTT_PublishInfoWifi(data);
+}
+
+void Wifi_setStateDefault()
+{
+    wifi_config_t wifi_config_default;
+    strcpy((char *)wifi_config_default.sta.ssid, "");
+    strcpy((char *)wifi_config_default.sta.password, "");
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config_default));
+    log_info("set state wifi default success");
 }
 /***********************************************/
