@@ -44,7 +44,7 @@
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 extern SemaphoreHandle_t smpRmt;
 extern EventGroupHandle_t wifi_event_group;
-uint8_t g_registerStatus = NOT_REGISTER;  //not register
+uint8_t g_registerStatus = NOT_REGISTER;
 char g_macDevice[6];
 char g_product_Id[PRODUCT_ID_LEN];
 char g_password[PASSWORD_LEN] = HTTP_PWD;
@@ -63,7 +63,7 @@ extern uint8_t isIrIdSetting;
 extern bool needStopRecordToSend; 
 extern icon_enale_t iconEnable;
 uint16_t beaconMajor_WifiState = 1000;
-uint16_t beaconMinor_DataWifiState = 0; //0 - disconnected , 1- connected
+uint16_t beaconMinor_DataWifiState = 0;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
@@ -71,8 +71,7 @@ extern bool endProcessBuffer;
 extern bool checkEndCmdIR;
 extern bool confirmBleStart;
 extern dataInfoWifiDisconnect infoWifiDisconnect;
-bool check_ble_mesh = false;    // set default ble mesh
-bool begin_active_device = false, end_active_device = false;    // check active device
+bool begin_active_device = false, end_active_device = false;
 bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
 bool needUpdateCronJobSetting = true;
@@ -174,11 +173,11 @@ void app_irTask()
                 {
                     irDecodeData_t decode = irRemoteLib_decodeTest((uint16_t*)raw_test.buf, raw_test.len);
                     // mode test IR,dùng để test cho jig,không chạy mode này khi hoạt động bình thường
-                    if (g_enTest)
-                    {
-                        remoteControl_testFactory((uint16_t*)raw_test.buf, raw_test.len);
-                    }
-                    else if(isLearningIr || isIrIdSetting) // vào học lệnh
+                    // if (g_enTest)
+                    // {
+                    //     remoteControl_testFactory((uint16_t*)raw_test.buf, raw_test.len);
+                    // }
+                    if(isLearningIr || isIrIdSetting) // vào học lệnh
                     {
                         if(isIrIdSetting){
                             irDecode_setDecode(decode,(ir_decode_id_t)(isIrIdSetting - 1));
@@ -317,7 +316,7 @@ void app_taskCommon(void *arg)
                     timeCountRetryConnect = xTaskGetTickCount();
                 }
             }
-            if (infoWifiRepeater.check_wifiRepeater)
+            if (infoWifiRepeater.check_wifiRepeater) // khi config wifi,nếu đang ở mode repeater thì tắt repeater rồi mới chuyển mode config wifi
             {
                 ESP_LOGW(TAG,"Turn-off repeater when begin config wifi");
                 infoWifiRepeater.check_wifiRepeater = false;
@@ -481,6 +480,7 @@ void app_taskCommon(void *arg)
                 {
                     if(beaconMinor_DataWifiState == 0)
                     {
+                        // có wifi sẽ không phát bản tin adv
                         beaconMinor_DataWifiState = 1;
                         BLE_advWhenHaveWifi(true);
                     }
@@ -489,6 +489,7 @@ void app_taskCommon(void *arg)
                 {
                     if(beaconMinor_DataWifiState == 1)
                     {
+                        // mất wifi sẽ phát bản tin adv cho phép kết nối
                         beaconMinor_DataWifiState = 0;
                         BLE_advWhenHaveWifi(false);
                     }
@@ -566,12 +567,14 @@ void app_taskCommon(void *arg)
         //     Http_sendFirmWareVer();
         //     needSendFirmVer = false;
         // }
+        // gửi thông tin firmware lên server bằng mqtt
         if(needSendFirmVerMqtt && g_isMqttConnected)
         {
             MQTT_PublishVersion(HARD_VER, FIRM_VER, mcuFirmVer, COMMON_VER);
             MQTT_PublishInfoModel(1, MODEL_VER_NUMBER);
             needSendFirmVerMqtt = false;
         }
+        // gửi thông tin wifi cho server
         if(needUpdateWifiInfo && g_isMqttConnected)
         {
             Wifi_updateInfoWifi();
@@ -584,16 +587,19 @@ void app_taskCommon(void *arg)
             updateInfoActiveDevice();
             needUpdateDataActived = false;
         }
+        // sau khi OTA cho esp kết thúc,chạy hàm kiểm tra xem update thành công hay thất bại
         if (needCheckVersionEspOTA && checkStateOtaEsp && g_isMqttConnected)
         {
             checkUpdateVerFwEsp();
             needCheckVersionEspOTA = false;
         }
+        // khi OTA xong,sẽ gửi trạng thái kết thúc cho server,nếu nhận đc phản hồi sẽ kết thúc bản tin
         if (needCheckStateEndOta && ConfirmEndOta_t.state && g_isMqttConnected)
         {
             checkEndOtaFromServer();
             needCheckStateEndOta = false;
         }
+        // mỗi khi mạch online sẽ gửi update lại schedule
         if (needUpdateCronJobSetting && g_isMqttConnected)
         {
             cron_job_reportAllJob();

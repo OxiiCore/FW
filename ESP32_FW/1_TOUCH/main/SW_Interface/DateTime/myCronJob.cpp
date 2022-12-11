@@ -150,6 +150,7 @@ void cron_job_timer_callback(cron_job *job)
     {
         printf("[%d]- id: %d state: %d\n",j, myJobs.jobList[idx].cmds[j].lid,myJobs.jobList[idx].cmds[j].state);
         uartVoice_sendSwitchState(myJobs.jobList[idx].cmds[j].lid,myJobs.jobList[idx].cmds[j].state);
+        vTaskDelay(25/ portTICK_RATE_MS);
     }
     printf("\n");
     if (cron_job_checkSchNoRepeat(myJobs.jobList[idx].job)) {

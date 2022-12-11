@@ -238,12 +238,12 @@ void voiceAuto_checkRule(int16_t mapId)
             if(mapId == BAT_DEN)
             {
                 uartVoice_sendSwitchState(k+1, 1);
-                vTaskDelay(10/ portTICK_RATE_MS);
+                vTaskDelay(25/ portTICK_RATE_MS);
             }
             else if(mapId == TAT_DEN)
             {
                 uartVoice_sendSwitchState(k+1, 0);
-                vTaskDelay(10/ portTICK_RATE_MS);
+                vTaskDelay(25/ portTICK_RATE_MS);
             }
         }
     }
@@ -258,6 +258,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 {
                     //co the check neu on thi off
                     uartVoice_sendSwitchState(i+1, 0);
+                    vTaskDelay(25/ portTICK_RATE_MS);
                     isInState_0 = true; //neu id co trong lenh tat roi thi k co trong lenh bat nua
                     break;
                 }
@@ -272,6 +273,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 {
                     //co the check neu off thi on
                     uartVoice_sendSwitchState(i+1, 1);
+                    vTaskDelay(25/ portTICK_RATE_MS);
                     break;
                 }
             }
