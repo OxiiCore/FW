@@ -111,10 +111,11 @@ void FlashHandler_getDataIrLocal()
     {
         log_info("Get IR Non AC local common success");
         for (int i = 0; i < MAX_IR_NON_AC_COMMON; i++){
-            printf("protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
-                                                                    dataIrNonAcLocalCommon_Store[i].Bit_Local, 
-                                                                    dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
-                                                                    dataIrNonAcLocalCommon_Store[i].MapID_Local);
+            printf("model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
+                                                                            dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
+                                                                            dataIrNonAcLocalCommon_Store[i].Bit_Local, 
+                                                                            dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
+                                                                            dataIrNonAcLocalCommon_Store[i].MapID_Local);
         }
     }
     else ESP_LOGW("FLASH_HANDLER", "IR Non AC local common: no data");

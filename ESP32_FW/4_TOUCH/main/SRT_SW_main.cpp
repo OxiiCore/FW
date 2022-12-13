@@ -75,6 +75,7 @@ bool begin_active_device = false, end_active_device = false;
 bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
 bool needUpdateCronJobSetting = true;
+bool needUpdateIrLocalSetting = true;
 bool needCheckVersionEspOTA = true;
 bool needCheckChangeWifiBuffer = true;
 bool needCheckStateEndOta = true;
@@ -604,6 +605,12 @@ void app_taskCommon(void *arg)
         {
             cron_job_reportAllJob();
             needUpdateCronJobSetting = false;
+        }
+        // mỗi khi mạch online sẽ gửi update IR local setting
+        if (needUpdateIrLocalSetting && g_isMqttConnected)
+        {
+            remoteControl_reportAllSettingIrLocal();
+            needUpdateIrLocalSetting = false;
         }
 
         app_irTask(); // task xử lý IR

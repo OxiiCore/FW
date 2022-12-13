@@ -14,6 +14,7 @@ extern "C" {
 #define PROPERTY_CODE_INFO_WIFI  "wifi_info"
 #define PROPERTY_CODE_SAVE_IR_AC  "saveAcIR"
 #define PROPERTY_CODE_SAVE_IR_NONAC  "saveNonAcIR"
+#define PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING  "irLocalSetting"
 #define PROPERTY_CODE_UPDATE_FIRMWARE  "processUpdateFirmware"
 #define PROPERTY_CODE_UPDATE_MODEL  "model"
 #define PROPERTY_CODE_UPDATE_BLUFI  "blufi"

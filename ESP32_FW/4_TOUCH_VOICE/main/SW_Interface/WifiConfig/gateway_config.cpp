@@ -141,6 +141,8 @@ void GatewayConfig_init()
 		ESP_LOGW(GATEWAY_CONFIG_TAG, "Config wifi is running");
 		return;
 	}
+	MQTT_PublishBlufi(1, 0);
+	vTaskDelay(200/ portTICK_RATE_MS);
 	isWifiCofg = true;
 }
 
