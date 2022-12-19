@@ -32,7 +32,7 @@ void GatewayConfig(const char *userID);
 void GatewayConfig_init();
 void GatewayConfig_haveWifiFromBLE(char *ssid, char *password);
 void GatewayConfig_wifiConnectDone();
-void GatewayConfig_recievedBleDone();
+void GatewayConfig_receivedBleDone();
 void GatewayConfig_haveUserInfo(const char *userID);
 void GatewayConfig_addDeviceToUserDone(int result);
 void GatewayConfig_processWifiDisconnect();

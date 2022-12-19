@@ -40,8 +40,9 @@ typedef struct
 
 typedef struct
 {
-    char nameIrAcLocal[30];
-    uint8_t mapIdIrAcLocal;
+    char Model_Vendor[30];
+    char Vendor_Local[30];
+    uint8_t MapID_Local;
 }dataIrAcLocal;
 
 enum updateStateIrLocal
@@ -58,8 +59,9 @@ enum updateStateIrLocal
 void remoteControl_reportAllSettingIrLocal();
 void remoteControl_processIrAcSaveLocal(char* irData);
 void remoteControl_processIrNonAcSaveLocal(char* irData);
+void remoteControl_processDeleteAllIrLocal(char* irData);
 bool remoteControl_deleteAllDataIrAcLocal();
-bool remoteControl_deleteDataIrAcLocal(char *vendor);
+bool remoteControl_deleteDataIrAcLocal(char *model);
 bool remoteControl_deleteAllDataIrNonAcLocal();
 bool remoteControl_deleteDataIrNonAcLocal(char *model);
 void remoteControl_controlDevice(char* deviceId, char* property, char * data);

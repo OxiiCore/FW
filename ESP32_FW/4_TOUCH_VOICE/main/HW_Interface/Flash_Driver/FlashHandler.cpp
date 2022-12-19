@@ -135,7 +135,7 @@ void FlashHandler_getDataIrLocal()
     {
         log_info("Get IR AC local success");
         for (int k = 0; k < MAX_IR_AC; k++){
-            printf("vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].nameIrAcLocal, dataIrAcLocal_Store[k].mapIdIrAcLocal);
+            printf("model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
         }
     }
     else ESP_LOGW("FLASH_HANDLER", "IR AC local: no data");

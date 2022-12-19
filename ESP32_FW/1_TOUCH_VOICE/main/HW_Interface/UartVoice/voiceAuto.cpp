@@ -133,18 +133,18 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
 
     for (int t = 0; t < MAX_IR_AC; t++)
     {
-        if (dataIrAcLocal_Store[t].mapIdIrAcLocal != 0)
+        if (dataIrAcLocal_Store[t].MapID_Local != 0)
         {
             if (checIrSendCommand()) return;
             switch (mapId)
             {
                 case BAT_DIEU_HOA:
                     strcpy(voiceLocalIr.power,"On");
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
                     break;
                 case TAT_DIEU_HOA:
                     strcpy(voiceLocalIr.power,"Off");
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power);
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power);
                     break;
                 case SUOI_AM:
                     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
@@ -154,7 +154,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
                         confirm_temperature = true;
                     }
                     strcpy(voiceLocalIr.fan,"Max");
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
                     break;
                 case LAM_MAT:
                     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
@@ -164,7 +164,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
                         confirm_temperature = true;
                     }
                     strcpy(voiceLocalIr.fan,"Max");
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
                     break;
                 case TANG_NHIET_DO:
                     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
@@ -173,7 +173,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
                         confirm_temperature = true;
                     }
                     if (voiceLocalIr.temperature >= 32) voiceLocalIr.temperature = 32;
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
                     break;
                 case GIAM_NHIET_DO:
                     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
@@ -182,7 +182,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
                         confirm_temperature = true;
                     }
                     if (voiceLocalIr.temperature <= 16) voiceLocalIr.temperature = 16;
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].nameIrAcLocal, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
                     break;
             }
             ESP_LOGW(TAG,"%s", data);

@@ -34,6 +34,7 @@
 #include "esp_ibeacon_api.h"
 #include "gateway_config.h"
 #include "wifi_repeater.h"
+#include "timeCheck.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -177,6 +178,7 @@ void BLE_setNewListWifi(uint8_t* list, uint16_t len);
 bool s_isBleControlMode = false;
 bool g_bleConfigConnected = false;
 bool s_bleControlConnected = false;
+bool s_bleConnectBlinkLedSwitch = false;
 
 ComMode_t g_comMode = COM_MODE_WIFI;
 char g_new_ssid[32], g_new_pwd[32];
@@ -701,6 +703,8 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
     case ESP_GATTS_STOP_EVT:
         break;
     case ESP_GATTS_CONNECT_EVT:
+        s_bleConnectBlinkLedSwitch = true;
+        timerBleBlinkLedStart();
         uartVoice_sendMeassage(LED_SWITCH_BLINK_ON);
         if(isWifiCofg) break;
         ESP_LOGI(GATTS_TAG, "B:CONNECT_EVT, conn_id %d, remote %02x:%02x:%02x:%02x:%02x:%02x:",
@@ -732,6 +736,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
         }
         break;
     case ESP_GATTS_DISCONNECT_EVT:
+        s_bleConnectBlinkLedSwitch = false;
         uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
         s_bleControlConnected = false;
         log_info("B: ESP_GATTS_DISCONNECT_EVT");
@@ -1041,7 +1046,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
     }
     else if (strncmp(PRE_CMD_END, cmdTypeStr, paramIndexList[0]) == 0)
     {
-        GatewayConfig_recievedBleDone();
+        GatewayConfig_receivedBleDone();
     }
     else if (strncmp(PRE_CMD_USE_BLE, cmdTypeStr, paramIndexList[0]) == 0)
     {
@@ -1214,5 +1219,21 @@ void BLE_sendInfoWhenBleStart()
 {
     log_info("send confirm blufi when have list wifi");
     MQTT_PublishBlufi(1, 1);
+}
+
+uint16_t timeCountTurnOffBlinkLed = 0;
+void bleCountTimeBlinkLed(void *arg)
+{
+    timeCountTurnOffBlinkLed++;
+    if (!s_bleConnectBlinkLedSwitch) {
+        timeCountTurnOffBlinkLed = 0;
+        timerBleBlinkLedStop();
+    }
+    else if (timeCountTurnOffBlinkLed >= 200) {
+        ESP_LOGW("BLE_HANDLER","time out BLE blink led");
+        uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
+        timeCountTurnOffBlinkLed = 0;
+        timerBleBlinkLedStop();
+    }
 }
 /***********************************************/

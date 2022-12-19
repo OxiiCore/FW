@@ -30,7 +30,7 @@ typedef enum
 #define CONNECTED_BIT BIT0
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define WIFI_LIST_MAX_LEN 250
+#define WIFI_LIST_MAX_LEN 500
 //
 /* Exported functions ------------------------------------------------------- */
 void Wifi_init();
@@ -54,7 +54,7 @@ void Wifi_setStateDefault();
 /* Extern variable ------------------------------------------------------- */
 extern EventGroupHandle_t wifi_event_group;
 extern bool g_haveWifiList;
-#define MAX_TIME_NOT_CONNECTED 120000               // tick
+#define MAX_TIME_NOT_CONNECTED 600000               // tick
 #define WIFI_RECONNECT_INTERVAL 10000
 #define WIFI_RECONNECT_NEW_WIFI 5000
 #define TIME_OUT_CONFIG_WIFI 120000

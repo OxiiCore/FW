@@ -88,9 +88,20 @@ void GatewayConfig_addDeviceToUserDone(int result)
 	esp_restart(); // for test ---------------------------------------------
 }
 
-void GatewayConfig_recievedBleDone()
+void GatewayConfig_receivedBleDone()
 {
+	printf("received BLE done\n");
 	uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
+	if (infoWifiRepeater.checkFactoryDefault)
+	{
+		infoWifiRepeater.checkFactoryDefault = false;
+		Flash_saveInfoRepeater();
+	}
+	else if (isWifiCofg || returnConfigWifi || infoWifiDisconnect.confirmWifiDisconnect)
+	{
+		returnConfigWifi = false;
+        Flash_saveReturnConfigWifi();
+	}
 	if (infoWifiRepeater.changeWifi_Buffer) // sau khi chuyển mode wifi để cấu hình lại wifi,cầu hình thành công sẽ chuyển về mode repeater
 	{
 		isWifiCofg = false;
@@ -108,22 +119,10 @@ extern bool state_bleWifi;
 void GatewayConfig_wifiConnectDone()
 {
 	printf("wifi connect done\n");
-	if (infoWifiRepeater.checkFactoryDefault)
+	if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect)
 	{
 		if(g_newInfoWifiPass)
 		{
-			infoWifiRepeater.checkFactoryDefault = false;
-			Flash_saveInfoRepeater();
-			state_bleWifi = true;
-			BLE_sentToMobile(BLE_MES_WIFI_OK);
-		}
-	}
-	else if (isWifiCofg || returnConfigWifi || infoWifiDisconnect.confirmWifiDisconnect)
-	{
-		if(g_newInfoWifiPass)
-		{
-			returnConfigWifi = false;
-        	Flash_saveReturnConfigWifi();
 			state_bleWifi = true;
 			BLE_sentToMobile(BLE_MES_WIFI_OK);
 		}
@@ -135,7 +134,12 @@ void GatewayConfig_wifiConnectDone()
 void GatewayConfig_init()
 {
 	ESP_LOGW(GATEWAY_CONFIG_TAG, "Gateway Config Init");
-	if (isWifiCofg)
+	if (infoWifiRepeater.checkFactoryDefault) 
+	{
+		ESP_LOGW(GATEWAY_CONFIG_TAG, "Mode factory is running");
+		return;
+	}
+	else if (isWifiCofg)
 	{
 		BLE_reAdvertising();
 		ESP_LOGW(GATEWAY_CONFIG_TAG, "Config wifi is running");
@@ -168,7 +172,7 @@ static void GatewayConfig_checkStatusWifi(void *arg)
             if (timeCountRetryConnect == 0) timeCountRetryConnect = xTaskGetTickCount();
             if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI)
             {
-                Wifi_retryToConnect();
+                if (!state_bleWifi) Wifi_retryToConnect(); // khi có kết nối thì không cần retry connect
                 timeCountRetryConnect = xTaskGetTickCount();
             }
         }

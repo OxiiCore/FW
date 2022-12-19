@@ -12,6 +12,7 @@
 #include "remoteControl.h"
 #include "IRrecord.h"
 #include "MKP_W_Protocol.h"
+#include "BLE_handler.h"
 
 #define TAG "time_check"
 
@@ -21,7 +22,7 @@ bool checkStateIrSendCmd = false;
 bool checkEndCmdIR = false;
 uint8_t maxTimeEndCmdIr = 0;
 
-esp_timer_handle_t periodic_timer, IR_test_timer, IR_send_timer;
+esp_timer_handle_t periodic_timer, IR_test_timer, IR_send_timer, BLE_timer;
 infoDataActiveDevice_t wait_time_active, time_actived;
 
 const esp_timer_create_args_t periodic_timer_args = {
@@ -40,6 +41,12 @@ const esp_timer_create_args_t IR_timer_send_cmd = {
     .callback = &irCountTimeSendCmd,
     /* name is optional, but may help identify the timer when debugging */
     .name = "irSend"
+};
+
+const esp_timer_create_args_t BLE_timer_blink_led = {
+    .callback = &bleCountTimeBlinkLed,
+    /* name is optional, but may help identify the timer when debugging */
+    .name = "bleBlinkLed"
 };
 
 uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime)
@@ -98,6 +105,20 @@ void timerIrSendCmdStop()
 	ESP_ERROR_CHECK(esp_timer_stop(IR_send_timer));
     ESP_ERROR_CHECK(esp_timer_delete(IR_send_timer));
 	ESP_LOGW(TAG, "Stop timer IR send command");
+}
+
+void timerBleBlinkLedStart()
+{
+	ESP_ERROR_CHECK(esp_timer_create(&BLE_timer_blink_led, &BLE_timer));
+	ESP_ERROR_CHECK(esp_timer_start_periodic(BLE_timer, 100000)); // a periodic timer which will run every 100ms
+	ESP_LOGW(TAG, "Start timer BLE blink led");
+}
+
+void timerBleBlinkLedStop()
+{
+	ESP_ERROR_CHECK(esp_timer_stop(BLE_timer));
+    ESP_ERROR_CHECK(esp_timer_delete(BLE_timer));
+	ESP_LOGW(TAG, "Stop timer BLE blink led");
 }
 
 void activeDevice(void* arg)

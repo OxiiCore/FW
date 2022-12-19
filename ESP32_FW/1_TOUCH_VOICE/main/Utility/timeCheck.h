@@ -27,6 +27,8 @@ void timerActiveDeviceStart();
 void timerActiveDeviceStop();
 void timerIrSendCmdStart();
 void timerIrSendCmdStop();
+void timerBleBlinkLedStart();
+void timerBleBlinkLedStop();
 void activeDevice(void* arg);
 void updateInfoActiveDevice();
 void Flash_loadDataActiveDevice();

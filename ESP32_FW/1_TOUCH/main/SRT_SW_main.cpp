@@ -71,6 +71,7 @@ extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
 extern bool checkEndCmdIR;
 extern bool confirmBleStart;
+extern bool state_bleWifi;
 extern dataInfoWifiDisconnect infoWifiDisconnect;
 bool begin_active_device = false, end_active_device = false;
 bool needUpdateWifiInfo = true;
@@ -314,7 +315,7 @@ void app_taskCommon(void *arg)
                 if (timeCountRetryConnect == 0) timeCountRetryConnect = xTaskGetTickCount();
                 if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI)
                 {
-                    Wifi_retryToConnect();
+                    if (!state_bleWifi) Wifi_retryToConnect(); // khi có kết nối thì không cần retry connect
                     timeCountRetryConnect = xTaskGetTickCount();
                 }
             }
@@ -392,6 +393,7 @@ void app_taskCommon(void *arg)
         }
         if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi && !endProcessBuffer) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
         {
+            ESP_LOGW(TAG,"Enable change wifi buffer\n");
             GatewayConfig_init();
             needCheckChangeWifiBuffer = false;
         }
@@ -476,7 +478,7 @@ void app_taskCommon(void *arg)
         if(cntTask100ms++ >= 10)
         {
             cntTask100ms = 0;
-            if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
+            if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoWifiDisconnect.confirmWifiDisconnect)
             {
                 if(getWifiState() == Wifi_State_Got_IP)
                 {
@@ -536,12 +538,12 @@ void app_taskCommon(void *arg)
                 }
                 else if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoWifiDisconnect.confirmWifiDisconnect)
                 {
-                    if(getWifiState() == Wifi_State_Got_IP)
-                    {
+                        if(getWifiState() == Wifi_State_Got_IP)
+                        {
                         Out_setLedWifi(COLOR_WIFI_BLUE);
-                    }
-                    else
-                    {
+                        }
+                        else
+                        {
                         Out_setLedWifi(COLOR_WIFI_YELLOW);
                     }
                 }

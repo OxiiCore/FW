@@ -368,6 +368,9 @@ void Wifi_setStateDefault()
     strcpy((char *)wifi_config_default.sta.ssid, "");
     strcpy((char *)wifi_config_default.sta.password, "");
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config_default));
+    strcpy(infoWifiRepeater.WifiRepeater_Name, "");
+    strcpy(infoWifiRepeater.WifiRepeater_Password, "");
+    Flash_saveInfoRepeater();
     log_info("set state wifi default success");
 }
 /***********************************************/

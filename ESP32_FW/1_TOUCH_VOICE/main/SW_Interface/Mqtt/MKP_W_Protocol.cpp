@@ -793,6 +793,10 @@ void PROTO_processCmd(char *data)
 			}
 			remoteControl_processIrAcSaveLocal(data);
 		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING) == 0)
+		{
+			remoteControl_processDeleteAllIrLocal(data);
+		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_VOICE_SETTING) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
