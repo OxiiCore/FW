@@ -22,12 +22,12 @@ bool isRmtInRx= false;
 void IRrecord_start()
 {
     log_info("start record IR");
-  
     if(isRmtInRx == false)
     {
-      isRmtInRx= true;
-      rmtDriver_rx_init();
-      // xSemaphoreGive(smpRmt);
+        isRmtInRx= true;
+        rmtDriver_rx_init();
+        // xSemaphoreGive(smpRmt);
+        vTaskDelay(200/portTICK_PERIOD_MS);
     }
 }
 
@@ -36,4 +36,5 @@ void IRrecord_stop()
     log_info("stop record IR");
     isRmtInRx= false;
     rmt_stopTxOrRx(false);
+    vTaskDelay(200/portTICK_PERIOD_MS);
 }
