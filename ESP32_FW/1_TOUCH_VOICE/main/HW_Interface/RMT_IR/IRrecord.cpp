@@ -19,6 +19,7 @@ int RECV_PIN = GPIO_NUM_4;
 extern SemaphoreHandle_t smpRmt;
 bool irRecording = false;
 bool isRmtInRx= false;
+
 void IRrecord_start()
 {
     log_info("start record IR");
@@ -27,8 +28,8 @@ void IRrecord_start()
         isRmtInRx= true;
         rmtDriver_rx_init();
         // xSemaphoreGive(smpRmt);
-        vTaskDelay(200/portTICK_PERIOD_MS);
     }
+    vTaskDelay(300/portTICK_PERIOD_MS);
 }
 
 void IRrecord_stop()
@@ -36,5 +37,5 @@ void IRrecord_stop()
     log_info("stop record IR");
     isRmtInRx= false;
     rmt_stopTxOrRx(false);
-    vTaskDelay(200/portTICK_PERIOD_MS);
+    vTaskDelay(300/portTICK_PERIOD_MS);
 }
