@@ -145,7 +145,7 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 	{
 	case MQTT_EVENT_CONNECTED:
 	{
-		log_info(" MQTT_EVENT_CONNECTED");
+		log_info("MQTT_EVENT_CONNECTED");
 		MQTT_SubscribeToDeviceTopic(g_product_Id);
 		if(!g_mqttHaveNewCertificate)
 			MQTT_SubscribeTopicGetCert();

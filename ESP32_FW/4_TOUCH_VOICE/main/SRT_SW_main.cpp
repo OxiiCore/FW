@@ -310,7 +310,8 @@ void app_taskCommon(void *arg)
         if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault)
         {
             Out_ledWaitConnect();
-            if (retryConnectWhenHaveNewWifi) // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
+            // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
+            if (retryConnectWhenHaveNewWifi)
             {
                 if (timeCountRetryConnect == 0) timeCountRetryConnect = xTaskGetTickCount();
                 if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI)
@@ -319,7 +320,8 @@ void app_taskCommon(void *arg)
                     timeCountRetryConnect = xTaskGetTickCount();
                 }
             }
-            if (infoWifiRepeater.check_wifiRepeater) // khi config wifi,nếu đang ở mode repeater thì tắt repeater rồi mới chuyển mode config wifi
+            // khi config wifi,nếu đang ở mode repeater thì tắt repeater rồi mới chuyển mode config wifi
+            if (infoWifiRepeater.check_wifiRepeater)
             {
                 ESP_LOGW(TAG,"Turn-off repeater when begin config wifi");
                 infoWifiRepeater.check_wifiRepeater = false;
@@ -328,6 +330,7 @@ void app_taskCommon(void *arg)
                 if (!begin_active_device) Flash_saveWaitTimeActive();
                 esp_restart();
             }
+            // khi time out = 0,cho phép chạy scan wifi
             if(timeOutConfigWifi_2min == 0)
             {
                 Wifi_startConfigMode();
@@ -335,16 +338,19 @@ void app_taskCommon(void *arg)
                 // uartVoice_sendWifiState(); // tạm thời không dùng đến
                 timeOutConfigWifi_2min = xTaskGetTickCount();
             }
+            // khi có list wifi,phát BLE truy cập cả 2 profiles A,B
             if (g_haveWifiList)
             {
                 BLE_start();
                 g_haveWifiList = false;
             }
-            if (confirmBleStart && g_isMqttConnected) // khi config wifi,sau khi scan xong và có danh sách wifi và ble start thành công,khi có kết nối server mạch sẽ gửi info cho app
+            // khi config wifi,sau khi scan xong và có danh sách wifi và ble start thành công,khi có kết nối server mạch sẽ gửi info cho app
+            if (confirmBleStart && g_isMqttConnected) 
             {
                 BLE_sendInfoWhenBleStart();
                 confirmBleStart = false;
             }
+            // khi có new wifi call back wifi start connect
             if (g_haveNewSsid)
             {
                 g_haveNewSsid = false;
@@ -352,7 +358,8 @@ void app_taskCommon(void *arg)
                 Wifi_saveConfigWifiRepeater();
                 retryConnectWhenHaveNewWifi = true;
             }
-            if (getInfoWifiMobileToEsp) // kiểm tra xem mobile có gửi thông tin ssid,password hay không
+            // kiểm tra xem mobile có gửi thông tin ssid,password hay không
+            if (getInfoWifiMobileToEsp) 
             {
                 if (timeOutConfigWifi_20s == 0) timeOutConfigWifi_20s = xTaskGetTickCount();
                 if ((xTaskGetTickCount() - timeOutConfigWifi_20s) > TIME_OUT_GET_DATA_WIFI) 
@@ -391,13 +398,15 @@ void app_taskCommon(void *arg)
                 }
             }
         }
-        if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi && !endProcessBuffer) // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
+        // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
+        if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi && !endProcessBuffer)
         {
             ESP_LOGW(TAG,"Enable change wifi buffer\n");
             GatewayConfig_init();
             needCheckChangeWifiBuffer = false;
         }
-        if (endProcessBuffer) // biến kết thúc bộ đệm chuyển wifi repeater khi config wifi thành công
+        // biến kết thúc bộ đệm chuyển wifi repeater khi config wifi thành công
+        if (endProcessBuffer) 
         {
             ESP_LOGW(TAG,"Turn-on repeater when config wifi done");
             endProcessBuffer = false;
@@ -407,7 +416,8 @@ void app_taskCommon(void *arg)
             if (!begin_active_device) Flash_saveWaitTimeActive();
             esp_restart();
         }
-        if(time_waitConnect) // thiết bị reconnect vào router khi router bị treo or full IP
+        // thiết bị reconnect vào router khi router bị treo or full IP
+        if(time_waitConnect) 
         {
             if (timeCountWaitConnect == 0) timeCountWaitConnect = xTaskGetTickCount();
             if ((xTaskGetTickCount() - timeCountWaitConnect) > WIFI_RECONNECT_INTERVAL)
@@ -419,6 +429,7 @@ void app_taskCommon(void *arg)
             }
         }
         
+        // kiểm tra trạng thái wifi
         if (getWifiState() != Wifi_State_Got_IP)
         {
             // thời điểm mất kết nối
@@ -550,6 +561,7 @@ void app_taskCommon(void *arg)
             }
         }
 
+        // khi có mạng sẽ cập nhật thời gian online,start cron job
         if(cntTask1s++ >= 5)
         {
             cntTask1s = 0;
@@ -566,11 +578,11 @@ void app_taskCommon(void *arg)
         }
         
         // không cần gửi thông tin FW lên server bằng http
-        // if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
-        // {
-        //     Http_sendFirmWareVer();
-        //     needSendFirmVer = false;
-        // }
+        /*if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
+        {
+            Http_sendFirmWareVer();
+            needSendFirmVer = false;
+        }*/
         // gửi thông tin firmware lên server bằng mqtt
         if(needSendFirmVerMqtt && g_isMqttConnected)
         {
@@ -615,8 +627,8 @@ void app_taskCommon(void *arg)
             remoteControl_reportAllSettingIrLocal();
             needUpdateIrLocalSetting = false;
         }
-
-        app_irTask(); // task xử lý IR
+    
+        app_irTask(); // Hàm xử lý IR
     }
 }
 

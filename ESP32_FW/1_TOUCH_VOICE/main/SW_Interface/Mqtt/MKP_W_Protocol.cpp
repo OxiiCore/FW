@@ -108,7 +108,7 @@ void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode)
         
 }
 
-static void PROTO_processUF(void *arg)
+static void task_processUF(void *arg)
 {
 	char dataUpdateFirmware[100];
 	bool reCheckLinkEsp = false;
@@ -206,10 +206,10 @@ void PROTO_progressUpdateFirmware()
 	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 	Flash_saveOldVersionFirmware();
 
-	xTaskCreate(PROTO_processUF,"processUF", 2048, NULL, 5, NULL);
+	xTaskCreate(task_processUF,"task_processUF", 2048, NULL, 5, NULL);
 }
 
-static void checkStateServer(void *arg) 
+static void task_checkStateServer(void *arg) 
 {
 	uint8_t delayTimeSendStateOta = 0;
 	while (ConfirmEndOta_t.state)
@@ -230,7 +230,7 @@ static void checkStateServer(void *arg)
 
 void checkEndOtaFromServer()
 {
-	xTaskCreate(checkStateServer,"checkServer", 2048, NULL, 5, NULL);
+	xTaskCreate(task_checkStateServer,"task_checkStateServer", 2048, NULL, 5, NULL);
 }
 
 void checkUpdateVerFwEsp()

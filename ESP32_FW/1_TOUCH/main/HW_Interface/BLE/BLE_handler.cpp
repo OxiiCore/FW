@@ -860,7 +860,7 @@ void BLE_init()
 
     char name[35] = "SMT-";
     strcat(name, g_product_Id);
-    printf(name);
+    printf("BLE Name: %s\n",name);
     esp_ble_gap_set_device_name(name);
     inited = true;
 }
@@ -1180,7 +1180,7 @@ void BLE_reAdvertising()
     vTaskDelay(1000/portTICK_PERIOD_MS);
     char name[35] = "SMT-";
     strcat(name, g_product_Id);
-    printf(name);
+    printf("BLE Name: %s\n",name);
     esp_ble_gap_set_device_name(name);
     esp_ble_gap_config_adv_data(&config_adv_data);
 }

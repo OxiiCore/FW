@@ -153,7 +153,7 @@ void GatewayConfig_init()
 extern bool waitScanWifiComplete;
 extern bool getInfoWifiMobileToEsp;
 extern uint8_t *wifi_list_char_str;
-static void GatewayConfig_checkStatusWifi(void *arg)
+static void task_checkStatusWifi(void *arg)
 {
 	uint16_t count_time = 0;
 	uint32_t timeOutCheckStatusWifi = 0;
@@ -234,7 +234,7 @@ static void GatewayConfig_checkStatusWifi(void *arg)
 
 void GatewayConfig_processWifiDisconnect()
 {
-	xTaskCreate(GatewayConfig_checkStatusWifi,"checkStatusWifi", 4*1024, NULL, 5, NULL);
+	xTaskCreate(task_checkStatusWifi,"task_checkStatusWifi", 4*1024, NULL, 5, NULL);
 }
 
 void Flash_saveReturnConfigWifi()
