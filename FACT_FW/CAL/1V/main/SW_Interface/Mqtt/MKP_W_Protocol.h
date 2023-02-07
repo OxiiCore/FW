@@ -1,0 +1,98 @@
+#ifndef MKP_W_PROTOCOL_H
+#define MKP_W_PROTOCOL_H
+#include "Global.h"
+#include "cJSON.h"
+
+extern "C" {
+#define PROPERTY_CODE_W_SWITCH   "W_SWITCH"
+#define PROPERTY_CODE_LOCK_TOUCH "lock_touch"
+#define PROPERTY_CODE_ENERGY "f_pwrSwitch"
+#define PROPERTY_CODE_ENERGY_CONFIRM "f_pwrCfSwitch"
+#define PROPERTY_CODE_GET_ENERGY "GET_ENERGY"
+#define PROPERTY_CODE_ERROR_BLINK "W_ERR_BLINK"
+#define PROPERTY_CODE_PWR_CONFIG "pwrConfig"
+#define PROPERTY_CODE_WIFI_REPEATER  "wifi_repeater"
+#define PROPERTY_CODE_CALL_SWITCH  "locateSwitch"
+#define PROPERTY_CODE_ACTIVE_DEVICE  "activeUse"
+#define PROPERTY_CODE_CHANGE_WIFI  "wifi_update"
+#define PROPERTY_CODE_INFO_WIFI  "wifi_info"
+#define PROPERTY_CODE_SAVE_IR_AC  "saveAcIR"
+#define PROPERTY_CODE_SAVE_IR_NONAC  "saveNonAcIR"
+#define PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING  "irLocalSetting"
+#define PROPERTY_CODE_UPDATE_FIRMWARE  "processUpdateFirmware"
+#define PROPERTY_CODE_UPDATE_MODEL  "model"
+#define PROPERTY_CODE_UPDATE_BLUFI  "blufi"
+
+
+#define PROPERTY_RC_TEST        "RC_TEST"
+#define PROPERTY_RC_LEARN       "RC_LEARN"       
+#define PROPERTY_RC_LEARN_RETURN "RC_LEARN_RETURN"
+
+
+#define PRO_CODE_F_CRONJOB	"f_cronjob"
+#define PRO_CODE_F_JOBCURRENT	"f_cronjob_current"
+#define PRO_CODE_F_CRONJOB_SETTING	"f_cronjob_setting"
+
+#define PRO_CODE_F_ICON_ENABLE	"f_icon_enable"
+
+#define PRO_CODE_F_IR_SEND	"IRsend"
+#define PRO_CODE_F_IR_HVAC	"IRhvac"
+
+#define PRO_CODE_F_IR_ID_SETTING "IRidSetting"
+#define PRO_CODE_F_VOICE_SETTING	"f_voice_setting"
+
+
+#define SW_JOB_VALUE_REQUEST 2
+#define SW_JOB_VALUE_OK 1
+#define SW_JOB_VALUE_FAIL 0
+
+#define NAME_VERSION_FW_OLD "ver_fw_old"
+#define NAME_VERSION_FW_ESP "ver_fw_esp"
+#define NAME_CONFIRM_END_OTA "cf_end_ota"
+#define KEY_VERSION_FW_OLD "update_fw"
+
+#define MAX_LEN_COMMON 12
+#define MIN_LEN_COMMON 9
+#define MAX_LEN_ESP 10
+#define MIN_LEN_ESP 8
+#define MAX_LEN_RA 7
+#define MIN_LEN_RA 4 
+#define MAX_LEN_MSP 11
+#define MIN_LEN_MSP 5
+
+typedef struct
+{
+	uint16_t VersionEspOld;
+	uint16_t VersionMcuOld;
+	uint8_t caseUpdateFw = 0;
+}VersionFwOld;
+
+typedef struct 
+{
+	bool state = false;
+	char dataSend[100];
+}ConfirmEndOta;
+
+enum
+{
+	INDEX_UP,
+	INDEX_PRO_CODE,
+	INDEX_LEN_DATA
+};
+
+void PROTO_replyIrSend(char* data);
+void PROTO_replyIrHvac(char* data);
+void PROTO_replyIrErrorCode(int error, char* propertyCode);
+void PROTO_processCertificate(char* topic, char* data);
+void checkUpdateVerFwEsp();
+void checkEndOtaFromServer();
+void Flash_saveOldVersionFirmware();
+void Flash_saveStateOtaEsp();
+void Flash_saveStateEndOta();
+void PROTO_processCmd(char *data);
+bool handleDataMsgFromUart(uint8_t* data_in, char* value_iro);
+void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode);
+void PROTO_getCronJob(uint8_t valueSend);
+
+}
+#endif

@@ -1,0 +1,764 @@
+#include "MKP_W_Protocol.h"
+#include "OutputControl.h"
+#include "DateTime.h"
+#include "MqttHandler.h"
+#include "esp32/rom/rtc.h"
+#include "OTA_http.h"
+#include "UART_Handler.h"
+#include "HTG_Utility.h"
+#include "MqttHandler.h"
+#include "HttpHandler.h"
+#include "FlashHandle.h"
+#include "BLE_handler.h"
+#include "UartVoice.h"
+#include "remoteControl.h"
+#include "myCronJob.h"
+#include "irRemoteLib.h"
+#include "hlw8012.h"
+#include "wifi_repeater.h"
+#include "gateway_config.h"
+#include "timeCheck.h"
+#ifndef DISABLE_LOG_ALL
+#define MKP_W_Protocol_LOG_INFO_ON
+#endif
+
+#ifdef MKP_W_Protocol_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI("MKP_W_Protocol", format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#endif
+
+#define TAG "MKP_W_Protocol"
+
+#define EVT_CONTROL_PROPERTY "CP"
+#define EVT_SCHEDULE_CHANGE "SC"
+#define EVT_UPDATE_FIRMWARE "UF"
+extern char topic_filter[4][30];
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern bool begin_active_device, end_active_device;
+extern uint16_t mcuFirmVer;
+extern bool needCheckVersionEspOTA;
+extern bool isWifiCofg;
+extern bool returnConfigWifi;
+char *linkFileEsp, *linkFileRa;
+bool checkStateOtaEsp = false;
+VersionFwOld VersionFwOld_t;
+ConfirmEndOta ConfirmEndOta_t;
+
+void PROTO_getCronJob(uint8_t valueSend)
+{
+	//neu timemaintain == 0 thi moi get
+	char data[10]= "";
+	sprintf(data, "%d",valueSend);
+	MQTT_publishData((char *)data, PRO_CODE_F_CRONJOB);
+}
+void PROTO_replyPowerConfig()
+{
+	//neu timemaintain == 0 thi moi get
+	char data[20]= "";
+	sprintf(data, "%d",hlw8012_getPowerMutiplier());
+	MQTT_publishData((char *)data, PROPERTY_CODE_PWR_CONFIG);
+}
+void PROTO_replyCronJob(char* data)
+{
+	MQTT_publishWithData(data, PRO_CODE_F_CRONJOB_SETTING);
+}
+void PROTO_replyEnableIcon(char* data)
+{
+	MQTT_publishWithData(data, PRO_CODE_F_ICON_ENABLE);
+}
+void PROTO_replyIrSend(char* data)
+{
+	MQTT_publishWithData(data, PRO_CODE_F_IR_SEND);
+}
+void PROTO_replyIrHvac(char* data)
+{
+	MQTT_publishWithData(data, PRO_CODE_F_IR_HVAC);
+}
+void PROTO_replyIrErrorCode(int error, char* propertyCode)
+{
+	char buf[30];
+	sprintf(buf, "%d",error);
+	MQTT_publishData(buf, propertyCode);
+}
+
+void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode)
+{
+    if(strcmp(propertyCode,PROPERTY_CODE_W_SWITCH) == 0)
+    {
+        if(cJSON_HasObjectItem(msgObject,"d") && cJSON_HasObjectItem(msgObject,"lid"))
+        {
+            uartVoice_sendSwitchState(atoi(cJSON_GetObjectItem(msgObject,"lid")->valuestring), cJSON_GetObjectItem(msgObject,"d")->valueint);
+        }
+    }
+    else if(strcmp(propertyCode, PROPERTY_CODE_LOCK_TOUCH) == 0)
+    {
+        if(cJSON_HasObjectItem(msgObject,"d"))
+        {
+            uartVoice_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
+        }
+    }
+        
+}
+
+static void task_processUF(void *arg)
+{
+	needCheckVersionEspOTA = false;
+	checkStateOtaEsp = true;
+	Flash_saveStateOtaEsp();
+	OTA_http_DoOTA(linkFileEsp, PHASE_OTA_ESP);
+	free(linkFileEsp);
+	free(linkFileRa);
+	ESP_LOGW(TAG,"Delete task process update firmware");
+	vTaskDelay(100/portTICK_PERIOD_MS);
+    vTaskDelete(NULL);
+}
+
+void PROTO_progressUpdateFirmware()
+{
+	char dataUpdateFirmware[100] = "{\"Begin\":1,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":0}";
+	MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+
+	VersionFwOld_t.VersionEspOld = FIRM_VER;
+	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
+	Flash_saveOldVersionFirmware();
+
+	xTaskCreate(task_processUF,"task_processUF", 2048, NULL, 5, NULL);
+}
+
+static void task_checkStateServer(void *arg) 
+{
+	uint8_t delayTimeSendStateOta = 0;
+	while (ConfirmEndOta_t.state)
+	{
+		vTaskDelay(1000/portTICK_PERIOD_MS);
+		delayTimeSendStateOta++;
+		if (delayTimeSendStateOta > 60)
+		{
+			delayTimeSendStateOta = 0;
+			MQTT_PublishStateUpdateFirmware(ConfirmEndOta_t.dataSend);
+		}
+	}
+
+	ESP_LOGW(TAG,"Delete task check state server");
+	vTaskDelay(100/portTICK_PERIOD_MS);
+	vTaskDelete(NULL);
+}
+
+void checkEndOtaFromServer()
+{
+	xTaskCreate(task_checkStateServer,"task_checkStateServer", 2048, NULL, 5, NULL);
+}
+
+void checkUpdateVerFwEsp()
+{
+	char dataUpdateFirmware[100];
+    if (VersionFwOld_t.VersionEspOld != FIRM_VER)
+    {
+		sprintf(dataUpdateFirmware,"{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":1,\"End\":1}");
+		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+		ConfirmEndOta_t.state = true;
+		strcpy(ConfirmEndOta_t.dataSend, dataUpdateFirmware);
+		Flash_saveStateEndOta();
+        VersionFwOld_t.VersionEspOld = FIRM_VER;
+		VersionFwOld_t.VersionMcuOld = mcuFirmVer;
+        Flash_saveOldVersionFirmware();
+		checkStateOtaEsp = false;
+    	Flash_saveStateOtaEsp();
+    }
+	else
+	{
+		sprintf(dataUpdateFirmware,"{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":0,\"End\":1}");
+		MQTT_PublishStateUpdateFirmware(dataUpdateFirmware);
+		ConfirmEndOta_t.state = true;
+		strcpy(ConfirmEndOta_t.dataSend, dataUpdateFirmware);
+		Flash_saveStateEndOta();
+		checkStateOtaEsp = false;
+    	Flash_saveStateOtaEsp();
+		if (!begin_active_device) Flash_saveWaitTimeActive();
+        esp_restart();
+	}
+}
+
+void Flash_saveOldVersionFirmware()
+{
+    if (FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t))){
+        ESP_LOGI(TAG,"Set old version firmware success");
+    }
+    else {
+        ESP_LOGE(TAG,"Set old version firmware fail");
+    }
+}
+
+void Flash_saveStateOtaEsp()
+{
+    if (FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp))){
+        ESP_LOGI(TAG,"Set state ota esp success");
+    }
+    else {
+        ESP_LOGE(TAG,"Set state ota esp fail");
+    }
+}
+
+void Flash_saveStateEndOta()
+{
+    if (FlashHandler_setData(NAME_CONFIRM_END_OTA, KEY_VERSION_FW_OLD, &ConfirmEndOta_t, sizeof(ConfirmEndOta_t))){
+        ESP_LOGI(TAG,"Set state end ota success");
+    }
+    else {
+        ESP_LOGE(TAG,"Set state end ota fail");
+    }
+}
+
+bool checkInfoLinkFileOtaEsp(char* linkEsp)
+{
+	char *findStrEsp, *findInfoVersion;
+	char *infoMcu, *infoModel, *infoVersionCommon, *infoVersionEsp, *infoVersionRa, *infoVersionMSP;
+
+	findStrEsp = strstr(linkEsp, "ESP-");
+	if (findStrEsp == NULL) {
+		ESP_LOGE(TAG,"Link file esp invalid");
+		return false;
+	}
+	else {
+		ESP_LOGI(TAG,"Name file: %s", findStrEsp);
+		
+		infoMcu = strtok(findStrEsp, "-");
+		ESP_LOGI(TAG,"MCU name: %s", infoMcu);
+
+		infoModel = strtok(NULL, "-");
+		if (infoModel == NULL) {
+			ESP_LOGE(TAG,"Link file esp invalid");
+			return false;
+		}
+		else {
+			if (strcmp(infoModel, MODEL_NAME) == 0) {
+				ESP_LOGI(TAG,"Model: %s", infoModel);
+
+				infoVersionCommon = strtok(NULL, "-");
+				if ((infoVersionCommon == NULL) || (strlen(infoVersionCommon) < MIN_LEN_COMMON) || (strlen(infoVersionCommon) > MAX_LEN_COMMON)) {
+					ESP_LOGE(TAG,"Link file esp invalid");
+					return false;
+				}
+				infoVersionEsp = strtok(NULL, "-");
+				if ((infoVersionEsp == NULL) || (strlen(infoVersionEsp) < MIN_LEN_ESP) || (strlen(infoVersionEsp) > MAX_LEN_ESP)) {
+					ESP_LOGE(TAG,"Link file esp invalid");
+					return false;
+				}
+				infoVersionRa = strtok(NULL, "-");
+				if ((infoVersionRa == NULL) || (strlen(infoVersionRa) < MIN_LEN_RA) || (strlen(infoVersionRa) > MAX_LEN_RA)) {
+					ESP_LOGE(TAG,"Link file esp invalid");
+					return false;
+				}
+				infoVersionMSP = strtok(NULL, "-");
+				if ((infoVersionMSP == NULL) || (strlen(infoVersionMSP) < MIN_LEN_MSP) || (strlen(infoVersionMSP) > MAX_LEN_MSP)) {
+					ESP_LOGE(TAG,"Link file esp invalid");
+					return false;
+				}
+				else {
+					ESP_LOGI(TAG,"Common verion name: %s", infoVersionCommon);
+					ESP_LOGI(TAG,"ESP verion name: %s", infoVersionEsp);
+					ESP_LOGI(TAG,"RA verion name: %s", infoVersionRa);
+					ESP_LOGI(TAG,"MSP verion name: %s", infoVersionMSP);
+
+					findInfoVersion = strtok(infoVersionCommon, "_");
+					if (infoVersionCommon == NULL) {
+						ESP_LOGE(TAG,"Link file esp invalid");
+						return false;
+					}
+					else {
+						if (strcmp(findInfoVersion, "CVER") == 0) {
+							ESP_LOGI(TAG,"Type verion: %s", findInfoVersion);
+							
+							findInfoVersion = strtok(NULL, "_");
+							if (findInfoVersion != NULL) {
+								int checkVerCommon_Temp = 0;
+								checkVerCommon_Temp = atoi(findInfoVersion);
+								if (checkVerCommon_Temp > COMMON_VER) {
+									ESP_LOGI(TAG,"Common verion: %d", checkVerCommon_Temp);
+									return true;
+								}
+								else {
+									ESP_LOGE(TAG,"Common version invalid");
+									return false;
+								}
+							}
+							else {
+								ESP_LOGE(TAG,"Common version invalid");
+								return false;
+							}
+						}
+						else {
+							ESP_LOGE(TAG,"Common version name invalid");
+							return false;
+						}
+					}
+				}
+			}
+			else {
+				ESP_LOGE(TAG,"Model invalid");
+				return false;
+			}
+		}
+	}
+}
+
+bool checkInfoLinkFileOta()
+{
+	char linkFileEsp_t[300];
+	bool checkLinkFileEsp, checkLinkFileRa;
+
+	if (strcmp(linkFileEsp, "none") == 0) checkLinkFileEsp = false;
+	else {
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkInfoLinkFileOtaEsp(linkFileEsp_t);
+	}
+	if (strcmp(linkFileRa, "none") == 0) checkLinkFileRa = true;
+	else {
+		checkLinkFileRa = false;
+		ESP_LOGE(TAG,"Link file ra invalid");
+	}
+	if (checkLinkFileEsp && checkLinkFileRa) return true;
+	else return false;
+}
+
+void caseUpdateCheckLinkOta()
+{
+	char dataCheckLinkOta[100] = "{\"Begin\":0,\"UpdateMcu\":\"none\",\"UpdateEsp\":-1,\"End\":1}";
+	MQTT_PublishStateUpdateFirmware(dataCheckLinkOta);
+	free(linkFileEsp);
+	free(linkFileRa);
+}
+
+/*tach du lieu nhan duoc mqtt server
+*/
+void PROTO_processCmd(char *data)
+{
+	cJSON *msgObject = cJSON_Parse(data);
+	if (msgObject == NULL)
+	{
+		log_info("CJSON_Parse unsuccess!");
+		return;
+	}
+
+	if (strcmp(topic_filter[EVENT_TYPE], EVT_CONTROL_PROPERTY) == 0) //event type: control property CP
+	{
+		if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ACTIVE_DEVICE) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if(cJSON_GetObjectItem(msgObject,"d")->valueint) end_active_device = true;
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_WIFI_REPEATER) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) 
+				{
+					ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
+					MQTT_PublishWifiRepeaterState(1, RUNNING_CONFIG);
+					goto deleteMsgObject;
+				}
+				if(cJSON_GetObjectItem(msgObject,"d")->valueint) infoWifiRepeater.check_wifiRepeater = true;
+				else infoWifiRepeater.check_wifiRepeater = false;
+				Change_wifiNormalOrRepeater();
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CALL_SWITCH) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				uartVoice_sendCallSwitch(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CHANGE_WIFI) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if(cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_W_SWITCH) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				uartVoice_sendSwitchState(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_LOCK_TOUCH) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				uartVoice_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ENERGY_CONFIRM) == 0)
+        {
+            if(cJSON_HasObjectItem(msgObject,"d"))
+            {
+                uartVoice_sendConfirmEnergy(cJSON_GetObjectItem(msgObject,"d")->valueint);
+            }
+        }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_GET_ENERGY) == 0)
+        {
+            if(cJSON_HasObjectItem(msgObject,"d"))
+            {
+                uartVoice_sendGetEnergy();
+            }
+        }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_PWR_CONFIG) == 0)
+        {
+            if(cJSON_HasObjectItem(msgObject,"d"))
+            {
+				cJSON* dd = cJSON_GetObjectItem(msgObject,"d");
+				if(cJSON_IsNumber(dd))
+				{
+					double percent = dd->valuedouble;
+	                if(hlw8012_setPowerMultiplierPercent(percent))
+					{
+						PROTO_replyPowerConfig();
+					}
+				}
+            }
+        }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ERROR_BLINK) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				uartVoice_sendBlinkError(cJSON_GetObjectItem(msgObject,"d")->valueint,1);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_LEARN) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				remoteControl_learnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_TEST) == 0)
+		{
+			if (checIrSendCommand()) goto deleteMsgObject;
+			remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
+				// char* jobStr = cJSON_PrintUnformatted(cronJobList);
+				// printf("job str: %s\n",jobStr);
+				if(myCronJob_getJobCallback(cronJobList) == true)
+				{
+					PROTO_replyCronJob(data);
+				}
+				// free(jobStr);
+				
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_ICON_ENABLE) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* icon = cJSON_GetObjectItem(msgObject,"d");
+				if(cJSON_HasObjectItem(icon,"e"))
+				{
+					if(cJSON_GetObjectItem(icon,"e")->valueint)
+					{
+						Out_setEnableIcon(true, 0, 23);
+					}
+					else
+					{
+						if(cJSON_HasObjectItem(icon,"r"))
+						{
+							cJSON* range = cJSON_GetObjectItem(icon,"r");
+							Out_setEnableIcon(false, cJSON_GetArrayItem(range,0)->valueint,cJSON_GetArrayItem(range,1)->valueint);
+						}
+					}
+				}
+				PROTO_replyEnableIcon(data);
+
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_SEND) == 0)
+		{
+			if (checIrSendCommand()) goto deleteMsgObject;
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* irSend = cJSON_GetObjectItem(msgObject,"d");
+				int error = irRemoteLib_controlIrSend(irSend); 
+				if(error == 0)
+				{
+					PROTO_replyIrSend(data);
+				}
+				else{
+					PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
+				}
+				
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_HVAC) == 0)
+		{
+			if (checIrSendCommand()) goto deleteMsgObject;
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* irHvac = cJSON_GetObjectItem(msgObject,"d");
+				int error = irRemoteLib_controlIrHvac(irHvac); 
+				if(error == 0)
+				{
+					PROTO_replyIrHvac(data);
+				}
+				else{
+					PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
+				}
+				
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_ID_SETTING) == 0) 
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				remoteControl_idSettingLearnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
+		{
+			remoteControl_processIrNonAcSaveLocal(data);
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_AC) == 0)
+		{
+			remoteControl_processIrAcSaveLocal(data);
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING) == 0)
+		{
+			remoteControl_processDeleteAllIrLocal(data);
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_FIRMWARE) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if (cJSON_GetObjectItem(msgObject,"d")->valueint) 
+				{
+					ConfirmEndOta_t.state = false;
+					strcpy(ConfirmEndOta_t.dataSend,"");
+					Flash_saveStateEndOta();
+				}
+			}
+		}
+	}
+	else if (strcmp(topic_filter[EVENT_TYPE], EVT_UPDATE_FIRMWARE) == 0) //event type: update firmware UF
+	{
+		if(cJSON_HasObjectItem(msgObject, "linkOTAesp"))
+		{
+			linkFileEsp = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAesp")->valuestring) + 1);
+            strcpy(linkFileEsp, cJSON_GetObjectItem(msgObject, "linkOTAesp")->valuestring);
+			log_info("linkOTAesp: %s", linkFileEsp);
+        }
+		if(cJSON_HasObjectItem(msgObject, "linkOTAmcu"))
+		{
+			linkFileRa = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAmcu")->valuestring) + 1);
+            strcpy(linkFileRa, cJSON_GetObjectItem(msgObject, "linkOTAmcu")->valuestring);
+			log_info("linkOTAmcu: %s", linkFileRa);
+        }
+
+		if (checkInfoLinkFileOta()) PROTO_progressUpdateFirmware();
+		else caseUpdateCheckLinkOta();
+	}
+	else if (strcmp(topic_filter[EVENT_TYPE], EVT_SCHEDULE_CHANGE) == 0) //event type: schedule change SC
+	{
+
+	}
+
+deleteMsgObject:
+	cJSON_Delete(msgObject);
+}
+
+mqtt_certKey_t *pMqttCertKey = NULL;
+uint16_t lenCert = 0;
+uint16_t lenKey = 0;
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern bool g_mqttHaveNewCertificate;
+extern bool g_enTest;
+void PROTO_processCertificate(char* topic, char* data)
+{
+	char* part1 = NULL, *part2 = NULL, *part3 = NULL;
+	part1 = strtok(topic, "/");if(part1 == NULL) return;
+	part2 = strtok(NULL, "/");if(part2 == NULL) return;
+	part3 = strtok(NULL, "/");if(part3 == NULL) return;
+#ifdef AWS_PHASE_PRODUCTION
+	printf("%s %s %s\n", part1, part2, part3);
+#elif defined(AWS_PHASE_DEVERLOP) || defined(AWS_PHASE_STAGING)
+	char *part4 = NULL;
+	part4 = strtok(NULL, "/");if(part4 == NULL) return;
+	printf("%s %s %s %s\n", part1, part2, part3, part4);
+#endif
+	//can sua lai theo fomat moi co filter product Id
+#ifdef AWS_PHASE_PRODUCTION
+	if(strcmp(part3, g_product_Id) != 0) return;
+#elif defined(AWS_PHASE_DEVERLOP) || defined(AWS_PHASE_STAGING)
+	if(strcmp(part4, g_product_Id) != 0) return;
+#endif
+
+#ifdef AWS_PHASE_PRODUCTION
+	if(strcmp(part2, "getcert") == 0)
+#elif defined(AWS_PHASE_DEVERLOP) || defined(AWS_PHASE_STAGING)
+	if(strcmp(part3, "getcert") == 0)
+#endif
+	{
+		cJSON *msgObject = cJSON_Parse(data);
+		if(msgObject == NULL) return;
+		if(cJSON_HasObjectItem(msgObject, "status"))
+		{
+			int status = cJSON_GetObjectItem(msgObject, "status")->valueint;
+			printf("status get cert: %d\n", status);
+			if(status == 1)
+			{
+				printf("only get cert one time for code test\n");
+				BLE_releaseBle();
+				if(cJSON_HasObjectItem(msgObject, "payload"))
+				{
+					cJSON *payload = cJSON_GetObjectItem(msgObject, "payload");
+					if(cJSON_HasObjectItem(payload, "link"))
+					{
+						cJSON *link = cJSON_GetObjectItem(payload, "link");
+						if(link->type == cJSON_Array)
+						{
+							if(cJSON_GetArraySize(link) == 2)
+							{
+								char* link1 = cJSON_GetStringValue(cJSON_GetArrayItem(link, 0));
+								char* link2 = cJSON_GetStringValue(cJSON_GetArrayItem(link, 1));
+								char* linkCert = NULL; char* linkKey = NULL;
+								if(strstr(link1, ".crt") != NULL && strstr(link2, ".key") != NULL)
+								{
+									linkCert = link1;
+									linkKey = link2;
+								}
+								else if(strstr(link1, ".key") != NULL && strstr(link2, ".crt") != NULL){
+									linkCert = link2;
+									linkKey = link1;
+								}
+								if(linkCert != NULL && linkKey != NULL && pMqttCertKey == NULL)
+								{
+									pMqttCertKey = (mqtt_certKey_t*)calloc(1,sizeof(mqtt_certKey_t));
+									if(pMqttCertKey != NULL)
+									{	
+										lenCert = 0;
+										lenKey = 0;
+										printf("link cert: %s\n",linkCert);
+										if(Http_downloadFileCertificate(linkCert) == true)
+										{
+											printf("%s",pMqttCertKey->cert);
+										// log_info("Free heap: %d bytes\n", xPortGetFreeHeapSize());
+											printf("link key: %s\n", linkKey);
+
+											if(Http_downloadFileKeyMqtt(linkKey) == true)
+											{
+												printf("%s",pMqttCertKey->key);
+												printf("%d %d\n",lenCert, lenKey);
+												MqttHandle_startCheckNewCerificate();
+											}
+										}
+
+										// free(pMqttCertKey);
+									}
+									else{
+										UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+										//rsp jig
+									}
+								}
+								else{
+									UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+								}
+							}
+							else{
+								UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+								//rsp jig
+							}
+						}
+						else{
+							UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+						}
+					}
+					else{
+						UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+						//rsp jig
+					}
+				}
+				else{
+					UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+					//rsp jig
+				}
+			}
+			else{
+				//rsp jig
+				UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+			}
+		}
+		cJSON_Delete(msgObject);
+	}
+#ifdef AWS_PHASE_PRODUCTION
+	else if(strcmp(part2, "confirm") == 0)
+#elif defined(AWS_PHASE_DEVERLOP) || defined(AWS_PHASE_STAGING)
+	else if(strcmp(part3, "confirm") == 0)
+#endif
+	{
+
+		cJSON *msgObject = cJSON_Parse(data);
+		if(msgObject == NULL) return;
+		if(cJSON_HasObjectItem(msgObject, "status"))
+		{
+			int status = cJSON_GetObjectItem(msgObject, "status")->valueint;
+			printf("status confirm: %d\n", status);
+			if(status == 1)
+			{
+				if(cJSON_HasObjectItem(msgObject, "payload"))
+				{
+					cJSON *payload = cJSON_GetObjectItem(msgObject, "payload");
+					if(cJSON_HasObjectItem(payload,"message"))
+					{
+						if(strcmp("OK",cJSON_GetObjectItem(payload, "message")->valuestring) == 0)
+						{
+							//ok
+							printf("confirm ok\n");
+							if(FlashHandler_saveCertKeyMqttInStore() == true)
+							{
+								FlashHandler_saveEnvironmentMqttInStore();
+								//send ok jig
+								g_mqttHaveNewCertificate = true;
+								UART_sendToQueueToSend("[RQS_CERTIFI,0,]"); 
+								if(!g_enTest)
+                                {
+									printf("restart esp after 1s\n");
+									if(infoWifiRepeater.checkStateWifiDefault)
+									{
+										infoWifiRepeater.checkStateWifiDefault = false;
+										infoWifiRepeater.check_wifiRepeater = true;
+										Flash_saveInfoRepeater();
+									}
+                                    vTaskDelay(1000/portTICK_PERIOD_MS);
+									if (!begin_active_device) Flash_saveWaitTimeActive();
+                                    esp_restart();
+                                }
+
+							}
+						}
+						else{
+							UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+						}
+					}
+					else{
+						UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+					}
+				}
+				else{
+					UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+				}
+			}
+			else{
+				UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
+			}
+		}
+		cJSON_Delete(msgObject);
+	}
+	else return;
+}
