@@ -69,6 +69,7 @@ extern bool g_mcuOtaRunning ;
 extern uint16_t ra_mcu_firm;
 bool needSendFirmVerMqtt = false;
 bool needSendFirmVer = false;
+bool confirmCallSwitch = false;
 
 uint8_t g_switchState[NUM_SWITCH] = {0,0,0,0};
 uint8_t g_lockState = 0;
@@ -229,7 +230,7 @@ void uartVoice_sendWifiState()
 {
     char buf[30];
     uint8_t wifistate = WIFI_STATE_TO_MCU_DISCONNECT;
-     if(isWifiCofg || returnConfigWifi)
+    if(isWifiCofg || returnConfigWifi)
     {
         if(wifiState == Wifi_State_Got_IP)
         {
@@ -299,12 +300,12 @@ void uartVoice_handleVersion(uint8_t* data_in){
 #endif
         isCheckStateWhenOta = false;
     }   
-    if(g_enTest)
-    {
-        char info[60] = "";
-        sprintf(info,"[MCU2_INFO,0,HW-%d,FW-%d,MD-%d]",hw, fw, md);
-        UART_sendRightNow(info);
-    }
+    // if(g_enTest)
+    // {
+    //     char info[60] = "";
+    //     sprintf(info,"[MCU2_INFO,0,HW-%d,FW-%d,MD-%d]",hw, fw, md);
+    //     UART_sendRightNow(info);
+    // }
     //send state wifi
     // uartVoice_sendWifiState(); // tạm thời không dùng đến
     uartVoice_needUpdateAllParam();
@@ -367,6 +368,7 @@ void uartVoice_sendBlinkError(uint8_t state, uint8_t blueOn)
 void uartVoice_sendToggleSwitchState(uint8_t id)
 {
     uartVoice_sendSwitchState(id, g_switchState[id-1] ^ 1);
+    MQTT_PublishActivityLog(id, g_switchState[id-1] ^ 1, "ir");
 }
 void uartVoice_sendAllSwitchState(uint8_t state)
 {
@@ -376,6 +378,7 @@ void uartVoice_sendAllSwitchState(uint8_t state)
         {
             printf("Send switch %d state: %d\n",i+1,state);
             uartVoice_sendSwitchState(i+1, state);
+            MQTT_PublishActivityLog(i+1, state, "ir");
         }
     }
 }
@@ -424,14 +427,33 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
         uint8_t id_int = (uint8_t)atoi(id);
         uint8_t state_int = (uint8_t)atoi(state);
         MQTT_PublishSwitchState(id_int, state_int);
+        MQTT_PublishActivityLog(id_int, state_int, "receive_msp");
         g_switchState[id_int - 1] = state_int;
-        BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
+        // BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
+    }
+    else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
+    {
+        char *id = NULL;
+        char* state = NULL;
+        ptok = strtok(data,":");
+        if(ptok == NULL) return;
+        id = ptok;
+        ptok = strtok(NULL, ":");
+        if(ptok == NULL) return;
+        state = ptok;
+        uint8_t id_int = (uint8_t)atoi(id);
+        uint8_t state_int = (uint8_t)atoi(state);
+        MQTT_PublishActivityLog(id_int, state_int, "touch");
+    }
+    else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
+    {
+        confirmCallSwitch = true;
     }
     else if(strcmp(property, PROPERTY_CODE_LOCK_TOUCH) == 0)
     {
         g_lockState = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_LOCK_TOUCH);
-        BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_LOCK_TOUCH);
+        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_LOCK_TOUCH);
     }    
     else if(strcmp(property, PROPERTY_CODE_ENERGY) == 0)
     {
@@ -452,6 +474,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
 }
 void uartVoice_handleConfigWifiCmd(uint8_t* data_in){
     GatewayConfig_init();
+    // FlashHandler_resetUserSetting();
 }
 void uartVoice_HandleRespond(uint8_t* data_in){
 
@@ -555,7 +578,7 @@ void UartVoice_dataHandle(char *data, uint16_t len)
     if (strstr(data, "group index 1 active") != NULL)
     {
         s_group1IsActive = true;
-        UART_SendVoiceCmd(0);
+        // UART_SendVoiceCmd(0);
     }
     else if (strstr(data, "group index 0 active") != NULL)
     {
@@ -585,13 +608,13 @@ void UartVoice_dataHandle(char *data, uint16_t len)
                     // else
                     // {
                         log_info("cmd index [%d]", cmdIndex);
-                        UART_SendVoiceCmd(cmdIndex);
+                        // UART_SendVoiceCmd(cmdIndex);
                     // }
                 }
                 else if (cmdIndex == STOP_WATER_CMD_ID ||  cmdIndex == RESUME_WATER_CMD_ID)
                 {
                     log_info("cmd index without trigger [%d]", cmdIndex);
-                    UART_SendVoiceCmd(cmdIndex);
+                    // UART_SendVoiceCmd(cmdIndex);
                 }
             }
             s_group1IsActive = false;

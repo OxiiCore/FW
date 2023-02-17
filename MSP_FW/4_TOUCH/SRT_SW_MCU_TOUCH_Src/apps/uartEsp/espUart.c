@@ -16,7 +16,7 @@
 
 /*Hardware design by MKP*/
 #define HARD_VER_NUM "2"
-#define VERSION_SOFTWARE "2"
+#define VERSION_SOFTWARE "3"
 #define MODEL_NUM "1"       //MODEL_MSP_4_NUT
 
 void uart_handleVersion(char* data_in, char* data_out);
@@ -70,6 +70,7 @@ void uart_handle_ControlProperty(char* data_in, char* data_out)
     if(strcmp(property, PRO_CALL_SWITCH) == 0)
     {
         call_switch = true;
+        espUart_sendLocateSwitch(1, 1);
         control_callSwitchFromEsp();
     }
     else if(strcmp(property, PRO_SWITCH) == 0)
@@ -227,6 +228,30 @@ void espUart_sendSwitchState(uint8_t id, uint8_t state)
 {
     char buf[100] = "[UP,"PRO_SWITCH",";
 //    sprintf(buf,"[UP,"PRO_SWITCH",%d:%d]",id,state);
+    int len = strlen(buf);
+    buf[len++] = id+0x30;
+    buf[len++] = ':';
+    buf[len++] = state+0x30;
+    buf[len++] = ']';
+    buf[len] = '\0';
+    espUart_sendMeassage(buf);
+}
+void espUart_sendLocateSwitch(uint8_t id, uint8_t state)
+{
+    char buf[100] = "[UP,"PRO_CALL_SWITCH",";
+//    sprintf(buf,"[UP,"PRO_CALL_SWITCH",%d:%d]",id,state);
+    int len = strlen(buf);
+    buf[len++] = id+0x30;
+    buf[len++] = ':';
+    buf[len++] = state+0x30;
+    buf[len++] = ']';
+    buf[len] = '\0';
+    espUart_sendMeassage(buf);
+}
+void espUart_sendButtonTouch(uint8_t id, uint8_t state)
+{
+    char buf[100] = "[UP,"PRO_BUTTON_TOUCH",";
+//    sprintf(buf,"[UP,"PRO_BUTTON_TOUCH",%d:%d]",id,state);
     int len = strlen(buf);
     buf[len++] = id+0x30;
     buf[len++] = ':';

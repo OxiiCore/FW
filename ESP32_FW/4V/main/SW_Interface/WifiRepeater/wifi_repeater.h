@@ -43,12 +43,15 @@ enum statusWifiRepeater
 #define WIFI_REPEATER_HANDLER_IS_CONECTED  (xEventGroupGetBits(wifi_repeater_event_group) & REPEATER_CONNECTED_BIT)
 #define WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT,false, true, portMAX_DELAY)& REPEATER_CONNECTED_BIT)  == 0)
 
-void Flash_saveInfoRepeater();
+bool Flash_saveInfoRepeater();
 void Flash_loadInfoRepeater();
+void Flash_deleteAllConfigRepeater();
+void Wifi_enableWifiBuffer();
+void Wifi_disableWifiBuffer();
 void Wifi_saveConfigWifiRepeater();
 void Wifi_loadConfigWifiRepeater();
-void Change_wifiNormalOrRepeater();
-void Update_stateWifiRepeater();
+void Wifi_changeModeWifi(bool state);
+void Wifi_updateStateWifiRepeater();
 void Wifi_repeaterSetup();
 void Wifi_repeaterInit(const char* ssid, const char* passwd, const char* ap_ssid, const char* ap_passwd);
 void Wifi_repeaterEnableNAT();

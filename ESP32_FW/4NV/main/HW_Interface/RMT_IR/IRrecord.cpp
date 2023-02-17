@@ -29,7 +29,7 @@ void IRrecord_start()
         rmtDriver_rx_init();
         // xSemaphoreGive(smpRmt);
     }
-    vTaskDelay(300/portTICK_PERIOD_MS);
+    vTaskDelay(250/portTICK_PERIOD_MS);
 }
 
 void IRrecord_stop()
@@ -37,5 +37,5 @@ void IRrecord_stop()
     log_info("stop record IR");
     isRmtInRx= false;
     rmt_stopTxOrRx(false);
-    vTaskDelay(300/portTICK_PERIOD_MS);
+    vTaskDelay(250/portTICK_PERIOD_MS);
 }

@@ -23,7 +23,7 @@ void aiotec_main(void)
     voice_init();
     buzzer_init();
     uartMcu_Init();
-    voice_testFactoryLed();
+    voice_ledStart();
     espUart_sendResetToEsp();
     while(true)
     {

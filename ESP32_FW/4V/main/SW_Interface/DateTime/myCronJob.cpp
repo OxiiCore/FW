@@ -18,7 +18,7 @@
 #define log_err(format, ...)
 #endif
 #define TIME_ONE_HOUR   3600000//3600000 //ms
-#define JOB_PWR_MONITOR "0-2 59 23 * * *" //23h59p hang ngay
+#define JOB_PWR_MONITOR "0-1 59 23 * * *" //23h59p hang ngay
 my_jobs_t myJobs = {0};
 cron_job * jobs[MAX_NUM_CRONJOB] = {0};
 cron_job * jobPwrMonitor = NULL;
@@ -130,23 +130,26 @@ void cron_job_timer_callback(cron_job *job)
     strftime(buffer, buffer_len, "%c", &timeinfo);
     localtime_r(&(job->next_execution), &timeinfo);
     strftime(buffer2, buffer_len, "%c", &timeinfo);
-    printf("CALLBACK TIMER\n AT TIME: %s SHOULD RUN AT: %s WITH DATA: %d \n", buffer,buffer2,(unsigned int)job->data);
+    printf("CALLBACK TIMER\n AT TIME: %s SHOULD RUN AT: %s WITH DATA: %d \n", buffer, buffer2, (unsigned int)job->data);
     uint8_t idx = (unsigned int)job->data;
-    printf("%d. \"%s\" (%d): \n",idx,myJobs.jobList[idx].job, myJobs.jobList[idx].isActive);
-    for(uint8_t j = 0; j < myJobs.jobList[idx].numCmd; j++)
+    printf("%d. \"%s\" (%d): \n", idx, myJobs.jobList[idx].job, myJobs.jobList[idx].isActive);
+    if (myJobs.jobList[idx].isActive)
     {
-        printf("[%d]- id: %d state: %d\n",j, myJobs.jobList[idx].cmds[j].lid,myJobs.jobList[idx].cmds[j].state);
-        uartVoice_sendSwitchState(myJobs.jobList[idx].cmds[j].lid,myJobs.jobList[idx].cmds[j].state);
-        vTaskDelay(25/ portTICK_RATE_MS);
+        for(uint8_t j = 0; j < myJobs.jobList[idx].numCmd; j++)
+        {
+            printf("[%d]- id: %d state: %d\n", j, myJobs.jobList[idx].cmds[j].lid, myJobs.jobList[idx].cmds[j].state);
+            uartVoice_sendSwitchState(myJobs.jobList[idx].cmds[j].lid, myJobs.jobList[idx].cmds[j].state);
+            MQTT_PublishActivityLog(myJobs.jobList[idx].cmds[j].lid, myJobs.jobList[idx].cmds[j].state, "schedule");
+            vTaskDelay(25/ portTICK_RATE_MS);
+        }
+        printf("\n");
+        if (cron_job_checkSchNoRepeat(myJobs.jobList[idx].job)) {
+            myJobs.jobList[idx].isActive = 0;
+            FlashHandler_saveMyJobsInStore();
+        }
+        cron_job_reportJobCurrent(idx);
+        cron_job_reportAllJob();
     }
-    printf("\n");
-    if (cron_job_checkSchNoRepeat(myJobs.jobList[idx].job)) {
-        myJobs.jobList[idx].isActive = 0;
-        FlashHandler_saveMyJobsInStore();
-    }
-    cron_job_reportJobCurrent(idx);
-    cron_job_reportAllJob();
-    return;
 }
 extern bool g_isMqttConnected;
 void myCronjob_checkPwrMonitorFirtTime()
@@ -298,10 +301,10 @@ void myCronJob_logMyJobs()
     {
         for (uint8_t i = 0; i < myJobs.numJob; i++)
         {
-            printf("%d. \"%-30s\" (%d):\n",i,myJobs.jobList[i].job, myJobs.jobList[i].isActive);
+            printf("%d. \"%-30s\" (%d):\n", i, myJobs.jobList[i].job, myJobs.jobList[i].isActive);
             for(uint8_t j = 0; j < myJobs.jobList[i].numCmd; j++)
             {
-                printf("  [%d]- id: %d state: %d\n",j, myJobs.jobList[i].cmds[j].lid,myJobs.jobList[i].cmds[j].state);
+                printf("  [%d]- id: %d state: %d\n", j, myJobs.jobList[i].cmds[j].lid, myJobs.jobList[i].cmds[j].state);
             }
             printf("\n");
         } 
@@ -570,13 +573,13 @@ void myCronJob_scheduleAllJob()
             }
             else
             {
-                if(cron_job_has_loaded(jobs[i]))
-                {
-                    cron_job_unschedule(jobs[i]);
+                // if(cron_job_has_loaded(jobs[i]))
+                // {
+                    cron_job_unschedule(jobs[i]); // unschedule
                     printf("unschedule %d\n", i);
                     cron_job_load_expression(jobs[i],"");
                     jobs[i]->data = (void*)(int)i;
-                }
+                // }
             }
         }
     }
@@ -688,6 +691,12 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
 
                     }
                     else return false;
+                }
+                for(uint8_t j = total; j < MAX_NUM_CRONJOB; j++)
+                {
+                    myJobs.jobList[j].isActive = 0;
+                    strcpy(myJobs.jobList[j].job, "");
+                    myJobs.jobList[j].numCmd = 0;
                 }
             }
             if(total != myJobs.numJob)

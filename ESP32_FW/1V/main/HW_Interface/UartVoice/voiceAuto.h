@@ -11,6 +11,7 @@ extern "C" {
 #define KEY_VOICE_AUTO_DEFAULT "default"
 
 #define KEY_IR_POWER "KPOWER"
+#define KEY_IR_MUTE "KMUTE"
 #define KEY_IR_VOL_UP "KVOLUP"
 #define KEY_IR_VOL_DOWN "KVOLDW"
 #define KEY_IR_CH_UP "KCHUP"
@@ -40,18 +41,18 @@ enum
     LAM_MAT,
     TANG_AM_LUONG = 19,
     GIAM_AM_LUONG,
-    TANG_KENH,
-    GIAM_KENH,
+    BAT_TIENG,
+    TAT_TIENG,
     TANG_NHIET_DO,
-    GIAM_NHIET_DO
+    GIAM_NHIET_DO,
+    BAT_MANG,
+    TAT_MANG
 };
 
 void voiceAuto_init();
-void voiceAuto_logVoiceAutuRule();
-
 void voiceAuto_checkRule(int16_t mapId);
 bool voiceAuto_parseRule(cJSON* msg);
-void Flash_saveVoiceAutoDefault();
+bool Flash_saveVoiceAutoDefault();
 void Flash_loadVoiceAutoDefault();
 
 }

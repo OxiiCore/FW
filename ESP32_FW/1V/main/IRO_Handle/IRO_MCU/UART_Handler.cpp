@@ -92,185 +92,185 @@ command_packet_t cmd_user[MAX_NUM_CMD] =
 
 void UART_HandleIoTestEn(uint8_t *data_in)
 {
-    g_enTest = true;
-    uartVoice_sendTestEn();
+    // g_enTest = true;
+    // uartVoice_sendTestEn();
 }
 
 void UART_HandleOutSet(uint8_t* data_in)
 {
-    char buf[50] = "";
-    sprintf(buf,"[OUT_SET,%s]",data_in);
-    uartVoice_sendMeassage(buf);
+    // char buf[50] = "";
+    // sprintf(buf,"[OUT_SET,%s]",data_in);
+    // uartVoice_sendMeassage(buf);
 }
 void UART_HandleInCheck(uint8_t* data_in)
 {
-    char buf[50] = "";
-    sprintf(buf,"[IN_CHECK,%s]",data_in);
-    uartVoice_sendMeassage(buf);
+    // char buf[50] = "";
+    // sprintf(buf,"[IN_CHECK,%s]",data_in);
+    // uartVoice_sendMeassage(buf);
 }
 void UART_handleVersionMcuVoice(uint8_t *data_in)
 {
-    uartVoice_sendRaInfo();
+    // uartVoice_sendRaInfo();
 }
 
 void UART_handleTestReset(uint8_t* data_in) //testwatchdog
 {
-    // EWD_hardRestart();
-    uartVoice_sendMeassage("[RQS_RESET,1]");
+    // // EWD_hardRestart();
+    // uartVoice_sendMeassage("[RQS_RESET,1]");
 }
 //function for cmd_id1
 bool state_bleWifi = false;
 void UART_handleBleWifi(uint8_t* data_in)
 {
-    char buf[50] = "";
-    sprintf(buf,"[BLE_WIFI,%d,]",!state_bleWifi);
-    UART_sendRightNow((char*)buf);
+    // char buf[50] = "";
+    // sprintf(buf,"[BLE_WIFI,%d,]",!state_bleWifi);
+    // UART_sendRightNow((char*)buf);
 }
 // [SET_ID,<maCode>:<pw>]
 void UART_handleSetId(uint8_t* data_in)
 {
-    g_enTest = true;
-    char buf[100] = "";
-    char* p_id = NULL;char* p_pw = NULL;char* ptr_tok = NULL;
-    ptr_tok = strtok((char*)data_in,":");
-    if(ptr_tok == NULL)
-    {
-        UART_sendRightNow("[SET_ID,1,]"); return;
-    }
-    p_id = ptr_tok;
-    ptr_tok = strtok(NULL,",");
-    if(ptr_tok == NULL)
-    {
-        UART_sendRightNow("[SET_ID,1,]"); return;
-    }
-    p_pw = ptr_tok;
-    strcpy(g_password,p_pw);
-    strcpy(g_product_Id,p_id);
-    if(FlashHandler_saveDeviceInfoInStore() == true)
-    {
-        g_registerStatus =NOT_REGISTER;
-        if(FlashHandler_saveRegisterStt() == true)  //id moi thi coi nhu dang ki lai
-        {
-            sprintf(buf,"[SET_ID,0,%s,%s,%s,%d,]",g_product_Id,DEVICE_TYPE_ID,g_password,DEVICE_TYPE_ID_AWS);
-        }
-        else{
-            sprintf(buf,"[SET_ID,1,]");
-        }
-    }
-    else{
-        sprintf(buf,"[SET_ID,1,]");
-    }
-    UART_sendRightNow(buf);
+    // g_enTest = true;
+    // char buf[100] = "";
+    // char* p_id = NULL;char* p_pw = NULL;char* ptr_tok = NULL;
+    // ptr_tok = strtok((char*)data_in,":");
+    // if(ptr_tok == NULL)
+    // {
+    //     UART_sendRightNow("[SET_ID,1,]"); return;
+    // }
+    // p_id = ptr_tok;
+    // ptr_tok = strtok(NULL,",");
+    // if(ptr_tok == NULL)
+    // {
+    //     UART_sendRightNow("[SET_ID,1,]"); return;
+    // }
+    // p_pw = ptr_tok;
+    // strcpy(g_password,p_pw);
+    // strcpy(g_product_Id,p_id);
+    // if(FlashHandler_saveDeviceInfoInStore() == true)
+    // {
+    //     g_registerStatus =NOT_REGISTER;
+    //     if(FlashHandler_saveRegisterStt() == true)  //id moi thi coi nhu dang ki lai
+    //     {
+    //         sprintf(buf,"[SET_ID,0,%s,%s,%s,%d,]",g_product_Id,DEVICE_TYPE_ID,g_password,DEVICE_TYPE_ID_AWS);
+    //     }
+    //     else{
+    //         sprintf(buf,"[SET_ID,1,]");
+    //     }
+    // }
+    // else{
+    //     sprintf(buf,"[SET_ID,1,]");
+    // }
+    // UART_sendRightNow(buf);
 }
 
 void UART_handleGetId(uint8_t* data_in)  //mode test hay mode san xuat deu get ID va test wifiBle
 {
-    g_enTest = true;
-    char buf[50] = "";
-    sprintf(buf,"[GET_ID,0,%s,]",g_product_Id);
-    UART_sendRightNow((char*)buf);
-    GatewayConfig_init();
+    // g_enTest = true;
+    // char buf[50] = "";
+    // sprintf(buf,"[GET_ID,0,%s,]",g_product_Id);
+    // UART_sendRightNow((char*)buf);
+    // GatewayConfig_init();
 }
 
 void UART_handleGetPassword(uint8_t* data_in)  
 {
-    char buf[50] = "";
-    sprintf(buf,"[GET_PW,%s,]",g_password);
-    UART_sendRightNow((char*)buf);
+    // char buf[50] = "";
+    // sprintf(buf,"[GET_PW,%s,]",g_password);
+    // UART_sendRightNow((char*)buf);
 }
 void UART_handleGetHwFw(uint8_t* data_in)
 {
-    char buf[50] = "";
-    sprintf(buf,"[GET_HW_FW,%d,%d,]",MODEL_VER_NUMBER,FIRM_VER);
-    UART_sendRightNow((char*)buf);
+    // char buf[50] = "";
+    // sprintf(buf,"[GET_HW_FW,%d,%d,]",MODEL_VER_NUMBER,FIRM_VER);
+    // UART_sendRightNow((char*)buf);
 }
 
 void UART_handleRegStore(uint8_t* data_in)     //jig request in mode san xuat
 {
-    g_registerStatus = HAD_REGISTER;
-    if(FlashHandler_saveRegisterStt() == true)
-    {
-        UART_sendRightNow("[REG_STORE,0,]");
-    }
-    else{
-        UART_sendRightNow("[REG_STORE,1,]");
-    }
+    // g_registerStatus = HAD_REGISTER;
+    // if(FlashHandler_saveRegisterStt() == true)
+    // {
+    //     UART_sendRightNow("[REG_STORE,0,]");
+    // }
+    // else{
+    //     UART_sendRightNow("[REG_STORE,1,]");
+    // }
 }
 void UART_handleRegStt(uint8_t* data_in)   //jig request in mode test lai
 {
-    if(Http_sendFirmWareVer() == true)
-    {
-        g_registerStatus = HAD_REGISTER;
-        if(FlashHandler_saveRegisterStt() == true)
-        {
-            UART_sendRightNow("[REG_STT,0,]");
-        }
-        else 
-        {
-            UART_sendRightNow("[REG_STT,1,]");
-        }
-    }
-    else{
-        UART_sendRightNow("[REG_STT,1,]");
-    }
+    // if(Http_sendFirmWareVer() == true)
+    // {
+    //     g_registerStatus = HAD_REGISTER;
+    //     if(FlashHandler_saveRegisterStt() == true)
+    //     {
+    //         UART_sendRightNow("[REG_STT,0,]");
+    //     }
+    //     else 
+    //     {
+    //         UART_sendRightNow("[REG_STT,1,]");
+    //     }
+    // }
+    // else{
+    //     UART_sendRightNow("[REG_STT,1,]");
+    // }
 }
 extern bool g_mqttHaveNewCertificate;
 void UART_handleRequestCertificate(uint8_t* data_in)
 {
-    if(g_mqttHaveNewCertificate)
-    {
-        UART_sendRightNow("[RQS_CERTIFI,0,]");   //ok
-        return;
-    }
-    //close ble to increase heap size
-    // BLE_releaseBle();
-    if(MQTT_PublishRequestGetCeritificate(g_product_Id) == -1)
-    {
-        UART_sendRightNow("[RQS_CERTIFI,1,]");   //fail
-    }
-    //else wait device check then respond later
+    // if(g_mqttHaveNewCertificate)
+    // {
+    //     UART_sendRightNow("[RQS_CERTIFI,0,]");   //ok
+    //     return;
+    // }
+    // //close ble to increase heap size
+    // // BLE_releaseBle();
+    // if(MQTT_PublishRequestGetCeritificate(g_product_Id) == -1)
+    // {
+    //     UART_sendRightNow("[RQS_CERTIFI,1,]");   //fail
+    // }
+    // //else wait device check then respond later
 }
 
 void UART_handleTestBootLoader(uint8_t* data_in)
 {
-    if(timeCheckBldPin == 0)
-    {
-        UART_SendCmd("[RQS_BLD,0,]");
-        vTaskDelay(500/portTICK_PERIOD_MS); //wait for jig receive
-#if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
-        bldMcuVoice_pinInit();
-        bldMcuVoice_bootModeEntry();
-#elif  ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
-        bldMcu_pinInit();
-        bldMcu_bootModeEntry();
-#else
-#endif
+//     if(timeCheckBldPin == 0)
+//     {
+//         UART_SendCmd("[RQS_BLD,0,]");
+//         vTaskDelay(500/portTICK_PERIOD_MS); //wait for jig receive
+// #if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
+//         bldMcuVoice_pinInit();
+//         bldMcuVoice_bootModeEntry();
+// #elif  ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
+//         bldMcu_pinInit();
+//         bldMcu_bootModeEntry();
+// #else
+// #endif
 
-        timeCheckBldPin = esp_log_timestamp();
-    }
-    // vTaskDelay(2000/portTICK_PERIOD_MS); //do jig giao tiep voi esp, neu delay o day k chay tiep de nhan tu mcu
-    // thay the bang gui RQS_BLD 2 lan.
-    else 
-    {
-        if((uint32_t)(esp_log_timestamp() - timeCheckBldPin) > 8000)        //khoang thoi gian tu luc reset den khi gui ban tin reset
-        {
-#if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
-        bldMcuVoice_bootModeRelease();
-        bldMcuVoice_pinDeinit();
-#elif  ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
-        bldMcu_bootModeRelease();
-        bldMcu_pinDeinit();
-#else
-#endif
-        }
-    }
+//         timeCheckBldPin = esp_log_timestamp();
+//     }
+//     // vTaskDelay(2000/portTICK_PERIOD_MS); //do jig giao tiep voi esp, neu delay o day k chay tiep de nhan tu mcu
+//     // thay the bang gui RQS_BLD 2 lan.
+//     else 
+//     {
+//         if((uint32_t)(esp_log_timestamp() - timeCheckBldPin) > 8000)        //khoang thoi gian tu luc reset den khi gui ban tin reset
+//         {
+// #if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
+//         bldMcuVoice_bootModeRelease();
+//         bldMcuVoice_pinDeinit();
+// #elif  ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
+//         bldMcu_bootModeRelease();
+//         bldMcu_pinDeinit();
+// #else
+// #endif
+//         }
+//     }
 }
 
 
 void UART_needUpdateAllParam()
 {
-    char buf_data[30] = "[GET_IO,1]";
-    //send to mcu
+    // char buf_data[30] = "[GET_IO,1]";
+    // //send to mcu
 }
 
 void UART_sendToQueueToSend(char* buf)

@@ -17,14 +17,18 @@ extern "C" {
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 void FlashHandler_init();
+void FlashHandler_resetUserSetting();
 void FlashHandler_getDataIrLocal();
 void FlashHandler_getDataOtaInStore();
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore);
 bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* key,void* dataStore);
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize);
 bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,void* dataStore,size_t dataSize);
+bool FlashHandler_eraseData(char* nameSpace, const char *key);
 bool FlashHandler_getDeviceInfoInStore();
 bool FlashHandler_saveDeviceInfoInStore();
+bool FlashHandler_getUserData();
+bool FlashHandler_saveUserData();
 bool FlashHandler_getComMode();
 bool FlashHandler_saveComMode();
 void FlashHandle_initInfoPwd();

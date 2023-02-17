@@ -19,6 +19,7 @@
 #include "wifi_repeater.h"
 #include "gateway_config.h"
 #include "timeCheck.h"
+#include "WatchDog.h"
 #ifndef DISABLE_LOG_ALL
 #define MKP_W_Protocol_LOG_INFO_ON
 #endif
@@ -40,8 +41,7 @@ extern bool begin_active_device, end_active_device;
 extern bool voiceAutoCheckModeDefault;
 extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
-extern bool isWifiCofg;
-extern bool returnConfigWifi;
+extern bool confirmCallSwitch;
 char *linkFileEsp, *linkFileRa;
 bool checkStateOtaMcu = false, checkStateOtaEsp = false;
 bool checkLinkFileEsp = false, checkLinkFileRa = false;
@@ -113,6 +113,7 @@ static void task_processUF(void *arg)
 	char dataUpdateFirmware[100];
 	bool reCheckLinkEsp = false;
 
+	ESP_LOGW(TAG,"Begin task process update firmware");
 	if (strcmp(linkFileRa, "none") != 0)
 	{
 		checkStateOtaMcu = true;
@@ -163,8 +164,7 @@ static void task_processUF(void *arg)
 			ConfirmEndOta_t.state = true;
 			strcpy(ConfirmEndOta_t.dataSend, dataUpdateFirmware);
 			Flash_saveStateEndOta();
-			if (!begin_active_device) Flash_saveWaitTimeActive();
-            esp_restart();
+			ESP_resetChip();
 			goto endProcessUF;
 		}
 	}
@@ -212,6 +212,8 @@ void PROTO_progressUpdateFirmware()
 static void task_checkStateServer(void *arg) 
 {
 	uint8_t delayTimeSendStateOta = 0;
+
+	ESP_LOGW(TAG,"Begin task check state server");
 	while (ConfirmEndOta_t.state)
 	{
 		vTaskDelay(1000/portTICK_PERIOD_MS);
@@ -273,38 +275,43 @@ void checkUpdateVerFwEsp()
 		Flash_saveStateEndOta();
 		checkStateOtaEsp = false;
     	Flash_saveStateOtaEsp();
-		if (!begin_active_device) Flash_saveWaitTimeActive();
-        esp_restart();
+		ESP_resetChip();
 	}
 }
 
-void Flash_saveOldVersionFirmware()
+bool Flash_saveOldVersionFirmware()
 {
     if (FlashHandler_setData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t, sizeof(VersionFwOld_t))){
         ESP_LOGI(TAG,"Set old version firmware success");
+		return true;
     }
     else {
         ESP_LOGE(TAG,"Set old version firmware fail");
+		return false;
     }
 }
 
-void Flash_saveStateOtaEsp()
+bool Flash_saveStateOtaEsp()
 {
     if (FlashHandler_setData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp, sizeof(checkStateOtaEsp))){
         ESP_LOGI(TAG,"Set state ota esp success");
+		return true;
     }
     else {
         ESP_LOGE(TAG,"Set state ota esp fail");
+		return false;
     }
 }
 
-void Flash_saveStateEndOta()
+bool Flash_saveStateEndOta()
 {
     if (FlashHandler_setData(NAME_CONFIRM_END_OTA, KEY_VERSION_FW_OLD, &ConfirmEndOta_t, sizeof(ConfirmEndOta_t))){
         ESP_LOGI(TAG,"Set state end ota success");
+		return true;
     }
     else {
         ESP_LOGE(TAG,"Set state end ota fail");
+		return false;
     }
 }
 
@@ -608,22 +615,15 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
-				if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) 
-				{
-					ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
-					MQTT_PublishWifiRepeaterState(1, RUNNING_CONFIG);
-					goto deleteMsgObject;
-				}
-				if(cJSON_GetObjectItem(msgObject,"d")->valueint) infoWifiRepeater.check_wifiRepeater = true;
-				else infoWifiRepeater.check_wifiRepeater = false;
-				Change_wifiNormalOrRepeater();
+				Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CALL_SWITCH) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
-				uartVoice_sendCallSwitch(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
+				if (!confirmCallSwitch) uartVoice_sendCallSwitch(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
+				else ESP_LOGW(TAG,"Call switch is running");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CHANGE_WIFI) == 0)
@@ -633,11 +633,26 @@ void PROTO_processCmd(char *data)
 				if(cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
 			}
 		}
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_USER_DATA) == 0)
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		cJSON* userData = cJSON_GetObjectItem(msgObject,"d");
+		// 		if(cJSON_HasObjectItem(userData,"userId") && cJSON_HasObjectItem(userData,"removeDevice"))
+		// 		{
+		// 			if(cJSON_GetObjectItem(userData,"removeDevice")->valueint)
+		// 			{
+		// 				GatewayConfig_removeUser(cJSON_GetObjectItem(userData,"userId")->valueint);
+		// 			}
+		// 		}
+		// 	}
+		// }
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_W_SWITCH) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendSwitchState(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
+				MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_LOCK_TOUCH) == 0)
@@ -704,7 +719,8 @@ void PROTO_processCmd(char *data)
 				// printf("job str: %s\n",jobStr);
 				if(myCronJob_getJobCallback(cronJobList) == true)
 				{
-					PROTO_replyCronJob(data);
+					// PROTO_replyCronJob(data);
+					cron_job_reportAllJob();
 				}
 				// free(jobStr);
 				
@@ -1015,13 +1031,14 @@ void PROTO_processCertificate(char* topic, char* data)
 									printf("restart esp after 1s\n");
 									if(infoWifiRepeater.checkStateWifiDefault)
 									{
+										ESP_LOGW(TAG,"Get Certificate The First Suscess");
 										infoWifiRepeater.checkStateWifiDefault = false;
+										ESP_LOGW(TAG,"Set Mode Wifi Repeater Default");
 										infoWifiRepeater.check_wifiRepeater = true;
 										Flash_saveInfoRepeater();
 									}
                                     vTaskDelay(1000/portTICK_PERIOD_MS);
-									if (!begin_active_device) Flash_saveWaitTimeActive();
-                                    esp_restart();
+									ESP_resetChip();
                                 }
 
 							}

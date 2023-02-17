@@ -186,43 +186,51 @@ void Flash_loadDataActiveDevice()
 	printf("End: %d,time actived: %d:%d:%d\n", end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
 }
 
-void Flash_saveBeginActive()
+bool Flash_saveBeginActive()
 {
     if (FlashHandler_setData(NAME_BEGIN_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &begin_active_device, sizeof(begin_active_device))){
         ESP_LOGI(TAG, "Set begin active success");
+		return true;
     }
     else {
         ESP_LOGE(TAG, "Set begin active fail");
+		return false;
     }
 }
 
-void Flash_saveEndActived()
+bool Flash_saveEndActived()
 {
     if (FlashHandler_setData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device, sizeof(end_active_device))){
         ESP_LOGI(TAG, "Set end actived success");
+		return true;
     }
     else {
         ESP_LOGE(TAG, "Set end actived fail");
+		return false;
     }
 }
 
-void Flash_saveWaitTimeActive()
+bool Flash_saveWaitTimeActive()
 {
     if (FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active))){
         ESP_LOGI(TAG, "Set wait time active success");
+		return true;
     }
     else {
         ESP_LOGE(TAG, "Set wait time active fail");
+		return false;
     }
 }
 
-void Flash_saveTimeActived()
+bool Flash_saveTimeActived()
 {
     if (FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived))){
         ESP_LOGI(TAG, "Set time actived success");
+		return true;
     }
     else {
         ESP_LOGE(TAG, "Set time actived fail");
+		return false;
     }
 }
 
@@ -242,8 +250,8 @@ bool checIrSendCommand()
 {
 	if (checkStateIrSendCmd) return true;
 	else {
-		timerIrSendCmdStart();
 		checkStateIrSendCmd = true;
+		timerIrSendCmdStart();
 		return false;
 	}
 }

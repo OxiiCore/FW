@@ -7,12 +7,14 @@
 #include "MKP_W_Protocol.h"
 #include "irRemoteLib.h"
 #include "timeCheck.h"
+#include "wifi_repeater.h"
 
 #define TAG "Voice_Auto"
 
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
+extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool checkStateIrSendCmd;
 
 bool voiceAutoCheckModeDefault = true;
@@ -108,13 +110,13 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
                     voiceAuto_irNonAcLocalSendCmd(data);
                     break;
                 }
-                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_CH_UP) == 0) && ((mapId == TANG_KENH))) {
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == BAT_TIENG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
                     break;
                 }
-                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_CH_DOWN) == 0) && ((mapId == GIAM_KENH))) {
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == TAT_TIENG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
@@ -226,29 +228,63 @@ void voiceAuto_init()
     if(!FlashHandler_getVoiceSettingInStore())
     {
         FlashHandler_saveVoiceSettingInStore();
-    }
+    }   
     voiceAuto_logVoiceAutoRule();
 }
 void voiceAuto_checkRule(int16_t mapId)
 {
     if (voiceAutoCheckModeDefault)
     {
+        ESP_LOGW(TAG,"Voice Auto Default Is Running");
         for(uint8_t k = 0; k < MAX_VOICE_LOCAL_ID; k++)
         {
             if(mapId == BAT_DEN)
             {
                 uartVoice_sendSwitchState(k+1, 1);
+                MQTT_PublishActivityLog(k+1, 1, "voice");
                 vTaskDelay(25/ portTICK_RATE_MS);
             }
             else if(mapId == TAT_DEN)
             {
                 uartVoice_sendSwitchState(k+1, 0);
+                MQTT_PublishActivityLog(k+1, 0, "voice");
                 vTaskDelay(25/ portTICK_RATE_MS);
+            }
+            else if(((mapId == BAT_MANG) || (mapId == TAT_MANG)))
+            {
+                if (infoWifiRepeater.checkStateWifiDefault)
+                {
+                    ESP_LOGW(TAG,"State Wifi Default Is Active");
+                    return;
+                }
+                if (mapId == BAT_MANG) 
+                {
+                    Wifi_changeModeWifi(true);
+                    return;
+                }
+                else
+                {
+                    Wifi_changeModeWifi(false);
+                    return;
+                }
             }
         }
     }
-    else
+    else 
     {
+        if((mapId == BAT_MANG) || (mapId == TAT_MANG))
+        {
+            if (mapId == BAT_MANG) 
+            {
+                Wifi_changeModeWifi(true);
+            }
+            else
+            {
+                Wifi_changeModeWifi(false);
+            }
+            return;
+        }
+
         for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
         {
             bool isInState_0 = false;
@@ -258,6 +294,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 {
                     //co the check neu on thi off
                     uartVoice_sendSwitchState(i+1, 0);
+                    MQTT_PublishActivityLog(i+1, 0, "voice");
                     vTaskDelay(25/ portTICK_RATE_MS);
                     isInState_0 = true; //neu id co trong lenh tat roi thi k co trong lenh bat nua
                     break;
@@ -273,6 +310,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 {
                     //co the check neu off thi on
                     uartVoice_sendSwitchState(i+1, 1);
+                    MQTT_PublishActivityLog(i+1, 1, "voice");
                     vTaskDelay(25/ portTICK_RATE_MS);
                     break;
                 }
@@ -306,11 +344,11 @@ void voiceAuto_checkRule(int16_t mapId)
             case GIAM_AM_LUONG:
                 voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG);
                 break;
-            case TANG_KENH:
-                voiceAuto_sendIrNonAcLocal(TANG_KENH);
+            case BAT_TIENG:
+                voiceAuto_sendIrNonAcLocal(BAT_TIENG);
                 break;
-            case GIAM_KENH:
-                voiceAuto_sendIrNonAcLocal(GIAM_KENH);
+            case TAT_TIENG:
+                voiceAuto_sendIrNonAcLocal(TAT_TIENG);
                 break;
             case TANG_NHIET_DO:
                 voiceAuto_sendIrAcLocal(TANG_NHIET_DO);
@@ -446,13 +484,15 @@ bool voiceAuto_parseRule(cJSON* msg)
     return true;
 }
 
-void Flash_saveVoiceAutoDefault()
+bool Flash_saveVoiceAutoDefault()
 {
     if (FlashHandler_setData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault, sizeof(voiceAutoCheckModeDefault))){
         printf("Set voice auto default success\n");
+        return true;
     }
     else {
         printf("Set voice auto default fail\n");
+        return false;
     }
 }
 

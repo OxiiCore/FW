@@ -39,11 +39,10 @@ void Out_setGpioState(gpio_num_t gpio_num, uint8_t state);
 void Out_toggleAllLed();
 void Out_setAllLed(uint8_t state);
 void Out_setAllOutput(uint8_t state);
-void Out_LedIndicate();
 void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop);
-void Out_testFactoryLed();
+void Out_ledStart();
 void Out_ledWaitConnect();
-void Out_ledFailConnect();
+void Out_ledAddUser();
 
 }
 #endif

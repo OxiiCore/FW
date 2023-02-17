@@ -154,8 +154,8 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 		g_isMqttConnected = true;
 		if (s_isFirstConnected)
 		{
-			if(!g_enTest){
-				Wifi_checkRssi();
+			if(!g_enTest)
+			{
 				uartVoice_sendRaInfo();
 				if(!g_mqttHaveNewCertificate)
 				{
@@ -463,7 +463,7 @@ void MQTT_PublishSwitchState(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_W_SWITCH,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishInfoModel(uint8_t localId, uint8_t model)
 {
@@ -579,6 +579,31 @@ void MQTT_PublishDataIR(char* data, char* property)
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
 	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);
+}
+void MQTT_PublishUserData(uint32_t userId, int8_t state)
+{
+	char localIdStr[10];
+	sprintf(localIdStr,"%d",1);
+    char pData[100] = "[]";
+    char pubTopicName[100] = {0};
+    sprintf((char*)pData,"{\"d\":{\"userId\":%u,\"status\":%d}}", userId, state);
+
+    pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_USER_DATA,pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName,pData);   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
+}
+extern struct tm timeLocal;
+void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason)
+{
+    char pData[MAX_LEN_MSG] = "[]";
+    char pubTopicName[100] = {0};
+	char timeString[50] = "";
+	sprintf(timeString, "%02d:%02d:%02d-%02d/%02d/%02d", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, timeLocal.tm_mday, timeLocal.tm_mon+1, timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
+    sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"id\":%d,\"state\":%d,\"reason\":\"%s\"}}", timeString, localId, state, reason);
+
+    pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName,pData);   
+	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishDataCommon(char* data, char* property)
 {

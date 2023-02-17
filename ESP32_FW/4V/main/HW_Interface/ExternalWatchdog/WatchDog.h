@@ -11,5 +11,7 @@ void EWD_init(void);
 void EWD_hardRestart();
 void EWD_enableHardTimer();
 void EWD_disableHardTimer();
+void ESP_resetChip();
+
 }
 #endif // WATCH_DOG_H

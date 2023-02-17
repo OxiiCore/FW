@@ -64,7 +64,6 @@ bool remoteControl_deleteAllDataIrAcLocal();
 bool remoteControl_deleteDataIrAcLocal(char *model);
 bool remoteControl_deleteAllDataIrNonAcLocal();
 bool remoteControl_deleteDataIrNonAcLocal(char *model);
-void remoteControl_controlDevice(char* deviceId, char* property, char * data);
 void remoteControl_learnRequest(uint8_t isEnable);
 void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len);
 void remoteControl_updateMode(bool isLearn);

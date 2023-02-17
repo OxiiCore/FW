@@ -1125,9 +1125,9 @@ void voice_commandCallback(int mapId)
     DEBUG("VOICE: MAP ID: [%d]",mapId);
 }
 
-void voice_testFactoryLed()
+void voice_ledStart()
 {
-    espUart_sendMeassage("[MCU_TEST_LED,1]");
+    espUart_sendMeassage("[VOICE_LED_START,1]");
     ledVoice_setFade(true);
     R_BSP_SoftwareDelay(1500, BSP_DELAY_UNITS_MILLISECONDS);
     ledVoice_setFade(false);

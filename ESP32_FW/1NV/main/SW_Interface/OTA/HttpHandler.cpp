@@ -137,65 +137,65 @@ bool Http_getTokenStr(char *tokenStr)
     return true;
 }
 
-static void addDeviceToUserTask(void *parms)
-{
-    char *userId = (char *)parms;
-    log_info("addDeviceToUser begin");
-    bool reqResult = false;
-    for (uint8_t i = 0; i < 5; i++)
-    {
-        reqResult = Http_getDeviceTocken();
-        if (reqResult)
-            break;
-    }
-    if (!reqResult)
-    {
-        ESP_LOGE(HTTP_HANDLER_TAG, "Can't get device tocken");
-        vTaskDelete(NULL);
-    }
+// static void addDeviceToUserTask(void *parms)
+// {
+//     char *userId = (char *)parms;
+//     log_info("addDeviceToUser begin");
+//     bool reqResult = false;
+//     for (uint8_t i = 0; i < 5; i++)
+//     {
+//         reqResult = Http_getDeviceTocken();
+//         if (reqResult)
+//             break;
+//     }
+//     if (!reqResult)
+//     {
+//         ESP_LOGE(HTTP_HANDLER_TAG, "Can't get device tocken");
+//         vTaskDelete(NULL);
+//     }
 
-    int result = -1;
-    char *postData = (char *)calloc(200, 1);
-    esp_http_client_config_t config = {
-        .url = URL_RELATIONS,
-        .event_handler = NULL,
-    };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_http_client_set_method(client, HTTP_METHOD_POST);
-    esp_http_client_set_header(client,"Content-Type","application/json");
-    esp_http_client_set_header(client,"Authorization",accessToken);
-    sprintf(postData, "{\"parentId\":[\"%s\"],\"parentType\" : \"userId\"}", userId);
-    esp_http_client_set_post_field(client, postData, strlen(postData));
+//     int result = -1;
+//     char *postData = (char *)calloc(200, 1);
+//     esp_http_client_config_t config = {
+//         .url = URL_RELATIONS,
+//         .event_handler = NULL,
+//     };
+//     esp_http_client_handle_t client = esp_http_client_init(&config);
+//     esp_http_client_set_method(client, HTTP_METHOD_POST);
+//     esp_http_client_set_header(client,"Content-Type","application/json");
+//     esp_http_client_set_header(client,"Authorization",accessToken);
+//     sprintf(postData, "{\"parentId\":[\"%s\"],\"parentType\" : \"userId\"}", userId);
+//     esp_http_client_set_post_field(client, postData, strlen(postData));
 
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "addDeviceToUser Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
-        {
-            result = 200;
-        }
-        else if (esp_http_client_get_status_code(client) == 409)
-        {
-            result = 409;
-        }
-    } else {
-        ESP_LOGE(HTTP_HANDLER_TAG, "addDeviceToUser request failed: %s", esp_err_to_name(err));
-    }
-    free(postData);
-    esp_http_client_cleanup(client);
+//     esp_err_t err = esp_http_client_perform(client);
+//     if (err == ESP_OK) {
+//         log_info( "addDeviceToUser Status = %d, content_length = %d",
+//                 esp_http_client_get_status_code(client),
+//                 esp_http_client_get_content_length(client));
+//         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+//         {
+//             result = 200;
+//         }
+//         else if (esp_http_client_get_status_code(client) == 409)
+//         {
+//             result = 409;
+//         }
+//     } else {
+//         ESP_LOGE(HTTP_HANDLER_TAG, "addDeviceToUser request failed: %s", esp_err_to_name(err));
+//     }
+//     free(postData);
+//     esp_http_client_cleanup(client);
 
-    GatewayConfig_addDeviceToUserDone(result);
+//     GatewayConfig_addDeviceToUserDone(result);
 
-    vTaskDelete(NULL);
-}
-static TaskHandle_t xAddDeviceToUserTask = NULL;
+//     vTaskDelete(NULL);
+// }
+// static TaskHandle_t xAddDeviceToUserTask = NULL;
 
-void Http_addDeviceToUser(char *userId)
-{
-    xTaskCreate(addDeviceToUserTask, "addDeviceToUserTask", 10 * 1024, userId, 15, &xAddDeviceToUserTask);
-}
+// void Http_addDeviceToUser(char *userId)
+// {
+//     xTaskCreate(addDeviceToUserTask, "addDeviceToUserTask", 10 * 1024, userId, 15, &xAddDeviceToUserTask);
+// }
 
 
 esp_err_t getSchedule_callback(esp_http_client_event_t *evt)
@@ -277,52 +277,52 @@ bool Http_getScheduleList()
 }
 
 
-bool Http_sendFirmWareVer()
-{
-    static bool is_sentFirmVer = false;
-    // if(is_sentFirmVer) return true;  // send firmware version only 1 time
+// bool Http_sendFirmWareVer()
+// {
+//     static bool is_sentFirmVer = false;
+//     // if(is_sentFirmVer) return true;  // send firmware version only 1 time
 
-    log_info("Send Firmware Version");
-    bool result = false;
-    if (!Http_getDeviceTocken())
-    {
-        log_info("Can't get device tocken---------------------------------");
-        return false;
-    }
-    char *postData = (char *)calloc(200, 1);
-    esp_http_client_config_t config = {
-        .url = URL_DEVICE_INFO,
-        .event_handler = NULL,
-    };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_http_client_set_method(client, HTTP_METHOD_PATCH);
-    esp_http_client_set_header(client,"Content-Type","application/json");
-    esp_http_client_set_header(client,"Authorization",accessToken);
+//     log_info("Send Firmware Version");
+//     bool result = false;
+//     if (!Http_getDeviceTocken())
+//     {
+//         log_info("Can't get device tocken---------------------------------");
+//         return false;
+//     }
+//     char *postData = (char *)calloc(200, 1);
+//     esp_http_client_config_t config = {
+//         .url = URL_DEVICE_INFO,
+//         .event_handler = NULL,
+//     };
+//     esp_http_client_handle_t client = esp_http_client_init(&config);
+//     esp_http_client_set_method(client, HTTP_METHOD_PATCH);
+//     esp_http_client_set_header(client,"Content-Type","application/json");
+//     esp_http_client_set_header(client,"Authorization",accessToken);
 
-    if(mcuFirmVer != 0)
-        sprintf(postData, "{\"firmwareVersion\":%d,\"hardwareVerOfFirm\":%d, \"mcuFirmVer\":\"%d\"}", FIRM_VER,HARD_VER, mcuFirmVer);
-    else sprintf(postData, "{\"firmwareVersion\":%d,\"hardwareVerOfFirm\":%d}", FIRM_VER,HARD_VER);
+//     if(mcuFirmVer != 0)
+//         sprintf(postData, "{\"firmwareVersion\":%d,\"hardwareVerOfFirm\":%d, \"mcuFirmVer\":\"%d\"}", FIRM_VER,HARD_VER, mcuFirmVer);
+//     else sprintf(postData, "{\"firmwareVersion\":%d,\"hardwareVerOfFirm\":%d}", FIRM_VER,HARD_VER);
 
-    printf("%s\n", postData);
-    esp_http_client_set_post_field(client, postData, strlen(postData));
+//     printf("%s\n", postData);
+//     esp_http_client_set_post_field(client, postData, strlen(postData));
 
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "Http_sendFirmWareVer Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
-        {
-            result = true;
-            is_sentFirmVer = true;
-        }
-    } else {
-        ESP_LOGE(HTTP_HANDLER_TAG, "Http_sendFirmWareVer request failed: %s", esp_err_to_name(err));
-    }
-    free(postData);
-    esp_http_client_cleanup(client);
-    return result;
-}
+//     esp_err_t err = esp_http_client_perform(client);
+//     if (err == ESP_OK) {
+//         log_info( "Http_sendFirmWareVer Status = %d, content_length = %d",
+//                 esp_http_client_get_status_code(client),
+//                 esp_http_client_get_content_length(client));
+//         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+//         {
+//             result = true;
+//             is_sentFirmVer = true;
+//         }
+//     } else {
+//         ESP_LOGE(HTTP_HANDLER_TAG, "Http_sendFirmWareVer request failed: %s", esp_err_to_name(err));
+//     }
+//     free(postData);
+//     esp_http_client_cleanup(client);
+//     return result;
+// }
 
 bool Http_sendDeviceLocation(char* lat, char* lon)
 {

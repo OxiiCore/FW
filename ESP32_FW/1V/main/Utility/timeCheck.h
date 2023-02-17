@@ -32,10 +32,10 @@ void timerBleBlinkLedStop();
 void activeDevice(void* arg);
 void updateInfoActiveDevice();
 void Flash_loadDataActiveDevice();
-void Flash_saveBeginActive();
-void Flash_saveEndActived();
-void Flash_saveWaitTimeActive();
-void Flash_saveTimeActived();
+bool Flash_saveBeginActive();
+bool Flash_saveEndActived();
+bool Flash_saveWaitTimeActive();
+bool Flash_saveTimeActived();
 void irCountTimeSendCmd(void* arg);
 bool checIrSendCommand();
 

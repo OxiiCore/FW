@@ -13,7 +13,7 @@ extern buffer_t g_espUart;
 
 /*Hardware design by MKP*/
 #define HARD_VER_NUM  2
-#define VERSION_SOFTWARE 3
+#define VERSION_SOFTWARE 4
 #define MODEL_NUM MODEL_RA_VOICE_4_NUT
 #define MAX_LEN_CMD_NAME (15)
 #define MAX_NUM_CMD (22)

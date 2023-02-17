@@ -65,7 +65,6 @@ extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
 extern bool time_waitConnect;
 extern dataInfoWifiDisconnect infoWifiDisconnect;
-extern wifi_config_t getDataCfgWifi;
 char IP_Device[20];
 
 /*******************************************************************************
@@ -80,11 +79,11 @@ void Wifi_disableReconnect()
 /************************************************
  * Wifi event
  ************************************************/
-static void event_handler(void* arg, esp_event_base_t event_base,
-                                int32_t event_id, void* event_data)
+static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data)
 
 {
-    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
+    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) 
+    {
         esp_wifi_connect();
     }
     else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_SCAN_DONE)
@@ -207,7 +206,8 @@ void Wifi_retryToConnect()
     Wifi_startConnect((char *)getcfg.sta.ssid, (char *)getcfg.sta.password);
 }
 
-Wifi_State getWifiState() {
+Wifi_State getWifiState() 
+{
     return wifiState;
 }
 
@@ -217,15 +217,16 @@ void Wifi_getMacStr()
     esp_wifi_get_mac(ESP_IF_WIFI_STA, l_Mac);
     memcpy(g_macDevice, l_Mac, sizeof(l_Mac));
     printf("MAC: %02x%02x%02x%02x%02x%02x\n",l_Mac[0], l_Mac[1], l_Mac[2], l_Mac[3], l_Mac[4], l_Mac[5]);
-
 }
+
 void setProductId_defaultMac()
 {
     sprintf(g_product_Id, "%02x%02x%02x%02x%02x%02x", g_macDevice[0], g_macDevice[1], g_macDevice[2], g_macDevice[3], g_macDevice[4], g_macDevice[5]);
     printf("ProductId_default: %s\n",g_product_Id);
 }
 
-void Wifi_init(){
+void Wifi_init()
+{
     wifi_event_group = xEventGroupCreate();
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -235,7 +236,9 @@ void Wifi_init(){
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_FLASH));  
     Wifi_getMacStr(); 
 }
-void Wifi_start() {
+
+void Wifi_start() 
+{
     if (wifiState == Wifi_State_None)
     {
         wifiState = Wifi_State_Started;
@@ -248,7 +251,8 @@ void Wifi_start() {
     }
 }
 
-void Wifi_startScan() {
+void Wifi_startScan() 
+{
     // Let us test a WiFi scan ...
     wifi_scan_config_t scanConf = {
         .ssid = NULL,
@@ -268,7 +272,8 @@ void Wifi_startScan() {
     }
 }
 
-void Wifi_startConnect(char* ssid, char*password) {
+void Wifi_startConnect(char* ssid, char*password) 
+{
     if(wifiState == Wifi_State_Got_IP && !isWifiCofg && !returnConfigWifi) //timeout config 
     {
         disableReconnect = false;
@@ -290,22 +295,28 @@ void Wifi_startConnect(char* ssid, char*password) {
     };
     strcpy((char *)wifi_config.sta.ssid, ssid);
     strcpy((char *)wifi_config.sta.password, password);
-    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect) ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect) {
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+    }
     ESP_ERROR_CHECK(esp_wifi_connect());
 }
 
-void Wifi_reConnect() {
+void Wifi_reConnect() 
+{
     esp_wifi_disconnect();
     vTaskDelay(100/ portTICK_RATE_MS);
     esp_wifi_connect();
 }
-void Wifi_startConfigMode() {
+
+void Wifi_startConfigMode() 
+{
     if(wifiState == Wifi_State_Got_IP)
     {
         Wifi_startScan();
         return;
     }
-    else{
+    else
+    {
         xEventGroupClearBits(wifi_event_group, CONNECTED_BIT);
         Wifi_disableReconnect();
         Wifi_start();
@@ -343,15 +354,18 @@ void Wifi_autoCfg()
 void Wifi_checkRssi()
 {
     wifi_ap_record_t wifidata;
-    if (esp_wifi_sta_get_ap_info(&wifidata)==0){
+    if (esp_wifi_sta_get_ap_info(&wifidata)==0)
+    {
         printf("rssi:%d\r\n", wifidata.rssi);
         MQTT_PublishRssi(wifidata.rssi);
     }
 }
 void Wifi_updateInfoWifi()
 {
-    char data[100];			
-	sprintf(data,"{\"SSID\":\"%s\",\"MAC\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"IP\":\"%s\"}", getDataCfgWifi.sta.ssid, 
+    char data[100];
+    wifi_config_t getCfgWifi;
+    esp_wifi_get_config(ESP_IF_WIFI_STA, &getCfgWifi);			
+	sprintf(data,"{\"SSID\":\"%s\",\"MAC\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"IP\":\"%s\"}", getCfgWifi.sta.ssid, 
                                                                                                 g_macDevice[0], 
                                                                                                 g_macDevice[1], 
                                                                                                 g_macDevice[2], 
@@ -360,6 +374,7 @@ void Wifi_updateInfoWifi()
                                                                                                 g_macDevice[5], 
                                                                                                 IP_Device);
     MQTT_PublishInfoWifi(data);
+    Wifi_checkRssi();
 }
 
 void Wifi_setStateDefault()
@@ -368,9 +383,6 @@ void Wifi_setStateDefault()
     strcpy((char *)wifi_config_default.sta.ssid, "");
     strcpy((char *)wifi_config_default.sta.password, "");
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config_default));
-    strcpy(infoWifiRepeater.WifiRepeater_Name, "");
-    strcpy(infoWifiRepeater.WifiRepeater_Password, "");
-    Flash_saveInfoRepeater();
     log_info("set state wifi default success");
 }
 /***********************************************/

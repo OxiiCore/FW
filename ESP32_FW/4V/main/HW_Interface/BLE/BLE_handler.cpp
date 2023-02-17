@@ -371,13 +371,13 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
         } 
         else{
             log_info("Advertising start ok\n");
-            if(g_enTest && reAdv)
-            {
-                reAdv = false;
-                char buf[50];
-                sprintf(buf,"[BLE_NAME,SMT-%s,]",g_product_Id);
-                UART_sendRightNow(buf);
-            }
+            // if(g_enTest && reAdv)
+            // {
+            //     reAdv = false;
+            //     char buf[50];
+            //     sprintf(buf,"[BLE_NAME,SMT-%s,]",g_product_Id);
+            //     UART_sendRightNow(buf);
+            // }
         }
         break;
     case ESP_GAP_BLE_ADV_STOP_COMPLETE_EVT:
@@ -449,7 +449,6 @@ static void gatts_profile_a_event_handler(esp_gatts_cb_event_t event, esp_gatt_i
     }
     case ESP_GATTS_WRITE_EVT:
     {
-        getInfoWifiMobileToEsp = true;
         // log_info( "GATT_WRITE_EVT, conn_id %d, trans_id %d, handle %d\n", param->write.conn_id, param->write.trans_id, param->write.handle);
         log_info("A:GATT_WRITE_EVT, value len %d, value %s\n", param->write.len, (char *)param->write.value);
 
@@ -527,14 +526,14 @@ static void gatts_profile_a_event_handler(esp_gatts_cb_event_t event, esp_gatt_i
                 }
                  if(i == (gl_profile_tab[PROFILE_A_APP_ID].numberOfChar -1))
                 {
-                    if(g_enTest)
-                    {
-                        char name[35] = "SMT-";
-                        strcat(name, g_product_Id);
-                        char buf[60] = "";
-                        sprintf(buf,"[BLE_NAME,%s,]",name);
-                        UART_sendRightNow(buf);
-                    }
+                    // if(g_enTest)
+                    // {
+                    //     char name[35] = "SMT-";
+                    //     strcat(name, g_product_Id);
+                    //     char buf[60] = "";
+                    //     sprintf(buf,"[BLE_NAME,%s,]",name);
+                    //     UART_sendRightNow(buf);
+                    // }
                 }
             }
         }
@@ -860,7 +859,8 @@ void BLE_init()
 
     char name[35] = "SMT-";
     strcat(name, g_product_Id);
-    printf("BLE Name: %s\n",name);
+    // if (infoWifiRepeater.checkFactoryDefault) strcat(name, "-UID");
+    printf("BLE Name: %s\n", name);
     esp_ble_gap_set_device_name(name);
     inited = true;
 }
@@ -1012,6 +1012,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         g_new_pwd[cmdLineLen - paramIndexList[1]] = '\0';
         if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect)
         {
+            getInfoWifiMobileToEsp = true;
             g_haveNewSsid = true;
             g_comMode = COM_MODE_WIFI;
             FlashHandler_saveComMode();
@@ -1180,7 +1181,8 @@ void BLE_reAdvertising()
     vTaskDelay(1000/portTICK_PERIOD_MS);
     char name[35] = "SMT-";
     strcat(name, g_product_Id);
-    printf("BLE Name: %s\n",name);
+    // if (infoWifiRepeater.checkFactoryDefault) strcat(name, "-UID");
+    printf("BLE Name: %s\n", name);
     esp_ble_gap_set_device_name(name);
     esp_ble_gap_config_adv_data(&config_adv_data);
 }

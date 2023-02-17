@@ -22,6 +22,8 @@
 #define PRO_ENERGY_CONFIRM "f_pwrCfSwitch"
 #define PRO_CALL_SWITCH "locateSwitch"
 
+#define PRO_BUTTON_TOUCH "BT_TOUCH"
+
 #define PRO_ERR_BLINK "W_ERR_BLINK"
 
 #define PRO_GET_ENERGY "GET_ENERGY"
@@ -50,6 +52,8 @@ enum {
 void espUart_sendResetToEsp();
 void espUart_sendWifiConfigToEsp();
 void espUart_sendSwitchState(uint8_t id, uint8_t state);
+void espUart_sendLocateSwitch(uint8_t id, uint8_t state);
+void espUart_sendButtonTouch(uint8_t id, uint8_t state);
 void espUart_sendLockTouch(uint8_t state);
 void espUart_sendEnergy(uint32_t wh);
 void espUart_sendEnergyRaw(uint32_t pulse_cnt);

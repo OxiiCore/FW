@@ -27,18 +27,18 @@ typedef struct
     uint8_t wifiMode = 0;
 } dataInfoWifiDisconnect;
 /* Exported functions ------------------------------------------------------- */
-void GatewayConfig_start();
-void GatewayConfig(const char *userID);
 void GatewayConfig_init();
+void GatewayConfig_removeUser(uint32_t user_ID);
 void GatewayConfig_haveWifiFromBLE(char *ssid, char *password);
 void GatewayConfig_wifiConnectDone();
 void GatewayConfig_receivedBleDone();
 void GatewayConfig_haveUserInfo(const char *userID);
-void GatewayConfig_addDeviceToUserDone(int result);
+bool GatewayConfig_checkUserId(int user_ID);
+// void GatewayConfig_addDeviceToUserDone(int result);
 void GatewayConfig_processWifiDisconnect();
-void Flash_saveReturnConfigWifi();
+bool Flash_saveReturnConfigWifi();
 void Flash_loadReturnConfigWifi();
-void Flash_saveInfoWifiDisconnect();
+bool Flash_saveInfoWifiDisconnect();
 void Flash_loadInfoWifiDisconnect();
 
 }

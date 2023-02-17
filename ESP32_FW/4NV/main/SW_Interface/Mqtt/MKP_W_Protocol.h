@@ -18,6 +18,10 @@ extern "C" {
 #define PROPERTY_CODE_UPDATE_FIRMWARE  "processUpdateFirmware"
 #define PROPERTY_CODE_UPDATE_MODEL  "model"
 #define PROPERTY_CODE_UPDATE_BLUFI  "blufi"
+#define PROPERTY_CODE_USER_DATA  "userData"
+#define PROPERTY_CODE_ACTIVITY_LOG  "activityLog"
+#define PROPERTY_CODE_BUTTON_TOUCH "BT_TOUCH"
+
 
 #define PROPERTY_RC_TEST        "RC_TEST"
 #define PROPERTY_RC_LEARN       "RC_LEARN"       
@@ -76,11 +80,10 @@ enum
 void PROTO_processCertificate(char* topic, char* data);
 void checkUpdateVerFwEsp();
 void checkEndOtaFromServer();
-void Flash_saveOldVersionFirmware();
-void Flash_saveStateOtaEsp();
-void Flash_saveStateEndOta();
+bool Flash_saveOldVersionFirmware();
+bool Flash_saveStateOtaEsp();
+bool Flash_saveStateEndOta();
 void PROTO_processCmd(char *data);
-bool handleDataMsgFromUart(uint8_t* data_in, char* value_iro);
 void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode);
 void PROTO_getCronJob(uint8_t valueSend);
 

@@ -1,3 +1,4 @@
+
 #include "OutputControl.h"
 #include "MqttHandler.h"
 #include "Gateway_config.h"
@@ -5,11 +6,9 @@
 #include "FlashHandle.h"
 #include <stdlib.h>
 
-
 #ifndef DISABLE_LOG_ALL
 #define OUTPUT_CONTROL_LOG_INFO_ON
 #endif
-
 
 #ifdef OUTPUT_CONTROL_LOG_INFO_ON
 #define log_info(format, ... ) ESP_LOGI("Output_Control",  format , ##__VA_ARGS__)
@@ -28,6 +27,7 @@ const gpio_num_t ledTable[NUM_OF_LED] = {
 	LED2,
 	LED3,
 };
+
 icon_enale_t iconEnable = {1,{0,23}};
 void Out_initAllOutput()
 {
@@ -49,14 +49,13 @@ void Out_initAllOutput()
 	//configure GPIO with the given settings
 	gpio_config(&io_conf);
 	// Out_setAllOutput(0);
-	Out_testFactoryLed();
+	Out_ledStart();
 }
 
 void Out_setGpioState(gpio_num_t gpio_num, uint8_t state)
 {
 	gpio_set_level(gpio_num,state);
 }
-
 
 // For Led control
 void Out_toggleAllLed()
@@ -66,6 +65,7 @@ void Out_toggleAllLed()
 		gpio_set_level(ledTable[i], !gpio_get_level(ledTable[i]));
 	}
 }
+
 void Out_setAllLed(uint8_t state)
 {
 	for (int i = 0; i < NUM_OF_LED; i++)
@@ -73,6 +73,7 @@ void Out_setAllLed(uint8_t state)
 		gpio_set_level(ledTable[i], state);
 	}
 }
+
 void Out_setAllOutput(uint8_t state)
 {
 	for (int i = 0; i < NUM_OF_OUTPUT; ++i)
@@ -80,10 +81,12 @@ void Out_setAllOutput(uint8_t state)
 		gpio_set_level(initOutputs[i], state);
 	}
 }
+
 void Out_setLedIdx(uint8_t led, uint8_t state)
 {
 	gpio_set_level(ledTable[led], state);
 }
+
 void Out_setLedWifi(uint8_t color)
 {
 	if(color == COLOR_WIFI_NONE)
@@ -111,7 +114,7 @@ void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop)
 	FlashHandler_saveIconEnableInStore();
 }
 
-void Out_testFactoryLed()
+void Out_ledStart()
 {
 	Out_setAllLed(1);
 	vTaskDelay(1500/ portTICK_RATE_MS);
@@ -133,13 +136,19 @@ void Out_ledWaitConnect()
 	}
 }
 
-void Out_ledFailConnect()
+void Out_ledAddUser()
 {
-	for (int i=0; i<5; i++)
+	static uint32_t timeCountLedBlink = 0;
+	if (timeCountLedBlink == 0)
 	{
-		Out_setLedWifi(COLOR_WIFI_YELLOW);
-		vTaskDelay(300/ portTICK_RATE_MS);
-		Out_setLedWifi(COLOR_WIFI_NONE);
-		vTaskDelay(300/ portTICK_RATE_MS);
+		timeCountLedBlink = xTaskGetTickCount();
+		gpio_set_level(ledTable[LED_STATUS_WIFI_BLUE], 1);
+		gpio_set_level(ledTable[LED_STATUS_WIFI_YELLOW], 1);
+	}
+	if ((xTaskGetTickCount() - timeCountLedBlink) > 600)
+	{
+		gpio_set_level(ledTable[LED_STATUS_WIFI_BLUE], 0);
+		gpio_set_level(ledTable[LED_STATUS_WIFI_YELLOW], 0);
+		if ((xTaskGetTickCount() - timeCountLedBlink) > 1200) timeCountLedBlink = 0;
 	}
 }

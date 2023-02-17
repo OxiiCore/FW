@@ -62,6 +62,8 @@ void MQTT_PublishIrAcSaveLocal(char* model, char* vendor, int8_t state);
 void MQTT_PublishIrNonAcSaveLocal(char* model, char* protocol, int8_t state);
 void MQTT_PublishAllIrLocalSetting(char* data);
 void MQTT_PublishStateUpdateFirmware(char* data);
+void MQTT_PublishUserData(uint32_t userId, int8_t state);
+void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);
 int MQTT_publishData(char* pValue, char* pCode);

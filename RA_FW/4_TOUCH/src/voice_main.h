@@ -72,10 +72,12 @@ enum
     VOICE_MAP_ID_ROT_NUOC_LANH = 18,
     VOICE_MAP_ID_TANG_AM_LUONG = 19,
     VOICE_MAP_ID_GIAM_AM_LUONG = 20,
-    VOICE_MAP_ID_TANG_KENH = 21,
-    VOICE_MAP_ID_GIAM_KENH = 22,
+    VOICE_MAP_ID_BAT_TIENG = 21,
+    VOICE_MAP_ID_TAT_TIENG = 22,
     VOICE_MAP_ID_TANG_NHIET_DO = 23,
-    VOICE_MAP_ID_GIAM_NHIET_DO = 24
+    VOICE_MAP_ID_GIAM_NHIET_DO = 24,
+    VOICE_MAP_ID_BAT_MANG = 25,
+    VOICE_MAP_ID_TAT_MANG = 26
 };
 /*******************************************************************************
  Exported global variables
@@ -89,7 +91,7 @@ void voice_main(void);
 void voice_task(void);
 void voice_init(void);
 void voice_commandCallback(int mapId);
-void voice_testFactoryLed();
+void voice_ledStart();
 
 #endif /* VOICE_MAIN_H */
 

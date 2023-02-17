@@ -10,6 +10,8 @@
 #include "lwip/opt.h"
 #include "lwip/err.h"
 #include "lwip/sys.h"
+#include "gateway_config.h"
+#include "WatchDog.h"
 
 #if IP_NAPT
 #include "lwip/lwip_napt.h"
@@ -26,6 +28,9 @@ extern Wifi_State wifiState;
 extern bool begin_active_device;
 extern bool time_waitConnect;
 extern char IP_Device[20];
+extern bool isWifiCofg;
+extern bool returnConfigWifi;
+extern dataInfoWifiDisconnect infoWifiDisconnect;
 uint8_t connect_count = 0;
 
 char* ssid = NULL;
@@ -85,13 +90,15 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
   return ESP_OK;
 }
 
-void Flash_saveInfoRepeater()
+bool Flash_saveInfoRepeater()
 {
     if (FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater))){
         ESP_LOGI(TAG, "Set info repeater success");
+        return true;
     }
     else {
         ESP_LOGE(TAG, "Set info repeater fail");
+        return false;
     }
 }
 
@@ -104,6 +111,25 @@ void Flash_loadInfoRepeater()
                                                                                                                         infoWifiRepeater.checkStateWifiDefault,
                                                                                                                         infoWifiRepeater.checkFactoryDefault,
                                                                                                                         infoWifiRepeater.changeWifi_Buffer);
+}
+
+void Flash_deleteAllConfigRepeater()
+{
+    FlashHandler_eraseData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER);
+}
+
+void Wifi_enableWifiBuffer()
+{
+    infoWifiRepeater.check_wifiRepeater = false;
+    infoWifiRepeater.changeWifi_Buffer = true;
+    Flash_saveInfoRepeater();
+}
+
+void Wifi_disableWifiBuffer()
+{
+    infoWifiRepeater.changeWifi_Buffer = false;
+    infoWifiRepeater.check_wifiRepeater = true;
+    Flash_saveInfoRepeater();
 }
 
 void Wifi_saveConfigWifiRepeater()
@@ -119,30 +145,52 @@ void Wifi_loadConfigWifiRepeater()
     strcpy(g_WifiRepeater_Password, infoWifiRepeater.WifiRepeater_Password);
 }
 
-void Change_wifiNormalOrRepeater()
+void Wifi_changeModeWifi(bool state)
 {
-    if(infoWifiRepeater.check_wifiRepeater){
-        ESP_LOGW(TAG, "Enable Wifi Repeater");
-        Flash_saveInfoRepeater();
-        MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
+    if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect) 
+	{
+		ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
+		MQTT_PublishWifiRepeaterState(1, RUNNING_CONFIG);
+		return;
     }
-    else{
+    else if(infoWifiRepeater.check_wifiRepeater && state)
+    {
+        ESP_LOGW(TAG, "Wifi Repeater Is Running");
+        MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
+        return;
+    }
+    else if(!infoWifiRepeater.check_wifiRepeater && !state)
+    {
+        ESP_LOGW(TAG, "Wifi Normal Is Running");
+        MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
+        return;
+    }
+    else if(infoWifiRepeater.check_wifiRepeater && !state)
+    {
         ESP_LOGW(TAG, "Disable Wifi Repeater");
+        infoWifiRepeater.check_wifiRepeater = state;
         Flash_saveInfoRepeater();
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
     }
-    vTaskDelay(100/ portTICK_RATE_MS);
-    if (!begin_active_device) Flash_saveWaitTimeActive();
-    esp_restart();
+    else if(!infoWifiRepeater.check_wifiRepeater && state)
+    {
+        ESP_LOGW(TAG, "Enable Wifi Repeater");
+        infoWifiRepeater.check_wifiRepeater = state;
+        Flash_saveInfoRepeater();
+        MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
+    }
+    ESP_resetChip();
 }
 
-void Update_stateWifiRepeater()
+void Wifi_updateStateWifiRepeater()
 {
-    if(infoWifiRepeater.check_wifiRepeater) {
+    if(infoWifiRepeater.check_wifiRepeater) 
+    {
         MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
         ESP_LOGW(TAG, "Wifi Mode: Repeater");
     }
-    else {
+    else 
+    {
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
         ESP_LOGW(TAG, "Wifi Mode: Normal");
     }

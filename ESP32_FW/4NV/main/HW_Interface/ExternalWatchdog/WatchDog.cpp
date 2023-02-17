@@ -20,6 +20,8 @@ volatile bool DRAM_ATTR watchdogIoLevel = false;
 bool s_needResart = false;
 extern bool g_enTest;
 extern bool isWifiCofg;
+extern bool begin_active_device;
+
 void IRAM_ATTR timer_group0_isr(void *para)
 {
     uint32_t intr_status = TIMERG0.int_st_timers.val;
@@ -75,8 +77,8 @@ void EWD_hardRestart()
     printf("Hard Reset\n");
     s_needResart = true;
     vTaskDelay(10000 / portTICK_PERIOD_MS);
-    if(g_enTest) return;
-    if (!isWifiCofg)    esp_restart();
+    // if(g_enTest) return;
+    if (!isWifiCofg) ESP_resetChip();
 }
 static void external_watchdog_task(void *pvParameter)
 {
@@ -123,4 +125,12 @@ void EWD_enableHardTimer()
 void EWD_disableHardTimer()
 {
     timer_pause(TIMER_GROUP_0, WATCHDOG_TIMER);
+}
+
+void ESP_resetChip()
+{
+    if (!begin_active_device) Flash_saveWaitTimeActive();
+    printf("Reset Chip After 200ms...\n");
+    vTaskDelay(200/ portTICK_RATE_MS);
+    esp_restart();
 }

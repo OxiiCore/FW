@@ -255,14 +255,15 @@ void cron_schedule_task(void *args)
     if (now >= job->next_execution)
     {
       /* Create the task, IT WILL KILL ITSELF AFTER THE JOB IS DONE. */
-      xTaskCreatePinnedToCore(
-      cron_schedule_job_launcher,   /* Function that implements the task. */
-      "cron_schedule_job_launcher", /* Text name for the task. */
-      4096,                 /* Stack size in BYTES, not bytes. */
-      (void *)job,          /* Job is passed into the task. */
-      tskIDLE_PRIORITY + 2, /* Priority at which the task is created. */
-      (NULL),               /* No need for the handle */
-      tskNO_AFFINITY);      /* No specific core */          
+      // xTaskCreatePinnedToCore(
+      // cron_schedule_job_launcher,   /* Function that implements the task. */
+      // "cron_schedule_job_launcher", /* Text name for the task. */
+      // 4096,                 /* Stack size in BYTES, not bytes. */
+      // (void *)job,          /* Job is passed into the task. */
+      // tskIDLE_PRIORITY + 2, /* Priority at which the task is created. */
+      // (NULL),               /* No need for the handle */
+      // tskNO_AFFINITY);      /* No specific core */
+      job->callback(job);          
       cron_job_list_remove(job->id); // There is mutex in there that can mess with our timing, but i am not sure if we should move this to the new task. 
       cron_job_schedule(job); // There is mutex in there that can mess with our timing, but i am not sure if we should move this to the new task. 
     }

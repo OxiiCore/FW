@@ -73,6 +73,7 @@ void Touch_Btn_cb(tSensor* pSensor)
     {
         // BUTTON PRESSED
         TouchBtnPressed_cb(btnId);
+        espUart_sendButtonTouch(btnId + 1, 1);
     }
     else if((pSensor->bSensorTouch == false) && (pSensor->bSensorPrevTouch == true))
     {

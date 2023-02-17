@@ -24,6 +24,7 @@
 #include "UartVoice.h"
 #include "wifi_repeater.h"
 #include "gateway_config.h"
+#include "WatchDog.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -51,6 +52,7 @@
 #define KEY_ICON_ENABLE "iconEnable"
 #define KEY_IR_ID_SETTING "irIdSetting"
 #define KEY_POWER_MULTIPLIER "powerMulti"
+#define KEY_USER_ID "userId"
 
 
 typedef struct DataInfoIdStr
@@ -65,6 +67,7 @@ typedef struct DataInfoIdStr
  ******************************************************************************/
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
+extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
@@ -99,6 +102,43 @@ void FlashHandler_init()
     Flash_loadInfoRepeater();
     Flash_loadReturnConfigWifi();
     Flash_loadInfoWifiDisconnect();
+}
+
+void FlashHandler_resetUserSetting()
+{
+    if (infoWifiRepeater.checkFactoryDefault)
+	{
+		ESP_LOGW("FLASH_HANDLER", "Mode factory is running");
+		return;
+	}
+    // set wifi default
+    Wifi_setStateDefault();
+    // repeater data
+    Flash_deleteAllConfigRepeater();
+    // ir data
+    FlashHandler_eraseData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
+    FlashHandler_eraseData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
+    FlashHandler_eraseData(NAME_IR_AC_DATA, KEY_IR_DATA);
+    // gateway config data
+    FlashHandler_eraseData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI);
+    FlashHandler_eraseData(NAMESPACE_TIME_OUT_WIFI_DISCONNECT, KEY_TIME_OUT_WIFI_DISCONNECT);
+    // power mcu
+    FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_DATA_POWER);
+    // genaral data
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_COM_MODE);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_REGISTER_STATUS);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_FIRM_MCU_STATUS);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_PW_MCU);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_CERTKEY_MQTT);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ENVIR_MQTT);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_SCHEDULE);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ICON_ENABLE);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_IR_ID_SETTING);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_USER_ID);
+
+    printf("\n\nReset User Setting Success\n\n");
+    vTaskDelay(1000/ portTICK_RATE_MS);
+    ESP_resetChip();
 }
 
 void FlashHandler_getDataIrLocal()
@@ -310,6 +350,7 @@ bool FlashHandler_getSizeDataFromKey(char* nameSpace,char* key, size_t* size)
 
     return true;
 }
+
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize)
 {
     log_info("Saving data to flash");
@@ -390,6 +431,45 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     return true;
 }
 
+bool FlashHandler_eraseData(char* nameSpace, const char *key)
+{
+    nvs_handle_t my_handle;
+    esp_err_t err = ESP_OK;
+
+    err = nvs_open(nameSpace, NVS_READWRITE, &my_handle);
+    if (err != ESP_OK)
+    {
+        log_err("open nvs error");
+        return false;
+    }
+    if (key) 
+    {
+        err = nvs_erase_key(my_handle, key);
+        if (err == ESP_ERR_NVS_NOT_FOUND) 
+        {
+            log_info("Erase, namespace \"%s\", key \"%s\" not exists", nameSpace, key);
+            return false;
+        }
+    }
+    if (err != ESP_OK) 
+    {
+        log_err("Erase, nvs_erase_%s_%s failed, err %s", nameSpace, key, esp_err_to_name(err));
+        return false;
+    }
+
+    err = nvs_commit(my_handle);
+    if (err != ESP_OK) 
+    {
+        log_err("Erase, nvs_commit failed, err %s", esp_err_to_name(err));
+        return false;
+    }
+    if (key) 
+    {
+        log_info("Erase done, namespace \"%s\", key \"%s\"", nameSpace, key);
+    } 
+    return true;
+}
+
 bool FlashHandler_getDeviceInfoInStore()
 {
     DataIdInfo_t deviceInfo;
@@ -421,6 +501,35 @@ bool FlashHandler_saveDeviceInfoInStore()
         log_err("save device info false");
         return false;
     }
+}
+
+extern uint32_t g_user_ID;
+bool FlashHandler_getUserData()
+{
+    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_USER_ID,&g_user_ID))
+    {
+        log_info("got user data in store done");
+        return true;
+    }
+    else
+    {
+        log_info("got user data have not set yet");
+        return false;
+    }
+    
+}
+bool FlashHandler_saveUserData()
+{
+    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_USER_ID,&g_user_ID,sizeof(g_user_ID)))
+    {
+        log_info("save user data in store done");
+        return true;
+    }
+    else
+    {
+        log_err("save user data false");
+        return false;
+    }  
 }
 
 bool FlashHandler_getComMode()
@@ -589,15 +698,19 @@ void FlashHandle_initInfoPwd()
 {
     if (!FlashHandler_getDeviceInfoInStore())
     {
-        FlashHandler_saveDeviceInfoInStore();      //luu pwd random, id default la MAC nen phai goi sau ham get MAC, khi scan ma vach thi change id
+        FlashHandler_saveDeviceInfoInStore();      
+    }
+    if (!FlashHandler_getUserData())
+    {
+        FlashHandler_saveUserData(); 
     }
     if(!FlashHandler_getRegisterStt())
     {
-        FlashHandler_saveRegisterStt();  //defaule NOT_REGISTER
+        FlashHandler_saveRegisterStt();  
     }
     if(!FlashHandler_getMcuOtaStt())
     {
-        FlashHandler_saveMcuOtaStt();  //defaule NOT_REGISTER
+        FlashHandler_saveMcuOtaStt();
     }
     if (!FlashHandler_getComMode())
 	{
