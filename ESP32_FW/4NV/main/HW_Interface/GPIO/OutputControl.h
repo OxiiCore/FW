@@ -43,6 +43,7 @@ void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop);
 void Out_ledStart();
 void Out_ledWaitConnect();
 void Out_ledAddUser();
+void Out_ledHardReset();
 
 }
 #endif

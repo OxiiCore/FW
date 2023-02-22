@@ -81,7 +81,7 @@ infoGetPowerMcu dataPowerMcu;
 void uartVoice_backToStateBeforeOta();
 typedef void (*cmd_ptr_function)(uint8_t *);
 #define MAX_LEN_CMD_NAME (30)
-#define MAX_NUM_CMD (24)
+#define MAX_NUM_CMD (25)
 #define MAX_NUM_STR (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
 typedef struct
 {
@@ -92,6 +92,7 @@ typedef struct
 void uartVoice_handleVersion(uint8_t *data_in);
 void uartVoice_handleMcuToWifi(uint8_t *data_in);
 void uartVoice_handleConfigWifiCmd(uint8_t *data_in);
+void uartVoice_handleHardResetCmd(uint8_t *data_in);
 void uartVoice_HandleRespond(uint8_t *data_in);
 void uartVoice_HandleMcuReset(uint8_t *data_in);
 
@@ -118,6 +119,7 @@ command_packet_t voice_cmd_user[MAX_NUM_CMD] =
         {"MCU2_INFO", uartVoice_handleVersion},     //mcu msp thi se gui MCU2_INFO
         {"UP", uartVoice_handleMcuToWifi},
         {"Wifi_conf", uartVoice_handleConfigWifiCmd},
+        {"HARD_RESET", uartVoice_handleHardResetCmd},
         {"RSP", uartVoice_HandleRespond},
         {"MCU_RESET",uartVoice_HandleMcuReset},
         {"MCU2_RESET",uartVoice_HandleMcuReset},
@@ -473,8 +475,11 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
     }
 }
 void uartVoice_handleConfigWifiCmd(uint8_t* data_in){
-    GatewayConfig_init();
-    // FlashHandler_resetUserSetting();
+    // GatewayConfig_init();
+    GatewayConfig_hardResetInit();
+}
+void uartVoice_handleHardResetCmd(uint8_t* data_in){
+    GatewayConfig_hardResetInit();
 }
 void uartVoice_HandleRespond(uint8_t* data_in){
 

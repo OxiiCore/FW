@@ -40,6 +40,7 @@ extern bool begin_active_device, end_active_device;
 extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
 extern bool confirmCallSwitch;
+extern bool isHardReset;
 char *linkFileEsp, *linkFileRa;
 bool checkStateOtaEsp = false;
 VersionFwOld VersionFwOld_t;
@@ -377,23 +378,31 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
+				if (isHardReset) {
+					ESP_LOGW(TAG,"Hard reset is running");
+					goto deleteMsgObject;
+				}
 				if(cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
 			}
 		}
-		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_USER_DATA) == 0)
-		// {
-		// 	if(cJSON_HasObjectItem(msgObject,"d"))
-		// 	{
-		// 		cJSON* userData = cJSON_GetObjectItem(msgObject,"d");
-		// 		if(cJSON_HasObjectItem(userData,"userId") && cJSON_HasObjectItem(userData,"removeDevice"))
-		// 		{
-		// 			if(cJSON_GetObjectItem(userData,"removeDevice")->valueint)
-		// 			{
-		// 				GatewayConfig_removeUser(cJSON_GetObjectItem(userData,"userId")->valueint);
-		// 			}
-		// 		}
-		// 	}
-		// }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_USER_DATA) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if (isHardReset) {
+					ESP_LOGW(TAG,"Hard reset is running");
+					goto deleteMsgObject;
+				}
+				cJSON* userData = cJSON_GetObjectItem(msgObject,"d");
+				if(cJSON_HasObjectItem(userData,"userId") && cJSON_HasObjectItem(userData,"removeDevice"))
+				{
+					if(cJSON_GetObjectItem(userData,"removeDevice")->valueint)
+					{
+						GatewayConfig_removeUser(cJSON_GetObjectItem(userData,"userId")->valueint);
+					}
+				}
+			}
+		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_W_SWITCH) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))

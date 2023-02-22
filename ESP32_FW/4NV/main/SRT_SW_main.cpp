@@ -51,6 +51,7 @@ char g_password[PASSWORD_LEN] = HTTP_PWD;
 uint32_t g_user_ID = 0;
 extern bool g_enTest;
 extern bool isWifiCofg;
+extern bool isHardReset;
 // extern bool needSendFirmVer;
 extern bool needSendFirmVerMqtt; 
 extern bool g_isMqttConnected;
@@ -303,6 +304,7 @@ void app_taskCommon(void *arg)
     uint32_t timeCountRetryConnect = 0;
     uint32_t timeCountWaitConnect = 0;
     uint32_t timeCountCallSwitch = 0;
+    uint32_t timeCountHardReset = 0;
     uint16_t countTime_1 = 0, countTime_2 = 0;
     time_t now;
     bool cronjobIsStarted = false;
@@ -317,10 +319,22 @@ void app_taskCommon(void *arg)
     // }
     while(1)
     {
-        if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault)
+        // khi hard reset,nếu time out sẽ reset lại mạch
+        if (isHardReset)
+        {
+            if (timeCountHardReset == 0) timeCountHardReset = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - timeCountHardReset) > TIME_OUT_HARD_RESET)
+            {
+                ESP_LOGW(TAG,"Timeout Hard Reset, Restart Switch...\n");
+                ESP_resetChip();
+            }
+        }
+
+        // khi isHardReset = true thì không chạy config wifi
+        if((isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) && !isHardReset)
         {
             // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
-            if (retryConnectWhenHaveNewWifi /*&& check_userId*/) // check User ID,nếu false thì không cần retry connect
+            if (retryConnectWhenHaveNewWifi && check_userId) // check User ID,nếu false thì không cần retry connect
             {
                 if (timeCountRetryConnect == 0) timeCountRetryConnect = xTaskGetTickCount();
                 if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI)
@@ -488,7 +502,11 @@ void app_taskCommon(void *arg)
             // isIrTestFactory = false;
         }*/
 
-        if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect)
+        if (isHardReset)
+        {
+            Out_ledHardReset();
+        }
+        else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect)
         {
             if (infoWifiRepeater.checkFactoryDefault) Out_ledAddUser();
             else Out_ledWaitConnect();
@@ -498,7 +516,7 @@ void app_taskCommon(void *arg)
             if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoWifiDisconnect.confirmWifiDisconnect)
             {
                 // wait nofify sntp, nếu get được time thì chạy schedule
-                Out_setLedWifi((getWifiState() == Wifi_State_Got_IP) ? COLOR_WIFI_BLUE : COLOR_WIFI_YELLOW);
+                Out_setLedWifi(((getWifiState() == Wifi_State_Got_IP) && g_isMqttConnected) ? COLOR_WIFI_BLUE : COLOR_WIFI_YELLOW);
             }
         }
         else
@@ -531,7 +549,7 @@ void app_taskCommon(void *arg)
             }
             else if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoWifiDisconnect.confirmWifiDisconnect)
             {
-                if(getWifiState() == Wifi_State_Got_IP)
+                if((getWifiState() == Wifi_State_Got_IP) && g_isMqttConnected)
                 {
                     Out_setLedWifi(COLOR_WIFI_BLUE);
                 }

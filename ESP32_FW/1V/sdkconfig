@@ -119,12 +119,12 @@ CONFIG_PARTITION_TABLE_MD5=y
 # end of Partition Table
 
 #
-# iBeacon Example Configuration
+# Beacon Configuration
 #
 CONFIG_IBEACON_SENDER=y
 # CONFIG_IBEACON_RECEIVER is not set
 CONFIG_IBEACON_MODE=0
-# end of iBeacon Example Configuration
+# end of Beacon Configuration
 
 #
 # Compiler options

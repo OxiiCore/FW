@@ -45,7 +45,8 @@ void TouchBtnHold_cb(ButtonId_t btn,uint32_t holdingTime)
     }
     if(holdingTime == HOLD_TIME2)
     {
-        espUart_sendWifiConfigToEsp();
+        // espUart_sendWifiConfigToEsp();
+        espUart_sendHardResetToEsp();    
     }
     else if(holdingTime == HOLD_TIME3)
     {

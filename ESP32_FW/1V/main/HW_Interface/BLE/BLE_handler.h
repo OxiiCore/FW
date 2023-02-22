@@ -28,6 +28,9 @@ extern "C" {
 // message to sent to mobile
 #define BLE_MES_WIFI_OK "Wifi_OK"
 
+#define BLE_MES_RESET_OK "Reset_OK"
+#define BLE_MES_RESET_FALSE "Reset_FALSE"
+
 #define BLE_MES_USER_OK "User_OK"
 #define BLE_MES_USER_EXIST "User_EXIST"
 #define BLE_MES_USER_FALSE "User_FALSE"
@@ -45,6 +48,7 @@ void BLE_reAdvertising();
 void BLE_releaseBle();
 void BLE_sendInfoWhenBleStart();
 void bleCountTimeBlinkLed(void *arg);
+void BLE_startModeHardReset();
 /* Callback functions ------------------------------------------------------- */
 void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
 void BLE_advWhenHaveWifi(bool isHaveWifi);

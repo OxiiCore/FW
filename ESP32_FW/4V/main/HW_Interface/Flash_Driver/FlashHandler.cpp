@@ -66,13 +66,13 @@ typedef struct DataInfoIdStr
  ******************************************************************************/
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
-extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 extern VersionFwOld VersionFwOld_t;
 extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
+extern bool isHardReset;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
@@ -105,11 +105,6 @@ void FlashHandler_init()
 
 void FlashHandler_resetUserSetting()
 {
-    if (infoWifiRepeater.checkFactoryDefault)
-	{
-		ESP_LOGW("FLASH_HANDLER", "Mode factory is running");
-		return;
-	}
     // set wifi default
     Wifi_setStateDefault();
     // repeater data
@@ -137,6 +132,7 @@ void FlashHandler_resetUserSetting()
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_USER_ID);
 
     printf("\n\nReset User Setting Success\n\n");
+    if (isHardReset) return;
     vTaskDelay(1000/ portTICK_RATE_MS);
     ESP_resetChip();
 }

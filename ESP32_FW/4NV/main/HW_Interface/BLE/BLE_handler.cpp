@@ -78,6 +78,7 @@
 
 
 #define PRE_CMD_USE_WIFI "_UWF:"
+#define PRE_CMD_HARD_RESET "_RST:"
 #define PRE_CMD_USER_ID "_UID:"
 #define PRE_CMD_LOCATION "_LOI:"
 #define PRE_CMD_END "_END:"
@@ -189,6 +190,7 @@ extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool getInfoWifiMobileToEsp;
 extern bool returnConfigWifi;
 extern dataInfoWifiDisconnect infoWifiDisconnect;
+extern bool isHardReset;
 //-----------service for config wifi------------//
 extern uint16_t Wifi_ListSsidLen;
 uint8_t *wifi_list_char_str = NULL;     //chuyen sang malloc de vao config wifi moi cap phat
@@ -683,7 +685,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
                 if(i == (gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].numberOfChar -1))
                 {
                     printf("init ble control done!\n");
-                    uartVoice_needUpdateAllParam();
+                    // uartVoice_needUpdateAllParam();
                 }
             }
         }
@@ -859,7 +861,6 @@ void BLE_init()
 
     char name[35] = "SMT-";
     strcat(name, g_product_Id);
-    // if (infoWifiRepeater.checkFactoryDefault) strcat(name, "-UID");
     printf("BLE Name: %s\n", name);
     esp_ble_gap_set_device_name(name);
     inited = true;
@@ -871,16 +872,25 @@ void BLE_start()
         BLE_init();
     }
     
-    if(!registeredConfigService){
-        wifi_list_char_val.attr_len = Wifi_ListSsidLen;
-        wifi_list_char_val.attr_value = wifi_list_char_str;
+    if(!registeredConfigService)
+    {
+        if (isHardReset) {
+            wifi_list_char_val.attr_len = 0;
+            wifi_list_char_val.attr_value = NULL;
+        }
+        else {
+            wifi_list_char_val.attr_len = Wifi_ListSsidLen;
+            wifi_list_char_val.attr_value = wifi_list_char_str;
+        }
         test_adv_params.adv_type = ADV_TYPE_IND;
         esp_ble_gatts_app_register(PROFILE_A_APP_ID);
         registeredConfigService = true;
     }
-    else{
+    else
+    {
         // BLE_setNewListWifi(wifiList, wifiListLen);
-        printf("change advertising data config wifi\n");
+        if (isHardReset) printf("change advertising data hard reset\n");
+        else printf("change advertising data config wifi\n");
         esp_ble_gap_config_adv_data(&config_adv_data);
     }
     confirmBleStart = true;
@@ -1030,32 +1040,54 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         userId[cmdLineLen - paramIndexList[0]] = '\0';
         GatewayConfig_haveUserInfo(userId);
     }
-    else if (strncmp(PRE_CMD_LOCATION, cmdTypeStr, paramIndexList[0]) == 0)
+    else if (strncmp(PRE_CMD_HARD_RESET, cmdTypeStr, paramIndexList[0]) == 0)
     {
-        if (paramIndexNum != 2)
+        if (!isHardReset)
         {
-            log_error("locaiton message, syntax error");
+            ESP_LOGW("BLE_HANDLER", "hard reset invalid");
             return;
         }
-        char latStr[15], lonStr[15];
-        memcpy(latStr, cmdLine + paramIndexList[0], (paramIndexList[1] - paramIndexList[0] - 1));
-        latStr[paramIndexList[1] - paramIndexList[0] - 1] = '\0';
-        memcpy(lonStr, cmdLine + paramIndexList[1], (cmdLineLen - paramIndexList[1]));
-        lonStr[cmdLineLen - paramIndexList[1]] = '\0';
-        log_info("new locaiton %s , %s", latStr, lonStr);
-        Http_sendDeviceLocation(latStr, lonStr);
+        if (paramIndexNum != 1)
+        {
+            log_error("hard reset message, syntax error");
+            return;
+        }
+        char hardReset[100];
+        memcpy(hardReset, cmdLine + paramIndexList[0], (cmdLineLen - paramIndexList[0]));
+        hardReset[cmdLineLen - paramIndexList[0]] = '\0';
+        GatewayConfig_hardResetInfo(hardReset);
     }
+    // else if (strncmp(PRE_CMD_LOCATION, cmdTypeStr, paramIndexList[0]) == 0)
+    // {
+    //     if (paramIndexNum != 2)
+    //     {
+    //         log_error("locaiton message, syntax error");
+    //         return;
+    //     }
+    //     char latStr[15], lonStr[15];
+    //     memcpy(latStr, cmdLine + paramIndexList[0], (paramIndexList[1] - paramIndexList[0] - 1));
+    //     latStr[paramIndexList[1] - paramIndexList[0] - 1] = '\0';
+    //     memcpy(lonStr, cmdLine + paramIndexList[1], (cmdLineLen - paramIndexList[1]));
+    //     lonStr[cmdLineLen - paramIndexList[1]] = '\0';
+    //     log_info("new locaiton %s , %s", latStr, lonStr);
+    //     Http_sendDeviceLocation(latStr, lonStr);
+    // }
     else if (strncmp(PRE_CMD_END, cmdTypeStr, paramIndexList[0]) == 0)
     {
+        if (isHardReset) 
+        {
+            GatewayConfig_receivedHardResetDone();
+            return;
+        }
         GatewayConfig_receivedBleDone();
     }
-    else if (strncmp(PRE_CMD_USE_BLE, cmdTypeStr, paramIndexList[0]) == 0)
-    {
-        BLE_startBleControlMode();
-        BLE_sentToMobile(BLE_MES_BLE_CONTROL_MODE_OK);
-        g_comMode = COM_MODE_BLE;
-        FlashHandler_saveComMode();
-    }
+    // else if (strncmp(PRE_CMD_USE_BLE, cmdTypeStr, paramIndexList[0]) == 0)
+    // {
+    //     BLE_startBleControlMode();
+    //     BLE_sentToMobile(BLE_MES_BLE_CONTROL_MODE_OK);
+    //     g_comMode = COM_MODE_BLE;
+    //     FlashHandler_saveComMode();
+    // }
 }
 void BLE_setPropertyData(const char *pcode, const char *pdata)
 {
@@ -1181,7 +1213,7 @@ void BLE_reAdvertising()
     vTaskDelay(1000/portTICK_PERIOD_MS);
     char name[35] = "SMT-";
     strcat(name, g_product_Id);
-    // if (infoWifiRepeater.checkFactoryDefault) strcat(name, "-UID");
+    if (isHardReset) strcat(name, "-RS");
     printf("BLE Name: %s\n", name);
     esp_ble_gap_set_device_name(name);
     esp_ble_gap_config_adv_data(&config_adv_data);
@@ -1237,5 +1269,12 @@ void bleCountTimeBlinkLed(void *arg)
         timeCountTurnOffBlinkLed = 0;
         timerBleBlinkLedStop();
     }
+}
+
+void BLE_startModeHardReset()
+{
+    if (infoWifiRepeater.check_wifiRepeater) BLE_startBleControlMode();
+    BLE_start();
+    BLE_reAdvertising();
 }
 /***********************************************/

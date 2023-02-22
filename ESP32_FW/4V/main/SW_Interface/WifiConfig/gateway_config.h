@@ -16,6 +16,9 @@
 extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
+#define TIME_OUT_HARD_RESET 180000
+#define HARD_RESET_KEY_WORD "reset_ok"
+
 #define NAMESPACE_RETURN_WIFI "return"
 #define KEY_RETURN_WIFI "wifi"
 #define NAMESPACE_TIME_OUT_WIFI_DISCONNECT "time_out_wifi"
@@ -26,12 +29,16 @@ typedef struct
     bool confirmWifiDisconnect = false;
     uint8_t wifiMode = 0;
 } dataInfoWifiDisconnect;
+
 /* Exported functions ------------------------------------------------------- */
 void GatewayConfig_init();
+void GatewayConfig_hardResetInit();
+void GatewayConfig_hardResetInfo(const char *hardReset);
 void GatewayConfig_removeUser(uint32_t user_ID);
 void GatewayConfig_haveWifiFromBLE(char *ssid, char *password);
 void GatewayConfig_wifiConnectDone();
 void GatewayConfig_receivedBleDone();
+void GatewayConfig_receivedHardResetDone();
 void GatewayConfig_haveUserInfo(const char *userID);
 bool GatewayConfig_checkUserId(int user_ID);
 // void GatewayConfig_addDeviceToUserDone(int result);

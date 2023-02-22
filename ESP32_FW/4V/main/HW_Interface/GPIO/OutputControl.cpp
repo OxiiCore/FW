@@ -152,3 +152,18 @@ void Out_ledAddUser()
 		if ((xTaskGetTickCount() - timeCountLedBlink) > 1200) timeCountLedBlink = 0;
 	}
 }
+
+void Out_ledHardReset()
+{
+	static uint32_t timeCountHardReset = 0;
+	if (timeCountHardReset == 0)
+	{
+		timeCountHardReset = xTaskGetTickCount();
+		Out_setLedWifi(COLOR_WIFI_YELLOW);
+	}
+	if ((xTaskGetTickCount() - timeCountHardReset) > 400)
+	{
+		Out_setLedWifi(COLOR_WIFI_NONE);
+		if ((xTaskGetTickCount() - timeCountHardReset) > 800) timeCountHardReset = 0;
+	}
+}

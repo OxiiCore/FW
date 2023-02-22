@@ -1,4 +1,4 @@
-menu "iBeacon Example Configuration"
+menu "Beacon Configuration"
 
     choice IBEACON_MODE
         bool "iBeacon Mode"

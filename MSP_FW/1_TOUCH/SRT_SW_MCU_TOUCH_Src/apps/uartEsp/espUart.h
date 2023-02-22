@@ -51,6 +51,7 @@ enum {
 };
 void espUart_sendResetToEsp();
 void espUart_sendWifiConfigToEsp();
+void espUart_sendHardResetToEsp();
 void espUart_sendSwitchState(uint8_t id, uint8_t state);
 void espUart_sendLocateSwitch(uint8_t id, uint8_t state);
 void espUart_sendButtonTouch(uint8_t id, uint8_t state);

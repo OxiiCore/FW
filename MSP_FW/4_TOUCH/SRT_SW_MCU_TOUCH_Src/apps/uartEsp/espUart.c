@@ -223,6 +223,10 @@ void espUart_sendWifiConfigToEsp()
 {
     espUart_sendMeassage("[Wifi_conf,1]");
 }
+void espUart_sendHardResetToEsp()
+{
+    espUart_sendMeassage("[HARD_RESET,1]");
+}
 
 void espUart_sendSwitchState(uint8_t id, uint8_t state)
 {

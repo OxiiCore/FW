@@ -29,7 +29,8 @@ enum statusWifiRepeater
 {   
     REPEATER_OFF = 0,
     REPEATER_ON,
-    RUNNING_CONFIG
+    RUNNING_CONFIG,
+    HARD_RESET
 };
 
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"

@@ -48,6 +48,7 @@ extern uint32_t g_user_ID;
 * Variables
 ******************************************************************************/
 bool isWifiCofg;
+bool isHardReset = false;
 bool g_newInfoWifiPass = false;
 bool endProcessBuffer = false;
 bool check_userId = false;
@@ -58,12 +59,12 @@ int userIdTemp = 0;
  ******************************************************************************/
 void GatewayConfig_haveWifiFromBLE(char *ssid, char *password)
 {
-	// if (!check_userId)
-    // {
-    //     ESP_LOGE(GATEWAY_CONFIG_TAG, "Check User ID Fail\n");
-	// 	BLE_sentToMobile(BLE_MES_USER_FALSE);
-    //     return;
-    // }
+	if (!check_userId)
+    {
+        ESP_LOGE(GATEWAY_CONFIG_TAG, "Check User ID Fail\n");
+		BLE_sentToMobile(BLE_MES_USER_FALSE);
+        return;
+    }
 	g_newInfoWifiPass = true;
 	ESP_LOGI(GATEWAY_CONFIG_TAG, "Have wifi, ssid: %s, password %s\n", ssid, password);
 	Wifi_startConnect(ssid, password);
@@ -168,8 +169,8 @@ void GatewayConfig_receivedBleDone()
 		ESP_LOGW(GATEWAY_CONFIG_TAG,"Device Add User Success");
 		infoWifiRepeater.checkFactoryDefault = false;
 		Flash_saveInfoRepeater();
-		// g_user_ID = (uint32_t) userIdTemp; // khi thiết bị chưa có user id sẽ lưu lại user id
-		// FlashHandler_saveUserData();
+		g_user_ID = (uint32_t) userIdTemp; // khi thiết bị chưa có user id sẽ lưu lại user id
+		FlashHandler_saveUserData();
 	}
 	else if (isWifiCofg || returnConfigWifi || infoWifiDisconnect.confirmWifiDisconnect)
 	{
@@ -196,6 +197,13 @@ void GatewayConfig_receivedBleDone()
 		endProcessBuffer = true;
 		return;
 	}
+	ESP_resetChip();
+}
+
+void GatewayConfig_receivedHardResetDone()
+{
+	printf("received hard reset done\n");
+	uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
 	ESP_resetChip();
 }
 
@@ -255,8 +263,34 @@ void GatewayConfig_init()
 		return;
 	}
 	MQTT_PublishBlufi(1, 0);
-	vTaskDelay(200/ portTICK_RATE_MS);
+	vTaskDelay(1000/ portTICK_RATE_MS);
 	isWifiCofg = true;
+}
+
+void GatewayConfig_hardResetInit()
+{
+	printf("Hard Reset Init\n");
+	if (isHardReset)
+	{
+		ESP_LOGW(GATEWAY_CONFIG_TAG, "Hard Reset is running");
+		return;
+	}
+	isHardReset = true;
+	BLE_startModeHardReset();
+}
+
+void GatewayConfig_hardResetInfo(const char *hardReset)
+{
+	if (strcmp(hardReset, HARD_RESET_KEY_WORD) != 0)
+	{
+		printf("Key Word Incorrect\n");
+		BLE_sentToMobile(BLE_MES_RESET_FALSE);
+		return;
+	}
+	FlashHandler_resetUserSetting();
+	printf("Hard Reset Done\n");
+	vTaskDelay(1000/ portTICK_RATE_MS);
+	BLE_sentToMobile(BLE_MES_RESET_OK);
 }
 
 extern bool waitScanWifiComplete;
@@ -273,10 +307,10 @@ static void task_checkStatusWifi(void *arg)
 	ESP_LOGW(GATEWAY_CONFIG_TAG,"Begin task check status wifi disconnect");
 	while (infoWifiDisconnect.confirmWifiDisconnect)
 	{
-		// nếu đang ở model config wifi thì delete task
-		if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) break;
+		// nếu đang ở model config wifi or hard reset thì delete task
+		if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || isHardReset) break;
 		// sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
-		if (retryConnectWhenHaveNewWifi /*&& check_userId*/) // check User ID,nếu false thì không cần retry connect
+		if (retryConnectWhenHaveNewWifi && check_userId) // check User ID,nếu false thì không cần retry connect
         {
             if (timeCountRetryConnect == 0) timeCountRetryConnect = xTaskGetTickCount();
             if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI)
