@@ -79,7 +79,7 @@
 
 #define PRE_CMD_USE_WIFI "_UWF:"
 #define PRE_CMD_HARD_RESET "_RST:"
-#define PRE_CMD_USER_ID "_UID:"
+#define PRE_CMD_USER_ID "_AID:"
 #define PRE_CMD_LOCATION "_LOI:"
 #define PRE_CMD_END "_END:"
 
