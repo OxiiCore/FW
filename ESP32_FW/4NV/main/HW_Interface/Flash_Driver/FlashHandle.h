@@ -25,6 +25,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize);
 bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,void* dataStore,size_t dataSize);
 bool FlashHandler_eraseData(char* nameSpace, const char *key);
+bool FlashHandler_eraseDataForPartition(char* partition, char* nameSpace, const char *key);
 bool FlashHandler_getDeviceInfoInStore();
 bool FlashHandler_saveDeviceInfoInStore();
 bool FlashHandler_getUserData();

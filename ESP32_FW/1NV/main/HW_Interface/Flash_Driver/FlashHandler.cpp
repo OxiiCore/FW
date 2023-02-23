@@ -111,9 +111,9 @@ void FlashHandler_resetUserSetting()
     // repeater data
     Flash_deleteAllConfigRepeater();
     // ir data
-    FlashHandler_eraseData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
-    FlashHandler_eraseData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
-    FlashHandler_eraseData(NAME_IR_AC_DATA, KEY_IR_DATA);
+    FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
+    FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
+    FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA);
     // gateway config data
     FlashHandler_eraseData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI);
     FlashHandler_eraseData(NAMESPACE_TIME_OUT_WIFI_DISCONNECT, KEY_TIME_OUT_WIFI_DISCONNECT);
@@ -462,6 +462,45 @@ bool FlashHandler_eraseData(char* nameSpace, const char *key)
     if (key) 
     {
         log_info("Erase done, namespace \"%s\", key \"%s\"", nameSpace, key);
+    } 
+    return true;
+}
+
+bool FlashHandler_eraseDataForPartition(char* partition, char* nameSpace, const char *key)
+{
+    nvs_handle_t my_handle;
+    esp_err_t err = ESP_OK;
+
+    err = nvs_open_from_partition(partition, nameSpace, NVS_READWRITE, &my_handle);
+    if (err != ESP_OK)
+    {
+        log_err("open nvs error");
+        return false;
+    }
+    if (key) 
+    {
+        err = nvs_erase_key(my_handle, key);
+        if (err == ESP_ERR_NVS_NOT_FOUND) 
+        {
+            log_info("Erase, partition \"%s\", namespace \"%s\", key \"%s\" not exists", partition, nameSpace, key);
+            return false;
+        }
+    }
+    if (err != ESP_OK) 
+    {
+        log_err("Erase, nvs_erase_%s_%s_%s failed, err %s", partition, nameSpace, key, esp_err_to_name(err));
+        return false;
+    }
+
+    err = nvs_commit(my_handle);
+    if (err != ESP_OK) 
+    {
+        log_err("Erase, nvs_commit failed, err %s", esp_err_to_name(err));
+        return false;
+    }
+    if (key) 
+    {
+        log_info("Erase done, partition \"%s\", namespace \"%s\", key \"%s\"", partition, nameSpace, key);
     } 
     return true;
 }
