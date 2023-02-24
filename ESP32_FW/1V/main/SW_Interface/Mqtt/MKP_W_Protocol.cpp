@@ -207,7 +207,7 @@ void PROTO_progressUpdateFirmware()
 	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 	Flash_saveOldVersionFirmware();
 
-	xTaskCreate(task_processUF,"task_processUF", 2048, NULL, 5, NULL);
+	xTaskCreate(task_processUF,"task_processUF", 5*1024, NULL, 5, NULL);
 }
 
 static void task_checkStateServer(void *arg) 
