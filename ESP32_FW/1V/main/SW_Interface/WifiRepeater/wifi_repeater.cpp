@@ -119,6 +119,25 @@ void Flash_deleteAllConfigRepeater()
     FlashHandler_eraseData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER);
 }
 
+void Wifi_configWifiRepeaterDefault()
+{
+    strcpy(infoWifiRepeater.WifiRepeater_Name, "");
+    strcpy(infoWifiRepeater.WifiRepeater_Password, "");
+    Flash_saveInfoRepeater();
+    ESP_LOGW(TAG, "Config Wifi Repeater Default Success");
+}
+
+void Wifi_configHardReset()
+{
+    strcpy(infoWifiRepeater.WifiRepeater_Name, "");
+    strcpy(infoWifiRepeater.WifiRepeater_Password, "");
+    infoWifiRepeater.checkFactoryDefault = true;
+    infoWifiRepeater.check_wifiRepeater = false;
+    infoWifiRepeater.changeWifi_Buffer = false;
+    Flash_saveInfoRepeater();
+    ESP_LOGW(TAG, "Wifi Config Hard Reset Success");
+}
+
 void Wifi_enableWifiBuffer()
 {
     infoWifiRepeater.check_wifiRepeater = false;

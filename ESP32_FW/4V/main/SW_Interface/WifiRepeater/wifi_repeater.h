@@ -47,6 +47,8 @@ enum statusWifiRepeater
 bool Flash_saveInfoRepeater();
 void Flash_loadInfoRepeater();
 void Flash_deleteAllConfigRepeater();
+void Wifi_configWifiRepeaterDefault();
+void Wifi_configHardReset();
 void Wifi_enableWifiBuffer();
 void Wifi_disableWifiBuffer();
 void Wifi_saveConfigWifiRepeater();

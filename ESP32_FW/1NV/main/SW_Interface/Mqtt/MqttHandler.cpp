@@ -294,6 +294,7 @@ void MQTT_Init()
             .uri = "mqtts://atun55ecc1yka-ats.iot.ap-southeast-1.amazonaws.com:8883",
         #endif
 		.client_id = g_product_Id,
+		.keepalive = 30,
         .cert_pem = (const char *)mqtt_eclipse_org_pem_start,
         .client_cert_pem = (const char *)(certKeyMqtt.cert),
         .client_key_pem = (const char *)(certKeyMqtt.key),

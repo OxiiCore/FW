@@ -107,7 +107,7 @@ void FlashHandler_resetUserSetting()
     // set wifi default
     Wifi_setStateDefault();
     // repeater data
-    Flash_deleteAllConfigRepeater();
+    Wifi_configHardReset();
     // ir data
     FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
     FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
@@ -120,8 +120,8 @@ void FlashHandler_resetUserSetting()
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_REGISTER_STATUS);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_FIRM_MCU_STATUS);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_PW_MCU);
-    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_CERTKEY_MQTT);
-    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ENVIR_MQTT);
+    // FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_CERTKEY_MQTT);
+    // FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ENVIR_MQTT);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_SCHEDULE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ICON_ENABLE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_IR_ID_SETTING);

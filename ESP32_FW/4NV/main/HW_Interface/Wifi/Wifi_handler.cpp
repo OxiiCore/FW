@@ -383,6 +383,6 @@ void Wifi_setStateDefault()
     strcpy((char *)wifi_config_default.sta.ssid, "");
     strcpy((char *)wifi_config_default.sta.password, "");
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config_default));
-    log_info("set state wifi default success");
+    ESP_LOGW("Wifi_handler", "Config Wifi Normal Default Success");
 }
 /***********************************************/

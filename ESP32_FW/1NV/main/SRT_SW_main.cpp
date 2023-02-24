@@ -387,7 +387,7 @@ void app_taskCommon(void *arg)
                 {
                     uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
                     Wifi_setStateDefault();
-                    if (infoWifiRepeater.checkFactoryDefault) Flash_deleteAllConfigRepeater();
+                    if (infoWifiRepeater.checkFactoryDefault) Wifi_configWifiRepeaterDefault();
                     else
                     {
                         isWifiCofg = false;

@@ -252,11 +252,6 @@ void voiceAuto_checkRule(int16_t mapId)
             }
             else if(((mapId == BAT_MANG) || (mapId == TAT_MANG)))
             {
-                if (infoWifiRepeater.checkStateWifiDefault)
-                {
-                    ESP_LOGW(TAG,"State Wifi Default Is Active");
-                    return;
-                }
                 if (mapId == BAT_MANG) 
                 {
                     Wifi_changeModeWifi(true);

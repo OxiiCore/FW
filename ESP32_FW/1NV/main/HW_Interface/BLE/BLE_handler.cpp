@@ -874,14 +874,8 @@ void BLE_start()
     
     if(!registeredConfigService)
     {
-        if (isHardReset) {
-            wifi_list_char_val.attr_len = 0;
-            wifi_list_char_val.attr_value = NULL;
-        }
-        else {
-            wifi_list_char_val.attr_len = Wifi_ListSsidLen;
-            wifi_list_char_val.attr_value = wifi_list_char_str;
-        }
+        wifi_list_char_val.attr_len = Wifi_ListSsidLen;
+        wifi_list_char_val.attr_value = wifi_list_char_str;
         test_adv_params.adv_type = ADV_TYPE_IND;
         esp_ble_gatts_app_register(PROFILE_A_APP_ID);
         registeredConfigService = true;
@@ -889,12 +883,10 @@ void BLE_start()
     else
     {
         // BLE_setNewListWifi(wifiList, wifiListLen);
-        if (isHardReset) printf("change advertising data hard reset\n");
-        else printf("change advertising data config wifi\n");
+       printf("change advertising data config wifi\n");
         esp_ble_gap_config_adv_data(&config_adv_data);
     }
     confirmBleStart = true;
-    return;
 }
 
 void BLE_StopBLE()
@@ -1011,6 +1003,11 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
     cmdTypeStr[paramIndexList[0]] = 0;
     if (strncmp(PRE_CMD_USE_WIFI, cmdTypeStr, paramIndexList[0]) == 0)
     {
+        if (isHardReset)
+        {
+            ESP_LOGW("BLE_HANDLER", "hard reset is running");
+            return;
+        }
         if (paramIndexNum != 2)
         {
             log_error("wifi password message, syntax error");
