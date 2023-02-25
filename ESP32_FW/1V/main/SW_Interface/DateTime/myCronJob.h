@@ -8,7 +8,7 @@
 extern "C" {
 #define MAX_NUM_CRONJOB 10
 #define MAC_LEN_CHAR_JOB 30
-#define MAX_CMD_IN_ONE_JOB 1
+#define MAX_CMD_IN_ONE_JOB 4
 /*
 
 */
