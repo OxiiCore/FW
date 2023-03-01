@@ -64,7 +64,7 @@ extern bool isWifiCofg;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
 extern bool time_waitConnect;
-extern dataInfoWifiDisconnect infoWifiDisconnect;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 char IP_Device[20];
 
 /*******************************************************************************
@@ -295,7 +295,7 @@ void Wifi_startConnect(char* ssid, char*password)
     };
     strcpy((char *)wifi_config.sta.ssid, ssid);
     strcpy((char *)wifi_config.sta.password, password);
-    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect) {
+    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) {
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
     }
     ESP_ERROR_CHECK(esp_wifi_connect());

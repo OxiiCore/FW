@@ -109,10 +109,11 @@ static void task_processUF(void *arg)
 	checkStateOtaEsp = true;
 	Flash_saveStateOtaEsp();
 	OTA_http_DoOTA(linkFileEsp, PHASE_OTA_ESP);
+
+	vTaskDelay(2000/portTICK_PERIOD_MS);
 	free(linkFileEsp);
 	free(linkFileRa);
 	ESP_LOGW(TAG,"Delete task process update firmware");
-	vTaskDelay(100/portTICK_PERIOD_MS);
     vTaskDelete(NULL);
 }
 
@@ -125,7 +126,7 @@ void PROTO_progressUpdateFirmware()
 	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 	Flash_saveOldVersionFirmware();
 
-	xTaskCreate(task_processUF,"task_processUF", 5*1024, NULL, 5, NULL);
+	xTaskCreate(task_processUF,"task_processUF", 4*1024, NULL, 5, NULL);
 }
 
 static void task_checkStateServer(void *arg) 

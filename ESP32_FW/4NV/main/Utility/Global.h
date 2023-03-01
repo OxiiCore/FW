@@ -28,9 +28,9 @@ extern "C" {
 #define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_NO_VOICE_4_TOUCH"
 
-#define COMMON_VER (3030)
-#define VER_STRING "3.0.3.0"
-#define FIRM_VER (2030)
+#define COMMON_VER (3031)
+#define VER_STRING "3.0.3.1"
+#define FIRM_VER (2031)
 /*Hardware design by MKP*/
 #define HARD_VER 2
 
@@ -45,9 +45,7 @@ extern "C" {
 
 
 /*****define server*****/
-// #define SERVER_MAKIPOS   
 // #define SERVER_TECOMEN
-#define DISABLE_SERVER_MKP
 #define NO_DEFINE_SERVER
 
 #define HTTP_PWD "Smarthiz"
@@ -81,40 +79,6 @@ extern ComMode_t g_comMode;
 #define DEVICE_TYPE_ID_AWS MODEL_VER_NUMBER
 #endif
 
-// API URL
-#ifdef SERVER_MAKIPOS
-#define URL_GET_TOCKEN  "http://smarthome.test.makipos.net:3028/devices/authentication"
-#define URL_RELATIONS   "http://smarthome.test.makipos.net:3028/relations"
-#define URL_SCHEDULE    "http://smarthome.test.makipos.net:3028/devices-schedule"
-#define URL_CHECK_UPDATE    "http://smarthome.test.makipos.net:3028/update-device"
-#define URL_PRE_OTA_DOWNLOAD_LINK "http://smarthome.test.makipos.net:3028/update-device-static/"
-#define URL_DEVICE_INFO "http://smarthome.test.makipos.net:3028/devices"
-
-#define MQTT_SERVER "smarthome.test.makipos.net"
-
-#if (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT)
-#define DEVICE_TYPE_STR "SRT_SW_4_VOICE_AWS_esp"
-#define DEVICE_TYPE_MCU_STR "SRT_SW_4_VOICE_AWS_mcu"
-#define DEVICE_TYPE_ID "625e7fdc16e1380007f7196b"
-#define DEVICE_TYPE_ID_AWS  44
-#elif (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT)
-#define DEVICE_TYPE_STR "SRT_SW_1_VOICE_AWS_esp"
-#define DEVICE_TYPE_MCU_STR "SRT_SW_1_VOICE_AWS_mcu"
-#define DEVICE_TYPE_ID "6267d075492231000746f9d5"
-#define DEVICE_TYPE_ID_AWS  45
-#elif (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT)
-#define DEVICE_TYPE_STR "SRT_SW_4_AWS_esp"
-#define DEVICE_TYPE_MCU_STR "SRT_SW_4_AWS_mcu"
-#define DEVICE_TYPE_ID "6274c35e4922310007486e01"
-#define DEVICE_TYPE_ID_AWS  47
-#elif (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT)
-#define DEVICE_TYPE_STR "SRT_SW_1_AWS_esp"
-#define DEVICE_TYPE_MCU_STR "SRT_SW_1_AWS_mcu"
-#define DEVICE_TYPE_ID "6274c8d94922310007486fd7"
-#define DEVICE_TYPE_ID_AWS  46
-#endif
-#endif
-
 #ifdef SERVER_TECOMEN
 #define URL_GET_TOCKEN  "http://360server.karofi.com:3028/devices/authentication"
 #define URL_RELATIONS   "http://360server.karofi.com:3028/relations"
@@ -122,15 +86,12 @@ extern ComMode_t g_comMode;
 #define URL_CHECK_UPDATE    "http://360server.karofi.com:3028/update-device"
 #define URL_PRE_OTA_DOWNLOAD_LINK "http://360server.karofi.com:3028/update-device-static/"
 #define URL_DEVICE_INFO "http://360server.karofi.com:3028/devices"
-
 #define MQTT_SERVER "360server.karofi.com"
-
 #define DEVICE_TYPE_STR "SRT_SW_AWS_esp"
 #define DEVICE_TYPE_MCU_STR "SRT_SW_AWS_mcu"
 #define DEVICE_TYPE_MCU_STR_VOICE "SRT_SW_AWS-mcu-voice"
 #define DEVICE_TYPE_ID ""
 #define DEVICE_TYPE_ID_AWS  
-
 #endif
 
 }

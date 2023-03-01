@@ -189,7 +189,7 @@ extern bool isWifiCofg;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool getInfoWifiMobileToEsp;
 extern bool returnConfigWifi;
-extern dataInfoWifiDisconnect infoWifiDisconnect;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern bool isHardReset;
 //-----------service for config wifi------------//
 extern uint16_t Wifi_ListSsidLen;
@@ -883,7 +883,7 @@ void BLE_start()
     else
     {
         // BLE_setNewListWifi(wifiList, wifiListLen);
-       printf("change advertising data config wifi\n");
+        printf("change advertising data config wifi\n");
         esp_ble_gap_config_adv_data(&config_adv_data);
     }
     confirmBleStart = true;
@@ -1017,7 +1017,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         g_new_ssid[paramIndexList[1] - paramIndexList[0] - 1] = '\0';
         memcpy(g_new_pwd, cmdLine + paramIndexList[1], (cmdLineLen - paramIndexList[1]));
         g_new_pwd[cmdLineLen - paramIndexList[1]] = '\0';
-        if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect)
+        if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect)
         {
             getInfoWifiMobileToEsp = true;
             g_haveNewSsid = true;

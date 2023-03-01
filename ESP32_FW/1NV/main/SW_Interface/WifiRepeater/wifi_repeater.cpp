@@ -31,7 +31,7 @@ extern char IP_Device[20];
 extern bool isWifiCofg;
 extern bool isHardReset;
 extern bool returnConfigWifi;
-extern dataInfoWifiDisconnect infoWifiDisconnect;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 uint8_t connect_count = 0;
 
 char* ssid = NULL;
@@ -173,7 +173,7 @@ void Wifi_changeModeWifi(bool state)
 		MQTT_PublishWifiRepeaterState(1, HARD_RESET);
 		return;
     }
-    else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoWifiDisconnect.confirmWifiDisconnect) 
+    else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) 
 	{
 		ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
 		MQTT_PublishWifiRepeaterState(1, RUNNING_CONFIG);

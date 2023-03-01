@@ -15,6 +15,8 @@
 #include "BLE_handler.h"
 #include "FlashHandle.h"
 #include "esp32/rom/rtc.h"
+#include "wifi_repeater.h"
+#include "WatchDog.h"
 #ifndef DISABLE_LOG_ALL
 #define MQTT_TIME_LOG_INFO_ON
 #endif
@@ -29,9 +31,12 @@
 #define MAX_LEN_MSG 250
 #define MQTT_PORT 1883
 //--------------------------------------- for MQTT connect
-#define DEFAULT_PWD "mkpsmarthome"
-extern char g_product_Id[PRODUCT_ID_LEN]; //WIFI MAC Address ESP32
+
+extern char g_product_Id[PRODUCT_ID_LEN];
 extern char g_password[PASSWORD_LEN];
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+
 char topic_filter[4][30] = {0};   //
 char g_mqttHost[50] = MQTT_SERVER;
 
@@ -165,6 +170,7 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 			s_isFirstConnected = false;
 		}
 
+		MQTT_connectToServerDone();
 		uartVoice_needUpdateAllParam();
 		break;
 	}
@@ -204,52 +210,6 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 	}
 	return ESP_OK;
 }
-// static esp_err_t mqtt_event_handler_mkp(esp_mqtt_event_handle_t event)
-// {
-//     // your_context_t *context = event->context;
-//     switch (event->event_id)
-//     {
-//     case MQTT_EVENT_CONNECTED:
-// 	{
-//         log_info(" MQTT_EVENT_CONNECTED [MKP]");
-//         char topicName[50] = "";
-//         subTopicFromProductId(g_product_Id, topicName);
-//         esp_mqtt_client_subscribe(g_mqttCientHandle_mkp, topicName, 0);
-//         log_info(" Subcribe to topic [MKP]: %s", topicName);
-//         g_isMqttConnected_mkp = true;
-//         if(!g_enTest){
-//             MQTT_PublishReasonReset();
-//         }
-//         break;
-// 	}
-//     case MQTT_EVENT_DISCONNECTED:
-// 	{
-//         log_info("MQTT_EVENT_DISCONNECTED [MKP]");
-//         g_isMqttConnected_mkp = false;
-//         break;
-// 	}
-//     case MQTT_EVENT_SUBSCRIBED:
-//         log_info("MQTT_EVENT_SUBSCRIBED [MKP], msg_id=%d", event->msg_id);
-//         break;
-//     case MQTT_EVENT_UNSUBSCRIBED:
-//         log_info("MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
-//         break;
-//     case MQTT_EVENT_PUBLISHED:
-//         log_info("MQTT_EVENT_PUBLISHED [MKP], msg_id=%d", event->msg_id);
-//         break;
-//     case MQTT_EVENT_DATA:
-//         log_info("MQTT_EVENT_DATA [MKP]");
-//         MQTT_data_cb(event);
-//         break;
-//     case MQTT_EVENT_ERROR:
-//         log_info("MQTT_EVENT_ERROR");
-//         break;
-//     default:
-//         log_info("Other event id:%d", event->event_id);
-//         break;
-//     }
-//     return ESP_OK;
-// }
 void MQTT_Init()
 {
 	if(FlashHandler_getEnvironmentMqttInStore() == false)
@@ -284,9 +244,7 @@ void MQTT_Init()
 		printf("copy cert key default: %d, %d\n", strlen(certKeyMqtt.cert), strlen(certKeyMqtt.key));
 	}
 	
-	// if(strcmp(certKeyMqtt.cert,"none") != 0 && strcmp(certKeyMqtt.key,"none") != 0)
-	// {
-		const esp_mqtt_client_config_t mqtt_cfg = {
+	const esp_mqtt_client_config_t mqtt_cfg = {
         .event_handle = mqtt_event_handler,
 		#ifdef AWS_PHASE_PRODUCTION
 			.uri = "mqtts://a1c5v69u5m9t9z-ats.iot.ap-southeast-1.amazonaws.com:8883",
@@ -294,72 +252,19 @@ void MQTT_Init()
             .uri = "mqtts://atun55ecc1yka-ats.iot.ap-southeast-1.amazonaws.com:8883",
         #endif
 		.client_id = g_product_Id,
-		.keepalive = 30,
         .cert_pem = (const char *)mqtt_eclipse_org_pem_start,
         .client_cert_pem = (const char *)(certKeyMqtt.cert),
         .client_key_pem = (const char *)(certKeyMqtt.key),
-    	};
-		g_mqttCientHandle = esp_mqtt_client_init(&mqtt_cfg);
-	// }
-	// else{
-	// 	 const esp_mqtt_client_config_t mqtt_cfg = {
-    //     .uri = "mqtts://atun55ecc1yka-ats.iot.ap-southeast-1.amazonaws.com:8883",
-    //     .event_handle = mqtt_event_handler,
-    //     .client_cert_pem = (const char *)client_cert_pem_start,
-    //     .client_key_pem = (const char *)client_key_pem_start,
-    //     .cert_pem = (const char *)mqtt_eclipse_org_pem_start,
-	// 	.client_id = g_product_Id,
-    // 	};
-	// 	g_mqttCientHandle = esp_mqtt_client_init(&mqtt_cfg);
-	// }
-    // ESP_LOGI(TAG, "[APP] Free memory: %d bytes", esp_get_free_heap_size());
-    // esp_mqtt_client_start(g_mqttCientHandle);
-#ifndef DISABLE_SERVER_MKP
-    // g_mqttHaveNewCertificate = true;
-    esp_mqtt_client_config_t mqtt_cfg1 = {
-        .event_handle = mqtt_event_handler_mkp,
-        .host = g_mqttHost,
-        .port = MQTT_PORT,
-        .client_id = g_product_Id,
-        .username = g_product_Id,
-        .password = g_password,
-        .keepalive = 60,
     };
-    g_mqttCientHandle_mkp = esp_mqtt_client_init(&mqtt_cfg1);
-#endif
+	g_mqttCientHandle = esp_mqtt_client_init(&mqtt_cfg);
 }
 //Note: update mqtt config when start
 void MQTT_Start()
 {
 	if (!g_isMqttConnected)
 	{
-		// esp_mqtt_client_config_t mqtt_cfg = {
-		// 	.uri = "mqtts://atun55ecc1yka-ats.iot.ap-southeast-1.amazonaws.com:8883",
-		// 	.event_handle = mqtt_event_handler,
-		// 	.client_cert_pem = (const char *)client_cert_pem_start,
-		// 	.client_key_pem = (const char *)client_key_pem_start,
-		// 	.cert_pem = (const char *)mqtt_eclipse_org_pem_start,
-		// };
-		// esp_mqtt_set_config(g_mqttCientHandle, &mqtt_cfg);
 		esp_mqtt_client_start(g_mqttCientHandle);
 	}
-#ifndef DISABLE_SERVER_MKP
-    if (!g_isMqttConnected_mkp)
-    {
-        esp_mqtt_client_config_t mqtt_cfg1 = {
-            .event_handle = mqtt_event_handler_mkp,
-            .host = g_mqttHost,
-            .port = MQTT_PORT,
-            .client_id = g_product_Id,
-            .username = g_product_Id,
-            .password = g_password,
-            .disable_clean_session = false,
-            .keepalive = 60
-        };
-        esp_mqtt_set_config(g_mqttCientHandle_mkp,&mqtt_cfg1);
-        esp_mqtt_client_start(g_mqttCientHandle_mkp);
-    }
-#endif
 }
 void MQTT_Stop()
 {
@@ -367,29 +272,33 @@ void MQTT_Stop()
 	{
 		esp_mqtt_client_stop(g_mqttCientHandle);
 	}
-#ifndef DISABLE_SERVER_MKP
-    if (g_isMqttConnected_mkp)
+}
+void MQTT_connectToServerDone()
+{
+	printf("mqtt connect done\n");
+	if (infoTimeoutDisconnect.confirmTimeoutDisconnect) 
     {
-        esp_mqtt_client_stop(g_mqttCientHandle_mkp);
+		// khi có kết nối với server trở lại sẽ kết thúc task xử lý quá trình mất kết nối
+        ESP_LOGW("MQTT_Handler","End process timeout disconnect");
+        infoTimeoutDisconnect.confirmTimeoutDisconnect = false;
+		vTaskDelay(1000/ portTICK_RATE_MS);
+        if (infoTimeoutDisconnect.wifiMode == 1)
+        {
+			// nếu mode wifi trước khi timeout disconnect đang repeater thì sẽ return repeater
+			ESP_LOGW("MQTT_Handler","Return wifi repeater");
+            infoWifiRepeater.check_wifiRepeater = true;
+            Flash_saveInfoRepeater();
+        }
+        infoTimeoutDisconnect.wifiMode = 0;
+        Flash_saveInfoTimeoutDisconnect();
+		ESP_resetChip();
     }
-#endif
 }
 //--------------------------------------------------------------------------------------------- out message
-void MQTT_PublishToThisDeviceTopic(char *pubData){
+void MQTT_PublishToThisDeviceTopic(char *pubData)
+{
 	MQTT_PublishToDeviceTopic(g_product_Id, pubData);
 }
-// int MQTT_PublishToServerMkp(char* pubTopicName,char* pubData)
-// {
-//     if (!g_isMqttConnected_mkp)
-//         return -1;
-//     if(esp_mqtt_client_publish(g_mqttCientHandle_mkp, pubTopicName, pubData, strlen(pubData), 0, 0) == -1)
-//     {
-//         return -1;
-//     }
-//     log_info(" [Device] Publish Topic [mkp]: %s",pubTopicName);
-//     log_info(" [Device] Publish Data [mkp]: %s",pubData);
-//     return 0;
-// }
 int MQTT_PublishToDeviceTopic(char* pubTopicName,char* pubData)
 {
 	if(!g_mqttHaveNewCertificate)
@@ -419,7 +328,6 @@ void MQTT_PublishReasonReset()
     sprintf((char*)pData,"{\"d\":%d}",rtc_get_reset_reason(0));
 
     pubTopicFromProductId(g_product_Id,"UP","0","reasonReset",pubTopicName); 
-    // MQTT_PublishToServerMkp(pubTopicName,pData);                                     
 }
 void MQTT_PublishVersion(uint16_t hardver, uint16_t firmver, uint16_t mcuFirmver, uint16_t commonVer)
 {
@@ -433,7 +341,6 @@ void MQTT_PublishVersion(uint16_t hardver, uint16_t firmver, uint16_t mcuFirmver
 
     pubTopicFromProductId(g_product_Id,"UP","1","f_version",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-    // MQTT_PublishToServerMkp(pubTopicName,pData);                                    
 }
 
 void MQTT_PublishRssi(int8_t newRssi)
@@ -448,7 +355,6 @@ void MQTT_PublishRssi(int8_t newRssi)
 
     pubTopicFromProductId(g_product_Id,"UP","0","rssi",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishSwitchState(uint8_t localId, uint8_t state)
 {
@@ -464,7 +370,6 @@ void MQTT_PublishSwitchState(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_W_SWITCH,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishInfoModel(uint8_t localId, uint8_t model)
 {
@@ -476,7 +381,6 @@ void MQTT_PublishInfoModel(uint8_t localId, uint8_t model)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_UPDATE_MODEL,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state)
 {
@@ -488,7 +392,6 @@ void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_WIFI_REPEATER,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishBlufi(uint8_t localId, uint8_t state)
 {
@@ -500,7 +403,6 @@ void MQTT_PublishBlufi(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_UPDATE_BLUFI,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishTimeActiveDevice(char* data)
 {
@@ -510,7 +412,6 @@ void MQTT_PublishTimeActiveDevice(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVE_DEVICE,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishInfoWifi(char* data)
@@ -521,7 +422,6 @@ void MQTT_PublishInfoWifi(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_INFO_WIFI,pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishIrAcSaveLocal(char* model, char* vendor, int8_t state)
@@ -534,7 +434,6 @@ void MQTT_PublishIrAcSaveLocal(char* model, char* vendor, int8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_SAVE_IR_AC,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishIrNonAcSaveLocal(char* model, char* protocol, int8_t state)
 {
@@ -546,7 +445,6 @@ void MQTT_PublishIrNonAcSaveLocal(char* model, char* protocol, int8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_SAVE_IR_NONAC,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishAllIrLocalSetting(char* data)
 {
@@ -556,7 +454,6 @@ void MQTT_PublishAllIrLocalSetting(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING,pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishStateUpdateFirmware(char* data)
@@ -567,7 +464,6 @@ void MQTT_PublishStateUpdateFirmware(char* data)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_UPDATE_FIRMWARE,pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);                                   
 }
 void MQTT_PublishDataIR(char* data, char* property)
@@ -578,7 +474,6 @@ void MQTT_PublishDataIR(char* data, char* property)
 
     pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 	free(pData);
 }
 void MQTT_PublishUserData(uint32_t userId, int8_t state)
@@ -591,7 +486,6 @@ void MQTT_PublishUserData(uint32_t userId, int8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_USER_DATA,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 extern struct tm timeLocal;
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason)
@@ -604,7 +498,6 @@ void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason)
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-	// MQTT_PublishToServerMkp(pubTopicName,pData);                                   
 }
 void MQTT_PublishDataCommon(char* data, char* property)
 {
@@ -614,13 +507,11 @@ void MQTT_PublishDataCommon(char* data, char* property)
 
     pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);     
 }
 int MQTT_publishWithData(char* pData, char* pCode)
 {
     char pubTopicName[100] = {0};
 	pubTopicFromProductId(g_product_Id,"UP","1",pCode,pubTopicName); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);
 
 	if(!g_mqttHaveNewCertificate)
 	{
@@ -639,7 +530,6 @@ int MQTT_publishData(char* pValue, char* pCode)
     char pubTopicName[100] = {0};
 	sprintf((char*)pData,"{\"d\":%s}",pValue);
 	pubTopicFromProductId(g_product_Id,"UP","1",pCode,pubTopicName); 
-	// MQTT_PublishToServerMkp(pubTopicName,pData);
 
 	if(!g_mqttHaveNewCertificate)
 	{

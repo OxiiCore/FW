@@ -21,14 +21,14 @@ extern "C" {
 
 #define NAMESPACE_RETURN_WIFI "return"
 #define KEY_RETURN_WIFI "wifi"
-#define NAMESPACE_TIME_OUT_WIFI_DISCONNECT "time_out_wifi"
-#define KEY_TIME_OUT_WIFI_DISCONNECT "dis_connect"
+#define NAMESPACE_TIME_OUT_DISCONNECT "time_out_wifi"
+#define KEY_TIME_OUT_DISCONNECT "dis_connect"
 /* Exported macro ------------------------------------------------------------*/
 typedef struct 
 {
-    bool confirmWifiDisconnect = false;
+    bool confirmTimeoutDisconnect = false;
     uint8_t wifiMode = 0;
-} dataInfoWifiDisconnect;
+} dataTimeoutDisconnect;
 
 /* Exported functions ------------------------------------------------------- */
 void GatewayConfig_init();
@@ -41,12 +41,11 @@ void GatewayConfig_receivedBleDone();
 void GatewayConfig_receivedHardResetDone();
 void GatewayConfig_haveUserInfo(const char *userID);
 bool GatewayConfig_checkUserId(int user_ID);
-// void GatewayConfig_addDeviceToUserDone(int result);
-void GatewayConfig_processWifiDisconnect();
+void GatewayConfig_processTimeoutDisconnect();
 bool Flash_saveReturnConfigWifi();
 void Flash_loadReturnConfigWifi();
-bool Flash_saveInfoWifiDisconnect();
-void Flash_loadInfoWifiDisconnect();
+bool Flash_saveInfoTimeoutDisconnect();
+void Flash_loadInfoTimeoutDisconnect();
 
 }
 //

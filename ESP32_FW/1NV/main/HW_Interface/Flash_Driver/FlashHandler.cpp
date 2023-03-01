@@ -101,11 +101,13 @@ void FlashHandler_init()
     Flash_loadDataActiveDevice();
     Flash_loadInfoRepeater();
     Flash_loadReturnConfigWifi();
-    Flash_loadInfoWifiDisconnect();
+    Flash_loadInfoTimeoutDisconnect();
 }
 
 void FlashHandler_resetUserSetting()
 {
+    // unlock touch
+    uartVoice_sendLockTouch(0);
     // set wifi default
     Wifi_setStateDefault();
     // repeater data
@@ -116,9 +118,9 @@ void FlashHandler_resetUserSetting()
     FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA);
     // gateway config data
     FlashHandler_eraseData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI);
-    FlashHandler_eraseData(NAMESPACE_TIME_OUT_WIFI_DISCONNECT, KEY_TIME_OUT_WIFI_DISCONNECT);
+    FlashHandler_eraseData(NAMESPACE_TIME_OUT_DISCONNECT, KEY_TIME_OUT_DISCONNECT);
     // power mcu
-    FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_DATA_POWER);
+    // FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_DATA_POWER);
     // genaral data
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_COM_MODE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_REGISTER_STATUS);

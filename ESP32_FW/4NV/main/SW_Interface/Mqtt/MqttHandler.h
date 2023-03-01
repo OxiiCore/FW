@@ -36,6 +36,7 @@ typedef struct
 void MQTT_Init();
 void MQTT_Start();
 void MQTT_Stop();
+void MQTT_connectToServerDone();
 
 void MQTT_SubscribeToDeviceTopic(char* product_Id);
 int MQTT_PublishRequestGetCeritificate(char* productId);
@@ -45,7 +46,6 @@ bool FlashHandler_saveCertKeyMqttInStore();
 void MqttHandle_startCheckNewCerificate();
 
 void MQTT_PublishReasonReset();
-// int MQTT_PublishToServerMkp(char* pubTopicName,char* pubData);
 int MQTT_PublishToDeviceTopic(char *pubTopicName,char *pubData);
 void MQTT_PublishToThisDeviceTopic(char *pubData);
 void MQTT_PublishDataCommon(char* data, char* property);
@@ -67,5 +67,7 @@ void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);
 int MQTT_publishData(char* pValue, char* pCode);
+
 }
+
 #endif

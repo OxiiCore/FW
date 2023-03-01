@@ -21,31 +21,32 @@ bool touchIsLock = false;
 
 void TouchBtnPressed_cb(ButtonId_t btn)
 {
-    if(touchIsLock)
-    {
-        return;
-    }
+    // if(touchIsLock)
+    // {
+    //     return;
+    // }
     btnControls[btn].state = BTN_STATE_PRESS;
     btnControls[btn].timePress = g_sysTime;
 }
 void TouchBtnRelease_cb(ButtonId_t btn)
 {
-    if(touchIsLock)
-    {
-       return;
-    }
-    if(btnControls[btn].state == BTN_STATE_PRESS)
+    // if(touchIsLock)
+    // {
+    //    return;
+    // }
+    if(btnControls[btn].state == BTN_STATE_PRESS && !touchIsLock)
     {
         control_buttonToggetSetRelay(btn);
+        espUart_sendButtonTouch(btn + 1, 1);
     }
     btnControls[btn].state = BTN_STATE_RELEASE;
 }
 void TouchBtnHold_cb(ButtonId_t btn,uint32_t holdingTime)
 {
-    if(touchIsLock)
-    {
-        return;
-    }
+    // if(touchIsLock)
+    // {
+    //     return;
+    // }
     if(holdingTime == HOLD_TIME2)
     {
         // espUart_sendWifiConfigToEsp();
