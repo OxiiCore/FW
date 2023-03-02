@@ -802,20 +802,10 @@ void PROTO_processCmd(char *data)
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
 		{
-			if (voiceAutoCheckModeDefault)
-			{
-				voiceAutoCheckModeDefault = false;
-				Flash_saveVoiceAutoDefault();
-			}
 			remoteControl_processIrNonAcSaveLocal(data);
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_AC) == 0)
 		{
-			if (voiceAutoCheckModeDefault)
-			{
-				voiceAutoCheckModeDefault = false;
-				Flash_saveVoiceAutoDefault();
-			}
 			remoteControl_processIrAcSaveLocal(data);
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING) == 0)

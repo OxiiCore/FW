@@ -274,12 +274,12 @@ void Wifi_startScan()
 
 void Wifi_startConnect(char* ssid, char*password) 
 {
-    if(wifiState == Wifi_State_Got_IP && !isWifiCofg && !returnConfigWifi) //timeout config 
-    {
-        disableReconnect = false;
-        printf("Wifi got IP exist!!!\n");
-        return;
-    }
+    // if(wifiState == Wifi_State_Got_IP && !isWifiCofg && !returnConfigWifi) //timeout config 
+    // {
+    //     disableReconnect = false;
+    //     printf("Wifi got IP exist!!!\n");
+    //     return;
+    // }
     if(wifiState == Wifi_State_Got_IP)  //if connected, disconnected to connect with new ssid
     {
         esp_wifi_disconnect();

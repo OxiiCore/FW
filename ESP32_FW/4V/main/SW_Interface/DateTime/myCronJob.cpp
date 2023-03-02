@@ -573,13 +573,13 @@ void myCronJob_scheduleAllJob()
             }
             else
             {
-                // if(cron_job_has_loaded(jobs[i]))
-                // {
+                if(cron_job_has_loaded(jobs[i]))
+                {
                     cron_job_unschedule(jobs[i]); // unschedule
                     printf("unschedule %d\n", i);
                     cron_job_load_expression(jobs[i],"");
                     jobs[i]->data = (void*)(int)i;
-                // }
+                }
             }
         }
     }

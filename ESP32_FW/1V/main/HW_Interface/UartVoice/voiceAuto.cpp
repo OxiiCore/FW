@@ -203,6 +203,7 @@ voiceAutoRule_t voiceRule = {
     //  ]
     // }
 };
+
 void voiceAuto_logVoiceAutoRule()
 {
     printf("Log voice rule, num of rule: %d, size %d\n", MAX_VOICE_LOCAL_ID, sizeof(voiceRule));
@@ -222,6 +223,7 @@ void voiceAuto_logVoiceAutoRule()
         printf("\n");
     }
 }
+
 void voiceAuto_init()
 {
     Flash_loadVoiceAutoDefault();
@@ -231,8 +233,22 @@ void voiceAuto_init()
     }   
     voiceAuto_logVoiceAutoRule();
 }
+
 void voiceAuto_checkRule(int16_t mapId)
 {
+    if(((mapId == BAT_MANG) || (mapId == TAT_MANG)) && !infoWifiRepeater.checkStateWifiDefault)
+    {
+        if (mapId == BAT_MANG) 
+        {
+            Wifi_changeModeWifi(true);
+        }
+        else
+        {
+            Wifi_changeModeWifi(false);
+        }
+        return;
+    }
+
     if (voiceAutoCheckModeDefault)
     {
         ESP_LOGW(TAG,"Voice Auto Default Is Running");
@@ -248,33 +264,9 @@ void voiceAuto_checkRule(int16_t mapId)
             MQTT_PublishActivityLog(1, 0, "voice");
             vTaskDelay(25/ portTICK_RATE_MS);
         }
-        else if(((mapId == BAT_MANG) || (mapId == TAT_MANG)))
-        {
-            if (mapId == BAT_MANG) 
-            {
-                Wifi_changeModeWifi(true);
-            }
-            else
-            {
-                Wifi_changeModeWifi(false);
-            }
-        }
     }
     else 
     {
-        if((mapId == BAT_MANG) || (mapId == TAT_MANG))
-        {
-            if (mapId == BAT_MANG) 
-            {
-                Wifi_changeModeWifi(true);
-            }
-            else
-            {
-                Wifi_changeModeWifi(false);
-            }
-            return;
-        }
-
         for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
         {
             bool isInState_0 = false;
@@ -306,59 +298,50 @@ void voiceAuto_checkRule(int16_t mapId)
                 }
             }
         }
+    }
 
-        // voice thực hiện cho data IR local
-        switch (mapId)
-        {
-            case BAT_TIVI:
-                voiceAuto_sendIrNonAcLocal(BAT_TIVI);
-                break;
-            case TAT_TIVI:
-                voiceAuto_sendIrNonAcLocal(TAT_TIVI);
-                break;
-            case BAT_DIEU_HOA:
-                voiceAuto_sendIrAcLocal(BAT_DIEU_HOA);
-                break;
-            case TAT_DIEU_HOA:
-                voiceAuto_sendIrAcLocal(TAT_DIEU_HOA);
-                break;
-            case SUOI_AM:
-                voiceAuto_sendIrAcLocal(SUOI_AM);
-                break;
-            case LAM_MAT:
-                voiceAuto_sendIrAcLocal(LAM_MAT);
-                break;
-            case TANG_AM_LUONG:
-                voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
-                break;
-            case GIAM_AM_LUONG:
-                voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG);
-                break;
-            case BAT_TIENG:
-                voiceAuto_sendIrNonAcLocal(BAT_TIENG);
-                break;
-            case TAT_TIENG:
-                voiceAuto_sendIrNonAcLocal(TAT_TIENG);
-                break;
-            case TANG_NHIET_DO:
-                voiceAuto_sendIrAcLocal(TANG_NHIET_DO);
-                break;
-            case GIAM_NHIET_DO:
-                voiceAuto_sendIrAcLocal(GIAM_NHIET_DO);
-                break;
-        }
+    // voice thực hiện cho data IR local
+    switch (mapId)
+    {
+        case BAT_TIVI:
+            voiceAuto_sendIrNonAcLocal(BAT_TIVI);
+            break;
+        case TAT_TIVI:
+            voiceAuto_sendIrNonAcLocal(TAT_TIVI);
+            break;
+        case BAT_DIEU_HOA:
+            voiceAuto_sendIrAcLocal(BAT_DIEU_HOA);
+            break;
+        case TAT_DIEU_HOA:
+            voiceAuto_sendIrAcLocal(TAT_DIEU_HOA);
+            break;
+        case SUOI_AM:
+            voiceAuto_sendIrAcLocal(SUOI_AM);
+            break;
+        case LAM_MAT:
+            voiceAuto_sendIrAcLocal(LAM_MAT);
+            break;
+        case TANG_AM_LUONG:
+            voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
+            break;
+        case GIAM_AM_LUONG:
+            voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG);
+            break;
+        case BAT_TIENG:
+            voiceAuto_sendIrNonAcLocal(BAT_TIENG);
+            break;
+        case TAT_TIENG:
+            voiceAuto_sendIrNonAcLocal(TAT_TIENG);
+            break;
+        case TANG_NHIET_DO:
+            voiceAuto_sendIrAcLocal(TANG_NHIET_DO);
+            break;
+        case GIAM_NHIET_DO:
+            voiceAuto_sendIrAcLocal(GIAM_NHIET_DO);
+            break;
     }
 }
-/*
-{"d":[  {"lid": 1,"map":{"state_0":[1,2],"state_1":[3,4]}},
-        {"lid": 2,"map":{"state_0":[1,2],"state_1":[3,4]}},
-        {"lid": 3,"map":{"state_0":[1,2],"state_1":[3,4]}},
-        {"lid": 4,"map":{"state_0":[1,2],"state_1":[3,4]}}
-     ]
-}
 
-
-*/
 bool voiceAuto_parseRule(cJSON* msg)
 {
     bool isNew = false;
@@ -369,7 +352,6 @@ bool voiceAuto_parseRule(cJSON* msg)
         {
             return false;
         }
-
 
         bool haveLid[MAX_VOICE_LOCAL_ID] = {false, false, false, false};
         for(uint8_t i = 0; i < numLid; i++)
@@ -468,7 +450,7 @@ bool voiceAuto_parseRule(cJSON* msg)
         }
         
     }
-    else{
+    else {
         return false;
     }
     return true;
