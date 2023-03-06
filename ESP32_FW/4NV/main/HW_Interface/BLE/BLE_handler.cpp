@@ -1218,6 +1218,10 @@ void BLE_reAdvertising()
 
 void BLE_beaconSetBeacon(uint16_t major, uint16_t minor)
 {
+    if(!inited){
+        printf("wait BLE init...\n");
+        return;
+    } 
     esp_ble_ibeacon_t ibeacon_adv_data;
     vendor_config.major = ENDIAN_CHANGE_U16(major);
     vendor_config.minor = ENDIAN_CHANGE_U16(minor);
@@ -1232,6 +1236,10 @@ void BLE_beaconSetBeacon(uint16_t major, uint16_t minor)
 }
 void BLE_advWhenHaveWifi(bool isHaveWifi)
 {
+    if(!inited){
+        printf("wait BLE init...\n");
+        return;
+    } 
     if(isHaveWifi)
     {
         ESP_LOGW("BLE_HANDLER","stop ble adv when connect");
