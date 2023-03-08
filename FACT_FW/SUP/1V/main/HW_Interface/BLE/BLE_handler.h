@@ -47,7 +47,7 @@ void BLE_sendInfoWhenBleStart();
 void bleCountTimeBlinkLed(void *arg);
 /* Callback functions ------------------------------------------------------- */
 void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
-void BLE_advWhenHaveWifi(bool isHaveWifi);
+void BLE_advWhenHaveConnect(bool isHaveWifi);
 extern char g_new_ssid[32],  g_new_pwd[32];
 extern bool g_haveNewSsid ;
 

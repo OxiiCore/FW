@@ -318,7 +318,7 @@ void app_taskCommon(void *arg)
     // if (!infoWifiRepeater.check_wifiRepeater) 
     // {
     //     BLE_beaconSetBeacon(beaconMajor_WifiState,beaconMinor_DataWifiState);
-    //     BLE_advWhenHaveWifi(false);
+    //     BLE_advWhenHaveConnect(false);
     // }
     while(1)
     {
@@ -574,7 +574,8 @@ void app_taskCommon(void *arg)
             }
         }
 
-        if(countTime_1++ >= 10)
+        // khi hard-reset thì luôn phát bản tin adv
+        if((countTime_1++ >= 10) && !isHardReset)
         {
             countTime_1 = 0;
             if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
@@ -585,7 +586,7 @@ void app_taskCommon(void *arg)
                     {
                         // có kết nối tới server sẽ không phát bản tin adv
                         beacon_stateServer = 1;
-                        BLE_advWhenHaveWifi(true);
+                        BLE_advWhenHaveConnect(true);
                     }
                 }
                 else
@@ -594,7 +595,7 @@ void app_taskCommon(void *arg)
                     {
                         // không có kết nối tới server sẽ không làm gì
                         beacon_stateServer = 0;
-                        // BLE_advWhenHaveWifi(false);
+                        // BLE_advWhenHaveConnect(false);
                     }
                 }
             }

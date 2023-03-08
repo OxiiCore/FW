@@ -164,7 +164,6 @@ esp_bd_addr_t cur_bda;
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
-void startBLE();
 static void gatts_profile_a_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param);
 static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param);
 void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen);
@@ -1234,7 +1233,7 @@ void BLE_beaconSetBeacon(uint16_t major, uint16_t minor)
         log_info("IBEACON: Config iBeacon data failed: %s\n", esp_err_to_name(status));
     }
 }
-void BLE_advWhenHaveWifi(bool isHaveWifi)
+void BLE_advWhenHaveConnect(bool isHaveWifi)
 {
     if(!inited){
         printf("wait BLE init...\n");
