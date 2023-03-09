@@ -110,9 +110,9 @@ int cron_start()
       "cron_schedule_task", /* Text name for the task. */
       4096,                 /* Stack size in words, not bytes. */
       (void *)0,            /* Parameter passed into the task. */
-      tskIDLE_PRIORITY + 2, /* Priority at which the task is created. */
-      NULL,                  /* NO NEED FOR THE HANDLE! I GOT IT IN STATE. */
-      tskNO_AFFINITY);      /* NO SPECIFIC CORE */
+      2,                    /* Priority at which the task is created. */
+      NULL,                 /* NO NEED FOR THE HANDLE! I GOT IT IN STATE. */
+      0);                   /* NO SPECIFIC CORE */
   if (xReturned != pdPASS)
   {
     /* The task was created.  Use the task's handle to delete the task. */

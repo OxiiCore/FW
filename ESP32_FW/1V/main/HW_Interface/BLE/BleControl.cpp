@@ -17,7 +17,7 @@
 #include "MqttHandler.h"
 #include "MKP_W_Protocol.h"
 #include "HTG_Utility.h"
-#include "IroControl.h"
+// #include "IroControl.h"
 #include "UartVoice.h"
 /*******************************************************************************
  * Definitions

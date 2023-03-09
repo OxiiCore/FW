@@ -13,7 +13,7 @@
 #include "UartVoice.h"
 #include "HTG_Utility.h"
 #include "UART_Handler.h"
-#include "IroControl.h"
+// #include "IroControl.h"
 #include "driver/gpio.h"
 #include "MqttHandler.h"
 #include "BLD_mcu.h"

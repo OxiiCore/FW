@@ -17,7 +17,7 @@ idf_component_register(SRCS     "SRT_SW_main.cpp"
 								HW_Interface/RMT_IR/remoteControl.cpp
 								HW_Interface/RMT_IR/base64.cpp
 								IRO_Handle/IRO_MCU/UART_Handler.cpp
-								IRO_Handle/IRO_MCU/IroControl.cpp
+								# IRO_Handle/IRO_MCU/IroControl.cpp
 								SW_Interface/OTA/HttpHandler.cpp 
 								SW_Interface/DateTime/DateTime.cpp 
 								SW_Interface/DateTime/myCronJob.cpp
@@ -39,7 +39,6 @@ idf_component_register(SRCS     "SRT_SW_main.cpp"
 								HW_Interface/ExternalWatchDog
 								HW_Interface/UartVoice 
 								HW_Interface/RMT_IR
-								IRO_Handle
 								IRO_Handle/IRO_MCU
 								SW_Interface 
 								SW_Interface/DateTime 

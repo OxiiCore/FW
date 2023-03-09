@@ -14,7 +14,7 @@
 #include "FlashHandle.h"
 #include "BLD_mcu.h"
 #include "HttpHandler.h"
-#include "IroControl.h"
+// #include "IroControl.h"
 #include "BLE_handler.h"
 #include "UartVoice.h"
 #include "BLD_mcuVoice.h"
