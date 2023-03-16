@@ -78,6 +78,8 @@ extern bool state_bleWifi;
 extern bool check_userId;
 extern bool confirmCallSwitch;
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
+extern bool checkApConnect;
+extern uint8_t connect_count;
 uint32_t timeServerDisconnected = 0;
 bool begin_active_device = false, end_active_device = false;
 bool needUpdateWifiInfo = true;
@@ -306,6 +308,7 @@ void app_taskCommon(void *arg)
     uint32_t timeCountWaitConnect = 0;
     uint32_t timeCountCallSwitch = 0;
     uint32_t timeCountHardReset = 0;
+    uint32_t timeApConnectWifiRepeater = 0;
     uint16_t countTime_1 = 0, countTime_2 = 0;
     time_t now;
     bool checkServerDisconnect = true;
@@ -388,7 +391,7 @@ void app_taskCommon(void *arg)
                 {
                     uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
                     Wifi_setStateDefault();
-                    if (infoWifiRepeater.checkFactoryDefault) Wifi_configWifiRepeaterDefault();
+                    if (infoWifiRepeater.checkFactoryDefault) Flash_deleteAllConfigRepeater();
                     else
                     {
                         isWifiCofg = false;
@@ -403,7 +406,7 @@ void app_taskCommon(void *arg)
                         Out_setLedWifi(COLOR_WIFI_NONE);
                         vTaskDelay(200/ portTICK_RATE_MS);
                     }
-                    ESP_LOGW(TAG,"Timeout Config Wifi 20s, Restart...\n");
+                    ESP_LOGW(TAG,"Timeout Config Wifi 15s, Restart...\n");
                     ESP_resetChip();
                 }
             }
@@ -460,7 +463,6 @@ void app_taskCommon(void *arg)
         }       
         else
         {
-            checkServerDisconnect = true;
             timeServerDisconnected = 0;
         }
         // khi mất kết nối quá lâu sẽ chạy task xử lý quá trình timeout disconnect
@@ -506,6 +508,14 @@ void app_taskCommon(void *arg)
             timeWifiDisconnected = 0;
         }
 
+        // khi ở mode factory,sau khi add thiết bị thành công mạch tự chuyển sang wifi repeater
+        if (infoWifiRepeater.checkFactoryDefault && !infoWifiRepeater.checkStateWifiDefault)
+        {
+            ESP_LOGW(TAG,"Set Mode Wifi Repeater Default");
+            Wifi_setStateRepeaterDefault();
+            ESP_resetChip();
+        }
+
         // cho phép kết nối để check device info bằng Jig test trong vòng 2 phút
         /*if(!releaseUartJigTest &&  (xTaskGetTickCount() > TIME_OUT_JIG_TEST))
         {
@@ -515,6 +525,80 @@ void app_taskCommon(void *arg)
             // isIrTestFactory = false;
         }*/
 
+        // khi hard-reset thì luôn phát bản tin adv
+        if((countTime_1++ >= 10) && !isHardReset)
+        {
+            countTime_1 = 0;
+            if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
+            {
+                if(g_isMqttConnected)
+                {
+                    if(beacon_stateServer == 0 && !infoWifiRepeater.check_wifiRepeater)
+                    {
+                        // có kết nối tới server sẽ không phát bản tin adv
+                        beacon_stateServer = 1;
+                        BLE_advWhenHaveConnect(true);
+                    }
+                }
+                else
+                {
+                    if(beacon_stateServer == 1 && !infoWifiRepeater.check_wifiRepeater)
+                    {
+                        // không có kết nối tới server sẽ không làm gì
+                        beacon_stateServer = 0;
+                        // BLE_advWhenHaveConnect(false);
+                    }
+                }
+            }
+        }
+
+        // khi có mạng sẽ cập nhật thời gian online,start cron job
+        if(countTime_2++ >= 5)
+        {
+            countTime_2 = 0;
+            time(&now);
+            localtime_r(&now, &timeLocal);
+            if (timeLocal.tm_year > (2016 - 1900))
+            {
+                if(cronjobIsStarted == false)
+                {
+                    myCronJob_start();
+                    cronjobIsStarted = true;
+                }
+            }
+        }
+
+        // khi call swicth,sau 6s mới cho phép gọi lần tiếp theo
+        if (confirmCallSwitch)
+        {
+            if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - timeCountCallSwitch) > 6000) 
+            {
+               confirmCallSwitch = false; 
+               timeCountCallSwitch = 0;
+            }
+        }
+
+        // khi ở mode wifi repeater nếu sau 1h không có thiết bị kết nối vào,mạch sẽ tự động tắt wifi repeater
+        if (infoWifiRepeater.check_wifiRepeater)
+        {
+            if (connect_count == 0)
+            {
+                if (timeApConnectWifiRepeater == 0) timeApConnectWifiRepeater = xTaskGetTickCount();
+                if ((xTaskGetTickCount() - timeApConnectWifiRepeater) > TIME_OUT_WIFI_REPEATER_CONNECT)
+                {
+                    ESP_LOGW(TAG,"Turn-Off Wifi Repeater When Timeout AP Connect");
+                    checkApConnect = true;
+                    Wifi_changeModeWifi(!checkApConnect);
+                }
+            }
+            else 
+            {
+                timeApConnectWifiRepeater = 0;
+            }
+        }
+
+        // led indicate
         if (isHardReset)
         {
             Out_ledHardReset();
@@ -573,60 +657,6 @@ void app_taskCommon(void *arg)
             }
         }
 
-        // khi hard-reset thì luôn phát bản tin adv
-        if((countTime_1++ >= 10) && !isHardReset)
-        {
-            countTime_1 = 0;
-            if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
-            {
-                if(g_isMqttConnected)
-                {
-                    if(beacon_stateServer == 0 && !infoWifiRepeater.check_wifiRepeater)
-                    {
-                        // có kết nối tới server sẽ không phát bản tin adv
-                        beacon_stateServer = 1;
-                        BLE_advWhenHaveConnect(true);
-                    }
-                }
-                else
-                {
-                    if(beacon_stateServer == 1 && !infoWifiRepeater.check_wifiRepeater)
-                    {
-                        // không có kết nối tới server sẽ không làm gì
-                        beacon_stateServer = 0;
-                        // BLE_advWhenHaveConnect(false);
-                    }
-                }
-            }
-        }
-
-        // khi có mạng sẽ cập nhật thời gian online,start cron job
-        if(countTime_2++ >= 5)
-        {
-            countTime_2 = 0;
-            time(&now);
-            localtime_r(&now, &timeLocal);
-            if (timeLocal.tm_year > (2016 - 1900))
-            {
-                if(cronjobIsStarted == false)
-                {
-                    myCronJob_start();
-                    cronjobIsStarted = true;
-                }
-            }
-        }
-
-        // khi call swicth,sau 6s mới cho phép gọi lần tiếp theo
-        if (confirmCallSwitch)
-        {
-            if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountCallSwitch) > 6000) 
-            {
-               confirmCallSwitch = false; 
-               timeCountCallSwitch = 0;
-            }
-        }
-        
         // không cần gửi thông tin FW lên server bằng http
         /*if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
         {
@@ -694,7 +724,7 @@ void app_start()
     IRrecord_start();
     // timerIrTestFactoryStart(); // tạm thời không dùng đến
     printDataSwitch();
-    xTaskCreate(app_taskCommon,"appTask", 5*1024, NULL, 5, NULL);
+    xTaskCreate(app_taskCommon,"appTask", 6*1024, NULL, 5, NULL);
 }
 
 extern "C" {

@@ -110,7 +110,7 @@ void FlashHandler_resetUserSetting()
     // set wifi default
     Wifi_setStateDefault();
     // repeater data
-    Wifi_configHardReset();
+    Flash_deleteAllConfigRepeater();
     // ir data
     FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
     FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);

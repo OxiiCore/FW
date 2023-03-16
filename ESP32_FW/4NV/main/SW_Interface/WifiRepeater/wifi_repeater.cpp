@@ -33,6 +33,7 @@ extern bool isHardReset;
 extern bool returnConfigWifi;
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
 uint8_t connect_count = 0;
+bool checkApConnect = false;
 
 char* ssid = NULL;
 char* passwd = NULL;
@@ -119,25 +120,6 @@ void Flash_deleteAllConfigRepeater()
     FlashHandler_eraseData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER);
 }
 
-void Wifi_configWifiRepeaterDefault()
-{
-    strcpy(infoWifiRepeater.WifiRepeater_Name, "");
-    strcpy(infoWifiRepeater.WifiRepeater_Password, "");
-    Flash_saveInfoRepeater();
-    ESP_LOGW(TAG, "Config Wifi Repeater Default Success");
-}
-
-void Wifi_configHardReset()
-{
-    strcpy(infoWifiRepeater.WifiRepeater_Name, "");
-    strcpy(infoWifiRepeater.WifiRepeater_Password, "");
-    infoWifiRepeater.checkFactoryDefault = true;
-    infoWifiRepeater.check_wifiRepeater = false;
-    infoWifiRepeater.changeWifi_Buffer = false;
-    Flash_saveInfoRepeater();
-    ESP_LOGW(TAG, "Wifi Config Hard Reset Success");
-}
-
 void Wifi_enableWifiBuffer()
 {
     infoWifiRepeater.check_wifiRepeater = false;
@@ -163,6 +145,13 @@ void Wifi_loadConfigWifiRepeater()
 {
     strcpy(g_WifiRepeater_Name, infoWifiRepeater.WifiRepeater_Name);
     strcpy(g_WifiRepeater_Password, infoWifiRepeater.WifiRepeater_Password);
+}
+
+void Wifi_setStateRepeaterDefault()
+{
+    infoWifiRepeater.checkFactoryDefault = false;
+    infoWifiRepeater.check_wifiRepeater = true;
+	Flash_saveInfoRepeater();
 }
 
 void Wifi_changeModeWifi(bool state)
@@ -196,6 +185,7 @@ void Wifi_changeModeWifi(bool state)
         ESP_LOGW(TAG, "Disable Wifi Repeater");
         infoWifiRepeater.check_wifiRepeater = state;
         Flash_saveInfoRepeater();
+        if(checkApConnect) MQTT_PublishWifiRepeaterState(1, SMART_REPEATER);
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
     }
     else if(!infoWifiRepeater.check_wifiRepeater && state)

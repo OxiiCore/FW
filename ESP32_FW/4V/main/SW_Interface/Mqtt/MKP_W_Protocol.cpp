@@ -992,14 +992,6 @@ void PROTO_processCertificate(char* topic, char* data)
 								if(!g_enTest)
                                 {
 									printf("restart esp after 1s\n");
-									if(infoWifiRepeater.checkStateWifiDefault)
-									{
-										ESP_LOGW(TAG,"Get Certificate The First Suscess");
-										infoWifiRepeater.checkStateWifiDefault = false;
-										ESP_LOGW(TAG,"Set Mode Wifi Repeater Default");
-										infoWifiRepeater.check_wifiRepeater = true;
-										Flash_saveInfoRepeater();
-									}
                                     vTaskDelay(1000/portTICK_PERIOD_MS);
 									ESP_resetChip();
                                 }

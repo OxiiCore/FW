@@ -30,7 +30,8 @@ enum statusWifiRepeater
     REPEATER_OFF = 0,
     REPEATER_ON,
     RUNNING_CONFIG,
-    HARD_RESET
+    HARD_RESET,
+    SMART_REPEATER
 };
 
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"
@@ -44,15 +45,16 @@ enum statusWifiRepeater
 #define WIFI_REPEATER_HANDLER_IS_CONECTED  (xEventGroupGetBits(wifi_repeater_event_group) & REPEATER_CONNECTED_BIT)
 #define WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT,false, true, portMAX_DELAY)& REPEATER_CONNECTED_BIT)  == 0)
 
+#define TIME_OUT_WIFI_REPEATER_CONNECT 3600000
+
 bool Flash_saveInfoRepeater();
 void Flash_loadInfoRepeater();
 void Flash_deleteAllConfigRepeater();
-void Wifi_configWifiRepeaterDefault();
-void Wifi_configHardReset();
 void Wifi_enableWifiBuffer();
 void Wifi_disableWifiBuffer();
 void Wifi_saveConfigWifiRepeater();
 void Wifi_loadConfigWifiRepeater();
+void Wifi_setStateRepeaterDefault();
 void Wifi_changeModeWifi(bool state);
 void Wifi_updateStateWifiRepeater();
 void Wifi_repeaterSetup();

@@ -236,7 +236,7 @@ void voiceAuto_init()
 
 void voiceAuto_checkRule(int16_t mapId)
 {
-    if(((mapId == BAT_MANG) || (mapId == TAT_MANG)) && !infoWifiRepeater.checkStateWifiDefault)
+    if((mapId == BAT_MANG) || (mapId == TAT_MANG))
     {
         if (mapId == BAT_MANG) 
         {

@@ -140,13 +140,13 @@ void GatewayConfig_receivedBleDone()
 {
 	printf("received BLE done\n");
 	uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
-	if (infoWifiRepeater.checkFactoryDefault)
+	if (infoWifiRepeater.checkFactoryDefault && infoWifiRepeater.checkStateWifiDefault)
 	{
-		ESP_LOGW(GATEWAY_CONFIG_TAG,"Device Add User Success");
-		infoWifiRepeater.checkFactoryDefault = false;
-		Flash_saveInfoRepeater();
+		ESP_LOGW(GATEWAY_CONFIG_TAG,"Set State Wifi Default Success");
+		infoWifiRepeater.checkStateWifiDefault = false;
 		g_user_ID = (uint32_t) userIdTemp; // khi thiết bị chưa có user id sẽ lưu lại user id
 		FlashHandler_saveUserData();
+		return;
 	}
 	else if (isWifiCofg || returnConfigWifi || infoTimeoutDisconnect.confirmTimeoutDisconnect)
 	{
