@@ -3,6 +3,7 @@
  *
  *  Created on: Feb 23, 2022
  *      Author: tranq
+ *      Editor: NguyenTienHung
  */
 
 #ifndef APP_ESP_UART_ESPUART_H_

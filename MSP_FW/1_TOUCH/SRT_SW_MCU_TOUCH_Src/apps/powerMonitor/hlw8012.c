@@ -3,6 +3,7 @@
  *
  *  Created on: Mar 2, 2022
  *      Author: tranq
+ *      Editor: NguyenTienHung
  */
 #include "hlw8012.h"
 #include "control.h"

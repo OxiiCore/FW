@@ -3,6 +3,7 @@
  *
  *  Created on: Jul 16, 2021
  *      Author: TranQuangThai
+ *      Editor: NguyenTienHung
  */
 #include "button.h"
 #include "captivate.h"                   // CapTIvate Touch Software Library
@@ -49,8 +50,8 @@ void TouchBtnHold_cb(ButtonId_t btn,uint32_t holdingTime)
     // }
     if(holdingTime == HOLD_TIME2)
     {
-        // espUart_sendWifiConfigToEsp();
-        espUart_sendHardResetToEsp();
+        espUart_sendWifiConfigToEsp();
+        // espUart_sendHardResetToEsp();
     }
     else if(holdingTime == HOLD_TIME3)
     {

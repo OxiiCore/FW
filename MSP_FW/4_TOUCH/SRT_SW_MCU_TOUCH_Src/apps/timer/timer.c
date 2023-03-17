@@ -3,6 +3,7 @@
  *
  *  Created on: Apr 19, 2021
  *      Author: TranQuangThai
+ *      Editor: NguyenTienHung
  */
 #include "stdint.h"
 #include <msp430.h>                      // Generic MSP430 Device Include

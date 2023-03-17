@@ -3,6 +3,7 @@
  *
  *  Created on: Feb 23, 2022
  *      Author: tranq
+ *      Editor: NguyenTienHung
  */
 
 #ifndef APP_ESP_UART_ESPUART_H_
@@ -49,6 +50,8 @@ void espUart_sendResetToEsp();
 void espUart_sendWifiConfigToEsp();
 void espUart_sendHardResetToEsp();
 void espUart_sendSwitchState(uint8_t id, uint8_t state);
+void espUart_sendLocateSwitch(uint8_t id, uint8_t state);
+void espUart_sendButtonTouch(uint8_t id, uint8_t state);
 void espUart_sendLockTouch(uint8_t state);
 void espUart_sendMeassage(char* str);
 void espUart_ProcessFrame(uint8_t* data, uint16_t length);

@@ -3,6 +3,7 @@
  *
  *  Created on: Apr 19, 2021
  *      Author: TranQuangThai
+ *      Editor: NguyenTienHung
  */
 
 #ifndef APPS_TIMER_TIMER_H_

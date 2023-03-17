@@ -3,6 +3,7 @@
  *
  *  Created on: Sep 13, 2021
  *      Author: TranQuangThai
+ *      Editor: NguyenTienHung
  */
 
 #ifndef APPS_CONTROL_PWRMONITOR_H_

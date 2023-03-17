@@ -3,6 +3,7 @@
  *
  *  Created on: Mar 2, 2022
  *      Author: tranq
+ *      Editor: NguyenTienHung
  */
 
 #ifndef APPS_POWER_HLW8012_H_

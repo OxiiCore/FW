@@ -3,6 +3,7 @@
  *
  *  Created on: Sep 13, 2021
  *      Author: TranQuangThai
+ *      Editor: NguyenTienHung
  */
 #include "pwrMonitor.h"
 #include "stdbool.h"

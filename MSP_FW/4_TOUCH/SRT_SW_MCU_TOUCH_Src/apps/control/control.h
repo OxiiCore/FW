@@ -3,6 +3,7 @@
  *
  *  Created on: Apr 21, 2022
  *      Author: tranq
+ *      Editor: NguyenTienHung
  */
 
 #ifndef APP_CONTROL_SWITCH_CONTROL_H_
