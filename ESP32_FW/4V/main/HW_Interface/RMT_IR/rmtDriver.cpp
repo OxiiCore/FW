@@ -181,6 +181,7 @@ void rmtDriver_rx_init()
     rmt_rx.rx_config.idle_threshold = rmt_item32_tIMEOUT_US / 10 * (RMT_TICK_10_US);  //so counter
     rmt_config(&rmt_rx);
     rmt_driver_install(rmt_rx.channel, 4000, 0);
+    vTaskDelay(50/portTICK_PERIOD_MS);
 }
 SemaphoreHandle_t smpRmt = NULL;
 void rmtDriver_receive()
@@ -196,9 +197,9 @@ void rmt_stopTxOrRx(bool isTx)
         if(isRmtInRx == true) return;
         rmt_tx_stop(config.channel);
     }
-    else 
-        rmt_rx_stop(config.channel);
+    else rmt_rx_stop(config.channel);
     rmt_driver_uninstall(config.channel);
+    vTaskDelay(50/portTICK_PERIOD_MS);
 }
 
 

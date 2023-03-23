@@ -29,13 +29,16 @@ enum statusWifiRepeater
 {   
     REPEATER_OFF = 0,
     REPEATER_ON,
+    SMART_REPEATER_OFF,
+    SMART_REPEATER_ON,
+    SMART_REPEATER_ACTIVE,
     RUNNING_CONFIG,
-    HARD_RESET,
-    SMART_REPEATER
+    HARD_RESET
 };
 
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"
 #define KEY_WIFI_REPEATER "Repeater"
+#define KEY_SMART_REPEATER "Smart"
 
 #define WIFI_REPEATER_CONNECTED_BIT BIT0
 #define REPEATER_CONNECTED_BIT BIT0
@@ -48,7 +51,9 @@ enum statusWifiRepeater
 #define TIME_OUT_WIFI_REPEATER_CONNECT 3600000
 
 bool Flash_saveInfoRepeater();
+bool Flash_saveSmartRepeater();
 void Flash_loadInfoRepeater();
+void Flash_loadSmartRepeater();
 void Flash_deleteAllConfigRepeater();
 void Wifi_enableWifiBuffer();
 void Wifi_disableWifiBuffer();
@@ -56,6 +61,9 @@ void Wifi_saveConfigWifiRepeater();
 void Wifi_loadConfigWifiRepeater();
 void Wifi_setStateRepeaterDefault();
 void Wifi_changeModeWifi(bool state);
+void Wifi_activeSmartRepeater();
+void Wifi_enableSmartRepeater();
+void Wifi_disableSmartRepeater();
 void Wifi_updateStateWifiRepeater();
 void Wifi_repeaterSetup();
 void Wifi_repeaterInit(const char* ssid, const char* passwd, const char* ap_ssid, const char* ap_passwd);

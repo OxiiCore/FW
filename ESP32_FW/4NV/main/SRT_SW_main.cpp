@@ -72,6 +72,7 @@ extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
 extern bool checkEndCmdIR;
+extern bool checkStateIrSendCmd;
 extern bool confirmBleStart;
 extern bool state_bleWifi;
 extern bool check_userId;
@@ -79,6 +80,10 @@ extern bool confirmCallSwitch;
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern bool checkApConnect;
 extern uint8_t connect_count;
+extern struct tm timeLocal;
+extern bool stateSmartRepeater;
+extern bool s_bleConnectBlinkLedSwitch;
+uint32_t timeTurnOffBlinkLed = 0;
 uint32_t timeServerDisconnected = 0;
 bool begin_active_device = false, end_active_device = false;
 bool needUpdateWifiInfo = true;
@@ -93,7 +98,6 @@ bool returnConfigWifi = false;
 bool isIrTestFactory = true;
 bool time_waitConnect = false;
 bool waitScanWifiComplete = true;
-struct tm timeLocal;
 
 typedef enum 
 {
@@ -272,12 +276,12 @@ void app_irFuntion()
         {
             if(irSending)
             {
-                for(uint8_t i = 0; i < 5; i++)
+                for(uint8_t i = 0; i < 4; i++)
                 {
                     Out_setLedIdx(LED_STATUS_IR, 1);
-                    vTaskDelay(50/portTICK_PERIOD_MS);
+                    vTaskDelay(30/portTICK_PERIOD_MS);
                     Out_setLedIdx(LED_STATUS_IR, 0);
-                    vTaskDelay(50/portTICK_PERIOD_MS);
+                    vTaskDelay(30/portTICK_PERIOD_MS);
                 }
                 irSending = false;
             }
@@ -561,7 +565,7 @@ void app_taskCommon(void *arg)
             {
                 if(cronjobIsStarted == false)
                 {
-                    myCronJob_start();
+                    myScheduleStart();
                     cronjobIsStarted = true;
                 }
             }
@@ -578,17 +582,34 @@ void app_taskCommon(void *arg)
             }
         }
 
+        // khi có kết nối ble,sau 15s sẽ gửi lệnh tắt trạng thái nhấp nháy led công tắc
+        if (s_bleConnectBlinkLedSwitch)
+        {
+            if (timeTurnOffBlinkLed == 0) timeTurnOffBlinkLed = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > 15000) 
+            {
+                uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
+                s_bleConnectBlinkLedSwitch = false; 
+                timeTurnOffBlinkLed = 0;
+            }
+        }
+
+        // sau khi lệnh IR được thực thi,lệnh tiếp theo mới đc tiếp tục
+        if (checkEndCmdIR) 
+        {
+            checkEndCmdIR = false;
+            checkStateIrSendCmd = false;
+        }
+
         // khi ở mode wifi repeater nếu sau 1h không có thiết bị kết nối vào,mạch sẽ tự động tắt wifi repeater
         if (infoWifiRepeater.check_wifiRepeater)
         {
-            if (connect_count == 0)
+            if (connect_count == 0 && stateSmartRepeater)
             {
                 if (timeApConnectWifiRepeater == 0) timeApConnectWifiRepeater = xTaskGetTickCount();
                 if ((xTaskGetTickCount() - timeApConnectWifiRepeater) > TIME_OUT_WIFI_REPEATER_CONNECT)
                 {
-                    ESP_LOGW(TAG,"Turn-Off Wifi Repeater When Timeout AP Connect");
-                    checkApConnect = true;
-                    Wifi_changeModeWifi(!checkApConnect);
+                    Wifi_activeSmartRepeater();
                 }
             }
             else 

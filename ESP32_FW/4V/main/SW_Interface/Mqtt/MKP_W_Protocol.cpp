@@ -609,7 +609,10 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
-				Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				uint8_t state_repeater = cJSON_GetObjectItem(msgObject,"d")->valueint;
+				if ((state_repeater == REPEATER_OFF) || (state_repeater == REPEATER_ON)) Wifi_changeModeWifi(state_repeater);
+				else if (state_repeater == SMART_REPEATER_OFF) Wifi_disableSmartRepeater();
+				else if (state_repeater == SMART_REPEATER_ON) Wifi_enableSmartRepeater();
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CALL_SWITCH) == 0)
@@ -688,15 +691,11 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
-				// char* jobStr = cJSON_PrintUnformatted(cronJobList);
-				// printf("job str: %s\n",jobStr);
 				if(myCronJob_getJobCallback(cronJobList) == true)
 				{
-					// PROTO_replyCronJob(data);
 					cron_job_reportAllJob();
 				}
-				// free(jobStr);
-				
+				else PROTO_getCronJob(0);
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_ICON_ENABLE) == 0)

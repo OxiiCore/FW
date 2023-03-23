@@ -50,6 +50,7 @@
 #define KEY_CERTKEY_MQTT       "mqttCertkey"
 #define KEY_ENVIR_MQTT       "mqttEnvir"
 #define KEY_SCHEDULE "schedule"
+#define KEY_CRONJOB "cronjob"
 #define KEY_ICON_ENABLE "iconEnable"
 #define KEY_IR_ID_SETTING "irIdSetting"
 #define KEY_VOICE_SETTING "voiceSetting"
@@ -102,6 +103,7 @@ void FlashHandler_init()
     FlashHandler_getDataOtaInStore();
     Flash_loadDataActiveDevice();
     Flash_loadInfoRepeater();
+    Flash_loadSmartRepeater();
     Flash_loadReturnConfigWifi();
     Flash_loadInfoTimeoutDisconnect();
 }
@@ -133,6 +135,7 @@ void FlashHandler_resetUserSetting()
     // FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_CERTKEY_MQTT);
     // FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ENVIR_MQTT);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_SCHEDULE);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_CRONJOB);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_ICON_ENABLE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_IR_ID_SETTING);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_VOICE_SETTING);
@@ -946,10 +949,10 @@ bool FlashHandler_saveVoiceSettingInStore()
         return false;
     }
 }
-extern my_jobs_t myJobs;
+extern schedule_t mySchedule;
 bool FlashHandler_getMyJobsInStore()
 {
-    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_SCHEDULE,&myJobs))
+    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_CRONJOB,&mySchedule))
     {
         printf("got MyJobs OK\n");
         return true;
@@ -963,7 +966,7 @@ bool FlashHandler_getMyJobsInStore()
 }
 bool FlashHandler_saveMyJobsInStore()
 {
-    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_SCHEDULE,&myJobs,sizeof(my_jobs_t)))
+    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_CRONJOB,&mySchedule,sizeof(mySchedule)))
     {
         log_info("save MyJobs ok");
         return true;
@@ -978,7 +981,7 @@ bool FlashHandler_saveMyJobsInStore()
 uint32_t FlashHandler_getSizeMyJobs()
 {
     uint32_t size = 0;
-    if(FlashHandler_getSizeDataFromKey(NAMESPACE_GENARAL,KEY_SCHEDULE,&size) == true)
+    if(FlashHandler_getSizeDataFromKey(NAMESPACE_GENARAL,KEY_CRONJOB,&size) == true)
     {
         printf("get size job ok: %d\n",size);
     }

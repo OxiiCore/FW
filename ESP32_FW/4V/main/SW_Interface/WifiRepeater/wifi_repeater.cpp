@@ -33,7 +33,7 @@ extern bool isHardReset;
 extern bool returnConfigWifi;
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
 uint8_t connect_count = 0;
-bool checkApConnect = false;
+bool stateSmartRepeater = false;
 
 char* ssid = NULL;
 char* passwd = NULL;
@@ -104,6 +104,18 @@ bool Flash_saveInfoRepeater()
     }
 }
 
+bool Flash_saveSmartRepeater()
+{
+    if (FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_SMART_REPEATER, &stateSmartRepeater, sizeof(stateSmartRepeater))){
+        ESP_LOGI(TAG, "Set smart repeater success");
+        return true;
+    }
+    else {
+        ESP_LOGE(TAG, "Set smart repeater fail");
+        return false;
+    }
+}
+
 void Flash_loadInfoRepeater()
 {
     FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater);
@@ -115,9 +127,16 @@ void Flash_loadInfoRepeater()
                                                                                                                         infoWifiRepeater.changeWifi_Buffer);
 }
 
+void Flash_loadSmartRepeater()
+{
+    FlashHandler_getData(NAMESPACE_WIFI_REPEATER, KEY_SMART_REPEATER, &stateSmartRepeater);
+    printf("Smart_Repeater: %d\n", stateSmartRepeater);
+}
+
 void Flash_deleteAllConfigRepeater()
 {
     FlashHandler_eraseData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER);
+    FlashHandler_eraseData(NAMESPACE_WIFI_REPEATER, KEY_SMART_REPEATER);
 }
 
 void Wifi_enableWifiBuffer()
@@ -185,7 +204,6 @@ void Wifi_changeModeWifi(bool state)
         ESP_LOGW(TAG, "Disable Wifi Repeater");
         infoWifiRepeater.check_wifiRepeater = state;
         Flash_saveInfoRepeater();
-        if(checkApConnect) MQTT_PublishWifiRepeaterState(1, SMART_REPEATER);
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
     }
     else if(!infoWifiRepeater.check_wifiRepeater && state)
@@ -196,6 +214,36 @@ void Wifi_changeModeWifi(bool state)
         MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
     }
     ESP_resetChip();
+}
+
+void Wifi_activeSmartRepeater()
+{
+    if (isHardReset || isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) return;
+    else 
+    {
+        ESP_LOGW(TAG, "Active Smart Repeater");
+        infoWifiRepeater.check_wifiRepeater = false;
+        Flash_saveInfoRepeater();
+        MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ACTIVE);
+        MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
+        ESP_resetChip();
+    }
+}
+
+void Wifi_enableSmartRepeater()
+{
+    ESP_LOGW(TAG, "Enable Smart Repeater");
+    stateSmartRepeater = true;
+    Flash_saveSmartRepeater();
+    MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ON);
+}
+
+void Wifi_disableSmartRepeater()
+{
+    ESP_LOGW(TAG, "Disable Smart Repeater");
+    stateSmartRepeater = false;
+    Flash_saveSmartRepeater();
+    MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_OFF);
 }
 
 void Wifi_updateStateWifiRepeater()
@@ -210,6 +258,17 @@ void Wifi_updateStateWifiRepeater()
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
         ESP_LOGW(TAG, "Wifi Mode: Normal");
     }
+    if(stateSmartRepeater) 
+    {
+        MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ON);
+        ESP_LOGW(TAG, "Smart Repeater: Yes");
+    }
+    else 
+    {
+        MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_OFF);
+        ESP_LOGW(TAG, "Smart Repeater: No");
+    }
+
 }
 
 void Wifi_repeaterSetup()

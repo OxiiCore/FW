@@ -13,16 +13,19 @@
 #include "IRrecord.h"
 #include "MKP_W_Protocol.h"
 #include "BLE_handler.h"
+#include "myCronJob.h"
+#include "UartVoice.h"
+#include <time.h>
+#include <sys/time.h>
 
 #define TAG "time_check"
 
 extern bool begin_active_device, end_active_device;
 extern char g_product_Id[30];
-bool checkStateIrSendCmd = false;
-bool checkEndCmdIR = false;
-uint8_t maxTimeEndCmdIr = 0;
+schedule_t mySchedule;
+struct tm timeLocal;
 
-esp_timer_handle_t periodic_timer, IR_test_timer, IR_send_timer, BLE_timer;
+esp_timer_handle_t periodic_timer, IR_test_timer, schedule_timer;
 infoDataActiveDevice_t wait_time_active, time_actived;
 
 const esp_timer_create_args_t periodic_timer_args = {
@@ -37,16 +40,10 @@ const esp_timer_create_args_t IR_timer_test_factory = {
     .name = "testIR"
 };
 
-const esp_timer_create_args_t IR_timer_send_cmd = {
-    .callback = &irCountTimeSendCmd,
+const esp_timer_create_args_t my_schedule = {
+    .callback = &mySheduleExecute,
     /* name is optional, but may help identify the timer when debugging */
-    .name = "irSend"
-};
-
-const esp_timer_create_args_t BLE_timer_blink_led = {
-    .callback = &bleCountTimeBlinkLed,
-    /* name is optional, but may help identify the timer when debugging */
-    .name = "bleBlinkLed"
+    .name = "mySchedule"
 };
 
 uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime)
@@ -93,32 +90,18 @@ void timerActiveDeviceStop()
 	ESP_LOGW(TAG, "Stop timer active device");
 }
 
-void timerIrSendCmdStart()
+void myScheduleStart()
 {
-	ESP_ERROR_CHECK(esp_timer_create(&IR_timer_send_cmd, &IR_send_timer));
-	ESP_ERROR_CHECK(esp_timer_start_periodic(IR_send_timer, 100000)); // a periodic timer which will run every 100ms
-	ESP_LOGW(TAG, "Start timer IR send command");
+	ESP_ERROR_CHECK(esp_timer_create(&my_schedule, &schedule_timer));
+	ESP_ERROR_CHECK(esp_timer_start_periodic(schedule_timer, 1000000)); // a periodic timer which will run every 1s
+	ESP_LOGW(TAG, "Start timer schedule");
 }
 
-void timerIrSendCmdStop()
+void myScheduleStop()
 {
-	ESP_ERROR_CHECK(esp_timer_stop(IR_send_timer));
-    ESP_ERROR_CHECK(esp_timer_delete(IR_send_timer));
-	ESP_LOGW(TAG, "Stop timer IR send command");
-}
-
-void timerBleBlinkLedStart()
-{
-	ESP_ERROR_CHECK(esp_timer_create(&BLE_timer_blink_led, &BLE_timer));
-	ESP_ERROR_CHECK(esp_timer_start_periodic(BLE_timer, 100000)); // a periodic timer which will run every 100ms
-	ESP_LOGW(TAG, "Start timer BLE blink led");
-}
-
-void timerBleBlinkLedStop()
-{
-	ESP_ERROR_CHECK(esp_timer_stop(BLE_timer));
-    ESP_ERROR_CHECK(esp_timer_delete(BLE_timer));
-	ESP_LOGW(TAG, "Stop timer BLE blink led");
+	ESP_ERROR_CHECK(esp_timer_stop(schedule_timer));
+    ESP_ERROR_CHECK(esp_timer_delete(schedule_timer));
+	ESP_LOGW(TAG, "Stop timer schedule");
 }
 
 void activeDevice(void* arg)
@@ -174,6 +157,75 @@ void updateInfoActiveDevice()
 	char data[50];			
 	sprintf(data,"{\"time\":\"%d:%02d:%02d\",\"confirm\":\"0\"}", time_actived.hour, time_actived.minute, time_actived.second);
 	MQTT_PublishTimeActiveDevice(data);
+}
+
+bool reset_schedule = false;
+void mySheduleExecute(void* arg)
+{
+	for (uint8_t sch_count = 0; sch_count < mySchedule.totalJob; sch_count++)
+	{
+		if (mySchedule.myTimeSetting[sch_count].stateActive == 1)
+		{
+			if ((mySchedule.myTimeSetting[sch_count].hour == timeLocal.tm_hour) && (mySchedule.myTimeSetting[sch_count].minute == timeLocal.tm_min) && (timeLocal.tm_sec < 10))
+			{
+				if (cron_job_checkSchNoRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
+				{
+					uint8_t temp_mday = atoi(mySchedule.myTimeSetting[sch_count].dayOfMonth);
+					uint8_t temp_month = atoi(mySchedule.myTimeSetting[sch_count].month);
+					if ((temp_mday == timeLocal.tm_mday) && (temp_month == (timeLocal.tm_mon + 1)))
+					{
+						ESP_LOGW(TAG, "Schedule No Repeat");
+						uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state);
+						MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state, "schedule");
+						mySchedule.myTimeSetting[sch_count].stateActive = 0;
+						FlashHandler_saveMyJobsInStore();
+						vTaskDelay(20/ portTICK_RATE_MS);
+						cron_job_reportJobCurrent(sch_count);
+					}
+				}
+				else if (cron_job_checkAlwayRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
+				{
+					if (mySchedule.myTimeSetting[sch_count].second == 0)
+					{
+						ESP_LOGW(TAG, "Schedule Alway Repeat");
+						uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state);
+						MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state, "schedule");
+						mySchedule.myTimeSetting[sch_count].second = 1;
+						vTaskDelay(20/ portTICK_RATE_MS);
+						cron_job_reportJobCurrent(sch_count);
+					}
+				}
+				else if (cron_job_checkWeekDayRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
+				{
+					if (mySchedule.myTimeSetting[sch_count].second == 0)
+					{
+						if (cron_job_findWeekday(mySchedule.myTimeSetting[sch_count].dayOfWeek, timeLocal.tm_wday))
+						{
+							ESP_LOGW(TAG, "Schedule Weekday Repeat");
+							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state);
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state, "schedule");
+							mySchedule.myTimeSetting[sch_count].second = 1;
+							vTaskDelay(20/ portTICK_RATE_MS);
+							cron_job_reportJobCurrent(sch_count);
+						}
+					}
+				}
+			}
+		}
+	}
+	if ((timeLocal.tm_hour == 23) && (timeLocal.tm_min == 59))
+	{
+		if ((timeLocal.tm_sec) < 10 && !reset_schedule)
+		{
+			reset_schedule = true;
+			myCronJob_resetSeconds();
+			cron_job_sendDataPowerDaily();
+		}
+		else if ((timeLocal.tm_sec) > 10 && reset_schedule) 
+		{
+			reset_schedule = false;
+		}
+	}
 }
 
 void Flash_loadDataActiveDevice()
@@ -234,24 +286,3 @@ bool Flash_saveTimeActived()
     }
 }
 
-void irCountTimeSendCmd(void* arg)
-{
-	maxTimeEndCmdIr++;
-	if (checkEndCmdIR || (maxTimeEndCmdIr >= 30))
-	{
-		maxTimeEndCmdIr = 0;
-		checkEndCmdIR = false;
-		checkStateIrSendCmd = false;
-		timerIrSendCmdStop();
-	}
-}
-
-bool checIrSendCommand()
-{
-	if (checkStateIrSendCmd) return true;
-	else {
-		checkStateIrSendCmd = true;
-		timerIrSendCmdStart();
-		return false;
-	}
-}

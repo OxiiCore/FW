@@ -12,6 +12,10 @@ extern "C" {
 #define NAME_SAVE_TIME_ACTIVE "time_act"
 #define KEY_ACTIVE_DEVICE "act_dev"
 
+#define MAX_SCHEDULE_SETTING 10
+#define MIN_CHAR_IN_TIME 3
+#define MAX_CHAR_IN_TIME 12
+
 typedef struct 
 {
 	uint8_t second;
@@ -19,25 +23,46 @@ typedef struct
 	uint32_t hour;
 } infoDataActiveDevice_t;
 
+typedef struct 
+{
+	uint8_t id;
+	uint8_t state;
+} listId_t;
+
+typedef struct 
+{
+	uint8_t second;
+	uint8_t minute;
+	uint8_t hour;
+	char dayOfMonth[MIN_CHAR_IN_TIME];
+	char month[MIN_CHAR_IN_TIME];
+	char dayOfWeek[MAX_CHAR_IN_TIME];
+	uint8_t stateActive;
+	listId_t myListId;
+} timeSetting_t;
+
+typedef struct 
+{
+	uint8_t totalJob;
+	timeSetting_t myTimeSetting[MAX_SCHEDULE_SETTING];
+} schedule_t;
+
 uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime);
 bool timeIsAfter(uint32_t newTime,uint32_t oldTime);
 void timerIrTestFactoryStart();
 void timerIrTestFactoryStop();
 void timerActiveDeviceStart();
 void timerActiveDeviceStop();
-void timerIrSendCmdStart();
-void timerIrSendCmdStop();
-void timerBleBlinkLedStart();
-void timerBleBlinkLedStop();
+void myScheduleStart();
+void myScheduleStop();
 void activeDevice(void* arg);
 void updateInfoActiveDevice();
+void mySheduleExecute(void* arg);
 void Flash_loadDataActiveDevice();
 bool Flash_saveBeginActive();
 bool Flash_saveEndActived();
 bool Flash_saveWaitTimeActive();
 bool Flash_saveTimeActived();
-void irCountTimeSendCmd(void* arg);
-bool checIrSendCommand();
 
 }
 

@@ -44,7 +44,7 @@ extern bool irRecording;
 bool needStopRecordToSend = false;
 void IRSender_sendRaw(uint16_t* buf, uint16_t len, uint32_t hz)
 {
-    uint8_t cnt = 0;
+  uint8_t cnt = 0;
   needStopRecordToSend = true;
   while(irRecording)
   {
@@ -52,13 +52,13 @@ void IRSender_sendRaw(uint16_t* buf, uint16_t len, uint32_t hz)
     if(cnt++ > 200)
     {
       printf("wait stop record timeout\n");
-        IRrecord_start();
-        return;
+      IRrecord_start();
+      return;
     }
   }
-  if(!irSending){
-      irSending = true;
-      // led_blink(100, LED_CLR_ONLY_BLUE);
+  if(!irSending)
+  {
+    irSending = true;
   }
   printf("cnt wait record stop: %d\n",cnt); 
   rmtDriver_tx_init(hz);

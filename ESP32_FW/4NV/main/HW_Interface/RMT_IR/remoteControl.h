@@ -72,6 +72,7 @@ void remoteControl_idSettingLearnRequest(uint8_t id);
 void remoteControl_testRc(char* data);
 void remoteControl_testFactory(uint16_t* buf, uint16_t len);
 void remoteControl_IrTestFactory(void* arg);
+bool checIrSendCommand();
 
 }
 

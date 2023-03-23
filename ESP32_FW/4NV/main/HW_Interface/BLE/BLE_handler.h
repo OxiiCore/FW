@@ -47,14 +47,13 @@ void BLE_setPropertyData(const char *pcode, const char *pdata);
 void BLE_reAdvertising();
 void BLE_releaseBle();
 void BLE_sendInfoWhenBleStart();
-void bleCountTimeBlinkLed(void *arg);
 void BLE_startModeHardReset();
 /* Callback functions ------------------------------------------------------- */
 void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
 void BLE_advWhenHaveConnect(bool isHaveWifi);
+
 extern char g_new_ssid[32],  g_new_pwd[32];
 extern bool g_haveNewSsid ;
-
 
 }
 #endif /* __BLE_HANDLER_H */

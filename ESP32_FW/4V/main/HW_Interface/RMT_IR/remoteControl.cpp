@@ -23,6 +23,8 @@ dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 char *data = NULL;
+bool checkStateIrSendCmd = false;
+bool checkEndCmdIR = false;
 
 void remoteControl_reportAllSettingIrLocal()
 {
@@ -591,4 +593,14 @@ void remoteControl_testFactory(uint16_t* buf, uint16_t len)
     isIrTestDataBuffer = base64_encode((const unsigned char*)buf,(size_t)sizeof(uint16_t)*len,(size_t*)NULL);
     ESP_LOGI(TAG,"lenPul(2byte): %d, encoded: %s, lenStr: %d\n",len, isIrTestDataBuffer, strlen((char*)isIrTestDataBuffer));
     isIrTestFactory_Tx = true;
+}
+
+bool checIrSendCommand()
+{
+	if (checkStateIrSendCmd) return true;
+	else 
+    {
+		checkStateIrSendCmd = true;
+		return false;
+	}
 }

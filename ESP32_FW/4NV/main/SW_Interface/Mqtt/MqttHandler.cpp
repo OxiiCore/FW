@@ -17,6 +17,8 @@
 #include "esp32/rom/rtc.h"
 #include "wifi_repeater.h"
 #include "WatchDog.h"
+#include "timeCheck.h"
+
 #ifndef DISABLE_LOG_ALL
 #define MQTT_TIME_LOG_INFO_ON
 #endif

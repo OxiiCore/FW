@@ -190,6 +190,7 @@ extern bool getInfoWifiMobileToEsp;
 extern bool returnConfigWifi;
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern bool isHardReset;
+extern uint32_t timeTurnOffBlinkLed;
 //-----------service for config wifi------------//
 extern uint16_t Wifi_ListSsidLen;
 uint8_t *wifi_list_char_str = NULL;     //chuyen sang malloc de vao config wifi moi cap phat
@@ -703,8 +704,8 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
     case ESP_GATTS_STOP_EVT:
         break;
     case ESP_GATTS_CONNECT_EVT:
+        timeTurnOffBlinkLed = 0;
         s_bleConnectBlinkLedSwitch = true;
-        timerBleBlinkLedStart();
         uartVoice_sendMeassage(LED_SWITCH_BLINK_ON);
         if(isWifiCofg) break;
         ESP_LOGI(GATTS_TAG, "B:CONNECT_EVT, conn_id %d, remote %02x:%02x:%02x:%02x:%02x:%02x:",
@@ -1257,22 +1258,6 @@ void BLE_sendInfoWhenBleStart()
 {
     log_info("send confirm blufi when have list wifi");
     MQTT_PublishBlufi(1, 1);
-}
-
-uint16_t timeCountTurnOffBlinkLed = 0;
-void bleCountTimeBlinkLed(void *arg)
-{
-    timeCountTurnOffBlinkLed++;
-    if (!s_bleConnectBlinkLedSwitch) {
-        timeCountTurnOffBlinkLed = 0;
-        timerBleBlinkLedStop();
-    }
-    else if (timeCountTurnOffBlinkLed >= 200) {
-        ESP_LOGW("BLE_HANDLER","time out BLE blink led");
-        uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
-        timeCountTurnOffBlinkLed = 0;
-        timerBleBlinkLedStop();
-    }
 }
 
 void BLE_startModeHardReset()
