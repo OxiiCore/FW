@@ -130,7 +130,7 @@ void EWD_disableHardTimer()
 void ESP_resetChip()
 {
     if (!begin_active_device) Flash_saveWaitTimeActive();
-    printf("Reset Chip After 200ms...\n");
-    vTaskDelay(200/ portTICK_RATE_MS);
+    printf("Reset Chip After 10ms...\n");
+    vTaskDelay(10/ portTICK_RATE_MS);
     esp_restart();
 }

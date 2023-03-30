@@ -175,8 +175,12 @@ void mySheduleExecute(void* arg)
 					if ((temp_mday == timeLocal.tm_mday) && (temp_month == (timeLocal.tm_mon + 1)))
 					{
 						ESP_LOGW(TAG, "Schedule No Repeat");
-						uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state);
-						MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state, "schedule");
+						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
+						{
+							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "schedule");
+							vTaskDelay(10/ portTICK_RATE_MS);
+						}
 						mySchedule.myTimeSetting[sch_count].stateActive = 0;
 						FlashHandler_saveMyJobsInStore();
 						vTaskDelay(20/ portTICK_RATE_MS);
@@ -188,8 +192,12 @@ void mySheduleExecute(void* arg)
 					if (mySchedule.myTimeSetting[sch_count].second == 0)
 					{
 						ESP_LOGW(TAG, "Schedule Alway Repeat");
-						uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state);
-						MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state, "schedule");
+						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
+						{
+							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "schedule");
+							vTaskDelay(10/ portTICK_RATE_MS);
+						}
 						mySchedule.myTimeSetting[sch_count].second = 1;
 						vTaskDelay(20/ portTICK_RATE_MS);
 						cron_job_reportJobCurrent(sch_count);
@@ -202,8 +210,12 @@ void mySheduleExecute(void* arg)
 						if (cron_job_findWeekday(mySchedule.myTimeSetting[sch_count].dayOfWeek, timeLocal.tm_wday))
 						{
 							ESP_LOGW(TAG, "Schedule Weekday Repeat");
-							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state);
-							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId.id, mySchedule.myTimeSetting[sch_count].myListId.state, "schedule");
+							for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
+							{
+								uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
+								MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "schedule");
+								vTaskDelay(10/ portTICK_RATE_MS);
+							}
 							mySchedule.myTimeSetting[sch_count].second = 1;
 							vTaskDelay(20/ portTICK_RATE_MS);
 							cron_job_reportJobCurrent(sch_count);

@@ -5,6 +5,8 @@
 #include "UART_Handler.h"
 #include "FlashHandle.h"
 #include <stdlib.h>
+#include "WatchDog.h"
+#include "MKP_W_Protocol.h"
 
 #ifndef DISABLE_LOG_ALL
 #define OUTPUT_CONTROL_LOG_INFO_ON
@@ -166,4 +168,38 @@ void Out_ledHardReset()
 		Out_setLedWifi(COLOR_WIFI_NONE);
 		if ((xTaskGetTickCount() - timeCountHardReset) > 800) timeCountHardReset = 0;
 	}
+}
+
+void Out_initResetMcu()
+{
+	gpio_pad_select_gpio(RESET_MCU);
+    gpio_set_direction(RESET_MCU, GPIO_MODE_OUTPUT);
+	printf("Output_Control: Init Pin Reset MCU\n");
+}
+
+void Out_deinitResetMcu()
+{
+	gpio_set_direction(RESET_MCU, GPIO_MODE_DISABLE);
+	printf("Output_Control: Deinit Pin Reset MCU\n");
+}
+
+void Reset_MCU()
+{
+	Out_initResetMcu();
+	gpio_set_level(RESET_MCU, 1);
+	vTaskDelay(10/ portTICK_RATE_MS);
+	gpio_set_level(RESET_MCU, 0);
+	Out_deinitResetMcu();
+}
+
+void Restart_Switch(bool state)
+{
+	if (state == true)
+	{
+		MQTT_PublishDataCommon( "1", PROPERTY_CODE_DEVICE_RESET);
+		Reset_MCU();
+		vTaskDelay(2000/ portTICK_RATE_MS);
+		ESP_resetChip();
+	}
+	else MQTT_PublishDataCommon( "0", PROPERTY_CODE_DEVICE_RESET);
 }

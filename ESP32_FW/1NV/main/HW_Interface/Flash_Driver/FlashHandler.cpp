@@ -40,22 +40,6 @@
 #define log_err(format, ...)
 #endif
 
-#define NAMESPACE_GENARAL "DEVICE_GENARAL"
-#define KEY_DEVICE_INFO_ID_PWS "InfoIdPassword"
-#define KEY_COM_MODE        "ComMode"
-#define KEY_REGISTER_STATUS "RegisterStt"
-#define KEY_FIRM_MCU_STATUS "newFirmMcu"
-#define KEY_PW_MCU "pwMcu"
-#define KEY_CERTKEY_MQTT       "mqttCertkey"
-#define KEY_ENVIR_MQTT       "mqttEnvir"
-#define KEY_SCHEDULE "schedule"
-#define KEY_CRONJOB "cronjob"
-#define KEY_ICON_ENABLE "iconEnable"
-#define KEY_IR_ID_SETTING "irIdSetting"
-#define KEY_POWER_MULTIPLIER "powerMulti"
-#define KEY_USER_ID "userId"
-
-
 typedef struct DataInfoIdStr
 {
     char productId[PRODUCT_ID_LEN];
@@ -75,6 +59,7 @@ extern VersionFwOld VersionFwOld_t;
 extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 extern bool isHardReset;
+extern bool IR_oldDataLocal;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
@@ -142,9 +127,26 @@ void FlashHandler_resetUserSetting()
     ESP_resetChip();
 }
 
+void FlashHandler_eraseOldDataIrLocal()
+{
+    FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_OLD_DATA, KEY_IR_OLD_DATA, &IR_oldDataLocal);
+    printf("IR Old Data: %d\n", IR_oldDataLocal);
+    if (!IR_oldDataLocal) 
+    {
+        FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
+        FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
+        FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA);
+        printf("erase old data IR local success\n");
+        IR_oldDataLocal = true;
+        FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_OLD_DATA, KEY_IR_OLD_DATA, &IR_oldDataLocal, sizeof(IR_oldDataLocal));
+    }
+}
+
 void FlashHandler_getDataIrLocal()
 {
     uint16_t countCmdIrNonAc = 0;
+    FlashHandler_eraseOldDataIrLocal();
+
     printf("size of data IR Non AC local common: %d\n", sizeof(dataIrNonAcLocalCommon_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store)) 
     {
@@ -157,7 +159,7 @@ void FlashHandler_getDataIrLocal()
                                                                             dataIrNonAcLocalCommon_Store[i].MapID_Local);
         }
     }
-    else ESP_LOGW("FLASH_HANDLER", "IR Non AC local common: no data");
+    else FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store, sizeof(dataIrNonAcLocalCommon_Store));
 
     printf("size of data IR Non AC local private: %d\n", sizeof(dataIrNonAcLocalPrivate_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store)) 
@@ -171,7 +173,7 @@ void FlashHandler_getDataIrLocal()
         }
         printf("count cmd IR Non AC: %d\n", countCmdIrNonAc);
     }
-    else ESP_LOGW("FLASH_HANDLER", "IR Non AC local private: no data");
+    else FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store, sizeof(dataIrNonAcLocalPrivate_Store));
 
     printf("size of data IR AC local: %d\n", sizeof(dataIrAcLocal_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store)) 
@@ -181,7 +183,7 @@ void FlashHandler_getDataIrLocal()
             printf("model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
         }
     }
-    else ESP_LOGW("FLASH_HANDLER", "IR AC local: no data");
+    else FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store, sizeof(dataIrAcLocal_Store));
 }
 
 void FlashHandler_getDataOtaInStore()

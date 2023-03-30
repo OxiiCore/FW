@@ -2,6 +2,7 @@
 #define REMOTECONTROL_H
 
 #include "Global.h"
+#include "irRemoteLib.h"
 
 extern "C" {
 
@@ -22,6 +23,8 @@ extern "C" {
 #define NAME_IR_NON_AC_PRIVATE "irPrivate"
 #define NAME_IR_AC_DATA "irAcData"
 #define KEY_IR_DATA "irKeyLocal"
+#define NAME_IR_OLD_DATA "irOldData"
+#define KEY_IR_OLD_DATA "deleteData"
 
 typedef struct 
 {
@@ -66,6 +69,7 @@ bool remoteControl_deleteAllDataIrNonAcLocal();
 bool remoteControl_deleteDataIrNonAcLocal(char *model);
 void remoteControl_learnRequest(uint8_t isEnable);
 void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len);
+void remoteControl_logReturnLearn(irDecodeData_t irDataLearnDecode);
 void remoteControl_updateMode(bool isLearn);
 int nonacRemoteCtrl_controlNonAc(char* base64Code);
 void remoteControl_idSettingLearnRequest(uint8_t id); 

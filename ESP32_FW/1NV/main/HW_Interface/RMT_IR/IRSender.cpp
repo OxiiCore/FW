@@ -39,30 +39,16 @@ void IRSender_addByteToTemplateUs(uint16_t* template_offset, uint8_t byte, int b
   }
 }
 
+bool isRmtInTx= false;
+
 extern bool irSending;
-extern bool irRecording;
-bool needStopRecordToSend = false;
+bool needStopSendToRecord = false;
 void IRSender_sendRaw(uint16_t* buf, uint16_t len, uint32_t hz)
 {
-  uint8_t cnt = 0;
-  needStopRecordToSend = true;
-  while(irRecording)
-  {
-    vTaskDelay(10/portTICK_PERIOD_MS);
-    if(cnt++ > 200)
-    {
-      printf("wait stop record timeout\n");
-      IRrecord_start();
-      return;
-    }
-  }
   if(!irSending)
   {
     irSending = true;
   }
-  printf("cnt wait record stop: %d\n",cnt); 
   rmtDriver_tx_init(hz);
   rmtDriver_send(buf, len);
-  rmt_stopTxOrRx(true);
-  IRrecord_start();
 }

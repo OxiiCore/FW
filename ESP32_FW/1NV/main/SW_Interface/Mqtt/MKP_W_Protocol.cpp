@@ -41,6 +41,7 @@ extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
 extern bool confirmCallSwitch;
 extern bool isHardReset;
+extern bool checkStateIrSendCmd;
 char *linkFileEsp, *linkFileRa;
 bool checkStateOtaEsp = false;
 VersionFwOld VersionFwOld_t;
@@ -420,6 +421,7 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "lock_touch");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ENERGY_CONFIRM) == 0)
@@ -517,7 +519,9 @@ void PROTO_processCmd(char *data)
 				{
 					PROTO_replyIrSend(data);
 				}
-				else{
+				else
+				{
+					checkStateIrSendCmd = true;
 					PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
 				}
 				
@@ -534,7 +538,9 @@ void PROTO_processCmd(char *data)
 				{
 					PROTO_replyIrHvac(data);
 				}
-				else{
+				else
+				{
+					checkStateIrSendCmd = true;
 					PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
 				}
 				
@@ -544,7 +550,7 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
-				remoteControl_idSettingLearnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				// remoteControl_idSettingLearnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
@@ -569,6 +575,13 @@ void PROTO_processCmd(char *data)
 					strcpy(ConfirmEndOta_t.dataSend,"");
 					Flash_saveStateEndOta();
 				}
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_DEVICE_RESET) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				Restart_Switch(cJSON_GetObjectItem(msgObject,"d")->valueint);
 			}
 		}
 	}

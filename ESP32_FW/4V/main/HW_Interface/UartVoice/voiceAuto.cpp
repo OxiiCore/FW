@@ -11,6 +11,9 @@
 
 #define TAG "Voice_Auto"
 
+#define TIME_DELAY_IR_SEND 50
+#define MAX_VOLUME 5
+
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
@@ -35,11 +38,14 @@ void voiceAuto_irNonAcLocalSendCmd(char* ir_dataRaw)
     cJSON *msgIr = cJSON_Parse(ir_dataRaw);
     cJSON* irSend = cJSON_GetObjectItem(msgIr,"d");
     int error = irRemoteLib_controlIrSend(irSend); 
-	if(error == 0) {
+	if(error == 0) 
+    {
 		PROTO_replyIrSend(ir_dataRaw);
         checkVoiceAutoLocalSend = true;
 	}
-	else {
+	else 
+    {
+        checkStateIrSendCmd = false;
 		PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
 	}
 
@@ -67,7 +73,9 @@ void voiceAuto_irAcLocalSendCmd(char* ir_dataRaw)
 		PROTO_replyIrHvac(ir_dataRaw);
         checkVoiceAutoLocalSend = true;
 	}
-	else{
+	else
+    {
+        checkStateIrSendCmd = false;
 		PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
 	}
     cJSON_Delete(msgIr);
@@ -96,30 +104,34 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
                     break;
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_UP) == 0) && ((mapId == TANG_AM_LUONG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
-                    voiceAuto_irNonAcLocalSendCmd(data);
+                    for (uint8_t k = 0; k < MAX_VOLUME; k++)
+                    {
+                        voiceAuto_irNonAcLocalSendCmd(data);
+                        vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    }
                     break;
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_DOWN) == 0) && ((mapId == GIAM_AM_LUONG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
-                    voiceAuto_irNonAcLocalSendCmd(data);
+                    for (uint8_t k = 0; k < MAX_VOLUME; k++)
+                    {
+                        voiceAuto_irNonAcLocalSendCmd(data);
+                        vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    }
                     break;
                 }
-                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == BAT_TIENG))) {
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == BAT_TIENG) || (mapId == TAT_TIENG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     ESP_LOGW(TAG,"%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
-                    break;
-                }
-                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == TAT_TIENG))) {
-                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
-                    ESP_LOGW(TAG,"%s", data);
-                    voiceAuto_irNonAcLocalSendCmd(data);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
                     break;
                 }
             }
@@ -189,6 +201,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
             }
             ESP_LOGW(TAG,"%s", data);
             voiceAuto_irAcLocalSendCmd(data);
+            vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
         }
     }
 }

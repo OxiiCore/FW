@@ -14,26 +14,21 @@
 #endif
 
 
-int RECV_PIN = GPIO_NUM_4;
+// int RECV_PIN = GPIO_NUM_4;
 
-extern SemaphoreHandle_t smpRmt;
+// extern SemaphoreHandle_t smpRmt;
 bool irRecording = false;
 bool isRmtInRx= false;
 
 void IRrecord_start()
 {
     log_info("start record IR");
-    if(isRmtInRx == false)
-    {
-        isRmtInRx= true;
-        rmtDriver_rx_init();
-        // xSemaphoreGive(smpRmt);
-    }
+    rmtDriver_rx_init();
+    // xSemaphoreGive(smpRmt);
 }
 
 void IRrecord_stop()
 {
     log_info("stop record IR");
-    isRmtInRx= false;
     rmt_stopTxOrRx(false);
 }

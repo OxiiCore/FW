@@ -38,6 +38,7 @@ extern char g_product_Id[PRODUCT_ID_LEN];
 extern char g_password[PASSWORD_LEN];
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern bool returnConfigWifi;
 
 char topic_filter[4][30] = {0};   //
 char g_mqttHost[50] = MQTT_SERVER;
@@ -278,6 +279,12 @@ void MQTT_Stop()
 void MQTT_connectToServerDone()
 {
 	printf("mqtt connect done\n");
+	if (returnConfigWifi)
+	{
+		returnConfigWifi = false;
+        Flash_saveReturnConfigWifi();
+		ESP_resetChip();
+	}
 	if (infoTimeoutDisconnect.confirmTimeoutDisconnect) 
     {
 		// khi có kết nối với server trở lại sẽ kết thúc task xử lý quá trình mất kết nối
@@ -496,7 +503,18 @@ void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason)
     char pubTopicName[100] = {0};
 	char timeString[50] = "";
 	sprintf(timeString, "%02d:%02d:%02d-%02d/%02d/%02d", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, timeLocal.tm_mday, timeLocal.tm_mon+1, timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
-    sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"id\":%d,\"state\":%d,\"reason\":\"%s\"}}", timeString, localId, state, reason);
+    sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"log\":[{\"id\":%d,\"state\":%d,\"reason\":\"%s\"}]}}", timeString, localId, state, reason);
+
+    pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName,pData);   
+}
+void MQTT_PublishOtherLog(char* log)
+{
+    char pData[MAX_LEN_MSG] = "[]";
+    char pubTopicName[100] = {0};
+	char timeString[50] = "";
+	sprintf(timeString, "%02d:%02d:%02d-%02d/%02d/%02d", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, timeLocal.tm_mday, timeLocal.tm_mon+1, timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
+    sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"log\":%s}}", timeString, log);
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   

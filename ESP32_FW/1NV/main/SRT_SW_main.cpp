@@ -42,8 +42,8 @@
 #define log_info(format, ...)
 #endif
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
-extern SemaphoreHandle_t smpRmt;
-extern EventGroupHandle_t wifi_event_group;
+// extern SemaphoreHandle_t smpRmt;
+// extern EventGroupHandle_t wifi_event_group;
 uint8_t g_registerStatus = NOT_REGISTER;
 char g_macDevice[6];
 char g_product_Id[PRODUCT_ID_LEN];
@@ -61,8 +61,8 @@ extern bool irRecording;
 extern bool irSending;
 extern bool isRmtInRx;;
 extern bool isLearningIr;
-extern uint8_t isIrIdSetting;
-extern bool needStopRecordToSend; 
+// extern uint8_t isIrIdSetting;
+extern bool needStopSendToRecord; 
 extern icon_enale_t iconEnable;
 // uint16_t beaconMajor_WifiState = 1000;
 // uint16_t beaconMinor_DataWifiState = 0;
@@ -72,7 +72,7 @@ extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
-extern bool checkEndCmdIR;
+uint32_t timeOutIrSendCmd = 0;
 extern bool checkStateIrSendCmd;
 extern bool confirmBleStart;
 extern bool state_bleWifi;
@@ -112,6 +112,9 @@ ir_state_t irState = STATE_IR_NONE;
 RingbufHandle_t rb = NULL;
 uint16_t timeoutCnt = 0;
 #define TIME_TASK_IR 200
+#define TIME_TIMEOUT_IR 2000
+#define TIME_TIMEOUT_CALL_SWITCH 6000
+#define TIME_TIMEOUT_BLINK_LED 15000
 
 void printResetReason()
 {
@@ -133,14 +136,8 @@ void app_irFuntion()
     {
         case STATE_IR_NONE:
         {
-            //get RMT RX ringbuffer
-            if(rmt_get_ringbuf_handle(RMT_RX_CHANNEL, &rb) == ESP_OK) //rb tro den ringbuf da creat o rmt_driver_install
-            {
-                irState = STATE_IR_RX;
-                printf("Change To IR RX\n");
-                rmt_rx_start(RMT_RX_CHANNEL, 1);
-                irRecording = true;
-            }
+            irState = STATE_IR_TX;
+            printf("Change To IR TX\n");
             vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
             break;
         }
@@ -176,7 +173,7 @@ void app_irFuntion()
                     mark_us = (uint32_t)(item[i].duration0) * 10 / RMT_TICK_10_US;
                     space_us = (uint32_t)(item[i].duration1) * 10 / RMT_TICK_10_US;
 
-                    if(isLearningIr || isIrIdSetting)
+                    if(isLearningIr /*|| isIrIdSetting*/)
                     {
                         printf("Item %4d: +%5d, -%5d\n",i,mark_us, space_us);
                     }
@@ -194,23 +191,19 @@ void app_irFuntion()
                 if(raw_test.len > 10)
                 {
                     irDecodeData_t decode = irRemoteLib_decodeTest((uint16_t*)raw_test.buf, raw_test.len);
-                    // mode test IR,dùng để test cho jig,không chạy mode này khi hoạt động bình thường
-                    // if (g_enTest)
-                    // {
-                    //     remoteControl_testFactory((uint16_t*)raw_test.buf, raw_test.len);
-                    // }
-                    if(isLearningIr || isIrIdSetting) // vào học lệnh
+                    if(isLearningIr /*|| isIrIdSetting*/) // vào học lệnh
                     {
-                        if(isIrIdSetting){
-                            irDecode_setDecode(decode,(ir_decode_id_t)(isIrIdSetting - 1));
-                            remoteControl_idSettingLearnRequest(0); //exit
-                        }
+                        // if(isIrIdSetting){
+                        //     irDecode_setDecode(decode,(ir_decode_id_t)(isIrIdSetting - 1));
+                        //     remoteControl_idSettingLearnRequest(0); //exit
+                        // }
                         if(isLearningIr){
+                            remoteControl_logReturnLearn(decode);
                             remoteControl_learnReturnCode((uint16_t*)raw_test.buf, raw_test.len);
                             remoteControl_updateMode(false);
                         }
                         isLearningIr = false;
-                        isIrIdSetting = false;
+                        // isIrIdSetting = false;
                     }
                     else
                     {
@@ -225,7 +218,7 @@ void app_irFuntion()
             } 
             else 
             {
-                if(isLearningIr || isIrIdSetting)
+                if(isLearningIr /*|| isIrIdSetting*/)
                 {
                     timeoutCnt++;
                     Out_setLedIdx(LED_STATUS_IR, timeoutCnt%2);
@@ -240,16 +233,7 @@ void app_irFuntion()
                     timeoutCnt = 0;
                 }
 
-                if(needStopRecordToSend)
-                {
-                    IRrecord_stop();
-                    irRecording = false;
-                    irState = STATE_IR_TX;
-                    needStopRecordToSend = false;
-                    break;
-                }
-
-                if((isLearningIr || isIrIdSetting) && (timeoutCnt >= 100)) 
+                if((isLearningIr /*|| isIrIdSetting*/) && (timeoutCnt >= 100)) 
                 {
                     if(isLearningIr)
                     {
@@ -257,11 +241,11 @@ void app_irFuntion()
                         remoteControl_updateMode(false);
                         isLearningIr = false;
                     }
-                    if(isIrIdSetting)
-                    {
-                        remoteControl_idSettingLearnRequest(0); //exit
-                        isIrIdSetting = false;
-                    }
+                    // if(isIrIdSetting)
+                    // {
+                    //     remoteControl_idSettingLearnRequest(0); //exit
+                    //     isIrIdSetting = false;
+                    // }
                     timeoutCnt = 0;
                     if(raw_test.buf != NULL)
                     {
@@ -270,6 +254,14 @@ void app_irFuntion()
                     }
                     break;
                 }
+            }
+            if (irRecording && !isLearningIr)
+            {
+                rmt_stopTxOrRx(false);
+                irState = STATE_IR_TX;
+                printf("Change To IR TX\n");
+                irRecording = false;
+                needStopSendToRecord = false;
             }
             break;
         }
@@ -286,14 +278,24 @@ void app_irFuntion()
                 }
                 irSending = false;
             }
-            //get RMT RX ringbuffer
-            if(rmt_get_ringbuf_handle(RMT_RX_CHANNEL, &rb) == ESP_OK) //rb tro den ringbuf da creat o rmt_driver_install
+            if(isLearningIr)
             {
-                printf("Change To IR RX\n");
-                irState = STATE_IR_RX;
-                rmt_rx_start(RMT_RX_CHANNEL, 1);
-                irRecording = true;
-                checkEndCmdIR = true;
+                if (!needStopSendToRecord)
+                {
+                    rmt_stopTxOrRx(true);
+                    vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
+                    IRrecord_start();
+                    needStopSendToRecord = true;
+                }
+                //get RMT RX ringbuffer
+                if(rmt_get_ringbuf_handle(RMT_RX_CHANNEL, &rb) == ESP_OK) //rb tro den ringbuf da creat o rmt_driver_install
+                {
+                    printf("Change To IR RX\n");
+                    irState = STATE_IR_RX;
+                    rmt_rx_start(RMT_RX_CHANNEL, 1);
+                    irRecording = true;
+                    irSending = false;
+                }
             }
             vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
             break;
@@ -576,7 +578,7 @@ void app_taskCommon(void *arg)
         if (confirmCallSwitch)
         {
             if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountCallSwitch) > 6000) 
+            if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_TIMEOUT_CALL_SWITCH) 
             {
                confirmCallSwitch = false; 
                timeCountCallSwitch = 0;
@@ -587,7 +589,7 @@ void app_taskCommon(void *arg)
         if (s_bleConnectBlinkLedSwitch)
         {
             if (timeTurnOffBlinkLed == 0) timeTurnOffBlinkLed = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > 15000) 
+            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > TIME_TIMEOUT_BLINK_LED) 
             {
                 uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
                 s_bleConnectBlinkLedSwitch = false; 
@@ -595,11 +597,15 @@ void app_taskCommon(void *arg)
             }
         }
 
-        // sau khi lệnh IR được thực thi,lệnh tiếp theo mới đc tiếp tục
-        if (checkEndCmdIR) 
+        // sau khi lệnh IR được bắt đầu,sau 2s nếu lệnh không đc thực hiện sẽ cho lệnh tiếp theo bắt đầu
+        if (checkStateIrSendCmd) 
         {
-            checkEndCmdIR = false;
-            checkStateIrSendCmd = false;
+            if (timeOutIrSendCmd == 0) timeOutIrSendCmd = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_TIMEOUT_IR)
+            {
+                checkStateIrSendCmd = false;
+                timeOutIrSendCmd = 0;
+            }
         }
 
         // khi ở mode wifi repeater nếu sau 1h không có thiết bị kết nối vào,mạch sẽ tự động tắt wifi repeater
@@ -742,7 +748,7 @@ void app_start()
         Wifi_start();
     }
     else Wifi_startWifiRepeaterMode();
-    IRrecord_start();
+    // IRrecord_start();
     // timerIrTestFactoryStart(); // tạm thời không dùng đến
     printDataSwitch();
     xTaskCreate(app_taskCommon,"appTask", 6*1024, NULL, 5, NULL);
@@ -768,8 +774,8 @@ void app_main()
     myCronJob_init();
     MQTT_Init();
     initDateTime();  
-    rmtDriver_receive();
-    irDecode_Init();
+    // rmtDriver_receive();
+    // irDecode_Init();
     app_start();
 
     while (1)

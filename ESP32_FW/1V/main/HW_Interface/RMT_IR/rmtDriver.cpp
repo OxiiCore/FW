@@ -50,6 +50,9 @@ toi uu nhat la thanh ghi timeout idle_threshold max thi div lon hon, nhung dan d
 #define SPACE_EXCESS 20 //tweeked to get the right timing
 
 extern bool isRmtInRx;
+extern bool isRmtInTx;
+extern bool checkStateIrSendCmd;
+extern uint32_t timeOutIrSendCmd;
 /*---------------------function for send IR-------------------------------------*/
 /*
  * @brief Build register value of waveform for  one data bit : bao gom 1 do rong xung cao va 1 do rong xung thap 
@@ -108,22 +111,32 @@ void rmtDriver_build_items(rmt_item32_t* item, uint16_t mark_us, uint16_t space_
  */
 void rmtDriver_tx_init(uint32_t hz) //default 38Khz
 {
+    esp_err_t check_err;
     if(isRmtInRx == true) return;
-    rmt_config_t rmt_tx;
-    rmt_tx.channel = (rmt_channel_id_t)RMT_TX_CHANNEL;
-    rmt_tx.gpio_num = (gpio_num_t)RMT_TX_GPIO_NUM;
-    rmt_tx.mem_block_num = 8;              
-    rmt_tx.clk_div = RMT_CLK_DIV;
-    rmt_tx.tx_config.loop_en = false;
-    rmt_tx.tx_config.carrier_duty_percent = 50;
-    rmt_tx.tx_config.carrier_freq_hz = hz;
-    rmt_tx.tx_config.carrier_level = (rmt_carrier_level_t)1;
-    rmt_tx.tx_config.carrier_en = RMT_TX_CARRIER_EN; //co tron song mang
-    rmt_tx.tx_config.idle_level = (rmt_idle_level_t)0;                 //level pin khi khong transmitter
-    rmt_tx.tx_config.idle_output_en = true;
-    rmt_tx.rmt_mode = RMT_MODE_TX;
-    rmt_config(&rmt_tx);
-    rmt_driver_install(rmt_tx.channel, 0, 0);
+    if (!isRmtInTx)
+    {
+        rmt_config_t rmt_tx;
+        rmt_tx.channel = (rmt_channel_id_t)RMT_TX_CHANNEL;
+        rmt_tx.gpio_num = (gpio_num_t)RMT_TX_GPIO_NUM;
+        rmt_tx.mem_block_num = 8;              
+        rmt_tx.clk_div = RMT_CLK_DIV;
+        rmt_tx.tx_config.loop_en = false;
+        rmt_tx.tx_config.carrier_duty_percent = 50;
+        rmt_tx.tx_config.carrier_freq_hz = hz;
+        rmt_tx.tx_config.carrier_level = (rmt_carrier_level_t)1;
+        rmt_tx.tx_config.carrier_en = RMT_TX_CARRIER_EN; //co tron song mang
+        rmt_tx.tx_config.idle_level = (rmt_idle_level_t)0;                 //level pin khi khong transmitter
+        rmt_tx.tx_config.idle_output_en = true;
+        rmt_tx.rmt_mode = RMT_MODE_TX;
+        rmt_config(&rmt_tx);
+        check_err = rmt_driver_install(rmt_tx.channel, 0, 0);
+        if (check_err == ESP_OK) 
+        {
+            isRmtInTx = true;
+            printf("rmt driver TX install ok\n");
+        }
+        else printf("rmt driver TX install fail\n");
+    }
 }
 
 //luu y: lenPulse phai nen la so chan (chua ca endSpace o cuoi khung truyen)
@@ -156,7 +169,9 @@ void rmtDriver_send(uint16_t *us_template, uint16_t lenPulse)
     //before we free the data, make sure sending is already done.
     free(item);
     printf("sent rmt done!\n");
-       
+    vTaskDelay(20/ portTICK_RATE_MS);
+    checkStateIrSendCmd = false;
+    timeOutIrSendCmd = 0;   
 }
 
 /*------------------------function for rx rmt------------------------------*/
@@ -166,40 +181,60 @@ void rmtDriver_send(uint16_t *us_template, uint16_t lenPulse)
  */
 void rmtDriver_rx_init()
 {
-    rmt_config_t rmt_rx;
-    rmt_rx.channel = (rmt_channel_id_t)RMT_RX_CHANNEL;
-    rmt_rx.gpio_num = (gpio_num_t)RMT_RX_GPIO_NUM;
-    gpio_pullup_en((gpio_num_t)RMT_RX_GPIO_NUM);
-    rmt_rx.clk_div = RMT_CLK_DIV;
-    rmt_rx.mem_block_num = 8;
-    rmt_rx.rmt_mode = RMT_MODE_RX;
-    // 80000000/100 (RMT_CLK_DIV)(dem duoc 800000 = 1s) -> 800000 / 100 = 8000  = 125us
-    //filter pulse < thresh nay
-    rmt_rx.rx_config.filter_en = true;
-    rmt_rx.rx_config.filter_ticks_thresh = 100; 
-    //idle thresh: kiem tra time level pin khong thay doi lon hon thresh nay thi biet coi la nhan xong, ghi 0 vao cuoi
-    rmt_rx.rx_config.idle_threshold = rmt_item32_tIMEOUT_US / 10 * (RMT_TICK_10_US);  //so counter
-    rmt_config(&rmt_rx);
-    rmt_driver_install(rmt_rx.channel, 4000, 0);
-    vTaskDelay(50/portTICK_PERIOD_MS);
+    esp_err_t check_err;
+    if(isRmtInTx == true) return;
+    if (!isRmtInRx)
+    {
+        rmt_config_t rmt_rx;
+        rmt_rx.channel = (rmt_channel_id_t)RMT_RX_CHANNEL;
+        rmt_rx.gpio_num = (gpio_num_t)RMT_RX_GPIO_NUM;
+        gpio_pullup_en((gpio_num_t)RMT_RX_GPIO_NUM);
+        rmt_rx.clk_div = RMT_CLK_DIV;
+        rmt_rx.mem_block_num = 8;
+        rmt_rx.rmt_mode = RMT_MODE_RX;
+        // 80000000/100 (RMT_CLK_DIV)(dem duoc 800000 = 1s) -> 800000 / 100 = 8000  = 125us
+        //filter pulse < thresh nay
+        rmt_rx.rx_config.filter_en = true;
+        rmt_rx.rx_config.filter_ticks_thresh = 100; 
+        //idle thresh: kiem tra time level pin khong thay doi lon hon thresh nay thi biet coi la nhan xong, ghi 0 vao cuoi
+        rmt_rx.rx_config.idle_threshold = rmt_item32_tIMEOUT_US / 10 * (RMT_TICK_10_US);  //so counter
+        rmt_config(&rmt_rx);
+        check_err = rmt_driver_install(rmt_rx.channel, 4000, 0);
+        if (check_err == ESP_OK) 
+        {
+            isRmtInRx = true;
+            printf("rmt driver RX install ok\n");
+        }
+        else printf("rmt driver RX install fail\n");
+    }
 }
-SemaphoreHandle_t smpRmt = NULL;
-void rmtDriver_receive()
-{
-    smpRmt = xSemaphoreCreateBinary();
-}
+
+// SemaphoreHandle_t smpRmt = NULL;
+// void rmtDriver_receive()
+// {
+//     smpRmt = xSemaphoreCreateBinary();
+// }
+
 void rmt_stopTxOrRx(bool isTx)
 {
+    esp_err_t check_err;
     rmt_config_t config;
     config.channel = (isTx == true) ? (rmt_channel_id_t)RMT_TX_CHANNEL: (rmt_channel_id_t)RMT_RX_CHANNEL;
     if(isTx)
     {
-        if(isRmtInRx == true) return;
+        if(isRmtInTx == false) return;
         rmt_tx_stop(config.channel);
+        isRmtInTx = false;
     }
-    else rmt_rx_stop(config.channel);
-    rmt_driver_uninstall(config.channel);
-    vTaskDelay(50/portTICK_PERIOD_MS);
+    else 
+    {
+        if(isRmtInRx == false) return;
+        rmt_rx_stop(config.channel);
+        isRmtInRx = false;
+    }
+    check_err = rmt_driver_uninstall(config.channel);
+    if (check_err == ESP_OK) printf("rmt driver uninstall ok\n");
+    else printf("rmt driver uninstall fail\n");
 }
 
 

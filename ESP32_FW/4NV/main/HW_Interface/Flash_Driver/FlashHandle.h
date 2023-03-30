@@ -14,10 +14,24 @@
 extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
+#define NAMESPACE_GENARAL "DEVICE_GENARAL"
+#define KEY_DEVICE_INFO_ID_PWS "InfoIdPassword"
+#define KEY_COM_MODE        "ComMode"
+#define KEY_REGISTER_STATUS "RegisterStt"
+#define KEY_FIRM_MCU_STATUS "newFirmMcu"
+#define KEY_PW_MCU "pwMcu"
+#define KEY_CERTKEY_MQTT       "mqttCertkey"
+#define KEY_ENVIR_MQTT       "mqttEnvir"
+#define KEY_SCHEDULE "schedule"
+#define KEY_CRONJOB "cronjob"
+#define KEY_ICON_ENABLE "iconEnable"
+#define KEY_IR_ID_SETTING "irIdSetting"
+#define KEY_USER_ID "userId"
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 void FlashHandler_init();
 void FlashHandler_resetUserSetting();
+void FlashHandler_eraseOldDataIrLocal();
 void FlashHandler_getDataIrLocal();
 void FlashHandler_getDataOtaInStore();
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore);

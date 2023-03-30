@@ -8,6 +8,7 @@ extern "C" {
 #define LED1 GPIO_NUM_13
 #define LED2 GPIO_NUM_14
 #define LED3 GPIO_NUM_15
+#define RESET_MCU GPIO_NUM_21
 
 enum
 {
@@ -44,6 +45,10 @@ void Out_ledStart();
 void Out_ledWaitConnect();
 void Out_ledAddUser();
 void Out_ledHardReset();
+void Out_initResetMcu();
+void Out_deinitResetMcu();
+void Reset_MCU();
+void Restart_Switch(bool state);
 
 }
 #endif

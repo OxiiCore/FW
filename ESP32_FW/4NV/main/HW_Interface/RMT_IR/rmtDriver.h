@@ -14,9 +14,8 @@ extern "C" {
 void rmtDriver_tx_init(uint32_t hz);
 void rmt_stopTxOrRx(bool isTx);
 void rmtDriver_send(uint16_t *us_template, uint16_t lenPulse);
-
-
-void rmtDriver_receive();
+// void rmtDriver_receive();
 void rmtDriver_rx_init();
+
 }
 #endif

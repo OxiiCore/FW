@@ -15,6 +15,7 @@ extern "C" {
 #define MAX_SCHEDULE_SETTING 10
 #define MIN_CHAR_IN_TIME 3
 #define MAX_CHAR_IN_TIME 12
+#define MAX_SCH_IN_ONE_TIME 4
 
 typedef struct 
 {
@@ -38,7 +39,8 @@ typedef struct
 	char month[MIN_CHAR_IN_TIME];
 	char dayOfWeek[MAX_CHAR_IN_TIME];
 	uint8_t stateActive;
-	listId_t myListId;
+	uint8_t numCommand;
+	listId_t myListId[MAX_SCH_IN_ONE_TIME];
 } timeSetting_t;
 
 typedef struct 

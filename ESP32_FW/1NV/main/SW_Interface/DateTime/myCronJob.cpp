@@ -5,6 +5,7 @@
 #include "MKP_W_Protocol.h"
 #include "UartVoice.h"
 #include "timeCheck.h"
+#include "FlashHandle.h"
 
 #ifndef DISABLE_LOG_ALL
 #define CRONJOB_LOG_INFO_ON
@@ -20,12 +21,61 @@
 
 extern schedule_t mySchedule;
 extern infoGetPowerMcu dataPowerMcu;
+my_jobs_t myJobs;
 
 void myCronJob_init()
 {
+    copyDataOldCronjob();
     FlashHandler_getMyJobsInStore();
     FlashHandler_getSizeMyJobs();
     myCronJob_resetSeconds();
+}
+
+void copyDataOldCronjob()
+{
+    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_SCHEDULE,&myJobs))
+    {
+        printf("got data old Jobs OK\n");
+        char bufMainJob[1500] = "";
+        if(myJobs.numJob == 0)
+        {
+            strcpy(bufMainJob,"{\"d\":{\"total\":0,\"sch\":[]}}");
+        }
+        else 
+        {
+            sprintf(bufMainJob,"{\"d\":{\"total\":%d,\"sch\":[", myJobs.numJob);
+            char bufSubJob[150] = "";
+            for (uint8_t cnt_job = 0; cnt_job < myJobs.numJob; cnt_job++) 
+            {
+                sprintf(bufSubJob,"{\"e\":%d,\"j\":\"%s\",\"d\":[",myJobs.jobList[cnt_job].isActive,myJobs.jobList[cnt_job].job);
+                char bufSub[25] = "";
+                for(uint8_t cnt_cmdJob = 0; cnt_cmdJob < myJobs.jobList[cnt_job].numCmd; cnt_cmdJob++)
+                {
+                    sprintf(bufSub,"{\"lid\":%d,\"d\":%d},", myJobs.jobList[cnt_job].cmds[cnt_cmdJob].lid,myJobs.jobList[cnt_job].cmds[cnt_cmdJob].state);
+                    strcat(bufSubJob, bufSub);
+                }
+                bufSubJob[strlen(bufSubJob) - 1] = '\0'; //remove ','
+                strcat(bufSubJob, "]},");
+                strcat(bufMainJob, bufSubJob);
+            }
+            bufMainJob[strlen(bufMainJob) - 1] = '\0'; //remove ','
+            strcat(bufMainJob, "]}}");
+        }
+
+        cJSON *oldDataCronjob = cJSON_Parse(bufMainJob);
+        if (oldDataCronjob == NULL)
+        {
+            log_info("CJSON_Parse unsuccess!");
+            return;
+        }
+        cJSON* oldCronJobList = cJSON_GetObjectItem(oldDataCronjob,"d");
+		if(myCronJob_getJobCallback(oldCronJobList) == true)
+		{
+            printf("copy data old Jobs OK\n");
+            FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_SCHEDULE);
+		}
+        cJSON_Delete(oldCronJobList);
+    }
 }
 
 void myCronJob_resetSeconds()
@@ -102,8 +152,11 @@ void cron_job_reportJobCurrent(int job_idx)
                                                                                 mySchedule.myTimeSetting[job_idx].month,
                                                                                 mySchedule.myTimeSetting[job_idx].dayOfWeek);
         char bufSub[25] = "";
-        sprintf(bufSub,"{\"lid\":%d,\"d\":%d},", mySchedule.myTimeSetting[job_idx].myListId.id, mySchedule.myTimeSetting[job_idx].myListId.state);
-        strcat(bufJob, bufSub);
+        for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[job_idx].numCommand; cnt_cmd++)
+        {
+            sprintf(bufSub,"{\"lid\":%d,\"d\":%d},", mySchedule.myTimeSetting[job_idx].myListId[cnt_cmd].id, mySchedule.myTimeSetting[job_idx].myListId[cnt_cmd].state);
+            strcat(bufJob, bufSub);
+        }
         bufJob[strlen(bufJob) - 1] = '\0'; //remove ','
         strcat(bufJob, "]}}");
     }
@@ -120,7 +173,7 @@ void cron_job_reportAllJob()
     else 
     {
         sprintf(bufMainJob,"{\"d\":{\"total\":%d,\"sch\":[", mySchedule.totalJob);
-        char bufSubJob[80] = "";
+        char bufSubJob[150] = "";
         for (uint8_t cnt_job = 0; cnt_job < mySchedule.totalJob; cnt_job++) 
         {
             sprintf(bufSubJob,"{\"e\":%d,\"j\":\"0-1 %d %d %s %s %s\",\"d\":[", mySchedule.myTimeSetting[cnt_job].stateActive,
@@ -130,8 +183,11 @@ void cron_job_reportAllJob()
                                                                                 mySchedule.myTimeSetting[cnt_job].month,
                                                                                 mySchedule.myTimeSetting[cnt_job].dayOfWeek);
             char bufSub[25] = "";
-            sprintf(bufSub,"{\"lid\":%d,\"d\":%d},", mySchedule.myTimeSetting[cnt_job].myListId.id, mySchedule.myTimeSetting[cnt_job].myListId.state);
-            strcat(bufSubJob, bufSub);
+            for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[cnt_job].numCommand; cnt_cmd++)
+            {
+                sprintf(bufSub,"{\"lid\":%d,\"d\":%d},", mySchedule.myTimeSetting[cnt_job].myListId[cnt_cmd].id, mySchedule.myTimeSetting[cnt_job].myListId[cnt_cmd].state);
+                strcat(bufSubJob, bufSub);
+            }
             bufSubJob[strlen(bufSubJob) - 1] = '\0'; //remove ','
             strcat(bufSubJob, "]},");
             strcat(bufMainJob, bufSubJob);
@@ -149,14 +205,18 @@ void myCronJob_logMyJobs()
     {
         for (uint8_t i = 0; i < mySchedule.totalJob; i++)
         {
-            printf("%d. \"%d %d %d %s %s %s\" (%d):\n", i, mySchedule.myTimeSetting[i].second,
-                                                                        mySchedule.myTimeSetting[i].minute,
-                                                                        mySchedule.myTimeSetting[i].hour,
-                                                                        mySchedule.myTimeSetting[i].dayOfMonth,
-                                                                        mySchedule.myTimeSetting[i].month,
-                                                                        mySchedule.myTimeSetting[i].dayOfWeek,
-                                                                        mySchedule.myTimeSetting[i].stateActive);
-            printf("  [%d] - ID: %d State: %d\n", i, mySchedule.myTimeSetting[i].myListId.id, mySchedule.myTimeSetting[i].myListId.state);
+            printf("Job.%d \"%d %d %d %s %s %s\" [Act:%d-Cmd:%d]:\n", i, mySchedule.myTimeSetting[i].second,
+                                                                                mySchedule.myTimeSetting[i].minute,
+                                                                                mySchedule.myTimeSetting[i].hour,
+                                                                                mySchedule.myTimeSetting[i].dayOfMonth,
+                                                                                mySchedule.myTimeSetting[i].month,
+                                                                                mySchedule.myTimeSetting[i].dayOfWeek,
+                                                                                mySchedule.myTimeSetting[i].stateActive,
+                                                                                mySchedule.myTimeSetting[i].numCommand);
+            for (uint8_t j = 0; j < mySchedule.myTimeSetting[i].numCommand; j++)
+            {
+                printf("  [%d] - ID: %d State: %d\n", i, mySchedule.myTimeSetting[i].myListId[j].id, mySchedule.myTimeSetting[i].myListId[j].state);
+            }
             printf("\n");
         } 
     }
@@ -177,7 +237,7 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
         cJSON* sch = cJSON_GetObjectItem(jobObject,"sch");
         if(cJSON_GetArraySize(sch) == total)
         {
-            if(total > 0)
+            if(total >= 0)
             {
                 for(uint8_t i = 0; i < total; i++)
                 {
@@ -230,31 +290,40 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
                             return false;
                         }
                         uint8_t numCmd = cJSON_GetArraySize(arrayCmd);
-                        if(numCmd == 0 || numCmd > 1)
+                        if(numCmd == 0 || numCmd > NUM_CMD_ARRAY)
                         {
                             return false;
                         }
-                        uint8_t cmdIdx = 0;
-                        cJSON* itemCmd = cJSON_GetArrayItem(arrayCmd, cmdIdx);
-                        if(cJSON_HasObjectItem(itemCmd, "lid") && cJSON_HasObjectItem(itemCmd, "d"))
+                        mySchedule.myTimeSetting[i].numCommand = numCmd;
+                        for(uint8_t cmdIdx = 0; cmdIdx < numCmd; cmdIdx++)
                         {
-                            mySchedule.myTimeSetting[i].myListId.id = cJSON_GetObjectItem(itemCmd, "lid")->valueint;
-                            mySchedule.myTimeSetting[i].myListId.state = cJSON_GetObjectItem(itemCmd, "d")->valueint;
-                        }   
+                            cJSON* itemCmd = cJSON_GetArrayItem(arrayCmd, cmdIdx);
+                            if(cJSON_HasObjectItem(itemCmd, "lid") && cJSON_HasObjectItem(itemCmd, "d"))
+                            {
+                                uint8_t lid = cJSON_GetObjectItem(itemCmd, "lid")->valueint;
+                                uint8_t state = cJSON_GetObjectItem(itemCmd, "d")->valueint;
+                                mySchedule.myTimeSetting[i].myListId[cmdIdx].id = lid;
+                                mySchedule.myTimeSetting[i].myListId[cmdIdx].state = state;
+                            }   
+                        }
                     }
                     else return false;
                 }
                 for(uint8_t j = total; j < MAX_SCHEDULE_SETTING; j++)
                 {
                     mySchedule.myTimeSetting[j].stateActive = 0;
+                    mySchedule.myTimeSetting[j].numCommand = 0;
                     mySchedule.myTimeSetting[j].second = 0;
                     mySchedule.myTimeSetting[j].minute = 0;
                     mySchedule.myTimeSetting[j].hour = 0;
                     strcpy(mySchedule.myTimeSetting[j].dayOfMonth, "");
                     strcpy(mySchedule.myTimeSetting[j].month, "");
                     strcpy(mySchedule.myTimeSetting[j].dayOfWeek, "");
-                    mySchedule.myTimeSetting[j].myListId.id = 0;
-                    mySchedule.myTimeSetting[j].myListId.state = 0;
+                    for (uint8_t k = 0; k < MAX_SCH_IN_ONE_TIME; k++)
+                    {
+                        mySchedule.myTimeSetting[j].myListId[k].id = 0;
+                        mySchedule.myTimeSetting[j].myListId[k].state = 0;
+                    }
                 }
                 mySchedule.totalJob = total;
 

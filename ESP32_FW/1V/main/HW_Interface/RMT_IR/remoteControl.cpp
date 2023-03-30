@@ -11,6 +11,7 @@
 #include "irRemoteLib.h"
 #include "nvs_flash.h"
 #include "nvs.h"
+#include "irDecode.h"
 
 #define TAG "remoteControl"
 
@@ -24,7 +25,7 @@ dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 char *data = NULL;
 bool checkStateIrSendCmd = false;
-bool checkEndCmdIR = false;
+bool IR_oldDataLocal = false;
 
 void remoteControl_reportAllSettingIrLocal()
 {
@@ -569,11 +570,38 @@ void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len)
     free(pulEncoded);
 }
 
+void remoteControl_logReturnLearn(irDecodeData_t irDataLearnDecode)
+{
+    char learnDecode[250] = "";
+    const char *decode_type_text = convertDecodeTypeToString(irDataLearnDecode.decode_type);
+    const bool hasState = hasACState(irDataLearnDecode.decode_type);
+    if (hasState)
+    {
+        char state_temp[10] = "";
+        char string_state_temp[kStateSizeMax*2+3] = "0x";
+        uint16_t i = 0;
+        for (i = 0; irDataLearnDecode.bits > i*8; i++) 
+        {
+            sprintf(state_temp, "%02X", irDataLearnDecode.state[i]);
+            strcat(string_state_temp, state_temp);
+        }
+        sprintf(learnDecode, "[{\"Type\":\"AC\",\"Decode_Type\":\"%s\",\"Hex_Decode\":\"%s\",\"Bytes\":%d}]", decode_type_text, string_state_temp, i);
+    }
+    else
+    {
+        sprintf(learnDecode, "[{\"Type\":\"NonAC\",\"Decode_Type\":\"%s\",\"Hex_Decode\":\"0x%llX\",\"Bits\":%d}]", decode_type_text, irDataLearnDecode.value, irDataLearnDecode.bits);
+    }
+    MQTT_PublishOtherLog(learnDecode);
+}
+
 void remoteControl_testRc(char* data)
 {
     //ma xung format base64
-    nonacRemoteCtrl_controlNonAc(data);
-    MQTT_PublishDataCommon( "1",PROPERTY_RC_TEST);
+    if (!nonacRemoteCtrl_controlNonAc(data)) MQTT_PublishDataCommon( "1",PROPERTY_RC_TEST);
+    else {
+        checkStateIrSendCmd = false;
+        MQTT_PublishDataCommon( "0",PROPERTY_RC_TEST);
+    }
 }
 
 void remoteControl_IrTestFactory(void* arg)
@@ -595,9 +623,19 @@ void remoteControl_testFactory(uint16_t* buf, uint16_t len)
     isIrTestFactory_Tx = true;
 }
 
+extern bool irRecording;
 bool checIrSendCommand()
 {
-	if (checkStateIrSendCmd) return true;
+    if (irRecording)
+    {
+        printf("wait ir record stop\n");
+        return true;
+    }
+	if (checkStateIrSendCmd) 
+    {
+        printf("wait ir send stop\n");
+        return true;
+    }
 	else 
     {
 		checkStateIrSendCmd = true;

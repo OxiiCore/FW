@@ -21,6 +21,7 @@ extern "C" {
 #define PROPERTY_CODE_USER_DATA  "userData"
 #define PROPERTY_CODE_ACTIVITY_LOG  "activityLog"
 #define PROPERTY_CODE_BUTTON_TOUCH "BT_TOUCH"
+#define PROPERTY_CODE_DEVICE_RESET "DeviceRest"
 
 
 #define PROPERTY_RC_TEST        "RC_TEST"

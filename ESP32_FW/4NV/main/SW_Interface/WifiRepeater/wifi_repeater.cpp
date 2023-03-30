@@ -232,17 +232,23 @@ void Wifi_activeSmartRepeater()
 
 void Wifi_enableSmartRepeater()
 {
-    ESP_LOGW(TAG, "Enable Smart Repeater");
-    stateSmartRepeater = true;
-    Flash_saveSmartRepeater();
+    if (!stateSmartRepeater)
+    {
+        ESP_LOGW(TAG, "Enable Smart Repeater");
+        stateSmartRepeater = true;
+        Flash_saveSmartRepeater();
+    }
     MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ON);
 }
 
 void Wifi_disableSmartRepeater()
 {
-    ESP_LOGW(TAG, "Disable Smart Repeater");
-    stateSmartRepeater = false;
-    Flash_saveSmartRepeater();
+    if (stateSmartRepeater)
+    {
+        ESP_LOGW(TAG, "Disable Smart Repeater");
+        stateSmartRepeater = false;
+        Flash_saveSmartRepeater();
+    }
     MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_OFF);
 }
 
