@@ -4,7 +4,6 @@
 #include "MqttHandler.h"
 #include "MKP_W_Protocol.h"
 #include "timeCheck.h"
-#include "FlashHandle.h"
 
 #ifndef DISABLE_LOG_ALL
 #define CRONJOB_LOG_INFO_ON
