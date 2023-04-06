@@ -51,6 +51,7 @@ void UART_requestBslPassword();
 void uartVoice_sendSwitchState(uint8_t id, uint8_t state);
 void uartVoice_sendCallSwitch(uint8_t id, uint8_t state);
 void uartVoice_sendLockTouch(uint8_t state);
+void uartVoice_sendStateMode(uint8_t state);
 void uartVoice_sendBlinkError(uint8_t state, uint8_t blueOn);
 void uartVoice_sendConfirmEnergy(uint8_t state);
 void uartVoice_sendGetEnergy();

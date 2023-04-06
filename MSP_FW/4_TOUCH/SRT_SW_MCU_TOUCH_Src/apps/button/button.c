@@ -11,6 +11,8 @@
 #include "CAPT_BSP.h"                    // CapTIvate EVM Board Support Package
 #include "control.h"
 #include "espUart.h"
+#include "flashHande.h"
+
 extern volatile uint32_t g_sysTime;
 BtnControl_t btnControls[BUTTON_NUM] = {
                                         {BTN_STATE_RELEASE, 0},
@@ -89,6 +91,7 @@ void Touch_Btn_cb(tSensor* pSensor)
 void btn_setLockTouch(bool isLock)
 {
     touchIsLock = isLock;
+    Flash_setStateLocktouch(touchIsLock);
     espUart_sendLockTouch(isLock);
 }
 bool btn_isLockTouch()

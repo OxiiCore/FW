@@ -365,10 +365,15 @@ void PROTO_processCmd(char *data)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
-				uint8_t state_repeater = cJSON_GetObjectItem(msgObject,"d")->valueint;
-				if ((state_repeater == REPEATER_OFF) || (state_repeater == REPEATER_ON)) Wifi_changeModeWifi(state_repeater);
-				else if (state_repeater == SMART_REPEATER_OFF) Wifi_disableSmartRepeater();
-				else if (state_repeater == SMART_REPEATER_ON) Wifi_enableSmartRepeater();
+				Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_SMART_REPEATER) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if (cJSON_GetObjectItem(msgObject,"d")->valueint) Wifi_enableSmartRepeater();
+				else Wifi_disableSmartRepeater();
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CALL_SWITCH) == 0)
@@ -413,7 +418,7 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendSwitchState(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
-				MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server");
+				MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server_stateSwitch");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_LOCK_TOUCH) == 0)
@@ -421,7 +426,20 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
-				MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "lock_touch");
+				MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "server_lockTouch");
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_STATE_MODE) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				uint8_t stateMode_t = (uint8_t)cJSON_GetObjectItem(msgObject,"d")->valueint;
+				if(stateMode_t > 2) MQTT_PublishDataCommon("-1", PROPERTY_CODE_STATE_MODE);
+				else 
+				{
+					uartVoice_sendStateMode(stateMode_t);
+					MQTT_PublishActivityLog(1, stateMode_t, "server_stateMode");
+				}
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ENERGY_CONFIRM) == 0)

@@ -22,6 +22,8 @@ extern "C" {
 #define PROPERTY_CODE_ACTIVITY_LOG  "activityLog"
 #define PROPERTY_CODE_BUTTON_TOUCH "BT_TOUCH"
 #define PROPERTY_CODE_DEVICE_RESET "DeviceRest"
+#define PROPERTY_CODE_STATE_MODE "STATE_MODE"
+#define PROPERTY_CODE_SMART_REPEATER "smartRepeater"
 
 
 #define PROPERTY_RC_TEST        "RC_TEST"

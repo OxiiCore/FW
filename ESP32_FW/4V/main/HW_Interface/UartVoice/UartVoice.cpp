@@ -73,6 +73,7 @@ bool confirmCallSwitch = false;
 
 uint8_t g_switchState[NUM_SWITCH] = {0,0,0,0};
 uint8_t g_lockState = 0;
+uint8_t g_stateMode = 0;
 bool isCheckStateWhenOta = false;
 /*******************************************************************************
  * Local Function Prototypes
@@ -348,6 +349,12 @@ void uartVoice_sendLockTouch(uint8_t state)
     sprintf(buf,"[CP," PROPERTY_CODE_LOCK_TOUCH ",%d]",state);
     uartVoice_sendMeassage(buf);
 }
+void uartVoice_sendStateMode(uint8_t state)
+{
+    char buf[100];
+    sprintf(buf,"[CP," PROPERTY_CODE_STATE_MODE ",%d]",state);
+    uartVoice_sendMeassage(buf);
+}
 void uartVoice_sendBlinkError(uint8_t state, uint8_t blueOn)
 {
     char buf[100];
@@ -357,7 +364,7 @@ void uartVoice_sendBlinkError(uint8_t state, uint8_t blueOn)
 void uartVoice_sendToggleSwitchState(uint8_t id)
 {
     uartVoice_sendSwitchState(id, g_switchState[id-1] ^ 1);
-    MQTT_PublishActivityLog(id, g_switchState[id-1] ^ 1, "ir");
+    MQTT_PublishActivityLog(id, g_switchState[id-1] ^ 1, "esp_irStateSwicth");
 }
 void uartVoice_sendAllSwitchState(uint8_t state)
 {
@@ -367,7 +374,7 @@ void uartVoice_sendAllSwitchState(uint8_t state)
         {
             printf("Send switch %d state: %d\n",i+1,state);
             uartVoice_sendSwitchState(i+1, state);
-            MQTT_PublishActivityLog(i+1, state, "ir");
+            MQTT_PublishActivityLog(i+1, state, "esp_irStateSwicth");
         }
     }
 }
@@ -416,7 +423,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
         uint8_t id_int = (uint8_t)atoi(id);
         uint8_t state_int = (uint8_t)atoi(state);
         MQTT_PublishSwitchState(id_int, state_int);
-        MQTT_PublishActivityLog(id_int, state_int, "receive_msp");
+        MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
         g_switchState[id_int - 1] = state_int;
         // BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
     }
@@ -432,7 +439,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
         state = ptok;
         uint8_t id_int = (uint8_t)atoi(id);
         uint8_t state_int = (uint8_t)atoi(state);
-        MQTT_PublishActivityLog(id_int, state_int, "touch");
+        MQTT_PublishActivityLog(id_int, state_int, "msp_buttonTouch");
     }
     else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
     {
@@ -442,8 +449,16 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in){
     {
         g_lockState = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_LOCK_TOUCH);
+        MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
         // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_LOCK_TOUCH);
     }
+    else if(strcmp(property, PROPERTY_CODE_STATE_MODE) == 0)
+    {
+        g_stateMode = atoi(data);
+        MQTT_PublishDataCommon(data, PROPERTY_CODE_STATE_MODE);
+        MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
+        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_STATE_MODE);
+    } 
 }
 void uartVoice_handleConfigWifiCmd(uint8_t* data_in){
     // GatewayConfig_init();

@@ -8,6 +8,7 @@
 #include "control.h"
 #include "espUart.h"
 #include "userGpio.h"
+#include "flashHande.h"
 
 extern bool g_ioTestEn;
 
@@ -120,6 +121,7 @@ void control_checkControlRelay() //in isr 1ms
                    || (((uint32_t)(g_sysTime - lastTimeControl[i])) > 100 && !g_ioTestEn))                         //hoac timeout do loi ZCR
            {
                relayState[i] = relayStateExpect[i];
+               Flash_setStateSwitch(relayState[i], i, i*2 + 2);
                control_turnRelay((relay_idx_t)i, relayState[i]);
                control_turnLedBtn((led_idx_t)i, relayState[i]);
                needUpdateEsp[i] = true;

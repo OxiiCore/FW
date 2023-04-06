@@ -28,9 +28,9 @@ extern "C" {
 #define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_NO_VOICE_4_TOUCH"
 
-#define COMMON_VER (3034)
-#define VER_STRING "3.0.3.4"
-#define FIRM_VER (2034)
+#define COMMON_VER (3035)
+#define VER_STRING "3.0.3.5"
+#define FIRM_VER (2035)
 /*Hardware design by MKP*/
 #define HARD_VER 2
 

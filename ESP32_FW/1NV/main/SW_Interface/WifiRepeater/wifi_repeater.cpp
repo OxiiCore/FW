@@ -12,6 +12,7 @@
 #include "lwip/sys.h"
 #include "gateway_config.h"
 #include "WatchDog.h"
+#include "MKP_W_Protocol.h"
 
 #if IP_NAPT
 #include "lwip/lwip_napt.h"
@@ -178,13 +179,13 @@ void Wifi_changeModeWifi(bool state)
     if (isHardReset)
     {
         ESP_LOGW(TAG, "Hard Reset is running");
-		MQTT_PublishWifiRepeaterState(1, HARD_RESET);
+		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) 
 	{
 		ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
-		MQTT_PublishWifiRepeaterState(1, RUNNING_CONFIG);
+		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if(infoWifiRepeater.check_wifiRepeater && state)
@@ -221,10 +222,12 @@ void Wifi_activeSmartRepeater()
     if (isHardReset || isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) return;
     else 
     {
+        char buf[10] = "";
         ESP_LOGW(TAG, "Active Smart Repeater");
         infoWifiRepeater.check_wifiRepeater = false;
         Flash_saveInfoRepeater();
-        MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ACTIVE);
+        sprintf(buf, "%d", SMART_REPEATER_ACTIVE);
+        MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
         ESP_resetChip();
     }
@@ -232,28 +235,33 @@ void Wifi_activeSmartRepeater()
 
 void Wifi_enableSmartRepeater()
 {
+    char buf[10] = "";
     if (!stateSmartRepeater)
     {
         ESP_LOGW(TAG, "Enable Smart Repeater");
         stateSmartRepeater = true;
         Flash_saveSmartRepeater();
     }
-    MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ON);
+    sprintf(buf, "%d", SMART_REPEATER_ON);
+    MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
 }
 
 void Wifi_disableSmartRepeater()
 {
+    char buf[10] = "";
     if (stateSmartRepeater)
     {
         ESP_LOGW(TAG, "Disable Smart Repeater");
         stateSmartRepeater = false;
         Flash_saveSmartRepeater();
     }
-    MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_OFF);
+    sprintf(buf, "%d", SMART_REPEATER_OFF);
+    MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
 }
 
 void Wifi_updateStateWifiRepeater()
 {
+    char buf[10] = "";
     if(infoWifiRepeater.check_wifiRepeater) 
     {
         MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
@@ -266,12 +274,14 @@ void Wifi_updateStateWifiRepeater()
     }
     if(stateSmartRepeater) 
     {
-        MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_ON);
+        sprintf(buf, "%d", SMART_REPEATER_ON);
+        MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
         ESP_LOGW(TAG, "Smart Repeater: Yes");
     }
     else 
     {
-        MQTT_PublishWifiRepeaterState(1, SMART_REPEATER_OFF);
+        sprintf(buf, "%d", SMART_REPEATER_OFF);
+        MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
         ESP_LOGW(TAG, "Smart Repeater: No");
     }
 

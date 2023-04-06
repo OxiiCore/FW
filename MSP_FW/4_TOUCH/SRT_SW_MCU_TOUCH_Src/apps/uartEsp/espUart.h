@@ -22,6 +22,7 @@
 #define PRO_LOCK_TOUCH "lock_touch"
 #define PRO_ERR_BLINK "W_ERR_BLINK"
 #define PRO_CALL_SWITCH "locateSwitch"
+#define PRO_STATE_MODE "STATE_MODE"
 
 #define PRO_BUTTON_TOUCH "BT_TOUCH"
 
@@ -53,6 +54,7 @@ void espUart_sendSwitchState(uint8_t id, uint8_t state);
 void espUart_sendLocateSwitch(uint8_t id, uint8_t state);
 void espUart_sendButtonTouch(uint8_t id, uint8_t state);
 void espUart_sendLockTouch(uint8_t state);
+void espUart_sendStateMode(uint8_t state);
 void espUart_sendMeassage(char* str);
 void espUart_ProcessFrame(uint8_t* data, uint16_t length);
 void espUart_Task(void);

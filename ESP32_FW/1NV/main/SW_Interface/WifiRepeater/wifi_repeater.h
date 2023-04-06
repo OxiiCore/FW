@@ -26,14 +26,17 @@ typedef struct
 } dataInfoWifiRepeater_t;
 
 enum statusWifiRepeater
+{
+    NO_CHANGE_REPEATER = -1,   
+    REPEATER_OFF,
+    REPEATER_ON
+};
+
+enum statusSmartRepeater
 {   
-    REPEATER_OFF = 0,
-    REPEATER_ON,
-    SMART_REPEATER_OFF,
+    SMART_REPEATER_OFF = 0,
     SMART_REPEATER_ON,
-    SMART_REPEATER_ACTIVE,
-    RUNNING_CONFIG,
-    HARD_RESET
+    SMART_REPEATER_ACTIVE
 };
 
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"

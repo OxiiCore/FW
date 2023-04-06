@@ -94,7 +94,11 @@ void FlashHandler_init()
 
 void FlashHandler_resetUserSetting()
 {
-    // unlock touch
+    // reset state switch
+    uartVoice_sendStateMode(2);
+    vTaskDelay(20/ portTICK_RATE_MS);
+    uartVoice_sendSwitchState(1, 0);
+    vTaskDelay(20/ portTICK_RATE_MS);
     uartVoice_sendLockTouch(0);
     // set wifi default
     Wifi_setStateDefault();

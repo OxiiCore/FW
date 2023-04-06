@@ -178,7 +178,7 @@ void mySheduleExecute(void* arg)
 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 						{
 							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
-							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "schedule");
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
 							vTaskDelay(10/ portTICK_RATE_MS);
 						}
 						mySchedule.myTimeSetting[sch_count].stateActive = 0;
@@ -195,7 +195,7 @@ void mySheduleExecute(void* arg)
 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 						{
 							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
-							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "schedule");
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
 							vTaskDelay(10/ portTICK_RATE_MS);
 						}
 						mySchedule.myTimeSetting[sch_count].second = 1;
@@ -213,7 +213,7 @@ void mySheduleExecute(void* arg)
 							for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 							{
 								uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
-								MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "schedule");
+								MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
 								vTaskDelay(10/ portTICK_RATE_MS);
 							}
 							mySchedule.myTimeSetting[sch_count].second = 1;

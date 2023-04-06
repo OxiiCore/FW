@@ -57,6 +57,8 @@
 #include "control.h"
 #include "userGpio.h"
 #include "espUart.h"
+#include "flashHande.h"
+
 uint32_t mclk_source = 0;
 uint32_t smclk_source = 0;
 extern volatile uint32_t g_sysTime;
@@ -174,6 +176,7 @@ void main(void)
     espUart_Init();
     espUart_sendResetToEsp();
 #endif
+    checkInfoSwitch();
 	//
 	// Background Loop
 	//

@@ -22,6 +22,7 @@
 #define PRO_ENERGY "f_pwrSwitch"
 #define PRO_ENERGY_CONFIRM "f_pwrCfSwitch"
 #define PRO_CALL_SWITCH "locateSwitch"
+#define PRO_STATE_MODE "STATE_MODE"
 
 #define PRO_BUTTON_TOUCH "BT_TOUCH"
 
@@ -57,6 +58,7 @@ void espUart_sendSwitchState(uint8_t id, uint8_t state);
 void espUart_sendLocateSwitch(uint8_t id, uint8_t state);
 void espUart_sendButtonTouch(uint8_t id, uint8_t state);
 void espUart_sendLockTouch(uint8_t state);
+void espUart_sendStateMode(uint8_t state);
 void espUart_sendEnergy(uint32_t wh);
 void espUart_sendEnergyRaw(uint32_t pulse_cnt);
 void espUart_sendMeassage(char* str);

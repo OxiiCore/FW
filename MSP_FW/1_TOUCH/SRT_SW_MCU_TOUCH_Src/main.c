@@ -58,6 +58,8 @@
 #include "userGpio.h"
 #include "espUart.h"
 #include "hlw8012.h"
+#include "flashHande.h"
+
 uint32_t mclk_source = 0;
 uint32_t smclk_source = 0;
 extern volatile uint32_t g_sysTime;
@@ -175,6 +177,7 @@ void main(void)
     espUart_sendResetToEsp();
 #endif
     hlw8012_initPin();
+    checkInfoSwitch();
 	//
 	// Background Loop
 	//

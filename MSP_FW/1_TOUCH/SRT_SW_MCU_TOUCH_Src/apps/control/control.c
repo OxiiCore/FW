@@ -9,6 +9,8 @@
 #include "espUart.h"
 #include "userGpio.h"
 #include "hlw8012.h"
+#include "flashHande.h"
+
 uint32_t timeLastZCR = 0;
 extern bool g_ioTestEn;
 extern volatile uint32_t g_sysTime;
@@ -85,6 +87,7 @@ void control_checkControlRelay() //in isr 1ms
                   || (((uint32_t)(g_sysTime - lastTimeControl[i])) > 100 && !g_ioTestEn) || needTurnOnForTestPower)                          //hoac timeout do loi ZCR
            {
                relayState[i] = relayStateExpect[i];
+               Flash_setStateSwitch(relayState[i]);
                control_turnRelay(relayState[i]); //bat relay 1
                control_turnLedBtn(relayState[i]);//dieu khien led btn id 3
                needUpdateEsp[i] = true;

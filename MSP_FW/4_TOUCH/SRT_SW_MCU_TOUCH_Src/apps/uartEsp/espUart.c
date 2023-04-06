@@ -14,10 +14,11 @@
 #include "userGpio.h"
 #include "eusci_a_uart.h"
 #include "config.h"
+#include "flashHande.h"
 
 /*Hardware design by MKP*/
 #define HARD_VER_NUM "2"
-#define VERSION_SOFTWARE "3"
+#define VERSION_SOFTWARE "4"
 #define MODEL_NUM "1"       //MODEL_MSP_4_NUT
 
 void uart_handleVersion(char* data_in, char* data_out);
@@ -31,6 +32,7 @@ uint8_t wifiState = WIFI_STATE_TO_MCU_DISCONNECT;
 volatile static uint8_t rx_char;
 buffer_t g_espUart;
 bool call_switch = false;
+extern uint8_t mode_switch;
 
 void espUart_transmitData(uint8_t* data, uint16_t len)
 {
@@ -106,15 +108,14 @@ void uart_handle_ControlProperty(char* data_in, char* data_out)
         uint8_t blueOn_int = (uint8_t)atoi(blueOn);
         control_setErrorBlink((bool)state_int,(bool)blueOn_int);
     }
-
-
-
-
-
-
+    else if(strcmp(property, PRO_STATE_MODE) == 0)
+    {
+        Flash_setStateMode(atoi(data));
+    }
 }
 void uart_handle_GetIo(char* data_in, char* data_out)
 {
+    espUart_sendStateMode(mode_switch);
     btn_setUpLockTouch();
     control_setNeedUpAllSwitch();
 }
@@ -275,7 +276,16 @@ void espUart_sendLockTouch(uint8_t state)
     buf[len] = '\0';
     espUart_sendMeassage(buf);
 }
-
+void espUart_sendStateMode(uint8_t state)
+{
+    char buf[100] = "[UP,"PRO_STATE_MODE",";
+//    sprintf(buf,"[UP,"PRO_STATE_MODE",%d]",state);
+    int len = strlen(buf);
+    buf[len++] = state+0x30;
+    buf[len++] = ']';
+    buf[len] = '\0';
+    espUart_sendMeassage(buf);
+}
 
 uint16_t espUart_trimFrame(char* bufOrigin, char* bufTem)
 {

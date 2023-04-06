@@ -268,13 +268,13 @@ void voiceAuto_checkRule(int16_t mapId)
         if(mapId == BAT_DEN)
         {
             uartVoice_sendSwitchState(1, 1);
-            MQTT_PublishActivityLog(1, 1, "voice");
+            MQTT_PublishActivityLog(1, 1, "esp_voiceStateSwitch");
             vTaskDelay(25/ portTICK_RATE_MS);
         }
         else if(mapId == TAT_DEN)
         {
             uartVoice_sendSwitchState(1, 0);
-            MQTT_PublishActivityLog(1, 0, "voice");
+            MQTT_PublishActivityLog(1, 0, "esp_voiceStateSwitch");
             vTaskDelay(25/ portTICK_RATE_MS);
         }
     }
@@ -289,7 +289,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 {
                     //co the check neu on thi off
                     uartVoice_sendSwitchState(i+1, 0);
-                    MQTT_PublishActivityLog(i+1, 0, "voice");
+                    MQTT_PublishActivityLog(i+1, 0, "esp_voiceStateSwitch");
                     vTaskDelay(25/ portTICK_RATE_MS);
                     isInState_0 = true; //neu id co trong lenh tat roi thi k co trong lenh bat nua
                     break;
@@ -305,7 +305,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 {
                     //co the check neu off thi on
                     uartVoice_sendSwitchState(i+1, 1);
-                    MQTT_PublishActivityLog(i+1, 1, "voice");
+                    MQTT_PublishActivityLog(i+1, 1, "esp_voiceStateSwitch");
                     vTaskDelay(25/ portTICK_RATE_MS);
                     break;
                 }
