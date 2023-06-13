@@ -1,3 +1,9 @@
+/**
+ ******************************************************************************
+ * @file    base64.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /*
  * Base64 encoding/decoding (RFC1341)
  * Copyright (c) 2005-2011, Jouni Malinen <j@w1.fi>
@@ -5,14 +11,21 @@
  * This software may be distributed under the terms of the BSD license.
  * See README for more details.
  */
-
-
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "os.h"
 #include "base64.h"
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 static const unsigned char base64_table[65] =
 	"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 /**
  * base64_encode - Base64 encode
  * @src: Data to be encoded
@@ -152,3 +165,5 @@ unsigned char * base64_decode(const unsigned char *src, size_t len,
 	*out_len = pos - out;
 	return out;
 }
+
+/***********************************************/

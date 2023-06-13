@@ -1,10 +1,23 @@
+/**
+ ******************************************************************************
+ * @file    myCronJob.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "myCronJob.h"
 #include "Global.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "MqttHandler.h"
 #include "MKP_W_Protocol.h"
+#include "UartVoice.h"
 #include "timeCheck.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_ALL
 #define CRONJOB_LOG_INFO_ON
 #endif
@@ -17,9 +30,15 @@
 #define log_err(format, ...)
 #endif
 
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern schedule_t mySchedule;
 my_jobs_t myJobs;
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void myCronJob_init()
 {
     copyDataOldCronjob();
@@ -327,3 +346,5 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
     }
     return false;
 }
+
+/***********************************************/

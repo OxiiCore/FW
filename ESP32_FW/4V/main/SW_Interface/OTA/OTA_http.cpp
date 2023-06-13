@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    OTA_http.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "OTA_http.h"
 #include <cJSON.h>
 #include "Wifi_handler.h"
@@ -9,12 +18,16 @@
 #include "esp_tls.h"
 #include "BLD_mcu.h"
 #include "UART_Handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLD_mcuVoice.h"
 #include "MqttHandler.h"
 #include "BLE_handler.h"
 #include "wifi_repeater.h"
 #include "MKP_W_Protocol.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_I
 #define HTTP_LOG_INFO_ON
 #endif
@@ -25,43 +38,57 @@
 #else
 #define log_info(format, ...)
 #define log_warning(format, ...)
-
 #endif
 
-
 #define TIME_DELAY_START_CHECK_UPDATE 36000 //10h after connected wifi
-extern uint8_t g_newFirmMcuOta;
-uint32_t cntDelay_s = 0;
-uint8_t otaPhase = PHASE_OTA_NONE;
-esp_ota_handle_t update_handle = 0;
-const esp_partition_t *update_partition = NULL;
-bool hasOtaTask = false;
-bool hasOtaTaskV2 = false;
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool isWifiCofg;
-extern uint16_t mcuFirmVer;
-extern uint16_t ra_mcu_firm;
 extern bool needSendFirmVer; 
 extern bool needSendFirmVerMqtt; 
 extern bool g_isMqttConnected;
-char s_linkDownLoad[210];
-char s_linkDownLoadMcu[210];
-uint64_t s_lastTimeUpdateFirm = 1601611951592;
-bool s_needUpdateFw = false;
-bool s_needUpdateFwMcu = false;
-uint32_t s_otaMcuRx130Offset = 0; //dung cho ca RA6M1
-static void otaTask_v2(void *arg);
-char *s_checkUpdateDataStr = NULL;
-uint16_t s_checkUpdateDataOffset = 0;
 extern bool needSendFirmVer;
-extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool checkStateOtaMcu;
 extern bool begin_active_device;
+extern bool g_mcuOtaRunning;
+extern bool g_mcuVoiceOtaRunning;
+extern uint8_t g_newFirmMcuOta;
+extern uint16_t mcuFirmVer;
+extern uint16_t ra_mcu_firm;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool hasOtaTask = false;
+bool hasOtaTaskV2 = false;
+bool s_needUpdateFw = false;
+bool s_needUpdateFwMcu = false;
 bool isCheckVoiceUpdate = false;
+char s_linkDownLoad[210];
+char s_linkDownLoadMcu[210];
+char *s_checkUpdateDataStr = NULL;
+uint8_t otaPhase = PHASE_OTA_NONE;
+uint16_t s_checkUpdateDataOffset = 0;
+uint32_t cntDelay_s = 0;
+uint32_t s_otaMcuRx130Offset = 0; //dung cho ca RA6M1
+uint64_t s_lastTimeUpdateFirm = 1601611951592;
+esp_ota_handle_t update_handle = 0;
+const esp_partition_t *update_partition = NULL;
+
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
+static void otaTask_v2(void *arg);
 bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime);
 void initOTA();
 void endOTA();
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 uint64_t getLastTimeUpdate()
 {
     nvs_handle my_handle;
@@ -98,6 +125,7 @@ uint64_t getLastTimeUpdate()
     }
     return 0;
 }
+
 bool setLastTimeUpdate(uint64_t firmwaveTime)
 {
     nvs_handle my_handle;
@@ -235,7 +263,6 @@ bool Ota_http_checkUpdate()
     return result;
 }
 
-
 bool Ota_http_checkUpdateMcu()
 {
     // get token
@@ -358,6 +385,7 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
     }
     return ESP_OK;
 }
+
 bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime)
 {
     // EWD_enableHardTimer();
@@ -453,6 +481,7 @@ void endOTA()
     ESP_resetChip();
     return;
 }
+
 bool OtaHttp_createDoOtaTask()
 {
     if(!hasOtaTaskV2)
@@ -462,6 +491,7 @@ bool OtaHttp_createDoOtaTask()
     }
     return false;
 }
+
 static void otaTask(void *arg)
 {
     bool isReset = true;
@@ -611,7 +641,7 @@ static void otaTask(void *arg)
     // hasOtaTask = false;
     vTaskDelete(NULL);
 }
-//-------------------
+
 void OTA_http_checkAndDo()
 {
     // if(!hasOtaTask){
@@ -619,8 +649,7 @@ void OTA_http_checkAndDo()
     //     hasOtaTask = true;
     // }
 }
-extern bool g_mcuOtaRunning;
-extern bool g_mcuVoiceOtaRunning;
+
 static void otaTask_v2(void *arg)
 {
     hasOtaTaskV2 = true;
@@ -680,13 +709,15 @@ static void otaTask_v2(void *arg)
             bldMcuVoice_updateStatusMqtt(BLD_VOICE_STT_DOWNLOAD_FAIL);
             checkStateOtaMcu = false;
         }
-        else if(otaPhase == PHASE_OTA_MCU){
+        else if(otaPhase == PHASE_OTA_MCU)
+        {
             bldMcu_updateStatusMqtt(BLD_STT_DOWNLOAD_FAIL);
         }
     }
     hasOtaTaskV2 = false;
     vTaskDelete(NULL);
 }
+
 void OTA_http_DoOTA(char *linkFile, uint8_t phase)
 {
     if(hasOtaTaskV2) 
@@ -715,3 +746,5 @@ void OTA_http_DoOTA(char *linkFile, uint8_t phase)
     otaPhase = phase;   
     OtaHttp_createDoOtaTask();
 }
+
+/***********************************************/

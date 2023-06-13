@@ -2,8 +2,6 @@ idf_component_register(SRCS     "SRT_SW_main.cpp"
                                 HW_Interface/BLE/BLE_handler.cpp 
 								HW_Interface/BLE/BleControl.cpp 
 								HW_Interface/BLE/esp_ibeacon_api.cpp
-								# HW_Interface/BLE_Mesh/BLE_Mesh_handler.c
-								# HW_Interface/BLE_Mesh/BLE_Mesh_flash.c
 								HW_Interface/Flash_Driver/FlashHandler.cpp 
 								HW_Interface/GPIO/OutputControl.cpp 
 								HW_Interface/Wifi/Wifi_handler.cpp 
@@ -32,7 +30,6 @@ idf_component_register(SRCS     "SRT_SW_main.cpp"
 								Utility/timeCheck.cpp 
                     INCLUDE_DIRS "."
                                 HW_Interface/BLE 
-								# HW_Interface/BLE_Mesh
 								HW_Interface/GPIO
 								HW_Interface/Wifi
 								HW_Interface/Flash_Driver 
@@ -40,7 +37,6 @@ idf_component_register(SRCS     "SRT_SW_main.cpp"
 								HW_Interface/UartVoice 
 								HW_Interface/RMT_IR
 								IRO_Handle/IRO_MCU
-								SW_Interface 
 								SW_Interface/DateTime 
 								SW_Interface/Mqtt 
 								SW_Interface/OTA 

@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    BLD_mcuVoice.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "Global.h"
 #include "BLD_mcu.h"
 #include "driver/gpio.h"
@@ -8,10 +17,14 @@
 #include <stdio.h>
 #include <string.h>
 #include "UART_Handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLD_mcuVoice.h"
 #include "UartVoice.h"
 #include "OTA_http.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 // #define READ_BIN_VIA_CACHE
 #define LOG_ON
 #ifdef LOG_ON
@@ -20,28 +33,28 @@
 #define log_info(format,... ) 
 #endif
 
-/*******************************************************************************
-   Macro definitions
-   *******************************************************************************/
-
 #define OK (1)
 #define NG (0)
-/*******************************************************************************
-Typedef definitions
-*******************************************************************************/
-
-extern const void *map_ptr;
-extern const esp_partition_t *partition;
-extern bool g_mcuVoiceOtaRunning;
-extern uint8_t g_newFirmMcuOta; //hien tai k dung nua
-extern char g_product_Id[PRODUCT_ID_LEN];
-uint16_t ra_mcu_firm = 0;
-uint16_t ra_mcu_hard = 0;
-
-extern bool dataIsCorrect;
-extern bool isCheckStateWhenOta;
 
 #define NUM_RECORDABLE_AREAS 4      //co the get  lai trong resp get signature
+#define FLASH_ADDR_START 0x00000000
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool g_mcuVoiceOtaRunning;
+extern bool dataIsCorrect;
+extern bool isCheckStateWhenOta;
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern uint8_t g_newFirmMcuOta; //hien tai k dung nua
+extern uint8_t otaPhase;
+extern const void *map_ptr;
+extern const esp_partition_t *partition;
+extern  QueueHandle_t s_uartQueue;
+
+/*******************************************************************************
+ * Typedef Variables
+ ******************************************************************************/
 typedef struct 
 {
     uint8_t kindOfArea;
@@ -50,9 +63,17 @@ typedef struct
     uint32_t accessUnit;
     uint32_t writeUnit;
 } areas_info_t;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+uint16_t ra_mcu_firm = 0;
+uint16_t ra_mcu_hard = 0;
 areas_info_t areasInfo[NUM_RECORDABLE_AREAS];
 
-
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void bldMcuVoice_updateInfoMcu( uint16_t hard, uint16_t firm)
 {
     ra_mcu_firm = firm;
@@ -97,7 +118,6 @@ void bldMcuVoice_bootModeRelease(void)
     vTaskDelay(10 / portTICK_PERIOD_MS); /* Wait for 3ms over */
     gpio_set_level(VOICE_RES_PIN, 1);         /* RES# = 1 */
 }
-extern  QueueHandle_t s_uartQueue;
 
 static void SCIVoice_changeTo(uint32_t baud, bool isNoQueue)
 {
@@ -118,6 +138,7 @@ static void SCIVoice_changeTo(uint32_t baud, bool isNoQueue)
     //     uart_driver_install(UART_NUM_VOICE, BUF_SIZE * 2, BUF_SIZE * 2, 20, &s_uartQueue, 0);
     uart_set_baudrate(UART_NUM_VOICE,baud);
 }
+
 static void BootModeRelease(uint8_t mode)
 {
     xQueueReset(s_uartQueue);
@@ -136,6 +157,7 @@ static void BootModeRelease(uint8_t mode)
     }
     bldMcuVoice_pinDeinit();
 }
+
 void bldMcuVoice_updateStatusMqtt(bld_voice_status_t stt)
 {
     char pData[50] = "";
@@ -144,8 +166,8 @@ void bldMcuVoice_updateStatusMqtt(bld_voice_status_t stt)
 
     pubTopicFromProductId(g_product_Id,"UP","1","MCU_VOICE_OTA_STATUS",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-    // MQTT_PublishToServerMkp(pubTopicName,pData); 
 }
+
 //offset_rx130: 0->7FFFF (512k)
 bool bldVoice_binDataReadFromPartition(size_t offset_ra, void* dst, size_t size)
 {
@@ -158,6 +180,7 @@ bool bldVoice_binDataReadFromPartition(size_t offset_ra, void* dst, size_t size)
     return true;
 #endif
 }
+
 //offset_ra6m1: 0->7FFFF (512k)
 bool bldVoice_binDataWriteToPartition(size_t offset_ra, void* dst, size_t size)
 {
@@ -191,11 +214,13 @@ uint8_t bldMcuVoice_checksum(uint8_t* buf, uint16_t length)
     }
     return (uint8_t)cks;
 }
+
 void bldMcuVoice_sendMcuFrame(uint8_t* buf, uint16_t length)
 {
     uint8_t len = uart_write_bytes(UART_NUM_VOICE, (char *)buf, length);
     uart_wait_tx_done(UART_NUM_VOICE, 10/portTICK_RATE_MS);
-} 
+}
+
 bool bldMcuVoice_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut, uint16_t lenExpect)
 {
     uint16_t     TimeOutCount;
@@ -261,6 +286,7 @@ bool bldMcuVoice_synchonous()
     }
     return false;
 }
+
 bool bldMcuVoice_inquiry()
 {
     uint8_t fr[6] = {0x01, 0x00, 0x01, 0x00, 0xFF, 0x03};
@@ -287,6 +313,7 @@ bool bldMcuVoice_changeBaud(uint32_t baud)
     if(buf[3] == 0x34 && buf[4] == 0x00) return true;
     else return false;
 }
+
 bool bldMcuVoice_getSignature()
 {
     uint8_t fr[6] = {0x01, 0x00, 0x01, 0x3A, 0xC5,0x03};
@@ -344,6 +371,7 @@ bool bldMcuVoice_eraseCommand()
     if(buf[3] == 0x12 && buf[4] == 0x00) return true;
     else return false;
 }
+
 bool bldMcuVoice_writeCommand()
 {
     uint8_t fr[14] = {0x01, 0x00, 0x09, 0x13, 0x00,0x00,0x00,0x00, 0x00,0x07,0xFF,0xFF, 0xDF, 0x03};
@@ -354,6 +382,7 @@ bool bldMcuVoice_writeCommand()
     if(buf[3] == 0x13 && buf[4] == 0x00) return true;
     else return false;
 }
+
 bool bldMcuVoice_commandSendDataBlock(uint8_t* data, uint16_t len, uint32_t addr)
 {
     if(len > 1024 || len == 0) return false;
@@ -376,7 +405,6 @@ bool bldMcuVoice_commandSendDataBlock(uint8_t* data, uint16_t len, uint32_t addr
     else return false;
 }
 
-#define FLASH_ADDR_START 0x00000000
 bool bldMcuVoice_commandSendData()
 {
     uint32_t WriteIndex;
@@ -559,8 +587,6 @@ static void bldMcu_task3(void *prg)
     }
 }
 
-
-extern uint8_t otaPhase;
 void bldMcuVoice_taskUpdate()
 {
     if(g_mcuVoiceOtaRunning) return;
@@ -571,11 +597,8 @@ void bldMcuVoice_taskUpdate()
     xTaskCreate(bldMcu_task3, "bldMcu_task3", 4096, NULL, 5, NULL);
 }
 
-
 /*To do:
 - add test pin boot voice mcu with jig
 */
 
-
-
-
+/***********************************************/

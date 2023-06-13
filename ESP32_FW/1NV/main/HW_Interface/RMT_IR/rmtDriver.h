@@ -1,8 +1,21 @@
-#ifndef _RMTDRIVER_H_
-#define _RMTDRIVER_H
+/**
+ ******************************************************************************
+ * @file    rmtDriver.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+
+#ifndef __RMT_DRIVER_H
+#define __RMT_DRIVER_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "Global.h"
 
 extern "C" {
+
+/* Exported types ------------------------------------------------------------*/
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
 #define DRIVER_USE_RMT 1
 #define RMT_TX_CHANNEL    (rmt_channel_t)0     /*!< RMT channel for transmitter */
 #define RMT_RX_CHANNEL    (rmt_channel_t)0     /*!< RMT channel for receiver */
@@ -11,6 +24,7 @@ extern "C" {
 #define RMT_CLK_DIV      100    /*!< RMT counter clock divider */
 #define RMT_TICK_10_US    (80000000/RMT_CLK_DIV/100000)   /*!< RMT counter value for 10 us.(Source clock is APB clock) */
  
+/* Exported functions ------------------------------------------------------- */
 void rmtDriver_tx_init(uint32_t hz);
 void rmt_stopTxOrRx(bool isTx);
 void rmtDriver_send(uint16_t *us_template, uint16_t lenPulse);
@@ -18,4 +32,5 @@ void rmtDriver_send(uint16_t *us_template, uint16_t lenPulse);
 void rmtDriver_rx_init();
 
 }
-#endif
+
+#endif /*__RMT_DRIVER_H*/

@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    MKP_W_Protocol.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "MKP_W_Protocol.h"
 #include "OutputControl.h"
 #include "DateTime.h"
@@ -8,7 +17,7 @@
 #include "HTG_Utility.h"
 #include "MqttHandler.h"
 #include "HttpHandler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLE_handler.h"
 #include "UartVoice.h"
 #include "remoteControl.h"
@@ -19,6 +28,10 @@
 #include "gateway_config.h"
 #include "timeCheck.h"
 #include "WatchDog.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_ALL
 #define MKP_W_Protocol_LOG_INFO_ON
 #endif
@@ -34,22 +47,38 @@
 #define EVT_CONTROL_PROPERTY "CP"
 #define EVT_SCHEDULE_CHANGE "SC"
 #define EVT_UPDATE_FIRMWARE "UF"
-extern char topic_filter[4][30];
-extern dataInfoWifiRepeater_t infoWifiRepeater;
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool begin_active_device, end_active_device;
 extern bool voiceAutoCheckModeDefault;
-extern uint16_t mcuFirmVer;
 extern bool needCheckVersionEspOTA;
 extern bool confirmCallSwitch;
 extern bool isHardReset;
 extern bool checkStateIrSendCmd;
-char *linkFileEsp, *linkFileRa;
+extern bool g_mqttHaveNewCertificate;
+extern bool g_enTest;
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern char topic_filter[4][30];
+extern uint16_t mcuFirmVer;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 bool checkStateOtaMcu = false, checkStateOtaEsp = false;
 bool checkLinkFileEsp = false, checkLinkFileRa = false;
+char *linkFileEsp, *linkFileRa;
+uint16_t lenCert = 0;
+uint16_t lenKey = 0;
 VersionFwOld VersionFwOld_t;
 ConfirmEndOta ConfirmEndOta_t;
+mqtt_certKey_t *pMqttCertKey = NULL;
 
-
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
 void PROTO_getCronJob(uint8_t valueSend)
 {
 	//neu timemaintain == 0 thi moi get
@@ -57,26 +86,32 @@ void PROTO_getCronJob(uint8_t valueSend)
 	sprintf(data, "%d",valueSend);
 	MQTT_publishData((char *)data, PRO_CODE_F_CRONJOB);
 }
+
 void PROTO_replyCronJob(char* data)
 {
 	MQTT_publishWithData(data, PRO_CODE_F_CRONJOB_SETTING);
 }
+
 void PROTO_replyEnableIcon(char* data)
 {
 	MQTT_publishWithData(data, PRO_CODE_F_ICON_ENABLE);
 }
+
 void PROTO_replyVoiceSetting(char* data)
 {
 	MQTT_publishWithData(data, PRO_CODE_F_VOICE_SETTING);
 }
+
 void PROTO_replyIrSend(char* data)
 {
 	MQTT_publishWithData(data, PRO_CODE_F_IR_SEND);
 }
+
 void PROTO_replyIrHvac(char* data)
 {
 	MQTT_publishWithData(data, PRO_CODE_F_IR_HVAC);
 }
+
 void PROTO_replyIrErrorCode(int error, char* propertyCode)
 {
 	char buf[30];
@@ -103,6 +138,9 @@ void PROTO_processUpdateProperty(cJSON *msgObject, const char *propertyCode)
         
 }
 
+/*******************************************************************************
+ * Task Process Update Firmware
+ ******************************************************************************/
 static void task_processUF(void *arg)
 {
 	char dataUpdateFirmware[100];
@@ -586,8 +624,9 @@ void caseUpdateCheckLinkOta()
 	free(linkFileRa);
 }
 
-/*tach du lieu nhan duoc mqtt server
-*/
+/*******************************************************************************
+ * Process Data Receive From Server
+ ******************************************************************************/
 void PROTO_processCmd(char *data)
 {
 	cJSON *msgObject = cJSON_Parse(data);
@@ -687,13 +726,13 @@ void PROTO_processCmd(char *data)
 				}
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ERROR_BLINK) == 0)
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				uartVoice_sendBlinkError(cJSON_GetObjectItem(msgObject,"d")->valueint,1);
-			}
-		}
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ERROR_BLINK) == 0)
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		uartVoice_sendBlinkError(cJSON_GetObjectItem(msgObject,"d")->valueint,1);
+		// 	}
+		// }
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_LEARN) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
@@ -797,13 +836,13 @@ void PROTO_processCmd(char *data)
 				
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_ID_SETTING) == 0) 
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				// remoteControl_idSettingLearnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
-			}
-		}
+		// else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_ID_SETTING) == 0) 
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		remoteControl_idSettingLearnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
+		// 	}
+		// }
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
 		{
 			remoteControl_processIrNonAcSaveLocal(data);
@@ -812,7 +851,7 @@ void PROTO_processCmd(char *data)
 		{
 			remoteControl_processIrAcSaveLocal(data);
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING) == 0)
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_IR_LOCAL_SETTING) == 0)
 		{
 			remoteControl_processDeleteAllIrLocal(data);
 		}
@@ -863,12 +902,9 @@ deleteMsgObject:
 	cJSON_Delete(msgObject);
 }
 
-mqtt_certKey_t *pMqttCertKey = NULL;
-uint16_t lenCert = 0;
-uint16_t lenKey = 0;
-extern char g_product_Id[PRODUCT_ID_LEN];
-extern bool g_mqttHaveNewCertificate;
-extern bool g_enTest;
+/*******************************************************************************
+ * Process Certificate
+ ******************************************************************************/
 void PROTO_processCertificate(char* topic, char* data)
 {
 	char* part1 = NULL, *part2 = NULL, *part3 = NULL;
@@ -938,7 +974,7 @@ void PROTO_processCertificate(char* topic, char* data)
 										if(Http_downloadFileCertificate(linkCert) == true)
 										{
 											printf("%s",pMqttCertKey->cert);
-										// log_info("Free heap: %d bytes\n", xPortGetFreeHeapSize());
+											// log_info("Free heap: %d bytes\n", xPortGetFreeHeapSize());
 											printf("link key: %s\n", linkKey);
 
 											if(Http_downloadFileKeyMqtt(linkKey) == true)
@@ -951,37 +987,11 @@ void PROTO_processCertificate(char* topic, char* data)
 
 										// free(pMqttCertKey);
 									}
-									else{
-										UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
-										//rsp jig
-									}
-								}
-								else{
-									UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
 								}
 							}
-							else{
-								UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
-								//rsp jig
-							}
-						}
-						else{
-							UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
 						}
 					}
-					else{
-						UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
-						//rsp jig
-					}
 				}
-				else{
-					UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
-					//rsp jig
-				}
-			}
-			else{
-				//rsp jig
-				UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
 			}
 		}
 		cJSON_Delete(msgObject);
@@ -1008,37 +1018,21 @@ void PROTO_processCertificate(char* topic, char* data)
 					{
 						if(strcmp("OK",cJSON_GetObjectItem(payload, "message")->valuestring) == 0)
 						{
-							//ok
 							printf("confirm ok\n");
 							if(FlashHandler_saveCertKeyMqttInStore() == true)
 							{
 								FlashHandler_saveEnvironmentMqttInStore();
-								//send ok jig
 								g_mqttHaveNewCertificate = true;
-								UART_sendToQueueToSend("[RQS_CERTIFI,0,]"); 
 								if(!g_enTest)
                                 {
 									printf("restart esp after 1s\n");
                                     vTaskDelay(1000/portTICK_PERIOD_MS);
 									ESP_resetChip();
                                 }
-
 							}
 						}
-						else{
-							UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
-						}
-					}
-					else{
-						UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
 					}
 				}
-				else{
-					UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
-				}
-			}
-			else{
-				UART_sendToQueueToSend("[RQS_CERTIFI,1,]");
 			}
 		}
 		cJSON_Delete(msgObject);

@@ -1,13 +1,9 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\template\header_file.h
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief   
- * @history
+ * @file    UartVoice.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
-
 
 #ifndef __UART_VOICE_H
 #define __UART_VOICE_H
@@ -17,17 +13,10 @@
 #include "driver/uart.h"
 
 extern "C" {
-/* Exported constants --------------------------------------------------------*/
-/* Exported macro ------------------------------------------------------------*/
-#define UART_NUM_VOICE UART_NUM_1
-
-#define DYNAMIC_PW_LEN  8
-
-#define NAMESPACE_DATA_POWER "data_power"
-#define KEY_DATA_POWER "power_mcu"
 
 /* Exported types ------------------------------------------------------------*/
-enum {
+enum 
+{
     WIFI_STATE_TO_MCU_DISCONNECT = 0,
     WIFI_STATE_TO_MCU_CONNECT,
     WIFI_STATE_TO_MCU_CONFIG,
@@ -39,6 +28,14 @@ typedef struct
     uint32_t pulse = 0;
     uint32_t wh = 0;
 }infoGetPowerMcu;
+
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+#define UART_NUM_VOICE UART_NUM_1
+#define DYNAMIC_PW_LEN  8
+
+#define NAMESPACE_DATA_POWER "data_power"
+#define KEY_DATA_POWER "power_mcu"
 
 /* Exported functions ------------------------------------------------------- */
 void UartVoice_Init();
@@ -58,6 +55,8 @@ void uartVoice_sendGetEnergy();
 void uartVoice_needUpdateAllParam();
 void uartVoice_sendToggleSwitchState(uint8_t id);
 void uartVoice_sendAllSwitchState(uint8_t state);
+
 }
+
 #endif /* __UART_VOICE_H */
 

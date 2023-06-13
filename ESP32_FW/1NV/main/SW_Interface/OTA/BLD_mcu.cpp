@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    BLD_mcu.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "Global.h"
 #include "BLD_mcu.h"
 #include "driver/gpio.h"
@@ -8,9 +17,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "UART_Handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "OTA_http.h"
 #include "UartVoice.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 // #define READ_BIN_VIA_CACHE
 #define LOG_ON
 #ifdef LOG_ON
@@ -19,33 +32,45 @@
 #define log_info(format,... ) 
 #endif
 
-/*******************************************************************************
-   Macro definitions
-   *******************************************************************************/
-
 #define OK (1)
 #define NG (0)
-/*******************************************************************************
-Typedef definitions
-*******************************************************************************/
 
-const void *map_ptr = NULL;
-const esp_partition_t *partition = NULL;
-bool g_mcuOtaRunning = false;
-uint8_t g_newFirmMcuOta = NO_HAD_FIRM_MCU;
+#define FRAM_ADDR_START 0xE300
+#define FRAM_ADDR_PW_OFFSET 0x1CE0        //+0xE300 = 0xFFE0:see device msp
+#define MAX_NUM_BLOCK 29     //29*256 = 7424 B
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool isCheckStateWhenOta;
 extern char g_product_Id[PRODUCT_ID_LEN];
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool g_mcuOtaRunning = false;
+bool dataIsCorrect = true;
+bool needGetMcuBslPw = false;
+uint8_t g_newFirmMcuOta = NO_HAD_FIRM_MCU;
 uint16_t mcuFirmVer = 0;
 uint16_t mcuHardVer = 0;
 uint16_t mcuModelVer = 0;
-bool dataIsCorrect = true;
-extern bool isCheckStateWhenOta;
+uint16_t crcValueCheck[MAX_NUM_BLOCK];
+
+const void *map_ptr = NULL;
+const esp_partition_t *partition = NULL;
+
 /*can thay doi giong voi hex MSP neu lan dau tien nap ESP*/
 uint8_t mcuPassWord[32] = { 
     0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
     0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
     0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-    0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
+    0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF
+};
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void bldMcu_updateInfoMcu( uint16_t hard, uint16_t firm, uint16_t model)
 {
     mcuFirmVer = firm;
@@ -111,6 +136,7 @@ static void SCI_changeToParityBit(bool isEvenbit)
     else
         uart_set_parity(UART_NUM_1, UART_PARITY_DISABLE);
 }
+
 static void SCI_changeTo(uint32_t baud, bool isNoQueue)
 {
     // uart_driver_delete(UART_NUM_1);
@@ -130,6 +156,7 @@ static void SCI_changeTo(uint32_t baud, bool isNoQueue)
     //     uart_driver_install(UART_NUM_1, BUF_SIZE * 2, BUF_SIZE * 2, 20, &uart1_queue, 0);
     uart_set_baudrate(UART_NUM_1,baud);
 }
+
 static void BootModeRelease(uint8_t mode)
 {
     uart_flush_input(UART_NUM_1);
@@ -148,6 +175,7 @@ static void BootModeRelease(uint8_t mode)
     }
     bldMcu_pinDeinit();
 }
+
 void bldMcu_updateStatusMqtt(bld_status_t stt)
 {
     char pData[50] = "";
@@ -156,8 +184,8 @@ void bldMcu_updateStatusMqtt(bld_status_t stt)
 
     pubTopicFromProductId(g_product_Id,"UP","1","MCU_OTA_STATUS",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-    // MQTT_PublishToServerMkp(pubTopicName,pData);  
 }
+
 //offset_msp430 2422: E300->FFFF (7.25kB= 7424 B)
 bool bld_binDataReadFromPartition(size_t offset_rx130, void* dst, size_t size)
 {
@@ -170,6 +198,7 @@ bool bld_binDataReadFromPartition(size_t offset_rx130, void* dst, size_t size)
     return true;
 #endif
 }
+
 //offset_msp4302422: E300->FFFF  (7.25kB= 7424 B)
 bool bld_binDataWriteToPartition(size_t offset_rx130, void* dst, size_t size)
 {
@@ -268,8 +297,6 @@ void bld_createGetPartitionFileDownload(uint8_t phase)
     getFirstTime = true;
 }
 
-
-
 static void log_buf_mcuRsp(uint8_t* buf, uint16_t len)
 {
     printf("msp mcu bsl pw:\n");
@@ -291,6 +318,7 @@ uint16_t msp_crc16(char* pData, int length)
     }
     return wCrc & 0xffff;
 }
+
 void bldMcu_initPw()
 {
     if(FlashHandler_getMcuPassword() == false)
@@ -299,11 +327,13 @@ void bldMcu_initPw()
     }
     log_buf_mcuRsp(mcuPassWord,32);
 }
+
 void bldMcu_sendMcuFrame(uint8_t* buf, uint16_t length)
 {
     uint8_t len = uart_write_bytes(UART_NUM_1, (char *)buf, length);
     uart_wait_tx_done(UART_NUM_1, 10/portTICK_RATE_MS);
 } 
+
 bool bldMcu_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut, uint16_t lenExpect)
 {
     uint16_t     TimeOutCount;
@@ -347,6 +377,7 @@ bool bldMcu_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut
     *lenCoreBslOut = lenCore;
     return (ret);
 }
+
 bool bldMcu_commandSetBaud115200()
 {
     uint8_t fr[7] = {0x80, 0x02, 0x00, 0x52, 0x06, 0x14, 0x15};
@@ -380,6 +411,7 @@ bool bldMcu_commandCheckPassword()
     if(buf[4] == 0x3B && buf[5] == 0x00) return true;
     else return false;
 }
+
 bool bldMcu_commandGetVersion()
 {
     uint8_t fr[6] = {0x80, 0x01, 0x00, 0x19, 0xE8, 0x62};
@@ -421,10 +453,6 @@ bool bldMcu_commandSendDataBlock(uint8_t* data, uint16_t len, uint32_t addr)
     else return false;
 }
 
-#define FRAM_ADDR_START 0xE300
-#define FRAM_ADDR_PW_OFFSET 0x1CE0        //+0xE300 = 0xFFE0:see device msp
-#define MAX_NUM_BLOCK 29     //29*256 = 7424 B
-uint16_t crcValueCheck[MAX_NUM_BLOCK];
 bool bldMcu_commandSendData()
 {
     uint32_t WriteIndex;
@@ -505,13 +533,12 @@ bool bldMcu_checkData()
     return true;
 }
 
-
-bool needGetMcuBslPw = false;
 void bldMcu_handleGetBslPassword(uint8_t* bslPw, uint8_t len)
 {
     memcpy(mcuPassWord, bslPw, 32);
     needGetMcuBslPw = true;
 }
+
 static void bleMcu_task2(void *prg)
 {
     UART_requestBslPassword();
@@ -608,8 +635,6 @@ static void bleMcu_task2(void *prg)
     }
 }
 
-
-
 void bldMcu_taskUpdate()
 {
     if(g_mcuOtaRunning) return;
@@ -620,7 +645,4 @@ void bldMcu_taskUpdate()
     xTaskCreate(bleMcu_task2, "bleMcu_task2", 4096, NULL, 5, NULL);
 }
 
-
-
-
-
+/***********************************************/

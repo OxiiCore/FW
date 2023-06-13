@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    remoteControl.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "Global.h"
 #include "cJSON.h"
 #include "MKP_W_Protocol.h"
@@ -7,26 +16,41 @@
 #include "IRSender.h"
 #include "remoteControl.h"
 #include "timeCheck.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "irRemoteLib.h"
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "irDecode.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #define TAG "remoteControl"
 
-bool isLearningIr = false;
-uint8_t isIrIdSetting = false;
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool irRecording;
 extern bool isIrTestFactory;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool checkStateIrSendCmd = false;
+bool irSending = false;
+bool isLearningIr = false;
 bool isIrTestFactory_Tx = false;
+bool IR_oldDataLocal = false;
+char *data = NULL;
 unsigned char* isIrTestDataBuffer;
+uint8_t isIrIdSetting = false;
 dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
-char *data = NULL;
-bool checkStateIrSendCmd = false;
-bool IR_oldDataLocal = false;
 
+/*******************************************************************************
+ * Process IR Local 
+ ******************************************************************************/
 void remoteControl_reportAllSettingIrLocal()
 {
     char dataIrSetting[800] = "", data_settingAC[400] = "", data_settingNonAc[350] = "";
@@ -488,6 +512,9 @@ bool remoteControl_deleteDataIrNonAcLocal(char *model)
     return false;
 }
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void remoteControl_learnRequest(uint8_t isEnable)
 {
     if(isEnable == 1)  //request learn
@@ -501,6 +528,7 @@ void remoteControl_learnRequest(uint8_t isEnable)
         MQTT_PublishDataCommon( "0",PROPERTY_RC_LEARN); //update sau
     }
 }
+
 void remoteControl_idSettingLearnRequest(uint8_t id)  //neu la 0 thi la thoat
 {
     if(id != 0)  //request learn
@@ -516,6 +544,7 @@ void remoteControl_idSettingLearnRequest(uint8_t id)  //neu la 0 thi la thoat
         MQTT_PublishDataCommon( "0",PRO_CODE_F_IR_ID_SETTING); 
     }
 }
+
 void remoteControl_updateMode(bool isLearn)
 {
     if(isLearn) {
@@ -526,7 +555,6 @@ void remoteControl_updateMode(bool isLearn)
     }
 }
 
-bool irSending = false;
 int nonacRemoteCtrl_controlNonAc(char* base64Code)
 {
     size_t lenght = 0;
@@ -545,7 +573,6 @@ int nonacRemoteCtrl_controlNonAc(char* base64Code)
     return 0;
 }
 
-
 void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len)
 {
     if ((buf == NULL) && (len == 0))
@@ -558,15 +585,6 @@ void remoteControl_learnReturnCode(uint16_t* buf, uint16_t len)
     printf("lenPul(2byte): %d, encoded: %s, lenStr: %d\n",len, pulEncoded, strlen((char*)pulEncoded));
 
     MQTT_PublishDataIR((char*)pulEncoded, PROPERTY_RC_LEARN_RETURN);
-    //verify
-    // size_t lenght = 0;
-    // unsigned char* pulDecoded = base64_decode((const unsigned char*)pulEncoded, (size_t)strlen((char*)pulEncoded),(size_t*)&lenght);
-    // printf("lenbyte %d\n",lenght);
-    // for(uint16_t i = 0; i < lenght; i +=2 )
-    // {
-    //     printf("%d, ",*((uint16_t*)(pulDecoded + i)));
-    // }
-    // free(pulDecoded);
     free(pulEncoded);
 }
 
@@ -623,7 +641,6 @@ void remoteControl_testFactory(uint16_t* buf, uint16_t len)
     isIrTestFactory_Tx = true;
 }
 
-extern bool irRecording;
 bool checIrSendCommand()
 {
     if (irRecording)
@@ -642,3 +659,5 @@ bool checIrSendCommand()
 		return false;
 	}
 }
+
+/***********************************************/

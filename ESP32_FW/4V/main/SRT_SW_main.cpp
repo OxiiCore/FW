@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    SRT_SW_main.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "Gateway_config.h"
 #include "nvs_flash.h"
 #include "Global.h"
@@ -14,7 +23,7 @@
 #include "WatchDog.h"
 #include "UART_Handler.h"
 #include "OTA_http.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLD_mcu.h"
 #include "UartVoice.h"
 #include "BLD_mcuVoice.h"
@@ -32,7 +41,10 @@
 #include "timeCheck.h"
 #include "wifi_repeater.h"
 #include "MKP_W_Protocol.h"
-// #include "BLE_Mesh_handler.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #define TAG "Main App"
 #ifndef DISABLE_LOG_I
 #define MAIN_LOG_INFO_ON
@@ -43,49 +55,61 @@
 #define log_info(format, ...)
 #endif
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
-// extern SemaphoreHandle_t smpRmt;
-// extern EventGroupHandle_t wifi_event_group;
-uint8_t g_registerStatus = NOT_REGISTER;
-char g_macDevice[6];
-char g_product_Id[PRODUCT_ID_LEN];
-char g_password[PASSWORD_LEN] = HTTP_PWD;
-uint32_t g_user_ID = 0;
+
+#define TIME_TASK_IR 200
+#define TIME_TIMEOUT_IR 2000
+#define TIME_TIMEOUT_CALL_SWITCH 6000
+#define TIME_TIMEOUT_BLINK_LED 15000
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool g_enTest;
 extern bool isWifiCofg;
 extern bool isHardReset;
-// extern bool needSendFirmVer;
 extern bool needSendFirmVerMqtt; 
 extern bool g_isMqttConnected;
 extern bool g_newInfoWifiPass;
-extern uint16_t mcuFirmVer;
 extern bool irRecording;
 extern bool irSending;
 extern bool isRmtInRx;;
 extern bool isLearningIr;
-// extern uint8_t isIrIdSetting;
-extern bool needStopSendToRecord; 
-extern icon_enale_t iconEnable;
-// uint16_t beaconMajor_WifiState = 1000;
-// uint16_t beaconMinor_DataWifiState = 0;
-uint8_t beacon_stateServer = 0; 
-extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern ConfirmEndOta ConfirmEndOta_t;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
-uint32_t timeOutIrSendCmd = 0;
 extern bool checkStateIrSendCmd;
 extern bool confirmBleStart;
 extern bool state_bleWifi;
 extern bool check_userId;
 extern bool confirmCallSwitch;
-extern dataTimeoutDisconnect infoTimeoutDisconnect;
+extern bool needStopSendToRecord; 
 extern bool checkApConnect;
-extern uint8_t connect_count;
-extern struct tm timeLocal;
 extern bool stateSmartRepeater;
 extern bool s_bleConnectBlinkLedSwitch;
-uint32_t timeTurnOffBlinkLed = 0;
-uint32_t timeServerDisconnected = 0;
+extern bool stateSmartRepeater;
+extern bool s_bleConnectBlinkLedSwitch;
+// extern uint8_t isIrIdSetting;
+extern uint8_t connect_count;
+extern uint16_t mcuFirmVer;
+extern struct tm timeLocal;
+extern icon_enale_t iconEnable;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern ConfirmEndOta ConfirmEndOta_t;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
+
+/*******************************************************************************
+ * Typedef Variables
+ ******************************************************************************/
+typedef enum 
+{
+    STATE_IR_NONE = 0,
+    STATE_IR_RX,
+    STATE_IR_TX,
+    STATE_IX_MAX
+} ir_state_t;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 bool begin_active_device = false, end_active_device = false;
 bool needUpdateWifiInfo = true;
 bool needUpdateDataActived = true;
@@ -99,23 +123,24 @@ bool returnConfigWifi = false;
 bool isIrTestFactory = true;
 bool time_waitConnect = false;
 bool waitScanWifiComplete = true;
-
-typedef enum 
-{
-    STATE_IR_NONE = 0,
-    STATE_IR_RX,
-    STATE_IR_TX,
-    STATE_IX_MAX
-} ir_state_t;
-
+char g_product_Id[PRODUCT_ID_LEN];
+char g_password[PASSWORD_LEN] = HTTP_PWD;
+char g_macDevice[6];
+uint8_t g_registerStatus = NOT_REGISTER;
+uint8_t beacon_stateServer = 0; 
+uint16_t timeoutCnt = 0;
+// uint16_t beaconMajor_WifiState = 1000;
+// uint16_t beaconMinor_DataWifiState = 0;
+uint32_t timeOutIrSendCmd = 0;
+uint32_t timeTurnOffBlinkLed = 0;
+uint32_t timeServerDisconnected = 0;
+uint32_t g_user_ID = 0;
 ir_state_t irState = STATE_IR_NONE;
 RingbufHandle_t rb = NULL;
-uint16_t timeoutCnt = 0;
-#define TIME_TASK_IR 200
-#define TIME_TIMEOUT_IR 2000
-#define TIME_TIMEOUT_CALL_SWITCH 6000
-#define TIME_TIMEOUT_BLINK_LED 15000
 
+/*******************************************************************************
+ * Print Data Switch
+ ******************************************************************************/
 void printResetReason()
 {
     printf("Reset reason is: [%d] \n", rtc_get_reset_reason(0));
@@ -130,6 +155,9 @@ void printDataSwitch()
     printf("Wifi_Station_Name: %s,Wifi_Station_Password: %s\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
 }
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void app_irFuntion()
 {
     switch (irState)
@@ -320,7 +348,6 @@ void app_taskCommon(void *arg)
     bool checkServerDisconnect = true;
     bool cronjobIsStarted = false;
     bool retryConnectWhenHaveNewWifi = false;
-    // bool releaseUartJigTest = false;
     irRemoteLib_registerFuncHardwareIrSend(IRSender_sendRaw);
     irRemoteLib_initReveive();
     // if (!infoWifiRepeater.check_wifiRepeater) 
@@ -522,15 +549,6 @@ void app_taskCommon(void *arg)
             ESP_resetChip();
         }
 
-        // cho phép kết nối để check device info bằng Jig test trong vòng 2 phút
-        /*if(!releaseUartJigTest &&  (xTaskGetTickCount() > TIME_OUT_JIG_TEST))
-        {
-            releaseUartJigTest = true;
-            g_enTest = false;
-            UART_releaseUart(); //uart test jig, release vì không dùng trong lúc chạy
-            // isIrTestFactory = false;
-        }*/
-
         // khi hard-reset thì luôn phát bản tin adv
         if((countTime_1++ >= 10) && !isHardReset)
         {
@@ -684,12 +702,6 @@ void app_taskCommon(void *arg)
             }
         }
 
-        // không cần gửi thông tin FW lên server bằng http
-        /*if(needSendFirmVer && (getWifiState() == Wifi_State_Got_IP))
-        {
-            Http_sendFirmWareVer();
-            needSendFirmVer = false;
-        }*/
         // gửi thông tin firmware lên server bằng mqtt
         if(needSendFirmVerMqtt && g_isMqttConnected)
         {
@@ -754,10 +766,16 @@ void app_start()
     xTaskCreate(app_taskCommon,"appTask", 6*1024, NULL, 5, NULL);
 }
 
+/*******************************************************************************
+ * Extern "C" app_main()
+ ******************************************************************************/
 extern "C" {
     void app_main();
 }
 
+/*******************************************************************************
+ * Main App
+ ******************************************************************************/
 void app_main()
 {
     FlashHandler_init();
@@ -770,7 +788,7 @@ void app_main()
         Wifi_init();
         // setProductId_defaultMac(); // set ProductId theo SN mạch ở nhà máy
     }
-    FlashHandle_initInfoPwd();
+    FlashHandler_initInfoPwd();
     myCronJob_init();
     voiceAuto_init();
     MQTT_Init();
@@ -791,8 +809,10 @@ void app_main()
                                                                                 timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
         vTaskDelay(5000/ portTICK_RATE_MS);
     }
-    /*******************************End_Code*******************************/
 
     return;
 }
 
+/*******************************************************************************
+ * End Code
+ ******************************************************************************/

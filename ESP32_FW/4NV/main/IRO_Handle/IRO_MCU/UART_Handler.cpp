@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    UART_Handler.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "MqttHandler.h"
 #include "OutputControl.h"
 #include "UART_Handler.h"
@@ -11,13 +20,16 @@
 #include "HTG_Utility.h"
 #include "Wifi_handler.h"
 #include "WatchDog.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLD_mcu.h"
 #include "HttpHandler.h"
-// #include "IroControl.h"
 #include "BLE_handler.h"
 #include "UartVoice.h"
 #include "BLD_mcuVoice.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_ALL
 #define UART_LOG_ON
 #endif
@@ -34,28 +46,44 @@
 #define MAX_LEN_CMD_NAME (30)
 #define MAX_NUM_CMD (14)
 #define MAX_NUM_STR (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
-QueueHandle_t uart2_queue;
-uint8_t *dtmpBufferUart = NULL;
-TaskHandle_t uartRxTaskHandle = NULL;
-static bool uartActive = false;
-typedef void (*cmd_ptr_function)(uint8_t *);
-//-----------------------------
-bool g_enTest = false;
-bool g_registerOk = false;
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool needSendFirmVer;
 extern bool needSendFirmVerMqtt;
+extern bool g_mqttHaveNewCertificate;
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern char g_password[PASSWORD_LEN];
 extern uint8_t g_registerStatus;
 extern uint16_t mcuFirmVer;
-uint32_t timeCheckBldPin = 0;
+
+/*******************************************************************************
+ * Typedef Variables
+ ******************************************************************************/
+typedef void (*cmd_ptr_function)(uint8_t *);
+
 typedef struct
 {
     const char *cmd_name;
     cmd_ptr_function ptr_fun;
 } command_packet_t;
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool g_enTest = false;
+bool g_registerOk = false;
+bool state_bleWifi = false;
+static bool uartActive = false;
+uint8_t *dtmpBufferUart = NULL;
+uint32_t timeCheckBldPin = 0;
+QueueHandle_t uart2_queue;
+TaskHandle_t uartRxTaskHandle = NULL;
 
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
 void UART_handleBleWifi(uint8_t* data_in);
 void UART_handleSetId(uint8_t* data_in);
 void UART_handleGetId(uint8_t* data_in);
@@ -70,25 +98,28 @@ void UART_HandleIoTestEn(uint8_t* data_in);
 void UART_handleVersionMcuVoice(uint8_t* data_in);
 void UART_HandleOutSet(uint8_t* data_in);
 void UART_HandleInCheck(uint8_t* data_in);
-command_packet_t cmd_user[MAX_NUM_CMD] =
-    {
-        //for test jig, no need respone, retry
-        {"IOTEST_EN", UART_HandleIoTestEn},
-        {"MCU_INFO", UART_handleVersionMcuVoice},
-        {"BLE_WIFI",UART_handleBleWifi},
-        {"SET_ID",UART_handleSetId},
-        {"GET_ID",UART_handleGetId},
-        {"REG_STORE",UART_handleRegStore},
-        {"REG_STT",UART_handleRegStt},
-        {"GET_PW",UART_handleGetPassword},
-        {"GET_HW_FW",UART_handleGetHwFw},
-        {"RQS_RESET",UART_handleTestReset},
-        {"RQS_BLD", UART_handleTestBootLoader},
-        {"RQS_CERTIFI",UART_handleRequestCertificate},
-        {"OUT_SET",UART_HandleOutSet},
-        {"IN_CHECK",UART_HandleInCheck},
-        };
 
+/*******************************************************************************
+ * Command
+ ******************************************************************************/
+command_packet_t cmd_user[MAX_NUM_CMD] =
+{
+    //for test jig, no need respone, retry
+    {"IOTEST_EN", UART_HandleIoTestEn},
+    {"MCU_INFO", UART_handleVersionMcuVoice},
+    {"BLE_WIFI",UART_handleBleWifi},
+    {"SET_ID",UART_handleSetId},
+    {"GET_ID",UART_handleGetId},
+    {"REG_STORE",UART_handleRegStore},
+    {"REG_STT",UART_handleRegStt},
+    {"GET_PW",UART_handleGetPassword},
+    {"GET_HW_FW",UART_handleGetHwFw},
+    {"RQS_RESET",UART_handleTestReset},
+    {"RQS_BLD", UART_handleTestBootLoader},
+    {"RQS_CERTIFI",UART_handleRequestCertificate},
+    {"OUT_SET",UART_HandleOutSet},
+    {"IN_CHECK",UART_HandleInCheck},
+};
 
 void UART_HandleIoTestEn(uint8_t *data_in)
 {
@@ -102,30 +133,32 @@ void UART_HandleOutSet(uint8_t* data_in)
     // sprintf(buf,"[OUT_SET,%s]",data_in);
     // uartVoice_sendMeassage(buf);
 }
+
 void UART_HandleInCheck(uint8_t* data_in)
 {
     // char buf[50] = "";
     // sprintf(buf,"[IN_CHECK,%s]",data_in);
     // uartVoice_sendMeassage(buf);
 }
+
 void UART_handleVersionMcuVoice(uint8_t *data_in)
 {
     // uartVoice_sendRaInfo();
 }
 
-void UART_handleTestReset(uint8_t* data_in) //testwatchdog
+void UART_handleTestReset(uint8_t* data_in)
 {
     // // EWD_hardRestart();
     // uartVoice_sendMeassage("[RQS_RESET,1]");
 }
-//function for cmd_id1
-bool state_bleWifi = false;
+
 void UART_handleBleWifi(uint8_t* data_in)
 {
     // char buf[50] = "";
     // sprintf(buf,"[BLE_WIFI,%d,]",!state_bleWifi);
     // UART_sendRightNow((char*)buf);
 }
+
 // [SET_ID,<maCode>:<pw>]
 void UART_handleSetId(uint8_t* data_in)
 {
@@ -163,7 +196,7 @@ void UART_handleSetId(uint8_t* data_in)
     // UART_sendRightNow(buf);
 }
 
-void UART_handleGetId(uint8_t* data_in)  //mode test hay mode san xuat deu get ID va test wifiBle
+void UART_handleGetId(uint8_t* data_in)
 {
     // g_enTest = true;
     // char buf[50] = "";
@@ -178,6 +211,7 @@ void UART_handleGetPassword(uint8_t* data_in)
     // sprintf(buf,"[GET_PW,%s,]",g_password);
     // UART_sendRightNow((char*)buf);
 }
+
 void UART_handleGetHwFw(uint8_t* data_in)
 {
     // char buf[50] = "";
@@ -185,7 +219,7 @@ void UART_handleGetHwFw(uint8_t* data_in)
     // UART_sendRightNow((char*)buf);
 }
 
-void UART_handleRegStore(uint8_t* data_in)     //jig request in mode san xuat
+void UART_handleRegStore(uint8_t* data_in)
 {
     // g_registerStatus = HAD_REGISTER;
     // if(FlashHandler_saveRegisterStt() == true)
@@ -196,7 +230,8 @@ void UART_handleRegStore(uint8_t* data_in)     //jig request in mode san xuat
     //     UART_sendRightNow("[REG_STORE,1,]");
     // }
 }
-void UART_handleRegStt(uint8_t* data_in)   //jig request in mode test lai
+
+void UART_handleRegStt(uint8_t* data_in)
 {
     // if(Http_sendFirmWareVer() == true)
     // {
@@ -214,7 +249,7 @@ void UART_handleRegStt(uint8_t* data_in)   //jig request in mode test lai
     //     UART_sendRightNow("[REG_STT,1,]");
     // }
 }
-extern bool g_mqttHaveNewCertificate;
+
 void UART_handleRequestCertificate(uint8_t* data_in)
 {
     // if(g_mqttHaveNewCertificate)
@@ -266,7 +301,6 @@ void UART_handleTestBootLoader(uint8_t* data_in)
 //     }
 }
 
-
 void UART_needUpdateAllParam()
 {
     // char buf_data[30] = "[GET_IO,1]";
@@ -277,10 +311,12 @@ void UART_sendToQueueToSend(char* buf)
 {
     UART_SendCmd(buf);
 }
+
 void UART_sendRightNow(char* buf)
 {
     UART_SendCmd(buf);
 }
+
 void UART_Init()
 {
     const uart_config_t uart_config = {
@@ -320,15 +356,12 @@ void UART_SendCmd(char *command)
     log_info("Wrote %d bytes: %s", txBytes, command);
 }
 
-
 void UART_SendVoiceCmd(uint16_t cmdIndex)
 {
 		char buf_data[30] = "";
 		sprintf((char *)buf_data, "[VOICE_CMD,%d]", cmdIndex);
 		UART_sendToQueueToSend((char *)buf_data); //gui sang cho IRO    
 }
-
-
 
 void UART_ProcessCmd(uint8_t *data_rcv, uint16_t length)
 {
@@ -371,7 +404,6 @@ void UART_ProcessCmd(uint8_t *data_rcv, uint16_t length)
     free(buf_data_in);
 }
 
-
 static void rx_task(void *pvParameter)
 {
     uart_event_t event;
@@ -411,8 +443,6 @@ static void rx_task(void *pvParameter)
     }
 }
 
-
-
 void UART_CreateReceiveTask()
 {
     dtmpBufferUart = (uint8_t*)malloc(RD_BUF_SIZE);
@@ -444,3 +474,5 @@ void UART_releaseUart()
         uartActive = false;
     }
 }
+
+/***********************************************/

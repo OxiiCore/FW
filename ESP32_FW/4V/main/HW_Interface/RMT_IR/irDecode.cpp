@@ -1,6 +1,19 @@
+/**
+ ******************************************************************************
+ * @file    irDecode.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "irDecode.h"
 #include "UartVoice.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 irDecodeData_t irDecodeData[IR_DECODE_ID_MAX] = {
     {UNKNOWN, {0,0,0},0, false, false},     //nut1
     {UNKNOWN, {0,0,0},0, false, false},     //nut2
@@ -10,6 +23,9 @@ irDecodeData_t irDecodeData[IR_DECODE_ID_MAX] = {
     {UNKNOWN, {0,0,0},0, false, false}      //off all  
 };
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void irDecode_logIrSetting()
 {
     for(uint8_t i = 0; i < IR_DECODE_ID_MAX; i++)
@@ -23,6 +39,7 @@ void irDecode_logIrSetting()
         printf("\n");
     }
 }
+
 void irDecode_Init()
 {
     printf("IR DECODE size off * %d: %d\n",IR_DECODE_ID_MAX,sizeof(irDecodeData_t) * IR_DECODE_ID_MAX);
@@ -104,10 +121,12 @@ bool irDecode_checkMatchData(irDecodeData_t decode)
     }
     return ret;
 }
+
 void irDecode_setEnableId(ir_decode_id_t id, bool isEnable)
 {
     irDecodeData[id].isEnable = isEnable;
 }
+
 void irDecode_setDecode(irDecodeData_t decode, ir_decode_id_t id)
 {
     irDecodeData[id] = decode;
@@ -353,3 +372,5 @@ const char* convertDecodeTypeToString(uint8_t decodeType)
             return "OTHER";
     }
 }
+
+/***********************************************/

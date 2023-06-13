@@ -1,11 +1,8 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\BLE_handler.h
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief   
- * @history
+ * @file    BLE_handler.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 /*
 Note:
@@ -20,10 +17,15 @@ So in write event, save value. Do not read from char value.
 #include "Global.h"
 #include "HTG_Utility.h"
 
+extern "C" {
+
+/* Extern variable ---------------------------------------------------------- */
+extern char g_new_ssid[32],  g_new_pwd[32];
+extern bool g_haveNewSsid ;
+
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-extern "C" {
 
 // message to sent to mobile
 #define BLE_MES_WIFI_OK "Wifi_OK"
@@ -48,12 +50,9 @@ void BLE_reAdvertising();
 void BLE_releaseBle();
 void BLE_sendInfoWhenBleStart();
 void BLE_startModeHardReset();
-/* Callback functions ------------------------------------------------------- */
 void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
 void BLE_advWhenHaveConnect(bool isHaveWifi);
 
-extern char g_new_ssid[32],  g_new_pwd[32];
-extern bool g_haveNewSsid ;
-
 }
+
 #endif /* __BLE_HANDLER_H */

@@ -1,3 +1,9 @@
+/**
+ ******************************************************************************
+ * @file    esp_ibeacon_api.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /*
    This example code is in the Public Domain (or CC0 licensed, at your option.)
 
@@ -5,8 +11,6 @@
    software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
    CONDITIONS OF ANY KIND, either express or implied.
 */
-
-
 
 /****************************************************************************
 *
@@ -18,6 +22,10 @@
 *
 ****************************************************************************/
 
+#ifndef __ESP_IBEACON_API_H
+#define __ESP_IBEACON_API_H
+
+/* Includes ------------------------------------------------------------------*/
 #include <stdint.h>
 #include <string.h>
 #include <stdbool.h>
@@ -27,26 +35,8 @@
 #include "esp_gattc_api.h"
 
 extern "C" {
-/* Because current ESP IDF version doesn't support scan and adv simultaneously,
- * so iBeacon sender and receiver should not run simultaneously */
-#define IBEACON_SENDER      1
-#define IBEACON_RECEIVER    0
-#define IBEACON_MODE CONFIG_IBEACON_MODE
 
-/* Major and Minor part are stored in big endian mode in iBeacon packet,
- * need to use this macro to transfer while creating or processing
- * iBeacon data */
-#define ENDIAN_CHANGE_U16(x) ((((x)&0xFF00)>>8) + (((x)&0xFF)<<8))
-
-/* Espressif WeChat official account can be found using WeChat "Yao Yi Yao Zhou Bian", 
- * if device advertises using ESP defined UUID. 
- * Please refer to http://zb.weixin.qq.com for further information. */
-// #define ESP_UUID    {0xFD, 0xA5, 0x06, 0x93, 0xA4, 0xE2, 0x4F, 0xB1, 0xAF, 0xCF, 0xC6, 0xEB, 0x07, 0x64, 0x78, 0x25}
-#define ESP_UUID    { 0xfc, 0x34, 0x9b, 0x5a, 0x80, 0x00, 0x05, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAD, 0x12, 0x00, 0x00}
-#define ESP_MAJOR   10000
-#define ESP_MINOR   0
-
-
+/* Exported types ------------------------------------------------------------*/
 typedef struct {
     uint8_t flags[3];
     uint8_t length;
@@ -68,12 +58,39 @@ typedef struct {
     esp_ble_ibeacon_vendor_t ibeacon_vendor;
 }__attribute__((packed)) esp_ble_ibeacon_t;
 
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+/* Because current ESP IDF version doesn't support scan and adv simultaneously,
+ * so iBeacon sender and receiver should not run simultaneously */
+
+#define IBEACON_SENDER      1
+#define IBEACON_RECEIVER    0
+#define IBEACON_MODE CONFIG_IBEACON_MODE
+
+/* Major and Minor part are stored in big endian mode in iBeacon packet,
+ * need to use this macro to transfer while creating or processing
+ * iBeacon data */
+
+#define ENDIAN_CHANGE_U16(x) ((((x)&0xFF00)>>8) + (((x)&0xFF)<<8))
+
+/* Espressif WeChat official account can be found using WeChat "Yao Yi Yao Zhou Bian", 
+ * if device advertises using ESP defined UUID. 
+ * Please refer to http://zb.weixin.qq.com for further information. */
+
+#define ESP_UUID    {0xfc, 0x34, 0x9b, 0x5a, 0x80, 0x00, 0x05, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAD, 0x12, 0x00, 0x00}
+#define ESP_MAJOR   10000
+#define ESP_MINOR   0
 
 /* For iBeacon packet format, please refer to Apple "Proximity Beacon Specification" doc */
 /* Constant part of iBeacon data */
+
+/* Extern Variables --------------------------------------------------------- */
 extern esp_ble_ibeacon_head_t ibeacon_common_head;
 
+/* Exported functions ------------------------------------------------------- */
 bool esp_ble_is_ibeacon_packet (uint8_t *adv_data, uint8_t adv_data_len);
-
 esp_err_t esp_ble_config_ibeacon_data (esp_ble_ibeacon_vendor_t *vendor_config, esp_ble_ibeacon_t *ibeacon_adv_data);
+
 }
+
+#endif /*__ESP_IBEACON_API_H*/

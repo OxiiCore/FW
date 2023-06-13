@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    HTG_Utility.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "HTG_Utility.h"
 #include <esp_err.h>
 #include <nvs.h>
@@ -6,6 +15,15 @@
 #include <string.h>
 #include "stdlib.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
+#define CHARACTER_DIV ','
+#define MAX_PARAM_SIZE 20
+
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 int convertCharArrayToNumber(unsigned char length, char* input) {
 	int output = 0;
 	for (int i = 0; i < length; i++)
@@ -25,7 +43,8 @@ bool startsWith(const char *str, const char *pre)
 	return lenstr < lenpre ? false : strncmp(pre, str, lenpre) == 0;
 }
 
-bool subString(char *child, const char *parent, uint8_t begin, uint8_t length) {
+bool subString(char *child, const char *parent, uint8_t begin, uint8_t length) 
+{
 	if(length ==0){
 		length = strlen(parent) - begin;
 	}
@@ -38,7 +57,8 @@ bool subString(char *child, const char *parent, uint8_t begin, uint8_t length) {
 	return true;
 }
 
-const char* Utils_errorToString(esp_err_t errCode) {
+const char* Utils_errorToString(esp_err_t errCode) 
+{
 	switch (errCode) {
 	case ESP_OK:
 		return "OK";
@@ -110,7 +130,8 @@ const char* Utils_errorToString(esp_err_t errCode) {
 	return "Unknown ESP_ERR error";
 } // errorToString
 
-bool getWifiFromBLEMes(char* ssid, char* pwd, char* dataStr) {
+bool getWifiFromBLEMes(char* ssid, char* pwd, char* dataStr) 
+{
 	uint8_t len = strlen(dataStr);
 	int8_t separateIndex = -1;
 	for(uint8_t i=0; i<len; i ++){
@@ -128,7 +149,7 @@ bool getWifiFromBLEMes(char* ssid, char* pwd, char* dataStr) {
 	return true;
 }
 
-/////////////Check sum////////////////////////////////////////////////////
+/* check sum */
 uint8_t DecodeCheckSum(uint8_t high, uint8_t low)
 {
 	if (high > 0x40)
@@ -141,6 +162,7 @@ uint8_t DecodeCheckSum(uint8_t high, uint8_t low)
 		low = low - 0x30;
 	return ((high << 4) + low); // ket qua tra ve khac voi return (high <<4+low)
 }
+
 void EncodeCheckSum(uint8_t checksum, char *high, char *low)
 {
 
@@ -156,7 +178,9 @@ void EncodeCheckSum(uint8_t checksum, char *high, char *low)
 		*low = *low + 0x37;
 
 }
-uint8_t PROTO_CalculateChecksum(uint8_t *buf, uint32_t len) {
+
+uint8_t PROTO_CalculateChecksum(uint8_t *buf, uint32_t len) 
+{
 	uint8_t chk = 0;
 	uint32_t i = 0;
 	for (i = 0; i < len; i++) {
@@ -164,9 +188,10 @@ uint8_t PROTO_CalculateChecksum(uint8_t *buf, uint32_t len) {
 	}
 	return chk;
 }
-//////////////end of check sum---------------------------------/////////////
 
-uint8_t getDeviceIdFromTopic(char *deviceId, char* topic) {
+/* end check sum */
+uint8_t getDeviceIdFromTopic(char *deviceId, char* topic) 
+{
 	char *ch1 = strchr(topic, '/');
 	char *ch2 = strchr(ch1 + 1, '/');
 	// printf("ch1:%s \nch2:%s \n",ch1,ch2);
@@ -180,7 +205,8 @@ uint8_t getDeviceIdFromTopic(char *deviceId, char* topic) {
 	}
 }
 
-uint64_t at64i(char *dataStr) {
+uint64_t at64i(char *dataStr) 
+{
 	uint8_t len = strlen(dataStr);
 	uint64_t iData = 0;
 	uint8_t index = 0;
@@ -191,7 +217,8 @@ uint64_t at64i(char *dataStr) {
 	return iData;
 }
 
-uint64_t valueFromHexString(char* hexStr) {
+uint64_t valueFromHexString(char* hexStr) 
+{
 	uint8_t len = strlen(hexStr);
 	uint64_t value = 0;
 	for (int i = len - 1; i >= 0 ; --i)
@@ -210,17 +237,14 @@ uint64_t valueFromHexString(char* hexStr) {
 	return value;
 }
 
-void hexStringFromValue(char* hexStr, uint64_t value) {
+void hexStringFromValue(char* hexStr, uint64_t value) 
+{
 	uint8_t newNodeEui64[8];
 	memcpy(newNodeEui64, &value, sizeof(newNodeEui64));
 	sprintf(hexStr, "%02X%02X%02X%02X%02X%02X%02X%02X", newNodeEui64[7], newNodeEui64[6], newNodeEui64[5], newNodeEui64[4], newNodeEui64[3], newNodeEui64[2], newNodeEui64[1], newNodeEui64[0]);
 }
 
-/*
-ex CMD: "3,3,30535,10" --> {3,3,30535,10} , index = 4
-*/
-#define CHARACTER_DIV ','
-#define MAX_PARAM_SIZE 20
+/* ex CMD: "3,3,30535,10" --> {3,3,30535,10} , index = 4 */
 uint16_t convParamStringToNumber(uint8_t* dataString_in, uint16_t* dataNumber_out)
 {
 	uint16_t index = 0; //so phan tu
@@ -257,16 +281,22 @@ uint16_t convStringToParam(char* dataString_in, char** string_out,char* divStr)
 	return index;
 }
 
-///////////////////////////////-------------------------MQTT
-void pubTopicFromProductId(char* product_Id, char *eventType, char *localId, char *propertyCode, char* topicName){
+/* -> for mqtt */
+void pubTopicFromProductId(char* product_Id, char *eventType, char *localId, char *propertyCode, char* topicName)
+{
 	sprintf(topicName,"d/%s/p/%s/%s/%s",product_Id,eventType,localId,propertyCode);
 }
-void subTopicFromProductId(char* product_Id,char* topicName){
+
+void subTopicFromProductId(char* product_Id,char* topicName)
+{
 	sprintf(topicName,"d/%s/s/#",product_Id);
 }
+
 bool Buffer_add(uint8_t *buff,uint16_t *buffLen,uint8_t *newData,uint16_t newDataLen)
 {
 	memcpy(buff + *buffLen, newData,newDataLen);
 	*buffLen += newDataLen;
 	return true;
 }
+
+/***********************************************/

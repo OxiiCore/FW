@@ -1,16 +1,17 @@
-/*
- * userGpio.h
- *
- *  Created on: May 6, 2022
- *      Author: tranq
- *      Editor: NguyenTienHung
- */
+/**
+ ******************************************************************************
+ * @file    userGpio.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef APPS_USERGPIO_USERGPIO_H_
-#define APPS_USERGPIO_USERGPIO_H_
+#ifndef __APPS_USER_GPIO_H
+#define __APPS_USER_GPIO_H
 
+/* Includes ------------------------------------------------------------------*/
 #include "gpio.h"
 
+/* Exported macro ------------------------------------------------------------*/
 #define PORT_RELAY_1     GPIO_PORT_P1
 #define PIN_RELAY_1     GPIO_PIN6
 #define PORT_RELAY_2     GPIO_PORT_P1
@@ -24,6 +25,7 @@
 #define ZCR_PORT    GPIO_PORT_P1
 #define ZCR_PIN     GPIO_PIN0
 
-
+/* Exported functions ------------------------------------------------------- */
 void userGpio_init();
-#endif /* APPS_USERGPIO_USERGPIO_H_ */
+
+#endif /* __APPS_USER_GPIO_H */

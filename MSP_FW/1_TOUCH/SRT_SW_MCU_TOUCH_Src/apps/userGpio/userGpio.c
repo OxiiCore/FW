@@ -1,15 +1,17 @@
-/*
- * userGpio.c
- *
- *  Created on: May 6, 2022
- *      Author: tranq
- *      Editor: NguyenTienHung
- */
+/**
+ ******************************************************************************
+ * @file    userGpio.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "userGpio.h"
 
-extern uint32_t timeLastZCR;
-extern volatile uint32_t g_sysTime;
-
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 void userGpio_init()
 {
      P1DIR |= (BIT2 | BIT3 | BIT5 | BIT6); //output relay led
@@ -22,13 +24,14 @@ void userGpio_init()
      P1IE |= BIT0;      //interrupt enable
      P1IES &= ~BIT0;    //low to high
      P1IFG &= ~BIT0;    //clear flag
-//     //Enable S1 internal resistance as pull-Up resistance
-//     GPIO_setAsInputPinWithPullDownResistor(ZCR_PORT,ZCR_PIN);
-//     //S1 interrupt enabled
-//     GPIO_enableInterrupt(ZCR_PORT,ZCR_PIN);
-//     //S1 Hi/Lo edge
-//     GPIO_selectInterruptEdge(ZCR_PORT,ZCR_PIN,GPIO_LOW_TO_HIGH_TRANSITION);
-//     //S1 IFG cleared
-//     GPIO_clearInterrupt(ZCR_PORT, ZCR_PIN);
+     //Enable S1 internal resistance as pull-Up resistance
+     // GPIO_setAsInputPinWithPullDownResistor(ZCR_PORT,ZCR_PIN);
+     //S1 interrupt enabled
+     // GPIO_enableInterrupt(ZCR_PORT,ZCR_PIN);
+     //S1 Hi/Lo edge
+     // GPIO_selectInterruptEdge(ZCR_PORT,ZCR_PIN,GPIO_LOW_TO_HIGH_TRANSITION);
+     //S1 IFG cleared
+     // GPIO_clearInterrupt(ZCR_PORT, ZCR_PIN);
 }
 
+/***********************************************/

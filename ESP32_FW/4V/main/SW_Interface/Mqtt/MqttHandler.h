@@ -1,9 +1,41 @@
-#ifndef MQTT_HANDLER
-#define MQTT_HANDLER 
+/**
+ ******************************************************************************
+ * @file    MqttHandler.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+
+#ifndef __MQTT_HANDLER_H
+#define __MQTT_HANDLER_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "Global.h"
 #include "cJSON.h"
+
 extern "C" {
 
+/* Exported types ------------------------------------------------------------*/
+enum s_topic_filter
+{
+    USER_NAME ,
+    EVENT_TYPE,
+    LOCAL_ID,
+    PROPERTY_CODE
+};
+
+typedef struct 
+{
+    char cert[1500];
+    char key[2000];
+} mqtt_certKey_t;
+
+typedef struct 
+{
+    char environment[10];
+} mqtt_environment_t;
+
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
 // #define AWS_PHASE_PRODUCTION
 // #define ENVIR_STR    "PROD"
 
@@ -13,26 +45,7 @@ extern "C" {
 #define AWS_PHASE_STAGING
 #define ENVIR_STR    "STG"
 
-enum s_topic_filter
-{
-    USER_NAME ,
-    EVENT_TYPE,
-    LOCAL_ID,
-    PROPERTY_CODE
-};
-
-
-typedef struct 
-{
-    char cert[1500];
-    char key[2000];
-} mqtt_certKey_t;
-typedef struct 
-{
-    char environment[10];
-} mqtt_environment_t;
-
-
+/* Exported functions ------------------------------------------------------- */
 void MQTT_Init();
 void MQTT_Start();
 void MQTT_Stop();
@@ -45,7 +58,6 @@ bool FlashHandler_getCertKeyMqttInStore();
 bool FlashHandler_saveCertKeyMqttInStore();
 void MqttHandle_startCheckNewCerificate();
 
-void MQTT_PublishReasonReset();
 int MQTT_PublishToDeviceTopic(char *pubTopicName,char *pubData);
 void MQTT_PublishToThisDeviceTopic(char *pubData);
 void MQTT_PublishDataCommon(char* data, char* property);
@@ -71,4 +83,4 @@ int MQTT_publishData(char* pValue, char* pCode);
 
 }
 
-#endif
+#endif /*__MQTT_HANDLER_H*/

@@ -1,10 +1,12 @@
-/*
- * espUart.c
- *
- *  Created on: Feb 23, 2022
- *      Author: tranq
- *      Editor: NguyenTienHung
- */
+/**
+ ******************************************************************************
+ * @file    espUart.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "espUart.h"
 #include "control.h"
 #include "stdlib.h"
@@ -15,47 +17,65 @@
 #include "eusci_a_uart.h"
 #include "hlw8012.h"
 #include "config.h"
-#include "flashHande.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 /*Hardware design by MKP*/
 #define HARD_VER_NUM "2"
-#define VERSION_SOFTWARE "4"
+#define VERSION_SOFTWARE "5"
 #define MODEL_NUM "2"       //MODEL_MSP_1_NUT
 
-void uart_handleVersion(char* data_in, char* data_out);
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool needUpdateEnergy;
+extern bool _enable_threshold;
+extern uint8_t mode_switch;
+extern volatile uint32_t _threshold_detect;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool call_switch = false;
+char bufTrim[MAX_NUM_DATA];
+volatile static uint8_t rx_char;
+uint8_t wifiState = WIFI_STATE_TO_MCU_DISCONNECT;
+buffer_t g_espUart;
+
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
+void uart_handle_Version(char* data_in, char* data_out);
 void uart_handle_ControlProperty(char* data_in, char* data_out);
 void uart_handle_GetIo(char* data_in, char* data_out);
 void uart_handle_wifiState(char* data_in, char* data_out);
 void uart_handle_handleBslPassword(char* data_in, char* data_out);
 
-bool g_ioTestEn = false;
-uint8_t wifiState = WIFI_STATE_TO_MCU_DISCONNECT;
-volatile static uint8_t rx_char;
-buffer_t g_espUart;
-extern bool needUpdateEnergy;
-extern bool needTurnOnForTestPower;
-bool call_switch = false;
-extern uint8_t mode_switch;
-
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 void espUart_transmitData(uint8_t* data, uint16_t len)
 {
     uint16_t i= 0;
     for(i = 0; i< len; i++)
     {
         EUSCI_A_UART_transmitData(EUSCI_A0_BASE, data[i]);
-//        while(!EUSCI_A_UART_getInterruptStatus(EUSCI_A0_BASE, EUSCI_A_UART_TRANSMIT_INTERRUPT_FLAG); //trong ham transmit da check roi
+        // while(!EUSCI_A_UART_getInterruptStatus(EUSCI_A0_BASE, EUSCI_A_UART_TRANSMIT_INTERRUPT_FLAG); //trong ham transmit da check roi
     }
 }
+
 void espUart_sendMeassage(char* str)
 {
     espUart_transmitData((uint8_t*)str, strlen(str));
 }
 
-void uart_handleVersion(char* data_in, char* data_out){
+void uart_handle_Version(char* data_in, char* data_out)
+{
     char buf[50] = "[MCU2_INFO,HW-"HARD_VER_NUM",FW-"VERSION_SOFTWARE",MD-"MODEL_NUM"]";     //chuyen define thanh chuoi
-    //sprintf(buf,"[MCU_INFO2,HW-%d,FW-%d,MD-%d]",HARD_VER_NUM,VERSION_SOFTWARE,MODEL_NUM);
     espUart_sendMeassage(buf);
 }
+
 void uart_handle_ControlProperty(char* data_in, char* data_out)
 {
     char* property = NULL;
@@ -97,31 +117,40 @@ void uart_handle_ControlProperty(char* data_in, char* data_out)
     {
         btn_setLockTouch((bool)atoi(data));
     }
-
-    else if(strcmp(property, PRO_ENERGY_CONFIRM) == 0)
-    {
-        hlw8012_resetEnergy();
-        if(g_ioTestEn)
-        {
-            espUart_sendEnergyRaw(hlw8012_getEnergy_pulseCnt());
-            needTurnOnForTestPower = true;
-            control_espSetSwitchState(1, 1);    //khi start test calib power thi mac dinh bat relay de cho dong tai di qua
-        }
-    }
-    else if(strcmp(property, PRO_ERR_BLINK) == 0)
+    else if(strcmp(property, PRO_SET_THRESHOLD) == 0)
     {
         char *state = NULL;
-        char *blueOn = NULL;
+        char* threshold = NULL;
         ptok = strtok(data,":");
         if(ptok == NULL) return;
         state = ptok;
         ptok = strtok(NULL, ":");
         if(ptok == NULL) return;
-        blueOn = ptok;
-        uint8_t state_int = (uint8_t)atoi(state);
-        uint8_t blueOn_int = (uint8_t)atoi(blueOn);
-        control_setErrorBlink((bool)state_int,(bool)blueOn_int);
+        threshold = ptok;
+        bool state_temp = (bool)atoi(state);
+        uint32_t threshold_temp = (uint32_t)atoi(threshold);
+        Flash_setStateThreshold(state_temp);
+        Flash_setThreshold(threshold_temp);
+        espUart_sendInfoThreshold(_enable_threshold, _threshold_detect);
     }
+    else if(strcmp(property, PRO_ENERGY_CONFIRM) == 0)
+    {
+        hlw8012_resetEnergy();
+    }
+    // else if(strcmp(property, PRO_ERR_BLINK) == 0)
+    // {
+    //     char *state = NULL;
+    //     char *blueOn = NULL;
+    //     ptok = strtok(data,":");
+    //     if(ptok == NULL) return;
+    //     state = ptok;
+    //     ptok = strtok(NULL, ":");
+    //     if(ptok == NULL) return;
+    //     blueOn = ptok;
+    //     uint8_t state_int = (uint8_t)atoi(state);
+    //     uint8_t blueOn_int = (uint8_t)atoi(blueOn);
+    //     control_setErrorBlink((bool)state_int,(bool)blueOn_int);
+    // }
     else if(strcmp(property, PRO_GET_ENERGY) == 0)
     {
         needUpdateEnergy = true;
@@ -129,22 +158,26 @@ void uart_handle_ControlProperty(char* data_in, char* data_out)
     else if(strcmp(property, PRO_STATE_MODE) == 0)
     {
         Flash_setStateMode(atoi(data));
+        espUart_sendStateMode(mode_switch);
     }
 }
+
 void uart_handle_GetIo(char* data_in, char* data_out)
 {
     espUart_sendStateMode(mode_switch);
     btn_setUpLockTouch();
     control_setNeedUpAllSwitch();
+    espUart_sendInfoThreshold(_enable_threshold, _threshold_detect);
 }
 
-
 //[WIFI_STATE,%d]
-void uart_handle_wifiState(char* data_in, char* data_out){
+void uart_handle_wifiState(char* data_in, char* data_out)
+{
     wifiState = atoi(data_in);
 }
 
-uint8_t tools_decodeCheckSum(uint8_t high, uint8_t low){
+uint8_t tools_decodeCheckSum(uint8_t high, uint8_t low)
+{
     if (high > 0x40)
         high = high - 0x37;
     else
@@ -155,7 +188,9 @@ uint8_t tools_decodeCheckSum(uint8_t high, uint8_t low){
         low = low - 0x30;
     return ((high << 4) + low); // ket qua tra ve khac voi return (high <<4+low)
 }
-void tools_encodeCheckSum(uint8_t checksum, char *high, char *low){
+
+void tools_encodeCheckSum(uint8_t checksum, char *high, char *low)
+{
 
     *high = (checksum & 0xF0) >> 4;
     *low = checksum & 0x0F;
@@ -169,6 +204,7 @@ void tools_encodeCheckSum(uint8_t checksum, char *high, char *low){
         *low = *low + 0x37;
 
 }
+
 void uart_handle_handleBslPassword(char* data_in, char* data_out)
 {
     char buf[80] = ""; uint16_t len = 0;uint8_t i;
@@ -179,16 +215,15 @@ void uart_handle_handleBslPassword(char* data_in, char* data_out)
 
     for(i = 0; i < 32; i++)
     {
-       uint8_t byte_H, byte_L;
-       tools_encodeCheckSum(bslPw[i], (char*)&byte_H, (char*)&byte_L);
-       buf[len++] = byte_H;
-       buf[len++] = byte_L;
+        uint8_t byte_H, byte_L;
+        tools_encodeCheckSum(bslPw[i], (char*)&byte_H, (char*)&byte_L);
+        buf[len++] = byte_H;
+        buf[len++] = byte_L;
     }
     buf[len++] = ']';
     buf[len++] = '\0';
     espUart_sendMeassage((char*)buf);
 }
-
 
 void espUart_ProcessFrame(uint8_t* data_in, uint16_t length)
 {
@@ -204,50 +239,40 @@ void espUart_ProcessFrame(uint8_t* data_in, uint16_t length)
         return;
     }
 
-    if(strcmp((const char*)ptrCmd, "MCU2_INFO") ==0)
+    if(strcmp((const char*)ptrCmd, PRO_MCU_INFO) ==0)
     {
-        uart_handleVersion(ptrData, NULL);
+        uart_handle_Version(ptrData, NULL);
     }
-    else if(strcmp((const char*)ptrCmd, "CP") ==0)
+    else if(strcmp((const char*)ptrCmd, PRO_CONTROL_PROPERTIES) ==0)
     {
         uart_handle_ControlProperty(ptrData, NULL);
     }
-    else if(strcmp((const char*)ptrCmd, "GET_IO") ==0)
+    else if(strcmp((const char*)ptrCmd, PRO_GET_IO) ==0)
     {
         uart_handle_GetIo(ptrData, NULL);
     }
-    else if(strcmp((const char*)ptrCmd, "WIFI_STATE") ==0)
+    else if(strcmp((const char*)ptrCmd, PRO_WIFI_STATE) ==0)
     {
         uart_handle_wifiState(ptrData, NULL);
     }
-    else if(strcmp((const char*)ptrCmd, "BSL_PW") ==0)
+    else if(strcmp((const char*)ptrCmd, PRO_BSL_PASSWORD) ==0)
     {
         uart_handle_handleBslPassword(ptrData, NULL);
-    }
-    else if(strcmp((const char*)ptrCmd, "IOTEST_EN") ==0)
-    {
-        g_ioTestEn = true;
-        espUart_sendMeassage("[IOTEST_EN,0]");
     }
 }
 
 void espUart_sendResetToEsp()
 {
-    espUart_sendMeassage("[MCU2_RESET,0]");
+    espUart_sendMeassage("["PRO_MCU_RESET",0]");
 }
 void espUart_sendWifiConfigToEsp()
 {
-    espUart_sendMeassage("[Wifi_conf,1]");
-}
-void espUart_sendHardResetToEsp()
-{
-    espUart_sendMeassage("[HARD_RESET,1]");
+    espUart_sendMeassage("["PRO_WIFI_CONFIG",1]");
 }
 
 void espUart_sendSwitchState(uint8_t id, uint8_t state)
 {
     char buf[100] = "[UP,"PRO_SWITCH",";
-//    sprintf(buf,"[UP,"PRO_SWITCH",%d:%d]",id,state);
     int len = strlen(buf);
     buf[len++] = id+0x30;
     buf[len++] = ':';
@@ -256,10 +281,10 @@ void espUart_sendSwitchState(uint8_t id, uint8_t state)
     buf[len] = '\0';
     espUart_sendMeassage(buf);
 }
+
 void espUart_sendLocateSwitch(uint8_t id, uint8_t state)
 {
     char buf[100] = "[UP,"PRO_CALL_SWITCH",";
-//    sprintf(buf,"[UP,"PRO_CALL_SWITCH",%d:%d]",id,state);
     int len = strlen(buf);
     buf[len++] = id+0x30;
     buf[len++] = ':';
@@ -268,10 +293,10 @@ void espUart_sendLocateSwitch(uint8_t id, uint8_t state)
     buf[len] = '\0';
     espUart_sendMeassage(buf);
 }
+
 void espUart_sendButtonTouch(uint8_t id, uint8_t state)
 {
     char buf[100] = "[UP,"PRO_BUTTON_TOUCH",";
-//    sprintf(buf,"[UP,"PRO_BUTTON_TOUCH",%d:%d]",id,state);
     int len = strlen(buf);
     buf[len++] = id+0x30;
     buf[len++] = ':';
@@ -280,26 +305,27 @@ void espUart_sendButtonTouch(uint8_t id, uint8_t state)
     buf[len] = '\0';
     espUart_sendMeassage(buf);
 }
+
 void espUart_sendLockTouch(uint8_t state)
 {
     char buf[100] = "[UP,"PRO_LOCK_TOUCH",";
-//    sprintf(buf,"[UP,"PRO_LOCK_TOUCH",%d]",state);
     int len = strlen(buf);
     buf[len++] = state+0x30;
     buf[len++] = ']';
     buf[len] = '\0';
     espUart_sendMeassage(buf);
 }
+
 void espUart_sendStateMode(uint8_t state)
 {
     char buf[100] = "[UP,"PRO_STATE_MODE",";
-//    sprintf(buf,"[UP,"PRO_STATE_MODE",%d]",state);
     int len = strlen(buf);
     buf[len++] = state+0x30;
     buf[len++] = ']';
     buf[len] = '\0';
     espUart_sendMeassage(buf);
 }
+
 void my_u32itoa(uint32_t u32, char* buf)
 {
     uint8_t i = 0;
@@ -322,16 +348,20 @@ void my_u32itoa(uint32_t u32, char* buf)
     }
     buf[i] = '\0';
 }
-void espUart_sendEnergy(uint32_t wh)
+
+void espUart_sendInfoThreshold(uint8_t state, uint32_t info_threshold)
 {
-    char buf[100] = "[UP,"PRO_ENERGY",";
+    char buf[100] = "[UP,"PRO_INFO_THRESHOLD",";
+    int len = strlen(buf);
+    buf[len++] = state+0x30;
+    buf[len++] = ':';
     char bufU32[10];
-    my_u32itoa(wh,bufU32);
+    my_u32itoa(info_threshold,bufU32);
     strcat(buf, bufU32);
     strcat(buf, "]");
-    // sprintf(buf,"[UP,"PRO_ENERGY",%d]",wh);
     espUart_sendMeassage(buf);
 }
+
 void espUart_sendEnergyRaw(uint32_t pulse_cnt)
 {
     char buf[100] = "[UP,"PRO_ENERGY",";
@@ -339,9 +369,9 @@ void espUart_sendEnergyRaw(uint32_t pulse_cnt)
     my_u32itoa(pulse_cnt,bufU32);
     strcat(buf, bufU32);
     strcat(buf, "]");
-    // sprintf(buf,"[UP,"PRO_ENERGY",%d]",pulse_cnt);
     espUart_sendMeassage(buf);
 }
+
 uint16_t espUart_trimFrame(char* bufOrigin, char* bufTem)
 {
     uint16_t idxStart = 0, idxEnd = 0;
@@ -367,7 +397,7 @@ uint16_t espUart_trimFrame(char* bufOrigin, char* bufTem)
     }
     return idxEnd;
 }
-char bufTrim[MAX_NUM_DATA];
+
 void espUart_Task(void)
 {
     if(g_espUart.State > 0)
@@ -392,22 +422,19 @@ void espUart_Task(void)
     }
 }
 
-
-
-
 void espUart_Init(void)
 {
-//    //Configure UART pins
-//    GPIO_setAsPeripheralModuleFunctionOutputPin(
-//        GPIO_PORT_UCA0TXD,
-//        GPIO_PIN_UCA0TXD,
-//        GPIO_FUNCTION_UCA0TXD
-//    );
-//    GPIO_setAsPeripheralModuleFunctionInputPin(
-//        GPIO_PORT_UCA0RXD,
-//        GPIO_PIN_UCA0RXD,
-//        GPIO_FUNCTION_UCA0RXD
-//    );
+    //Configure UART pins
+    // GPIO_setAsPeripheralModuleFunctionOutputPin(
+    //     GPIO_PORT_UCA0TXD,
+    //     GPIO_PIN_UCA0TXD,
+    //     GPIO_FUNCTION_UCA0TXD
+    // );
+    // GPIO_setAsPeripheralModuleFunctionInputPin(
+    //     GPIO_PORT_UCA0RXD,
+    //     GPIO_PIN_UCA0RXD,
+    //     GPIO_FUNCTION_UCA0RXD
+    // );
 
     //Configure UART pins
     P2SEL0 |= BIT0;
@@ -430,18 +457,17 @@ void espUart_Init(void)
     param.uartMode = EUSCI_A_UART_MODE;
     param.overSampling = EUSCI_A_UART_OVERSAMPLING_BAUDRATE_GENERATION;
 
-    if (STATUS_FAIL == EUSCI_A_UART_init(EUSCI_A0_BASE, &param)) {
+    if (STATUS_FAIL == EUSCI_A_UART_init(EUSCI_A0_BASE, &param)) 
+    {
         return;
     }
 
     EUSCI_A_UART_enable(EUSCI_A0_BASE);
 
-    EUSCI_A_UART_clearInterrupt(EUSCI_A0_BASE,
-        EUSCI_A_UART_RECEIVE_INTERRUPT);
+    EUSCI_A_UART_clearInterrupt(EUSCI_A0_BASE, EUSCI_A_UART_RECEIVE_INTERRUPT);
 
     // Enable USCI_A0 RX interrupt
-    EUSCI_A_UART_enableInterrupt(EUSCI_A0_BASE,
-        EUSCI_A_UART_RECEIVE_INTERRUPT);
+    EUSCI_A_UART_enableInterrupt(EUSCI_A0_BASE, EUSCI_A_UART_RECEIVE_INTERRUPT);
 }
 
 #ifndef DEBUG_TOUCH
@@ -456,6 +482,7 @@ __interrupt
 #elif defined(__GNUC__)
 __attribute__((interrupt(USCI_A0_VECTOR)))
 #endif
+
 void EUSCI_A0_ISR(void)
 {
     switch(__even_in_range(UCA0IV,USCI_UART_UCTXCPTIFG))
@@ -469,10 +496,12 @@ void EUSCI_A0_ISR(void)
             }
             g_espUart.State = 3;
             break;
-       case USCI_UART_UCTXIFG: break;
-       case USCI_UART_UCSTTIFG: break;
-       case USCI_UART_UCTXCPTIFG: break;
+        case USCI_UART_UCTXIFG: break;
+        case USCI_UART_UCSTTIFG: break;
+        case USCI_UART_UCTXCPTIFG: break;
     }
 }
 
 #endif
+
+/***********************************************/

@@ -1,21 +1,26 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\template\header_file.h
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief   
- * @history
+ * @file    header_file.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
-
 
 #ifndef __HEADER_FILE_H
 #define __HEADER_FILE_H
 
 /* Includes ------------------------------------------------------------------*/
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 
-#endif /* __HEADER_FILE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /*__HEADER_FILE_H*/

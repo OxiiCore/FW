@@ -1,4 +1,12 @@
-
+/**
+ ******************************************************************************
+ * @file    wifi_repeater.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include <stdio.h>
 #include <string.h>
 #include "esp_system.h"
@@ -20,38 +28,43 @@
 
 #include "wifi_repeater.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #define TAG "Wifi_Repeater"
 
-/* FreeRTOS event group to signal when we are connected*/
-EventGroupHandle_t wifi_repeater_event_group;
-
-extern Wifi_State wifiState;
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool begin_active_device;
 extern bool time_waitConnect;
-extern char IP_Device[20];
 extern bool isWifiCofg;
 extern bool isHardReset;
 extern bool returnConfigWifi;
-extern dataTimeoutDisconnect infoTimeoutDisconnect;
-uint8_t connect_count = 0;
-bool stateSmartRepeater = false;
+extern char IP_Device[20];
 
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
+extern Wifi_State wifiState;
+
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool stateSmartRepeater = true;
 char* ssid = NULL;
 char* passwd = NULL;
 char* ap_ssid = NULL;
 char* ap_passwd = NULL;
-
 char g_WifiRepeater_Name[32], g_WifiRepeater_Password[32];
-
+uint8_t connect_count = 0;
 dataInfoWifiRepeater_t infoWifiRepeater;
 
-char* param_set_default(const char* def_val) 
-{
-    char * retval = (char *)malloc(strlen(def_val)+1);
-    strcpy(retval, def_val);
-    return retval;
-}
+/* FreeRTOS event group to signal when we are connected*/
+EventGroupHandle_t wifi_repeater_event_group;
 
+/*******************************************************************************
+ * Wifi Repeater Event
+ ******************************************************************************/
 static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
 {
   switch(event->event_id) {
@@ -91,6 +104,16 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         break;
   }
   return ESP_OK;
+}
+
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
+char* param_set_default(const char* def_val) 
+{
+    char * retval = (char *)malloc(strlen(def_val)+1);
+    strcpy(retval, def_val);
+    return retval;
 }
 
 bool Flash_saveInfoRepeater()
@@ -374,3 +397,5 @@ void Wifi_startWifiRepeaterMode()
     // setProductId_defaultMac(); // set ProductId theo SN mạch ở nhà máy
     Wifi_repeaterEnableNAT();
 }
+
+/***********************************************/

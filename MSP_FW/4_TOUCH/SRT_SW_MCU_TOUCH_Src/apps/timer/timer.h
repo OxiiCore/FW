@@ -1,16 +1,17 @@
-/*
- * timer.h
- *
- *  Created on: Apr 19, 2021
- *      Author: TranQuangThai
- *      Editor: NguyenTienHung
- */
+/**
+ ******************************************************************************
+ * @file    timer.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef APPS_TIMER_TIMER_H_
-#define APPS_TIMER_TIMER_H_
+#ifndef __APPS_TIMER_H
+#define __APPS_TIMER_H
 
+/* Includes ------------------------------------------------------------------*/
 #include "stdint.h"
+
+/* Exported functions ------------------------------------------------------- */
 void timerInit();
 
-
-#endif /* APPS_TIMER_TIMER_H_ */
+#endif /* __APPS_TIMER_H */

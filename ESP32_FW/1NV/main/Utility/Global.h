@@ -1,13 +1,9 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\Global.h
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief   
- * @history
+ * @file    Global.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
-
 
 #ifndef __GLOBAL_H
 #define __GLOBAL_H
@@ -21,30 +17,38 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
+
 extern "C" {
+
 /* Exported types ------------------------------------------------------------*/
+typedef enum
+{
+    COM_MODE_WIFI,
+    COM_MODE_BLE,
+}ComMode_t;
+
+/* Extern variables ----------------------------------------------------------*/
+extern ComMode_t g_comMode;
+
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_NO_VOICE_1_TOUCH"
 
-#define COMMON_VER (3035)
-#define VER_STRING "3.0.3.5"
-#define FIRM_VER (2035)
-/*Hardware design by MKP*/
-#define HARD_VER 2
+#define COMMON_VER (3036)
+#define VER_STRING "3.0.3.6"
+#define FIRM_VER (2036)
+#define HARD_VER 2  /*Hardware design by MKP*/
 
 #define PARTITION_IRDATA "irdata"
 
-#define   MODEL_VER_MCU_RA_VOICE_4_NUT  1
-#define   MODEL_VER_MCU_RA_VOICE_1_NUT  2
-#define   MODEL_VER_MCU_MSP_4_NUT  3
-#define   MODEL_VER_MCU_MSP_1_NUT  4
+#define MODEL_VER_MCU_RA_VOICE_4_NUT    1
+#define MODEL_VER_MCU_RA_VOICE_1_NUT    2
+#define MODEL_VER_MCU_MSP_4_NUT         3
+#define MODEL_VER_MCU_MSP_1_NUT         4
 
-#define MODEL_VER_NUMBER MODEL_VER_MCU_MSP_1_NUT     
+#define MODEL_VER_NUMBER    MODEL_VER_MCU_MSP_1_NUT     
 
-
-/*****define server*****/
 // #define SERVER_TECOMEN
 #define NO_DEFINE_SERVER
 
@@ -55,14 +59,8 @@ extern "C" {
 #define LED_SWITCH_BLINK_ON "[WIFI_STATE,2]"
 #define LED_SWITCH_BLINK_OFF "[WIFI_STATE,0]"
 
-typedef enum
-{
-    COM_MODE_WIFI,
-    COM_MODE_BLE,
-}ComMode_t;
 #define NOT_REGISTER 0
 #define HAD_REGISTER 1
-extern ComMode_t g_comMode;
 
 #ifdef NO_DEFINE_SERVER
 #define URL_GET_TOCKEN ""

@@ -1,3 +1,9 @@
+/**
+ ******************************************************************************
+ * @file    main.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /* --COPYRIGHT--,BSD
  * Copyright (c) 2017, Texas Instruments Incorporated
  * All rights reserved.
@@ -29,6 +35,7 @@
  * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  * --/COPYRIGHT--*/
+
 //*****************************************************************************
 // Development main.c for MSP430FR2676 CapTIvate devices.
 //
@@ -42,11 +49,14 @@
 // whether the user interface (UI) is running in full active scan mode, or
 // in a low-power wake-on-proximity mode.
 //
-// \version 1.83.00.05
+// version 1.83.00.05
 // Released on May 15, 2020
 //
 //*****************************************************************************
 
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include <msp430.h>                      // Generic MSP430 Device Include
 #include "driverlib.h"                   // MSPWare Driver Library
 #include "captivate.h"                   // CapTIvate Touch Software Library
@@ -58,95 +68,87 @@
 #include "userGpio.h"
 #include "espUart.h"
 #include "hlw8012.h"
-#include "flashHande.h"
 
-uint32_t mclk_source = 0;
-uint32_t smclk_source = 0;
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern volatile uint32_t g_sysTime;
 extern volatile uint8_t g_run1msFlag;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+uint32_t mclk_source = 0;
+uint32_t smclk_source = 0;
 volatile uint8_t g_task1ms, g_task10ms, g_task100ms, g_task1s, g_task5s;
+
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 void BSP_configreMcuCustom()
 {
     //init 16Mhz
     CSCTL3  &=  ~(SELREF_3);        //reset bit SELREF
     CSCTL3 |= SELREF__REFOCLK;      //bit SELREF 01b = REFOCLK
+    
     //see function CS_initFLLSettle();
     volatile uint16_t x = 488 * 32;
     volatile uint16_t fsystem = 16000;
     uint16_t dco_FLLN, dco_FLLD = FLLD__1;
 
-       //Save actual state of FLL loop control, then disable it. This is needed to
-       //prevent the FLL from acting as we are making fundamental modifications to
-       //the clock setup.
-       uint16_t srRegisterState = __get_SR_register() & SCG0;
+    //Save actual state of FLL loop control, then disable it. This is needed to
+    //prevent the FLL from acting as we are making fundamental modifications to
+    //the clock setup.
+    uint16_t srRegisterState = __get_SR_register() & SCG0;
 
-       //Do not want the Oscillator Fault Flag to trigger during this routine.
-       //So disable interrupt, save the state, and reapply later if necessary.
-       uint8_t sfr_ofie_status = HWREG8(SFR_BASE + OFS_SFRIE1_L) & OFIE;
-       HWREG8(SFR_BASE + OFS_SFRIE1_L) &= ~(OFIE);
+    //Do not want the Oscillator Fault Flag to trigger during this routine.
+    //So disable interrupt, save the state, and reapply later if necessary.
+    uint8_t sfr_ofie_status = HWREG8(SFR_BASE + OFS_SFRIE1_L) & OFIE;
+    HWREG8(SFR_BASE + OFS_SFRIE1_L) &= ~(OFIE);
 
-       //Have at least a divider of 2
-       dco_FLLN = 488;
+    //Have at least a divider of 2
+    dco_FLLN = 488;
 
-       // Disable FLL
-       __bis_SR_register(SCG0);
+    // Disable FLL
+    __bis_SR_register(SCG0);
 
-       //Set DCO to lowest Tap
-       HWREG16(CS_BASE + OFS_CSCTL0) &= ~( DCO8 |
-                                               DCO7 |
-                                               DCO6 |
-                                               DCO5 |
-                                               DCO4 |
-                                               DCO3 |
-                                               DCO2 |
-                                               DCO1 |
-                                               DCO0
-                                           );
+    //Set DCO to lowest Tap
+    HWREG16(CS_BASE + OFS_CSCTL0) &= ~(DCO8 | DCO7 | DCO6 | DCO5 | DCO4 | DCO3 | DCO2 | DCO1 | DCO0);
 
-       //Reset FLLN bits
-       HWREG16(CS_BASE + OFS_CSCTL2) &= ~( FLLN9 |
-                                               FLLN8 |
-                                               FLLN7 |
-                                               FLLN6 |
-                                               FLLN5 |
-                                               FLLN4 |
-                                               FLLN3 |
-                                               FLLN2 |
-                                               FLLN1 |
-                                               FLLN0
-                                           );
-       HWREG16(CS_BASE + OFS_CSCTL2) = dco_FLLD | (dco_FLLN - 1);
+    //Reset FLLN bits
+    HWREG16(CS_BASE + OFS_CSCTL2) &= ~(FLLN9 | FLLN8 | FLLN7 | FLLN6 | FLLN5 | FLLN4 | FLLN3 | FLLN2 | FLLN1 | FLLN0);
+    HWREG16(CS_BASE + OFS_CSCTL2) = dco_FLLD | (dco_FLLN - 1);
 
-       HWREG8(CS_BASE + OFS_CSCTL1) &= ~DCORSEL_7;
+    HWREG8(CS_BASE + OFS_CSCTL1) &= ~DCORSEL_7;
 
-   //    else if (fsystem <=  18000) {     //14MHz < fsystem <= 18MHz
-           HWREG8(CS_BASE + OFS_CSCTL1) |= DCORSEL_5;
-   //    }
+    // else if (fsystem <=  18000) {     //14MHz < fsystem <= 18MHz
+        HWREG8(CS_BASE + OFS_CSCTL1) |= DCORSEL_5;
+    // }
 
-       // Re-enable FLL
-       __bic_SR_register(SCG0);
+    // Re-enable FLL
+    __bic_SR_register(SCG0);
 
-       while ((HWREG16(CS_BASE + OFS_CSCTL7) & (FLLUNLOCK0 | FLLUNLOCK1)) ||
-       (HWREG8(CS_BASE + OFS_CSCTL7_L) & DCOFFG))
-       {
-           //Clear OSC fault flags
-           HWREG8(CS_BASE + OFS_CSCTL7_L) &= ~(DCOFFG);
+    while ((HWREG16(CS_BASE + OFS_CSCTL7) & (FLLUNLOCK0 | FLLUNLOCK1)) || (HWREG8(CS_BASE + OFS_CSCTL7_L) & DCOFFG))
+    {
+        //Clear OSC fault flags
+        HWREG8(CS_BASE + OFS_CSCTL7_L) &= ~(DCOFFG);
 
-           //Clear OFIFG fault flag
-           HWREG8(SFR_BASE + OFS_SFRIFG1) &= ~OFIFG;
-       }
+        //Clear OFIFG fault flag
+        HWREG8(SFR_BASE + OFS_SFRIFG1) &= ~OFIFG;
+    }
 
-       // Restore previous SCG0
-       __bis_SR_register(srRegisterState);
+    // Restore previous SCG0
+    __bis_SR_register(srRegisterState);
 
-       // Reapply Oscillator Fault Interrupt Enable if needed
-       HWREG8(SFR_BASE + OFS_SFRIE1_L) |= sfr_ofie_status;
+    // Reapply Oscillator Fault Interrupt Enable if needed
+    HWREG8(SFR_BASE + OFS_SFRIE1_L) |= sfr_ofie_status;
 
-   while (x--)
-   {
-       __delay_cycles(30);
-   }
+    while (x--)
+    {
+        __delay_cycles(30);
+    }
 }
+
 void main(void)
 {
 	//
@@ -213,7 +215,9 @@ void main(void)
 		// End of background loop iteration
 		// Go to sleep if there is nothing left to do
 		//
-//		CAPT_appSleep();
+		// CAPT_appSleep();
 		
 	} // End background loop
 } // End main()
+
+/***********************************************/

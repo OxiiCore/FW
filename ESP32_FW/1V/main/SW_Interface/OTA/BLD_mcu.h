@@ -1,14 +1,16 @@
-#ifndef BLD_MCU_H_
-#define BLD_MCU_H_
-extern "C" {
-#define HAD_NEW_FIRM_MCU 1
-#define NO_HAD_FIRM_MCU 0
-/* **** Configuration of BootMode Entry **** */
-// #define UB_PIN 17  /* UB# pin */
-// #define MD_PIN 32  /* MD pin */
-#define TEST_PIN (gpio_num_t)19  /* MD pin */
-#define RES_PIN (gpio_num_t)21 /* RES# pin */
+/**
+ ******************************************************************************
+ * @file    BLD_mcu.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
+#ifndef __BLD_MCU_H
+#define __BLD_MCU_H
+
+extern "C" {
+
+/* Exported types ------------------------------------------------------------*/
 typedef enum
 {
     BLD_STT_NONE = 0,
@@ -23,7 +25,17 @@ typedef enum
     BLD_STT_START_MAX
 } bld_status_t;
 
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+#define HAD_NEW_FIRM_MCU 1
+#define NO_HAD_FIRM_MCU 0
+/* **** Configuration of BootMode Entry **** */
+// #define UB_PIN 17  /* UB# pin */
+// #define MD_PIN 32  /* MD pin */
+#define TEST_PIN (gpio_num_t)19  /* MD pin */
+#define RES_PIN (gpio_num_t)21 /* RES# pin */
 
+/* Exported functions ------------------------------------------------------- */
 void bldMcu_pinInit(void);
 void bldMcu_pinDeinit(void);
 void bldMcu_bootModeEntry(void);
@@ -35,5 +47,7 @@ void bldMcu_updateStatusMqtt(bld_status_t stt);
 void bldMcu_taskUpdate();
 void bldMcu_initPw();
 void bldMcu_handleGetBslPassword(uint8_t* bslPw, uint8_t len);
+
 }
-#endif
+
+#endif /* __BLD_MCU_H */

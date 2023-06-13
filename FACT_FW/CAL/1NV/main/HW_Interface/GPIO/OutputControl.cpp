@@ -2,7 +2,7 @@
 #include "MqttHandler.h"
 #include "Gateway_config.h"
 #include "UART_Handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include <stdlib.h>
 
 

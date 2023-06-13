@@ -8,7 +8,7 @@
 #include "HTG_Utility.h"
 #include "MqttHandler.h"
 #include "HttpHandler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLE_handler.h"
 #include "UartVoice.h"
 #include "remoteControl.h"
@@ -793,7 +793,7 @@ void PROTO_processCmd(char *data)
 			}
 			remoteControl_processIrAcSaveLocal(data);
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_IR_LOCAL_SETTING) == 0)
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_IR_LOCAL_SETTING) == 0)
 		{
 			remoteControl_processDeleteAllIrLocal(data);
 		}

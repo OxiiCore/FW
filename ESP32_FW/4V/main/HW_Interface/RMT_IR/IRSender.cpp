@@ -1,10 +1,30 @@
+/**
+ ******************************************************************************
+ * @file    IRSender.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include <IRSender.h>
 #include "IRrecord.h"
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool irSending;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool isRmtInTx= false;
+bool needStopSendToRecord = false;
+
 // The generic functions of the abstract IRSender class
-
-
 // The Carrier IR protocol has the bits in a reverse order (compared to the other heatpumps)
 // See http://www.nrtm.org/index.php/2013/07/25/reverse-bits-in-a-uint8_t/
+
 uint8_t IRSender_bitReverse(uint8_t x)
 {
   //          01010101  |         10101010
@@ -16,6 +36,9 @@ uint8_t IRSender_bitReverse(uint8_t x)
   return x;
 }
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 /*mark truyen truoc, bit LSB truyen truoc, muon truyen bit MSB truoc thi dao lai byte bang ham IRSender_bitReverse*/
 void IRSender_addByteToTemplateUs(uint16_t* template_offset, uint8_t byte, int bitMarkLength, int zeroSpaceLength, int oneSpaceLength)
 {
@@ -39,10 +62,6 @@ void IRSender_addByteToTemplateUs(uint16_t* template_offset, uint8_t byte, int b
   }
 }
 
-bool isRmtInTx= false;
-
-extern bool irSending;
-bool needStopSendToRecord = false;
 void IRSender_sendRaw(uint16_t* buf, uint16_t len, uint32_t hz)
 {
   if(!irSending)
@@ -52,3 +71,5 @@ void IRSender_sendRaw(uint16_t* buf, uint16_t len, uint32_t hz)
   rmtDriver_tx_init(hz);
   rmtDriver_send(buf, len);
 }
+
+/***********************************************/

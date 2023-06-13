@@ -1,14 +1,14 @@
-/*
- * config.h
- *
- *  Created on: May 6, 2022
- *      Author: tranq
- */
+/**
+ ******************************************************************************
+ * @file    config.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef CONFIG_H_
-#define CONFIG_H_
+#ifndef __CONFIG_H
+#define __CONFIG_H
 
-//#define DEBUG_TOUCH
+/* Exported macro ------------------------------------------------------------*/
+// #define DEBUG_TOUCH
 
-
-#endif /* CONFIG_H_ */
+#endif /* __CONFIG_H */

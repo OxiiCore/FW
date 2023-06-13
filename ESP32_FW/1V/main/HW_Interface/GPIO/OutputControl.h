@@ -1,21 +1,27 @@
-#ifndef OUTPUT_CONTROL_H
-#define OUTPUT_CONTROL_H
+/**
+ ******************************************************************************
+ * @file    OutputControl.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+
+#ifndef __OUTPUT_CONTROL_H
+#define __OUTPUT_CONTROL_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "Global.h"
 #include "driver/gpio.h"
 
 extern "C" {
 
-#define LED1 GPIO_NUM_13
-#define LED2 GPIO_NUM_14
-#define LED3 GPIO_NUM_15
-#define RESET_MCU GPIO_NUM_21
-
+/* Exported types ------------------------------------------------------------*/
 enum
 {
     COLOR_WIFI_NONE = 0,
     COLOR_WIFI_BLUE,
     COLOR_WIFI_YELLOW
 };
+
 enum
 {
     LED_STATUS_IR = 0,
@@ -30,9 +36,18 @@ typedef struct
     uint8_t range[2];
 } icon_enale_t;
 
+
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+#define LED1 GPIO_NUM_13
+#define LED2 GPIO_NUM_14
+#define LED3 GPIO_NUM_15
+
+#define RESET_MCU GPIO_NUM_21
+
 #define NUM_OF_OUTPUT 3
 
-
+/* Exported functions ------------------------------------------------------- */
 void Out_initAllOutput();
 void Out_setLedIdx(uint8_t led, uint8_t state);
 void Out_setLedWifi(uint8_t color);
@@ -51,4 +66,5 @@ void Reset_MCU();
 void Restart_Switch(bool state);
 
 }
-#endif
+
+#endif /*__OUTPUT_CONTROL_H*/

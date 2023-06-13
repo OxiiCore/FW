@@ -1,11 +1,8 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\template\source_file.c
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief   
- * @history
+ * @file    BleControl.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 /*******************************************************************************
  * Include
@@ -13,12 +10,11 @@
 #include "BleControl.h"
 #include "BLE_handler.h"
 #include "cJSON.h"
-#include "UART_Handler.h"
 #include "MqttHandler.h"
 #include "MKP_W_Protocol.h"
 #include "HTG_Utility.h"
-// #include "IroControl.h"
 #include "UartVoice.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -48,16 +44,7 @@
 #define GET_WATER_CMD_ERROR "POUR:ERROR"
 
 /*******************************************************************************
- * Variables
- ******************************************************************************/
-extern char topic_filter[4][30];   //
-
-/*******************************************************************************
- * Prototypes
- ******************************************************************************/
-
-/*******************************************************************************
- * Code
+ * Application Funtions
  ******************************************************************************/
 void BLEC_sendPropertyToMobile(char *localId, char *value_iro, char* pcode)
 {
@@ -65,6 +52,7 @@ void BLEC_sendPropertyToMobile(char *localId, char *value_iro, char* pcode)
     sprintf(pData, "{\"d\":%s,\"lid\":\"%s\",\"pc\":\"%s\"}", value_iro, localId, pcode);
     BLE_setPropertyData(pcode,pData);
 }
+
 void BLEC_processMess(char *mes)
 {
     cJSON *msgObject = cJSON_Parse(mes);
@@ -93,6 +81,5 @@ void BLEC_processMess(char *mes)
 
     cJSON_Delete(msgObject);
 }
-
 
 /***********************************************/

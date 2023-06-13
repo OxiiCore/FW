@@ -1,12 +1,19 @@
+/**
+ ******************************************************************************
+ * @file    wifi_repeater.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
 #ifndef __WIFI_REPEATER_H
 #define __WIFI_REPEATER_H
 
+/* Includes ------------------------------------------------------------------*/
 #include "Wifi_handler.h"
 #include "MqttHandler.h"
 #include "UartVoice.h"
 #include "BLE_handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "timeCheck.h"
 #include "freertos/event_groups.h"
 
@@ -14,6 +21,7 @@
 extern "C" {
 #endif
 
+/* Exported types ------------------------------------------------------------*/
 extern EventGroupHandle_t wifi_repeater_event_group;
 typedef struct 
 {
@@ -39,6 +47,8 @@ enum statusSmartRepeater
     SMART_REPEATER_ACTIVE
 };
 
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
 #define NAMESPACE_WIFI_REPEATER "Smarthiz"
 #define KEY_WIFI_REPEATER "Repeater"
 #define KEY_SMART_REPEATER "Smart"
@@ -53,6 +63,7 @@ enum statusSmartRepeater
 
 #define TIME_OUT_WIFI_REPEATER_CONNECT 3600000
 
+/* Exported functions ------------------------------------------------------- */
 bool Flash_saveInfoRepeater();
 bool Flash_saveSmartRepeater();
 void Flash_loadInfoRepeater();

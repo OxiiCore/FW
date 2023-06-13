@@ -1,17 +1,13 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\Wifi_handler.c
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief
- * @history
+ * @file    Wifi_handler.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 /*******************************************************************************
  * Include
  ******************************************************************************/
 #include "Wifi_handler.h"
-
 #include "esp_wifi.h"
 #include "esp_event.h"
 #include "sdkconfig.h"
@@ -25,6 +21,7 @@
 #include "esp_netif.h"
 #include "UartVoice.h"
 #include "wifi_repeater.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -43,44 +40,33 @@
 #define WIFI_HOST_NAME_MKH_SWITCH "Tecomen_aiotec"
 
 /*******************************************************************************
- * Prototypes
- ******************************************************************************/
+* Extern Variables
+*******************************************************************************/
+extern bool isWifiCofg;
+extern bool returnConfigWifi;
+extern bool time_waitConnect;
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern char g_macDevice[6];
+extern uint8_t *wifi_list_char_str;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 
 /*******************************************************************************
 * Variables
-******************************************************************************/
-Wifi_State wifiState = Wifi_State_None;
+*******************************************************************************/
+bool g_haveWifiList = false;
+bool disableReconnect = false;
+char IP_Device[20];
+uint16_t Wifi_ListSsidLen = 0;
 
 /* FreeRTOS event group to signal when we are connected & ready to make a request */
 EventGroupHandle_t wifi_event_group;
-ip4_addr_t myLocalIp;
-
-extern uint8_t *wifi_list_char_str;
-uint16_t Wifi_ListSsidLen = 0;
-extern char g_macDevice[6];
-extern char g_product_Id[PRODUCT_ID_LEN];
-bool g_haveWifiList = false;
-extern bool isWifiCofg;
-extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern bool returnConfigWifi;
-extern bool time_waitConnect;
-extern dataTimeoutDisconnect infoTimeoutDisconnect;
-char IP_Device[20];
+Wifi_State wifiState = Wifi_State_None;
 
 /*******************************************************************************
- * Code
+ * Wifi Event
  ******************************************************************************/
-bool disableReconnect = false;
-void Wifi_disableReconnect()
-{
-    disableReconnect = true;
-}
-
-/************************************************
- * Wifi event
- ************************************************/
 static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data)
-
 {
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) 
     {
@@ -164,12 +150,12 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
     }
     if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP)
     {
+        log_info("SYSTEM_EVENT_STA_GOT_IP...\n");
         ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
         log_info( "got ip:" IPSTR, IP2STR(&event->ip_info.ip));
         sprintf(IP_Device, "%d.%d.%d.%d", IP2STR(&event->ip_info.ip));
         wifiState = Wifi_State_Got_IP;
         time_waitConnect = false;
-        log_info("We have now connected to a station and can do things...\n");
         GatewayConfig_wifiConnectDone(); // call back
         xEventGroupSetBits(wifi_event_group, CONNECTED_BIT);
         MQTT_Start();
@@ -193,9 +179,14 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
     return;
 }
 
-/************************************************
- * Application functions
- ************************************************/
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
+void Wifi_disableReconnect()
+{
+    disableReconnect = true;
+}
+
 void Wifi_retryToConnect()
 {
     log_info("retry_wifi...");
@@ -244,8 +235,8 @@ void Wifi_start()
         wifiState = Wifi_State_Started;
         ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler, NULL));
         ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler, NULL));
-        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA) );
-        ESP_ERROR_CHECK(esp_wifi_start() );
+        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+        ESP_ERROR_CHECK(esp_wifi_start());
 
         // Wifi_getInfoStaCfg();
     }
@@ -258,7 +249,8 @@ void Wifi_startScan()
         .ssid = NULL,
         .bssid = NULL,
         .channel = 0,
-        .show_hidden = true};
+        .show_hidden = true
+    };
     for (uint8_t i = 0; i < 5; i++)
     {
         if (ESP_OK == esp_wifi_scan_start(&scanConf, false)) //The true parameter cause the function to block until
@@ -330,7 +322,7 @@ void Wifi_getInfoStaCfg()
 {
     wifi_config_t getcfg;  
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getcfg);
-    log_info("MAC_AP:"MACSTR", SSID: %s, PW: %s",MAC2STR(getcfg.sta.bssid),getcfg.sta.ssid,getcfg.sta.password);
+    log_info("MAC_AP:"MACSTR", SSID: %s, PW: %s", MAC2STR(getcfg.sta.bssid), getcfg.sta.ssid, getcfg.sta.password);
 }
 
 void Wifi_autoCfg()
@@ -351,6 +343,7 @@ void Wifi_autoCfg()
     // }
     
 }
+
 void Wifi_checkRssi()
 {
     wifi_ap_record_t wifidata;
@@ -360,6 +353,7 @@ void Wifi_checkRssi()
         MQTT_PublishRssi(wifidata.rssi);
     }
 }
+
 void Wifi_updateInfoWifi()
 {
     char data[100];
@@ -385,4 +379,5 @@ void Wifi_setStateDefault()
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config_default));
     ESP_LOGW("Wifi_handler", "Config Wifi Normal Default Success");
 }
+
 /***********************************************/

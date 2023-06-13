@@ -1,19 +1,23 @@
-/*
- * button.h
- *
- *  Created on: Jul 16, 2021
- *      Author: TranQuangThai
- *      Editor: NguyenTienHung
- */
+/**
+ ******************************************************************************
+ * @file    button.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef APPS_BUTTON_H_
-#define APPS_BUTTON_H_
+#ifndef __APPS_BUTTON_H
+#define __APPS_BUTTON_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "stdint.h"
 #include "stdbool.h"
 
+/* Exported macro ------------------------------------------------------------*/
 #define HOLD_TIME1 1000
 #define HOLD_TIME2 5000
 #define HOLD_TIME3 15000
+
+/* Exported types ------------------------------------------------------------*/
 typedef enum
 {
     BTN_STATE_RELEASE = 0,
@@ -22,11 +26,13 @@ typedef enum
     BTN_STATE_HOLD2,
     BTN_STATE_HOLD3,
 }BtnState_t;
+
 typedef struct
 {
     BtnState_t state;
     uint32_t timePress;
 }BtnControl_t;
+
 typedef enum
 {
     BTN_ID_1 = 0,
@@ -34,9 +40,12 @@ typedef enum
 } ButtonId_t;
 
 typedef ButtonId_t btn_id_t;
+
+/* Exported functions ------------------------------------------------------- */
 void button_btnProcess();
 void button_init();
 void btn_setLockTouch(bool isLock);
 bool btn_isLockTouch();
 void btn_setUpLockTouch();
-#endif /* APPS_BUTTON_H_ */
+
+#endif /* __APPS_BUTTON_H */

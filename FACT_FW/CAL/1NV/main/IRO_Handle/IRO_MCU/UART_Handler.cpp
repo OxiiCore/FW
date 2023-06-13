@@ -11,7 +11,7 @@
 #include "HTG_Utility.h"
 #include "Wifi_handler.h"
 #include "WatchDog.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BLD_mcu.h"
 #include "HttpHandler.h"
 #include "IroControl.h"
@@ -20,7 +20,7 @@
 #include "BLD_mcuVoice.h"
 #include "hlw8012.h"
 #include "remoteControl.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #ifndef DISABLE_LOG_ALL
 #define UART_LOG_ON
 #endif

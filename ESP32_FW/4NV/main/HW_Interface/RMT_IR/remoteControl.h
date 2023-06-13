@@ -1,31 +1,20 @@
-#ifndef REMOTECONTROL_H
-#define REMOTECONTROL_H
+/**
+ ******************************************************************************
+ * @file    remoteControl.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
+#ifndef __REMOTE_CONTROL_H
+#define __REMOTE_CONTROL_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "Global.h"
 #include "irRemoteLib.h"
 
 extern "C" {
 
-#define PROPERTY_DELETE_ALL "DELETE_ALL"
-#define PROPERTY_VENDOR "Vendor"
-#define PROPERTY_MODEL "ModelName"
-#define PROPERTY_PROTOCOL "Protocol"
-#define PROPERTY_BITS "Bits"
-#define PROPERTY_DATA "Data"
-#define PROPERTY_REPEAT "Repeat"
-#define PROPERTY_STATE "Status"
-
-#define MAX_IR_AC 10
-#define MAX_IR_NON_AC_COMMON 10
-#define MAX_IR_NON_AC_PRIVATE 400
-#define MAX_IR_NON_AC_COMMAND 40
-#define NAME_IR_NON_AC_COMMON "irCommon"
-#define NAME_IR_NON_AC_PRIVATE "irPrivate"
-#define NAME_IR_AC_DATA "irAcData"
-#define KEY_IR_DATA "irKeyLocal"
-#define NAME_IR_OLD_DATA "irOldData"
-#define KEY_IR_OLD_DATA "deleteData"
-
+/* Exported types ------------------------------------------------------------*/
 typedef struct 
 {
     char Model_Protocol[25];
@@ -59,6 +48,29 @@ enum updateStateIrLocal
     DATA_DUPLICATE
 };
 
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+#define PROPERTY_DELETE_ALL "DELETE_ALL"
+#define PROPERTY_VENDOR "Vendor"
+#define PROPERTY_MODEL "ModelName"
+#define PROPERTY_PROTOCOL "Protocol"
+#define PROPERTY_BITS "Bits"
+#define PROPERTY_DATA "Data"
+#define PROPERTY_REPEAT "Repeat"
+#define PROPERTY_STATE "Status"
+
+#define MAX_IR_AC 10
+#define MAX_IR_NON_AC_COMMON 10
+#define MAX_IR_NON_AC_PRIVATE 400
+#define MAX_IR_NON_AC_COMMAND 40
+#define NAME_IR_NON_AC_COMMON "irCommon"
+#define NAME_IR_NON_AC_PRIVATE "irPrivate"
+#define NAME_IR_AC_DATA "irAcData"
+#define KEY_IR_DATA "irKeyLocal"
+#define NAME_IR_OLD_DATA "irOldData"
+#define KEY_IR_OLD_DATA "deleteData"
+
+/* Exported functions ------------------------------------------------------- */
 void remoteControl_reportAllSettingIrLocal();
 void remoteControl_processIrAcSaveLocal(char* irData);
 void remoteControl_processIrNonAcSaveLocal(char* irData);
@@ -80,4 +92,4 @@ bool checIrSendCommand();
 
 }
 
-#endif
+#endif /*__REMOTE_CONTROL_H*/

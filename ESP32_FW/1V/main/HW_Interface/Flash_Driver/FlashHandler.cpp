@@ -1,13 +1,13 @@
 /**
  ******************************************************************************
- * @file    AutoRule.c
- * @author  Makipos Co.,LTD.
- * @date    June 19, 2019
+ * @file    FlashHandler.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 /*******************************************************************************
  * Include
  ******************************************************************************/
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "cJSON.h"
 #include "nvs_flash.h"
 #include "nvs.h"
@@ -26,6 +26,7 @@
 #include "wifi_repeater.h"
 #include "gateway_config.h"
 #include "WatchDog.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -41,43 +42,43 @@
 #define log_err(format, ...)
 #endif
 
-typedef struct DataInfoIdStr
-{
-    char productId[PRODUCT_ID_LEN];
-    char password[PASSWORD_LEN];
-    // bool isCreated;
-}DataIdInfo_t;
-
 /*******************************************************************************
- * External Variables
+ * Extern Variables
  ******************************************************************************/
+extern bool checkStateOtaEsp;
+extern bool isHardReset;
+extern bool IR_oldDataLocal;
 extern char g_password[PASSWORD_LEN];
-extern char g_product_Id[PRODUCT_ID_LEN]; 
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern uint8_t g_registerStatus;
+extern uint8_t g_newFirmMcuOta;
+extern uint8_t mcuPassWord[32];
+extern uint32_t g_user_ID;
+extern uint32_t _power_multiplier;
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 extern VersionFwOld VersionFwOld_t;
 extern ConfirmEndOta ConfirmEndOta_t;
-extern bool checkStateOtaEsp;
-extern bool isHardReset;
-extern bool IR_oldDataLocal;
+extern infoGetPowerMcu dataPowerMcu;
+extern mqtt_certKey_t certKeyMqtt;
+extern mqtt_environment_t envir;
+extern icon_enale_t iconEnable;
+extern irDecodeData_t irDecodeData[IR_DECODE_ID_MAX];
+extern voiceAutoRule_t voiceRule;
+extern schedule_t mySchedule;
+
 /*******************************************************************************
- * Variables
+ * Typedef Variables
  ******************************************************************************/
+typedef struct DataInfoIdStr
+{
+    char productId[PRODUCT_ID_LEN];
+    char password[PASSWORD_LEN];
+}DataIdInfo_t;
 
 /*******************************************************************************
- * Local Function Prototypes
- ******************************************************************************/
-
-
-/*******************************************************************************
- * Local Function
- ******************************************************************************/
-
-
-
-/*******************************************************************************
- * Public Function
+ * Application Functions
  ******************************************************************************/
 void FlashHandler_init()
 {
@@ -536,6 +537,7 @@ bool FlashHandler_getDeviceInfoInStore()
     }
     
 }
+
 bool FlashHandler_saveDeviceInfoInStore()
 {
     DataIdInfo_t deviceInfo;
@@ -553,7 +555,6 @@ bool FlashHandler_saveDeviceInfoInStore()
     }
 }
 
-extern uint32_t g_user_ID;
 bool FlashHandler_getUserData()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_USER_ID,&g_user_ID))
@@ -568,6 +569,7 @@ bool FlashHandler_getUserData()
     }
     
 }
+
 bool FlashHandler_saveUserData()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_USER_ID,&g_user_ID,sizeof(g_user_ID)))
@@ -598,6 +600,7 @@ bool FlashHandler_getComMode()
     }
     
 }
+
 bool FlashHandler_saveComMode()
 {
     ComMode_t comMode = g_comMode;
@@ -613,7 +616,7 @@ bool FlashHandler_saveComMode()
     }
     
 }
-extern uint8_t g_registerStatus;
+
 bool FlashHandler_getRegisterStt()
 {
     uint8_t regStt = NOT_REGISTER;
@@ -630,6 +633,7 @@ bool FlashHandler_getRegisterStt()
     }
     
 }
+
 bool FlashHandler_saveRegisterStt()
 {
     uint8_t regStt = g_registerStatus;
@@ -645,8 +649,6 @@ bool FlashHandler_saveRegisterStt()
     }  
 }
 
-
-extern uint8_t g_newFirmMcuOta;
 bool FlashHandler_getMcuOtaStt()
 {
     uint8_t mcuFirmStt = NO_HAD_FIRM_MCU;
@@ -663,6 +665,7 @@ bool FlashHandler_getMcuOtaStt()
     }
     
 }
+
 bool FlashHandler_saveMcuOtaStt()
 {
     uint8_t mcuFirmStt = g_newFirmMcuOta;
@@ -678,7 +681,6 @@ bool FlashHandler_saveMcuOtaStt()
     }  
 }
 
-extern uint32_t _power_multiplier;
 bool FlashHandler_getPowerMutiplier()
 {
     uint32_t multi = 0;
@@ -695,6 +697,7 @@ bool FlashHandler_getPowerMutiplier()
     }
     
 }
+
 bool FlashHandler_savePowerMutiplier()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_POWER_MULTIPLIER,&_power_multiplier,sizeof(_power_multiplier)))
@@ -709,8 +712,6 @@ bool FlashHandler_savePowerMutiplier()
     }  
 }
 
-
-extern uint8_t mcuPassWord[32];
 bool FlashHandler_getMcuPassword()
 {
     uint8_t mcuPw[32];
@@ -727,6 +728,7 @@ bool FlashHandler_getMcuPassword()
     }
     
 }
+
 bool FlashHandler_saveMcuPassword()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_PW_MCU,mcuPassWord,sizeof(mcuPassWord)))
@@ -741,10 +743,7 @@ bool FlashHandler_saveMcuPassword()
     }  
 }
 
-
-
-
-void FlashHandle_initInfoPwd()
+void FlashHandler_initInfoPwd()
 {
     if (!FlashHandler_getDeviceInfoInStore())
     {
@@ -781,7 +780,6 @@ void FlashHandle_initInfoPwd()
     bldMcu_initPw();
 }
 
-extern infoGetPowerMcu dataPowerMcu;
 bool FlashHandler_getPowerInStore()
 {
     if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_DATA_POWER,&dataPowerMcu))
@@ -795,6 +793,7 @@ bool FlashHandler_getPowerInStore()
         return false;
     }
 }
+
 bool FlashHandler_savePowerInStore()
 {
     if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_DATA_POWER,&dataPowerMcu,sizeof(dataPowerMcu)))
@@ -809,7 +808,6 @@ bool FlashHandler_savePowerInStore()
     }
 }
 
-extern mqtt_certKey_t certKeyMqtt;
 bool FlashHandler_getCertKeyMqttInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_CERTKEY_MQTT,&certKeyMqtt))
@@ -825,6 +823,7 @@ bool FlashHandler_getCertKeyMqttInStore()
     }
     
 }
+
 bool FlashHandler_saveCertKeyMqttInStore()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_CERTKEY_MQTT,&certKeyMqtt,sizeof(certKeyMqtt)))
@@ -840,7 +839,6 @@ bool FlashHandler_saveCertKeyMqttInStore()
     
 }
 
-extern mqtt_environment_t envir;
 bool FlashHandler_getEnvironmentMqttInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_ENVIR_MQTT,&envir))
@@ -855,6 +853,7 @@ bool FlashHandler_getEnvironmentMqttInStore()
     }
     
 }
+
 bool FlashHandler_saveEnvironmentMqttInStore()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_ENVIR_MQTT,&envir,sizeof(mqtt_environment_t)))
@@ -870,7 +869,6 @@ bool FlashHandler_saveEnvironmentMqttInStore()
     
 }
 
-extern icon_enale_t iconEnable;
 bool FlashHandler_getIconEnableInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_ICON_ENABLE,&iconEnable))
@@ -885,6 +883,7 @@ bool FlashHandler_getIconEnableInStore()
     }
     
 }
+
 bool FlashHandler_saveIconEnableInStore()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_ICON_ENABLE,&iconEnable,sizeof(icon_enale_t)))
@@ -898,7 +897,7 @@ bool FlashHandler_saveIconEnableInStore()
         return false;
     }
 }
-extern irDecodeData_t irDecodeData[IR_DECODE_ID_MAX];
+
 bool FlashHandler_getIrSettingInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_IR_ID_SETTING,irDecodeData))
@@ -913,6 +912,7 @@ bool FlashHandler_getIrSettingInStore()
     }
     
 }
+
 bool FlashHandler_saveIrSettingInStore()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_IR_ID_SETTING,irDecodeData,sizeof(irDecodeData)))
@@ -926,7 +926,7 @@ bool FlashHandler_saveIrSettingInStore()
         return false;
     }
 }
-extern voiceAutoRule_t voiceRule;
+
 bool FlashHandler_getVoiceSettingInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_VOICE_SETTING,&voiceRule))
@@ -941,6 +941,7 @@ bool FlashHandler_getVoiceSettingInStore()
     }
     
 }
+
 bool FlashHandler_saveVoiceSettingInStore()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_VOICE_SETTING,&voiceRule,sizeof(voiceAutoRule_t)))
@@ -954,7 +955,7 @@ bool FlashHandler_saveVoiceSettingInStore()
         return false;
     }
 }
-extern schedule_t mySchedule;
+
 bool FlashHandler_getMyJobsInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_CRONJOB,&mySchedule))
@@ -969,6 +970,7 @@ bool FlashHandler_getMyJobsInStore()
     }
     
 }
+
 bool FlashHandler_saveMyJobsInStore()
 {
     if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_CRONJOB,&mySchedule,sizeof(mySchedule)))
@@ -996,4 +998,5 @@ uint32_t FlashHandler_getSizeMyJobs()
     }
     return size;
 }
+
 /***********************************************/

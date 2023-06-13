@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    rmtDriver.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "rmtDriver.h"
 #include "driver/rmt.h"
 #include "driver/periph_ctrl.h"
@@ -6,7 +15,11 @@
 #include "IRSender.h"
 #include "remoteControl.h"
 #include "IRrecord.h"
-//CHOOSE SELF TEST OR NORMAL TEST
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
+/*CHOOSE SELF TEST OR NORMAL TEST*/
 #define RMT_RX_SELF_TEST   0
 
 /******************************************************/
@@ -15,6 +28,7 @@
 /*TX task will send NEC data with carrier disabled    */
 /*RX task will print NEC data it receives.            */
 /******************************************************/
+
 #if RMT_RX_SELF_TEST
 #define RMT_RX_ACTIVE_LEVEL  1   /*!< Data bit is active high for self test mode */
 #define RMT_TX_CARRIER_EN    0   /*!< Disable carrier for self test mode  */
@@ -25,7 +39,7 @@
 #define RMT_TX_CARRIER_EN    1   /*!< Enable carrier for IR transmitter test with IR led */
 #endif
 
-       /*dem duoc tung do counter tuong ung thoi gian 10us*/
+/*dem duoc tung do counter tuong ung thoi gian 10us*/
 // #define HEADER_HIGH_US    9000                         /*!< NEC protocol header: positive 9ms */
 // #define HEADER_LOW_US     4500                         /*!< NEC protocol header: negative 4.5ms*/
 // #define BIT_ONE_HIGH_US    560                         /*!< NEC protocol data bit 1: positive 0.56ms */
@@ -45,14 +59,25 @@ khi do thoi gian xung lon nhat tinh dc la 32676*10/8 = 40900 us. nen de timeout 
 toi uu nhat la thanh ghi timeout idle_threshold max thi div lon hon, nhung dan den do xung bi lech gia tri hon
 */
 
-
 #define MARK_EXCESS 20 //tweeked to get the right timing
 #define SPACE_EXCESS 20 //tweeked to get the right timing
 
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool isRmtInRx;
 extern bool isRmtInTx;
 extern bool checkStateIrSendCmd;
 extern uint32_t timeOutIrSendCmd;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+// SemaphoreHandle_t smpRmt = NULL;
+
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 /*---------------------function for send IR-------------------------------------*/
 /*
  * @brief Build register value of waveform for  one data bit : bao gom 1 do rong xung cao va 1 do rong xung thap 
@@ -209,7 +234,6 @@ void rmtDriver_rx_init()
     }
 }
 
-// SemaphoreHandle_t smpRmt = NULL;
 // void rmtDriver_receive()
 // {
 //     smpRmt = xSemaphoreCreateBinary();
@@ -238,4 +262,5 @@ void rmt_stopTxOrRx(bool isTx)
 }
 
 
+/***********************************************/
 

@@ -1,15 +1,18 @@
-/*
- * control.h
- *
- *  Created on: Apr 21, 2022
- *      Author: tranq
- *      Editor: NguyenTienHung
- */
+/**
+ ******************************************************************************
+ * @file    control.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef APP_CONTROL_SWITCH_CONTROL_H_
-#define APP_CONTROL_SWITCH_CONTROL_H_
+#ifndef __APPS_CONTROL_H
+#define __APPS_CONTROL_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "stdbool.h"
 #include "button.h"
+
+/* Exported types ------------------------------------------------------------*/
 typedef enum
 {
     RELAY_IDX_1 = 0,
@@ -27,6 +30,22 @@ typedef enum
     LED_IDX_4,
     LED_IDX_NUM
 } led_idx_t;
+
+typedef enum
+{
+    ALWAY_OFF,
+    ALWAY_ON
+} stateMode;
+
+/* Exported macro ------------------------------------------------------------*/
+#define BEGIN_ADR 0x1800
+#define END_ADR 0x18FF
+
+/* Exported functions ------------------------------------------------------- */
+void checkInfoSwitch();
+void Flash_setStateMode(uint8_t value);
+void Flash_setStateSwitch(bool state, uint8_t btId, uint8_t adr);
+void Flash_setStateLocktouch(bool state);
 void control_task();
 void control_checkControlRelay();
 void control_turnRelay(relay_idx_t relayIdx, bool isOn);
@@ -36,6 +55,7 @@ void control_buttonToggetSetRelay(btn_id_t btn);
 void control_espSetSwitchState(uint8_t id, uint8_t state);  //id 1,2,3,4
 void control_setNeedUpAllSwitch();
 void control_initStateOutput();
-void control_setErrorBlink(bool ledIsOn, bool blueOn);
+// void control_setErrorBlink(bool ledIsOn, bool blueOn);
 void control_callSwitchFromEsp();
-#endif /* APP_CONTROL_SWITCH_CONTROL_H_ */
+
+#endif /* __APPS_CONTROL_H */

@@ -1,4 +1,12 @@
-
+/**
+ ******************************************************************************
+ * @file    timeCheck.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "timeCheck.h"
 #include <stdio.h>
 #include <string.h>
@@ -6,7 +14,7 @@
 #include "esp_timer.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "Wifi_handler.h"
 #include "MqttHandler.h"
 #include "remoteControl.h"
@@ -18,15 +26,29 @@
 #include <time.h>
 #include <sys/time.h>
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #define TAG "time_check"
 
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern bool begin_active_device, end_active_device;
 extern char g_product_Id[30];
-schedule_t mySchedule;
-struct tm timeLocal;
 
-esp_timer_handle_t periodic_timer, IR_test_timer, schedule_timer;
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool reset_schedule = false;
+struct tm timeLocal;
+schedule_t mySchedule;
 infoDataActiveDevice_t wait_time_active, time_actived;
+
+/*******************************************************************************
+ * Declare Timer
+ ******************************************************************************/
+esp_timer_handle_t periodic_timer, IR_test_timer, schedule_timer;
 
 const esp_timer_create_args_t periodic_timer_args = {
     .callback = &activeDevice,
@@ -46,6 +68,9 @@ const esp_timer_create_args_t my_schedule = {
     .name = "mySchedule"
 };
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime)
 {
 	if(newTime >= oldTime)
@@ -159,7 +184,6 @@ void updateInfoActiveDevice()
 	MQTT_PublishTimeActiveDevice(data);
 }
 
-bool reset_schedule = false;
 void mySheduleExecute(void* arg)
 {
 	for (uint8_t sch_count = 0; sch_count < mySchedule.totalJob; sch_count++)
@@ -297,3 +321,4 @@ bool Flash_saveTimeActived()
     }
 }
 
+/***********************************************/

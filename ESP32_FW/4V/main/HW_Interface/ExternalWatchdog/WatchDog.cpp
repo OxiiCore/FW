@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    WatchDog.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "WatchDog.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -8,6 +17,11 @@
 // #include "gateway_config.h"
 // #include "HTG_Utility.h"
 #include "timeCheck.h"
+#include "UartVoice.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 // #define TIMER_DIVIDER         16  //  Hardware timer clock divider
 // #define TIMER_SCALE           (TIMER_BASE_CLK / TIMER_DIVIDER)  // convert counter value to seconds
 // #define TIMER_INTERVAL_SEC   (0.2)   // sample test interval for the second timer
@@ -15,19 +29,29 @@
 // #define TEST_WITH_RELOAD      1        // testing will be done with auto reload
 
 // #define WATCHDOG_TIMER  TIMER_1
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool begin_active_device;
+// extern bool isWifiCofg;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+// bool s_needResart = false;
 // volatile bool DRAM_ATTR watchdogIoLevel = false;
 
-// bool s_needResart = false;
-// extern bool g_enTest;
-// extern bool isWifiCofg;
-extern bool begin_active_device;
-
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 // void IRAM_ATTR timer_group0_isr(void *para)
 // {
 //     uint32_t intr_status = TIMERG0.int_st_timers.val;
 //     int timer_idx = (int) para;
 
-//     if ((intr_status & BIT(timer_idx)) && timer_idx == WATCHDOG_TIMER) {
+//     if ((intr_status & BIT(timer_idx)) && timer_idx == WATCHDOG_TIMER) 
+//     {
 //         // Clear the interrupt
 //         TIMERG0.int_clr_timers.t1 = 1;
 //         watchdogIoLevel = !watchdogIoLevel;
@@ -37,7 +61,8 @@ extern bool begin_active_device;
 //         if(watchdogIoLevel)
 //         {
 //             GPIO.out_w1ts = (1 << WATCHDOG_GPIO);
-//         }else
+//         }
+//         else
 //         {
 //             GPIO.out_w1tc = (1 << WATCHDOG_GPIO);
 //         }
@@ -67,9 +92,7 @@ extern bool begin_active_device;
 //     /* Configure the alarm value and the interrupt on alarm. */
 //     timer_set_alarm_value(TIMER_GROUP_0,  (timer_idx_t)timer_idx, timer_interval_sec * TIMER_SCALE);
 //     timer_enable_intr(TIMER_GROUP_0,  (timer_idx_t)timer_idx);
-//     timer_isr_register(TIMER_GROUP_0,  (timer_idx_t)timer_idx, timer_group0_isr, 
-//         (void *) timer_idx, ESP_INTR_FLAG_IRAM, NULL);
-
+//     timer_isr_register(TIMER_GROUP_0,  (timer_idx_t)timer_idx, timer_group0_isr, (void *) timer_idx, ESP_INTR_FLAG_IRAM, NULL);
 // }
 
 // void EWD_hardRestart()
@@ -77,14 +100,14 @@ extern bool begin_active_device;
 //     printf("Hard Reset\n");
 //     s_needResart = true;
 //     vTaskDelay(10000 / portTICK_PERIOD_MS);
-//     // if(g_enTest) return;
 //     if (!isWifiCofg) ESP_resetChip();
 // }
+
 // static void external_watchdog_task(void *pvParameter)
 // {
 //     while (1)
 //     {
-//         if((!s_needResart)  || (isWifiCofg && !g_enTest))
+//         if((!s_needResart)  || (isWifiCofg))
 //         {
 //             vTaskDelay(100 / portTICK_PERIOD_MS);
 //             gpio_set_level(WATCHDOG_GPIO, 1);
@@ -93,7 +116,6 @@ extern bool begin_active_device;
 //         }
 //     }
 // }
-
 
 // void EWD_init(void)
 // {
@@ -134,3 +156,13 @@ void ESP_resetChip()
     vTaskDelay(10/ portTICK_RATE_MS);
     esp_restart();
 }
+
+void ESP_resetChipWithMcu()
+{
+    if (!begin_active_device) Flash_saveWaitTimeActive();
+    printf("Reset Chip After 1000ms...\n");
+    vTaskDelay(1000/ portTICK_RATE_MS);
+    uartVoice_sendMeassage("[RQS_RESET,1]");
+}
+
+/***********************************************/

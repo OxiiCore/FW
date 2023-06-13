@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    HttpHandler.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "HttpHandler.h"
 #include <cJSON.h>
 #include "Wifi_handler.h"
@@ -6,6 +15,9 @@
 #include "esp_tls.h"
 #include "MqttHandler.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_I
 #define HTTP_LOG_INFO_ON
 #endif
@@ -16,28 +28,37 @@
 #define log_info(format, ...)
 #endif
 
-/**
- * BasicHTTPClient.ino
- *
- *  Created on: 24.05.2015
- *
- */
-
 #define TIME_KEEP_TOCKEN 360000000 //MS - 100h
 #define HTTP_HANDLER_TAG "HTTP_Handler"
 #define MAX_LEN_TOCKEN 500
-char accessToken[MAX_LEN_TOCKEN];
-uint32_t timeGetTocken = 0;
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern char g_product_Id[PRODUCT_ID_LEN]; 
 extern char g_password[PASSWORD_LEN];
 extern uint16_t mcuFirmVer;
+extern uint16_t lenCert;
+extern uint16_t lenKey;
+extern mqtt_certKey_t *pMqttCertKey;
+
+extern const char howsmyssl_com_root_cert_pem_start[] asm("_binary_howsmyssl_com_root_cert_pem_start");
+extern const char howsmyssl_com_root_cert_pem_end[]   asm("_binary_howsmyssl_com_root_cert_pem_end");
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+char accessToken[MAX_LEN_TOCKEN];
+char *s_scheduleDataStr;
 char *s_tokenDataStr;
 uint16_t s_tokenDataOffset = 0;
-
-char *s_scheduleDataStr;
 uint16_t s_scheduleDataOffset = 0;
+uint32_t timeGetTocken = 0;
+// static TaskHandle_t xAddDeviceToUserTask = NULL;
 
-
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 esp_err_t getTocken_callback(esp_http_client_event_t *evt)
 {
     switch(evt->event_id) {
@@ -126,6 +147,7 @@ bool Http_getDeviceTocken()
     esp_http_client_cleanup(client);
     return result;
 }
+
 bool Http_getTokenStr(char *tokenStr)
 {
     if (!Http_getDeviceTocken())
@@ -190,92 +212,90 @@ bool Http_getTokenStr(char *tokenStr)
 
 //     vTaskDelete(NULL);
 // }
-// static TaskHandle_t xAddDeviceToUserTask = NULL;
 
 // void Http_addDeviceToUser(char *userId)
 // {
 //     xTaskCreate(addDeviceToUserTask, "addDeviceToUserTask", 10 * 1024, userId, 15, &xAddDeviceToUserTask);
 // }
 
+// esp_err_t getSchedule_callback(esp_http_client_event_t *evt)
+// {
+//     switch(evt->event_id) {
+//         case HTTP_EVENT_ERROR:
+//             log_info( "HTTP_EVENT_ERROR");
+//             break;
+//         case HTTP_EVENT_ON_CONNECTED:
+//             log_info( "HTTP_EVENT_ON_CONNECTED");
+//             break;
+//         case HTTP_EVENT_HEADER_SENT:
+//             log_info( "HTTP_EVENT_HEADER_SENT");
+//             break;
+//         case HTTP_EVENT_ON_HEADER:
+//             // log_info( "HTTP_EVENT_ON_HEADER, key=%s, value=%s", evt->header_key, evt->header_value);
+//             break;
+//         case HTTP_EVENT_ON_DATA:
+//             log_info( "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
+//             if (!esp_http_client_is_chunked_response(evt->client)) {
+//                 // Write out data
+//                 // printf("%.*s", evt->data_len, (char*)evt->data);
+//                 // log_info("check schedule response:%.*s", evt->data_len, (char*)evt->data);
+//                 memcpy(s_scheduleDataStr + s_scheduleDataOffset,evt->data,evt->data_len);
+//                 s_scheduleDataOffset += evt->data_len;
+//             }
 
-esp_err_t getSchedule_callback(esp_http_client_event_t *evt)
-{
-    switch(evt->event_id) {
-        case HTTP_EVENT_ERROR:
-            log_info( "HTTP_EVENT_ERROR");
-            break;
-        case HTTP_EVENT_ON_CONNECTED:
-            log_info( "HTTP_EVENT_ON_CONNECTED");
-            break;
-        case HTTP_EVENT_HEADER_SENT:
-            log_info( "HTTP_EVENT_HEADER_SENT");
-            break;
-        case HTTP_EVENT_ON_HEADER:
-            // log_info( "HTTP_EVENT_ON_HEADER, key=%s, value=%s", evt->header_key, evt->header_value);
-            break;
-        case HTTP_EVENT_ON_DATA:
-            log_info( "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
-            if (!esp_http_client_is_chunked_response(evt->client)) {
-                // Write out data
-                // printf("%.*s", evt->data_len, (char*)evt->data);
-                // log_info("check schedule response:%.*s", evt->data_len, (char*)evt->data);
-                memcpy(s_scheduleDataStr + s_scheduleDataOffset,evt->data,evt->data_len);
-                s_scheduleDataOffset += evt->data_len;
-            }
+//             break;
+//         case HTTP_EVENT_ON_FINISH:
+//             log_info( "HTTP_EVENT_ON_FINISH");
+//             break;
+//         case HTTP_EVENT_DISCONNECTED:
+//             log_info( "HTTP_EVENT_DISCONNECTED");
+//             // int mbedtls_err = 0;
+//             // esp_err_t err = esp_tls_get_and_clear_last_error(evt->data, &mbedtls_err, NULL);
+//             // if (err != 0) {
+//             //     log_info( "Last esp error code: 0x%x", err);
+//             //     log_info( "Last mbedtls failure: 0x%x", mbedtls_err);
+//             // }
+//             break;
+//     }
+//     return ESP_OK;
+// }
 
-            break;
-        case HTTP_EVENT_ON_FINISH:
-            log_info( "HTTP_EVENT_ON_FINISH");
-            break;
-        case HTTP_EVENT_DISCONNECTED:
-            log_info( "HTTP_EVENT_DISCONNECTED");
-            // int mbedtls_err = 0;
-            // esp_err_t err = esp_tls_get_and_clear_last_error(evt->data, &mbedtls_err, NULL);
-            // if (err != 0) {
-            //     log_info( "Last esp error code: 0x%x", err);
-            //     log_info( "Last mbedtls failure: 0x%x", mbedtls_err);
-            // }
-            break;
-    }
-    return ESP_OK;
-}
-bool Http_getScheduleList()
-{
-    bool result = false;
-    if (!Http_getDeviceTocken())
-    {
-        log_info("Can't get device tocken---------------------------------");
-        return false;
-    }
-    s_scheduleDataStr = (char *)calloc(500, 1);
-    s_scheduleDataOffset = 0;
-    esp_http_client_config_t config = {
-        .url = URL_SCHEDULE,
-        .event_handler = getSchedule_callback,
-        .transport_type = HTTP_TRANSPORT_OVER_TCP,
-    };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_http_client_set_header(client,"Content-Type","application/json");
-    esp_http_client_set_header(client,"Authorization",accessToken);
+// bool Http_getScheduleList()
+// {
+//     bool result = false;
+//     if (!Http_getDeviceTocken())
+//     {
+//         log_info("Can't get device tocken---------------------------------");
+//         return false;
+//     }
+//     s_scheduleDataStr = (char *)calloc(500, 1);
+//     s_scheduleDataOffset = 0;
+//     esp_http_client_config_t config = {
+//         .url = URL_SCHEDULE,
+//         .event_handler = getSchedule_callback,
+//         .transport_type = HTTP_TRANSPORT_OVER_TCP,
+//     };
+//     esp_http_client_handle_t client = esp_http_client_init(&config);
+//     esp_http_client_set_header(client,"Content-Type","application/json");
+//     esp_http_client_set_header(client,"Authorization",accessToken);
 
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "Http_getScheduleList Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
-        {
-            result = true;
-        }
-    } else {
-        log_info( "Http_getScheduleList request failed: %s", esp_err_to_name(err));
-    }
-    free(s_scheduleDataStr);
-    s_scheduleDataStr = NULL;
-    esp_http_client_cleanup(client);
-    return result;
-}
-
+//     esp_err_t err = esp_http_client_perform(client);
+//     if (err == ESP_OK) {
+//         log_info( "Http_getScheduleList Status = %d, content_length = %d",
+//                 esp_http_client_get_status_code(client),
+//                 esp_http_client_get_content_length(client));
+//         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+//         {
+//             result = true;
+//         }
+//     } else {
+//         log_info( "Http_getScheduleList request failed: %s", esp_err_to_name(err));
+//     }
+//     free(s_scheduleDataStr);
+//     s_scheduleDataStr = NULL;
+//     esp_http_client_cleanup(client);
+//     return result;
+// }
 
 // bool Http_sendFirmWareVer()
 // {
@@ -324,49 +344,45 @@ bool Http_getScheduleList()
 //     return result;
 // }
 
-bool Http_sendDeviceLocation(char* lat, char* lon)
-{
-    log_info("Send Device loaction");
-    bool result = false;
-    if (!Http_getDeviceTocken())
-    {
-        log_info("Can't get device tocken---------------------------------");
-        return false;
-    }
-    char *postData = (char *)calloc(200, 1);
-    esp_http_client_config_t config = {
-        .url = URL_DEVICE_INFO,
-        .event_handler = NULL,
-    };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_http_client_set_method(client, HTTP_METHOD_PATCH);
-    esp_http_client_set_header(client,"Content-Type","application/json");
-    esp_http_client_set_header(client,"Authorization",accessToken);
-    sprintf(postData, "{\"location\":{\"coordinates\":[%s,%s]}}", lat,lon);
-    esp_http_client_set_post_field(client, postData, strlen(postData));
+// bool Http_sendDeviceLocation(char* lat, char* lon)
+// {
+//     log_info("Send Device loaction");
+//     bool result = false;
+//     if (!Http_getDeviceTocken())
+//     {
+//         log_info("Can't get device tocken---------------------------------");
+//         return false;
+//     }
+//     char *postData = (char *)calloc(200, 1);
+//     esp_http_client_config_t config = {
+//         .url = URL_DEVICE_INFO,
+//         .event_handler = NULL,
+//     };
+//     esp_http_client_handle_t client = esp_http_client_init(&config);
+//     esp_http_client_set_method(client, HTTP_METHOD_PATCH);
+//     esp_http_client_set_header(client,"Content-Type","application/json");
+//     esp_http_client_set_header(client,"Authorization",accessToken);
+//     sprintf(postData, "{\"location\":{\"coordinates\":[%s,%s]}}", lat,lon);
+//     esp_http_client_set_post_field(client, postData, strlen(postData));
 
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "sendDeviceLocation Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
-        {
-            result = true;
-        }
-    } else {
-        ESP_LOGE(HTTP_HANDLER_TAG, "sendDeviceLocation request failed: %s", esp_err_to_name(err));
-    }
-    free(postData);
-    esp_http_client_cleanup(client);
+//     esp_err_t err = esp_http_client_perform(client);
+//     if (err == ESP_OK) {
+//         log_info( "sendDeviceLocation Status = %d, content_length = %d",
+//                 esp_http_client_get_status_code(client),
+//                 esp_http_client_get_content_length(client));
+//         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+//         {
+//             result = true;
+//         }
+//     } else {
+//         ESP_LOGE(HTTP_HANDLER_TAG, "sendDeviceLocation request failed: %s", esp_err_to_name(err));
+//     }
+//     free(postData);
+//     esp_http_client_cleanup(client);
 
-    return result;
-}
+//     return result;
+// }
 
-
-extern mqtt_certKey_t *pMqttCertKey;
-extern uint16_t lenCert;
-extern uint16_t lenKey;
 esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
 {
     switch(evt->event_id) {
@@ -409,8 +425,6 @@ esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
     return ESP_OK;
 }
 
-extern const char howsmyssl_com_root_cert_pem_start[] asm("_binary_howsmyssl_com_root_cert_pem_start");
-extern const char howsmyssl_com_root_cert_pem_end[]   asm("_binary_howsmyssl_com_root_cert_pem_end");
 bool Http_downloadFileCertificate(char *linkFile)
 {
     // EWD_enableHardTimer();
@@ -515,3 +529,4 @@ bool Http_downloadFileKeyMqtt(char *linkFile)
     return result;
 }
 
+/***********************************************/

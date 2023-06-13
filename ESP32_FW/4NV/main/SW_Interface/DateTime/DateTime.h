@@ -1,10 +1,25 @@
-#ifndef DATE_TIME_H
-#define DATE_TIME_H
+/**
+ ******************************************************************************
+ * @file    DateTime.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+
+#ifndef __DATE_TIME_H
+#define __DATE_TIME_H
+
+/* Includes ------------------------------------------------------------------*/
 #include "Global.h"
+
 extern "C" {
-    
+
+/* Exported types ------------------------------------------------------------*/
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+/* Exported functions ------------------------------------------------------- */  
 void initDateTime();
-void mount_fs();
+// void mount_fs();
 
 }
-#endif
+
+#endif /*__DATE_TIME_H*/

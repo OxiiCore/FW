@@ -1,21 +1,15 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\BLE_handler.c
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief
- * @history
+ * @file    BLE_handler.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 /*******************************************************************************
  * Include
  ******************************************************************************/
 #include "BLE_handler.h"
 #include "HTG_Utility.h"
-
 #include "esp_bt.h"
-// #include "bta_api.h"
-
 #include "esp_gap_ble_api.h"
 #include "esp_gatts_api.h"
 #include "esp_bt_defs.h"
@@ -23,11 +17,10 @@
 #include "esp_bt_main.h"
 #include "esp_gatt_common_api.h"
 #include "UART_Handler.h"
-
 #include "Wifi_handler.h"
 #include "gateway_config.h"
 #include "HttpHandler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "BleControl.h"
 #include "MKP_W_Protocol.h"
 #include "UartVoice.h"
@@ -35,6 +28,7 @@
 #include "gateway_config.h"
 #include "wifi_repeater.h"
 #include "timeCheck.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -49,7 +43,6 @@
 #else
 #define log_info(format, ...)
 #endif
-
 #define log_error(format, ...) ESP_LOGE("BLE_HANDLER", format, ##__VA_ARGS__)
 
 #define MAX_LEN_PROPERTY_CODE 20
@@ -57,12 +50,12 @@
 #define TEST_MANUFACTURER_DATA_LEN 17
 #define PREPARE_BUF_MAX_SIZE 1024
 
-
 #define PROFILE_NUM 2
 #define PROFILE_A_APP_ID 0
 #define PROFILE_BLE_CONTROL_APP_ID 1
 #define MAX_INSTANCE_CHAR 3
-//-----------service for config wifi------------//
+
+/*------------------------- Service for config wifi -------------------------*/
 //service
 #define GATTS_SERVICE_UUID_TEST_A 0x12AB
 //character
@@ -75,17 +68,7 @@
 #define WIFI_LIST_CHAR_VAL_LEN_MAX 500
 #define COM_CHAR_VAL_MAX_LEN 100
 
-
-
-#define PRE_CMD_USE_WIFI "_UWF:"
-#define PRE_CMD_HARD_RESET "_RST:"
-#define PRE_CMD_USER_ID "_AID:"
-#define PRE_CMD_LOCATION "_LOI:"
-#define PRE_CMD_END "_END:"
-
-#define PRE_CMD_USE_BLE "_UBL:"
-
-//-----------service for control------------//
+/*---------------------------- Service for control ---------------------------*/
 //service
 #define GATTS_SERVICE_UUID_BLE_CONTROL 0x12AC
 //character
@@ -99,6 +82,14 @@
 #define BLE_CONTROL_CHAR_VAL_LEN_MAX 500
 #define MAX_LEN_IO_CHAR 100
 
+/*----------------------------------------------------------------------------*/
+#define PRE_CMD_USE_WIFI "_UWF:"
+#define PRE_CMD_HARD_RESET "_RST:"
+#define PRE_CMD_USER_ID "_AID:"
+#define PRE_CMD_LOCATION "_LOI:"
+#define PRE_CMD_END "_END:"
+#define PRE_CMD_USE_BLE "_UBL:"
+
 #define END_OF_BLE_CONTROL_CMD 0x04
 #define BEGIN_OF_BLE_CONTROL_CMD 0X01
 
@@ -108,8 +99,27 @@
 #define PARAM_SEPARATE 0x06
 #define START_PARAM_CHAR ':'
 
-
 #define MAX_PARAM_NUM 10
+#define NUM_OF_PRO 2
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool g_enTest;
+extern bool isWifiCofg;
+extern bool getInfoWifiMobileToEsp;
+extern bool returnConfigWifi;
+extern bool isHardReset;
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern uint16_t Wifi_ListSsidLen;
+extern uint32_t timeTurnOffBlinkLed;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
+extern esp_ble_ibeacon_vendor_t vendor_config;
+
+/*******************************************************************************
+ * Typedef Variables
+ ******************************************************************************/
 typedef struct
 {
     uint16_t char_handle;
@@ -138,11 +148,6 @@ typedef struct
     int prepare_len;
 } prepare_type_env_t;
 
-uint32_t lastWriteTranID;
-bool registeredConfigService = false;
-extern char g_product_Id[PRODUCT_ID_LEN];
-extern bool g_enTest;
-bool reAdv = false;
 typedef enum
 {
     CHAR_INST_ID_BLEC_COM = 0,
@@ -160,149 +165,152 @@ typedef struct bleProChar
     char proCode[MAX_LEN_PROPERTY_CODE];
 } BleProChar_t;
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool registeredConfigService = false;
+bool reAdv = false;
+bool s_isBleControlMode = false;
+bool g_bleConfigConnected = false;
+bool s_bleControlConnected = false;
+bool s_bleConnectBlinkLedSwitch = false;
+bool g_haveNewSsid = false;
+bool confirmBleStart = false;
+bool inited = false;
+char g_new_ssid[32], g_new_pwd[32];
+uint8_t *wifi_list_char_str = NULL;     //chuyen sang malloc de vao config wifi moi cap phat
+uint32_t lastWriteTranID;
+ComMode_t g_comMode = COM_MODE_WIFI;
 esp_bd_addr_t cur_bda;  
+
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
 static void gatts_profile_a_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param);
 static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param);
+static void esp_gap_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param);
 void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen);
-
 void example_exec_write_event_env(prepare_type_env_t *prepare_write_env, esp_ble_gatts_cb_param_t *param);
 void writeToComCharEvent(uint8_t len, uint8_t *data);
 void writeToBleControlComCharEvent(uint8_t len, uint8_t *data);
 void BLE_setNewListWifi(uint8_t* list, uint16_t len);
-/*******************************************************************************
-* Variables
-******************************************************************************/
-bool s_isBleControlMode = false;
-bool g_bleConfigConnected = false;
-bool s_bleControlConnected = false;
-bool s_bleConnectBlinkLedSwitch = false;
 
-ComMode_t g_comMode = COM_MODE_WIFI;
-char g_new_ssid[32], g_new_pwd[32];
-bool g_haveNewSsid = false;
-bool confirmBleStart = false;
-extern bool isWifiCofg;
-extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern bool getInfoWifiMobileToEsp;
-extern bool returnConfigWifi;
-extern dataTimeoutDisconnect infoTimeoutDisconnect;
-extern bool isHardReset;
-extern uint32_t timeTurnOffBlinkLed;
-//-----------service for config wifi------------//
-extern uint16_t Wifi_ListSsidLen;
-uint8_t *wifi_list_char_str = NULL;     //chuyen sang malloc de vao config wifi moi cap phat
+/*******************************************************************************
+ * Declare Properties BLE
+ ******************************************************************************/
+/*-------------------------- Service for config wifi -------------------------*/
 esp_attr_value_t wifi_list_char_val =
-    {
-        .attr_max_len = WIFI_LIST_CHAR_VAL_LEN_MAX,
-        .attr_len = WIFI_LIST_CHAR_VAL_LEN_MAX,
-        .attr_value = NULL,
+{
+    .attr_max_len = WIFI_LIST_CHAR_VAL_LEN_MAX,
+    .attr_len = WIFI_LIST_CHAR_VAL_LEN_MAX,
+    .attr_value = NULL,
 };
 
 uint8_t com_str[COM_CHAR_VAL_MAX_LEN] = "no data";
 esp_attr_value_t com_char_val =
-    {
-        .attr_max_len = COM_CHAR_VAL_MAX_LEN,
-        .attr_len = COM_CHAR_VAL_MAX_LEN,
-        .attr_value = com_str,
+{
+    .attr_max_len = COM_CHAR_VAL_MAX_LEN,
+    .attr_len = COM_CHAR_VAL_MAX_LEN,
+    .attr_value = com_str,
 };
-//-----------service for control------------//
+
+/*-------------------------- Service for control -----------------------------*/
 uint8_t blecontrol_char_str[BLE_CONTROL_CHAR_VAL_LEN_MAX] = "no data";
 esp_attr_value_t bleControl_char_val =
-    {
-        .attr_max_len = BLE_CONTROL_CHAR_VAL_LEN_MAX,
-        .attr_len = sizeof(blecontrol_char_str),
-        .attr_value = blecontrol_char_str,
+{
+    .attr_max_len = BLE_CONTROL_CHAR_VAL_LEN_MAX,
+    .attr_len = sizeof(blecontrol_char_str),
+    .attr_value = blecontrol_char_str,
 };
 
 uint8_t pro_wSwitch_char_str[MAX_LEN_IO_CHAR] = "no data";
 esp_attr_value_t pro_wSwitch_char_val =
-    {
-        .attr_max_len = MAX_LEN_IO_CHAR,
-        .attr_len = sizeof(pro_wSwitch_char_str),
-        .attr_value = pro_wSwitch_char_str,
+{
+    .attr_max_len = MAX_LEN_IO_CHAR,
+    .attr_len = sizeof(pro_wSwitch_char_str),
+    .attr_value = pro_wSwitch_char_str,
 };
+
 uint8_t pro_lockTouch_char_str[MAX_LEN_IO_CHAR] = "no data";
 esp_attr_value_t pro_lockTouch_char_val =
-    {
-        .attr_max_len = MAX_LEN_IO_CHAR,
-        .attr_len = sizeof(pro_lockTouch_char_str),
-        .attr_value = pro_lockTouch_char_str,
+{
+    .attr_max_len = MAX_LEN_IO_CHAR,
+    .attr_len = sizeof(pro_lockTouch_char_str),
+    .attr_value = pro_lockTouch_char_str,
 };
 
-#define NUM_OF_PRO 2
+/*----------------------------------------------------------------------------*/
 const BleProChar_t proChars[NUM_OF_PRO] =
 {
-         {
-            CHAR_INST_ID_BLEC_W_SWITCH,
-             GATTS_CHAR_UUID_PRO_W_SWITCH,
-             &pro_wSwitch_char_val,
-            PROPERTY_CODE_W_SWITCH
-        },
-         {
-            CHAR_INST_ID_BLEC_LOCK_TOUCH,
-            GATTS_CHAR_UUID_PRO_LOCK_TOUCH,
-            &pro_lockTouch_char_val,
-            PROPERTY_CODE_LOCK_TOUCH
-        }
+    {
+        CHAR_INST_ID_BLEC_W_SWITCH,
+        GATTS_CHAR_UUID_PRO_W_SWITCH,
+        &pro_wSwitch_char_val,
+        PROPERTY_CODE_W_SWITCH
+    },
+    {
+        CHAR_INST_ID_BLEC_LOCK_TOUCH,
+        GATTS_CHAR_UUID_PRO_LOCK_TOUCH,
+        &pro_lockTouch_char_val,
+        PROPERTY_CODE_LOCK_TOUCH
+    }
 };
+
 #ifdef CONFIG_SET_RAW_ADV_DATA
-static uint8_t raw_adv_data[] = {
-    0x02, 0x01, 0x06,
-    0x02, 0x0a, 0xeb, 0x03, 0x03, 0xab, 0xcd};
-static uint8_t raw_scan_rsp_data[] = {
-    0x0f, 0x09, 0x45, 0x53, 0x50, 0x5f, 0x47, 0x41, 0x54, 0x54, 0x53, 0x5f, 0x44,
-    0x45, 0x4d, 0x4f};
-#else
-static uint8_t config_service_uuid128[32] = {
-    /* LSB <--------------------------------------------------------------------------------> MSB */
-    //first uuid, 16bit, [12],[13] is the value
-    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAB, 0x12, 0x00, 0x00,
-    //second uuid, 32bit, [12], [13], [14], [15] is the value
-    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAC, 0x12, 0x00, 0x00};
-static uint8_t ble_control_service_uuid128[32] = {
-    /* LSB <--------------------------------------------------------------------------------> MSB */
-    //first uuid, 16bit, [12],[13] is the value
-    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAC, 0x12, 0x00, 0x00,
-    //second uuid, 32bit, [12], [13], [14], [15] is the value
-    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAB, 0x02, 0x00, 0x00};
-static uint8_t test_manufacturer[TEST_MANUFACTURER_DATA_LEN] =  {0x00};
-static esp_ble_adv_data_t config_adv_data = {
-    set_scan_rsp : false,
-    include_name : true,
-    include_txpower : true,
-    min_interval : 0x20,
-    max_interval : 0x40,
-    appearance : 0x00,
-    manufacturer_len : 0,       //TEST_MANUFACTURER_DATA_LEN,
-    p_manufacturer_data : NULL, //&test_manufacturer[0],
-    service_data_len : 0,
-    p_service_data : NULL,
-    service_uuid_len : 32,
-    p_service_uuid : config_service_uuid128,
-    flag : (ESP_BLE_ADV_FLAG_GEN_DISC | ESP_BLE_ADV_FLAG_BREDR_NOT_SPT),
-};
-static esp_ble_adv_data_t bleControl_adv_data = {
-    set_scan_rsp : false,
-    include_name : true,
-    include_txpower : true,
-    min_interval : 0x20,
-    max_interval : 0x40,
-    appearance : 0x00,
-    manufacturer_len : 1,       //TEST_MANUFACTURER_DATA_LEN,
-    p_manufacturer_data : &test_manufacturer[0],
-    service_data_len : 0,
-    p_service_data : NULL,
-    service_uuid_len : 16,
-    p_service_uuid : ble_control_service_uuid128,
-    flag : (ESP_BLE_ADV_FLAG_GEN_DISC | ESP_BLE_ADV_FLAG_BREDR_NOT_SPT),
-};
+    static uint8_t raw_adv_data[] = {
+        0x02, 0x01, 0x06,
+        0x02, 0x0a, 0xeb, 0x03, 0x03, 0xab, 0xcd};
+    static uint8_t raw_scan_rsp_data[] = {
+        0x0f, 0x09, 0x45, 0x53, 0x50, 0x5f, 0x47, 0x41, 0x54, 0x54, 0x53, 0x5f, 0x44,
+        0x45, 0x4d, 0x4f};
+#else /* CONFIG_SET_RAW_ADV_DATA */
+    static uint8_t config_service_uuid128[32] = {
+        /* LSB <--------------------------------------------------------------------------------> MSB */
+        //first uuid, 16bit, [12],[13] is the value
+        0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAB, 0x12, 0x00, 0x00,
+        //second uuid, 32bit, [12], [13], [14], [15] is the value
+        0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAC, 0x12, 0x00, 0x00};
 
+    static uint8_t ble_control_service_uuid128[32] = {
+        /* LSB <--------------------------------------------------------------------------------> MSB */
+        //first uuid, 16bit, [12],[13] is the value
+        0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAC, 0x12, 0x00, 0x00,
+        //second uuid, 32bit, [12], [13], [14], [15] is the value
+        0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAB, 0x02, 0x00, 0x00};
+
+    static uint8_t test_manufacturer[TEST_MANUFACTURER_DATA_LEN] = {0x00};
+    
+    static esp_ble_adv_data_t config_adv_data = {
+        .set_scan_rsp = false,
+        .include_name = true,
+        .include_txpower = true,
+        .min_interval = 0x20,
+        .max_interval = 0x40,
+        .appearance = 0x00,
+        .manufacturer_len = 0,
+        .p_manufacturer_data = NULL,
+        .service_data_len = 0,
+        .p_service_data = NULL,
+        .service_uuid_len = 32,
+        .p_service_uuid = config_service_uuid128,
+        .flag = (ESP_BLE_ADV_FLAG_GEN_DISC | ESP_BLE_ADV_FLAG_BREDR_NOT_SPT),
+    };
+    static esp_ble_adv_data_t bleControl_adv_data = {
+        .set_scan_rsp = false,
+        .include_name = true,
+        .include_txpower = true,
+        .min_interval = 0x20,
+        .max_interval = 0x40,
+        .appearance = 0x00,
+        .manufacturer_len = 1,   //TEST_MANUFACTURER_DATA_LEN,
+        .p_manufacturer_data = &test_manufacturer[0],
+        .service_data_len = 0,
+        .p_service_data = NULL,
+        .service_uuid_len = 16,
+        .p_service_uuid = ble_control_service_uuid128,
+        .flag = (ESP_BLE_ADV_FLAG_GEN_DISC | ESP_BLE_ADV_FLAG_BREDR_NOT_SPT),
+    };
 #endif /* CONFIG_SET_RAW_ADV_DATA */
-
-static esp_ble_adv_params_t test_adv_params;
 
 /* One gatt-based profile one app_id and one gatts_if, this array will store the gatts_if returned by ESP_GATTS_REG_EVT */
 static struct gatts_profile_inst gl_profile_tab[PROFILE_NUM] = {
@@ -315,15 +323,10 @@ static struct gatts_profile_inst gl_profile_tab[PROFILE_NUM] = {
         .gatts_if = ESP_GATT_IF_NONE,                        /* Not get the gatt_if, so initial is ESP_GATT_IF_NONE */
     }
 };
+
 static prepare_type_env_t a_prepare_write_env;
 static prepare_type_env_t b_prepare_write_env;
-/*******************************************************************************
- * Code
- ******************************************************************************/
-extern esp_ble_ibeacon_vendor_t vendor_config;
-
-///Declare static functions
-static void esp_gap_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param);
+static esp_ble_adv_params_t test_adv_params;
 static esp_ble_adv_params_t ble_adv_params = {
     .adv_int_min        = 0x20,
     .adv_int_max        = 0x40,
@@ -333,11 +336,9 @@ static esp_ble_adv_params_t ble_adv_params = {
     .adv_filter_policy = ADV_FILTER_ALLOW_SCAN_ANY_CON_ANY,
 };
 
-
-/************************************************
- * BLE event
- ************************************************/
-
+/*******************************************************************************
+ * BLE Event
+ ******************************************************************************/
 static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
 {
     switch (event)
@@ -802,12 +803,9 @@ static void gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_
     } while (0);
 }
 
-/************************************************
- * Application functions
- ************************************************/
-
-bool inited = false;
-
+/*******************************************************************************
+ * Application Functions
+ ******************************************************************************/
 void BLE_init()
 {
     log_info(" init bluetooth \n");
@@ -865,6 +863,7 @@ void BLE_init()
     esp_ble_gap_set_device_name(name);
     inited = true;
 }
+
 void BLE_start()
 {
     if (!inited)
@@ -927,6 +926,7 @@ void BLE_StopBLE()
     //     return;
     // }
 }
+
 void BLE_releaseBle()
 {
     if (inited) {
@@ -982,6 +982,7 @@ void BLE_startBleControlMode()
         //set beacon
     }
 }
+
 void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
 {
     log_info("....new command line \n");
@@ -1086,6 +1087,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
     //     FlashHandler_saveComMode();
     // }
 }
+
 void BLE_setPropertyData(const char *pcode, const char *pdata)
 {
     if(!inited) return;
@@ -1123,6 +1125,7 @@ void BLE_setNewListWifi(uint8_t* list, uint16_t len)
         log_info("set attr list wifi value ok");
     }
 }
+
 void BLE_sentToMobile(const char *sentMes)
 {
     if(!inited) return;
@@ -1177,7 +1180,6 @@ void writeToComCharEvent(uint8_t len, uint8_t *data)
     }
 }
 
-
 void writeToBleControlComCharEvent(uint8_t len, uint8_t *data)
 {
     // BLE_handler::sentToMobile("hello");
@@ -1197,7 +1199,6 @@ void writeToBleControlComCharEvent(uint8_t len, uint8_t *data)
         cmdLineLen = 0;
     }
 }
-
 
 void BLE_reAdvertising()
 { 
@@ -1234,6 +1235,7 @@ void BLE_beaconSetBeacon(uint16_t major, uint16_t minor)
         log_info("IBEACON: Config iBeacon data failed: %s\n", esp_err_to_name(status));
     }
 }
+
 void BLE_advWhenHaveConnect(bool isHaveWifi)
 {
     if(!inited){
@@ -1266,4 +1268,5 @@ void BLE_startModeHardReset()
     BLE_start();
     BLE_reAdvertising();
 }
+
 /***********************************************/

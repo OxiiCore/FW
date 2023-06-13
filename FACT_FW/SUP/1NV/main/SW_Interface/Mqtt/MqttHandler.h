@@ -45,7 +45,6 @@ bool FlashHandler_saveCertKeyMqttInStore();
 void MqttHandle_startCheckNewCerificate();
 
 void MQTT_PublishReasonReset();
-// int MQTT_PublishToServerMkp(char* pubTopicName,char* pubData);
 int MQTT_PublishToDeviceTopic(char *pubTopicName,char *pubData);
 void MQTT_PublishToThisDeviceTopic(char *pubData);
 void MQTT_PublishDataCommon(char* data, char* property);

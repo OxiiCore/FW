@@ -1,17 +1,19 @@
+/**
+ ******************************************************************************
+ * @file    timeCheck.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef APPS_TIMER_TIMECHECK_H_
-#define APPS_TIMER_TIMECHECK_H_
+#ifndef __TIME_CHECK_H
+#define __TIME_CHECK_H
 
+/* Includes ------------------------------------------------------------------*/
 #include "Global.h"
 
 extern "C" {
 
-#define NAME_BEGIN_ACTIVE_DEVICE "begin_act"
-#define NAME_END_ACTIVE_DEVICE "end_act"
-#define NAME_WAIT_TIME_ACTIVE "wait_act"
-#define NAME_SAVE_TIME_ACTIVE "time_act"
-#define KEY_ACTIVE_DEVICE "act_dev"
-
+/* Exported types ------------------------------------------------------------*/
 #define MAX_SCHEDULE_SETTING 10
 #define MIN_CHAR_IN_TIME 3
 #define MAX_CHAR_IN_TIME 12
@@ -49,6 +51,15 @@ typedef struct
 	timeSetting_t myTimeSetting[MAX_SCHEDULE_SETTING];
 } schedule_t;
 
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+#define NAME_BEGIN_ACTIVE_DEVICE "begin_act"
+#define NAME_END_ACTIVE_DEVICE "end_act"
+#define NAME_WAIT_TIME_ACTIVE "wait_act"
+#define NAME_SAVE_TIME_ACTIVE "time_act"
+#define KEY_ACTIVE_DEVICE "act_dev"
+
+/* Exported functions ------------------------------------------------------- */
 uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime);
 bool timeIsAfter(uint32_t newTime,uint32_t oldTime);
 void timerIrTestFactoryStart();
@@ -68,4 +79,4 @@ bool Flash_saveTimeActived();
 
 }
 
-#endif /* APPS_TIMER_TIMECHECK_H_ */
+#endif /* __TIME_CHECK_H */

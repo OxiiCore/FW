@@ -1,25 +1,42 @@
+/**
+ ******************************************************************************
+ * @file    voiceAuto.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "voiceAuto.h"
-
 #include "Global.h"
 #include "UartVoice.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "remoteControl.h"
 #include "MKP_W_Protocol.h"
 #include "irRemoteLib.h"
 #include "timeCheck.h"
 #include "wifi_repeater.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #define TAG "Voice_Auto"
 
 #define TIME_DELAY_IR_SEND 50
 #define MAX_VOLUME 5
 
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern bool checkStateIrSendCmd;
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
 extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
 extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 extern dataInfoWifiRepeater_t infoWifiRepeater;
-extern bool checkStateIrSendCmd;
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 bool voiceAutoCheckModeDefault = true;
 bool checkVoiceAutoLocalSend = false;
 
@@ -31,6 +48,19 @@ struct voiceAutoLocal
     char fan[10] = "Medium";
 } voiceLocalIr;
 
+voiceAutoRule_t voiceRule = {
+    0
+    /*----------------------- For Test -----------------------*/
+    // {"d":[{"lid": 1,"map":{"state_0":[4,8],"state_1":[7,3]}},
+    //       {"lid": 2,"map":{"state_0":[4,14],"state_1":[13,3]}},
+    //       {"lid": 3,"map":{"state_0":[4,6],"state_1":[5,3]}},
+    //       {"lid": 4,"map":{"state_0":[4,12],"state_1":[11,3]}}]
+    // }
+};
+
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void voiceAuto_irNonAcLocalSendCmd(char* ir_dataRaw)
 {
     uint32_t countTimeEndCmd = 0;
@@ -142,7 +172,6 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
 void voiceAuto_sendIrAcLocal(int16_t mapId)
 {
     char data[100];
-    uint32_t countTimeEndCmd = 0;
     bool confirm_temperature = false;
 
     for (int t = 0; t < MAX_IR_AC; t++)
@@ -205,17 +234,6 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
         }
     }
 }
-
-voiceAutoRule_t voiceRule = {
-    0
-    //for test
-    // {"d":[  {"lid": 1,"map":{"state_0":[4,8],"state_1":[7,3]}},
-    //     {"lid": 2,"map":{"state_0":[4,14],"state_1":[13,3]}},
-    //     {"lid": 3,"map":{"state_0":[4,6],"state_1":[5,3]}},
-    //     {"lid": 4,"map":{"state_0":[4,12],"state_1":[11,3]}}
-    //  ]
-    // }
-};
 
 void voiceAuto_logVoiceAutoRule()
 {
@@ -491,3 +509,5 @@ void Flash_loadVoiceAutoDefault()
         printf("Get voice auto default: no data\n");
     }
 }
+
+/***********************************************/

@@ -1,19 +1,21 @@
 /**
  ******************************************************************************
  * @file    FlashHandler.h
- * @author  Makipos Co.,LTD.
- * @date    Nov 29, 2019
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
-
 
 #ifndef __FLASH_HANDLER_H
 #define __FLASH_HANDLER_H
 
 /* Includes ------------------------------------------------------------------*/
 #include "Global.h"
+
 extern "C" {
+
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
 #define NAMESPACE_GENARAL "DEVICE_GENARAL"
 #define KEY_DEVICE_INFO_ID_PWS "InfoIdPassword"
 #define KEY_COM_MODE        "ComMode"
@@ -28,7 +30,7 @@ extern "C" {
 #define KEY_IR_ID_SETTING "irIdSetting"
 #define KEY_POWER_MULTIPLIER "powerMulti"
 #define KEY_USER_ID "userId"
-/* Exported macro ------------------------------------------------------------*/
+
 /* Exported functions ------------------------------------------------------- */
 void FlashHandler_init();
 void FlashHandler_resetUserSetting();
@@ -47,7 +49,7 @@ bool FlashHandler_getUserData();
 bool FlashHandler_saveUserData();
 bool FlashHandler_getComMode();
 bool FlashHandler_saveComMode();
-void FlashHandle_initInfoPwd();
+void FlashHandler_initInfoPwd();
 bool FlashHandler_getRegisterStt();
 bool FlashHandler_saveRegisterStt();
 bool FlashHandler_getMcuOtaStt();
@@ -62,13 +64,14 @@ bool FlashHandler_saveEnvironmentMqttInStore();
 bool FlashHandler_getEnvironmentMqttInStore();
 bool FlashHandler_getMyJobsInStore();
 bool FlashHandler_saveMyJobsInStore();
-uint32_t FlashHandler_getSizeMyJobs();
-
 bool FlashHandler_saveIconEnableInStore();
 bool FlashHandler_getIconEnableInStore();
 bool FlashHandler_getIrSettingInStore();
 bool FlashHandler_saveIrSettingInStore();
 bool FlashHandler_getPowerMutiplier();
 bool FlashHandler_savePowerMutiplier();
+uint32_t FlashHandler_getSizeMyJobs();
+
 }
+
 #endif /* __FLASH_HANDLER_H */

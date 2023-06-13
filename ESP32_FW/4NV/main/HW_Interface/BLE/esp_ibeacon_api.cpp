@@ -1,3 +1,9 @@
+/**
+ ******************************************************************************
+ * @file    esp_ibeacon_api.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /*
    This example code is in the Public Domain (or CC0 licensed, at your option.)
 
@@ -5,9 +11,6 @@
    software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
    CONDITIONS OF ANY KIND, either express or implied.
 */
-
-
-
 /****************************************************************************
 *
 * This file is for iBeacon APIs. It supports both iBeacon encode and decode. 
@@ -16,7 +19,9 @@
 * visit https://developer.apple.com/ibeacon/ to obtain a license.
 *
 ****************************************************************************/
-
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include <stdint.h>
 #include <string.h>
 #include <stdbool.h>
@@ -25,7 +30,9 @@
 #include "esp_gap_ble_api.h"
 #include "esp_ibeacon_api.h"
 
-
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 const uint8_t uuid_zeros[ESP_UUID_LEN_128] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 /* For iBeacon packet format, please refer to Apple "Proximity Beacon Specification" doc */
@@ -46,6 +53,9 @@ esp_ble_ibeacon_vendor_t vendor_config = {
     .measured_power = (int8_t)0xC5
 };
 
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 bool esp_ble_is_ibeacon_packet (uint8_t *adv_data, uint8_t adv_data_len){
     bool result = false;
 
@@ -69,4 +79,4 @@ esp_err_t esp_ble_config_ibeacon_data (esp_ble_ibeacon_vendor_t *vendor_config, 
     return ESP_OK;
 }
 
-
+/***********************************************/

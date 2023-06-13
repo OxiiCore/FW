@@ -7,7 +7,7 @@
 #include "IRSender.h"
 #include "remoteControl.h"
 #include "timeCheck.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "irRemoteLib.h"
 #include "nvs_flash.h"
 #include "nvs.h"

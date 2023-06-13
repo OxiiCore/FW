@@ -1,11 +1,8 @@
 /**
  ******************************************************************************
- * @file    Smarthome_HT_Gateway_W\main\gateway_config.c
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Sep 25, 2017
- * @brief
- * @history
+ * @file    gateway_config.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 /*******************************************************************************
  * Include
@@ -15,7 +12,7 @@
 #include "Wifi_handler.h"
 #include "HttpHandler.h"
 #include "OutputControl.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "esp32/rom/rtc.h"
 #include "UART_Handler.h"
 #include "OTA_http.h"
@@ -25,37 +22,41 @@
 #include "timeCheck.h"
 #include "WatchDog.h"
 #include "remoteControl.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
 #define GATEWAY_CONFIG_TAG "GATEWAY_CONFIG"
-#define TOUCH_PRESS_TIMEOUT 15 //second
+
 /*******************************************************************************
- * Prototypes
- ******************************************************************************/
-//
-/*******************************************************************************
- * External Variables
+ * Extern Variables
  ******************************************************************************/
 extern bool g_bleConfigConnected;
 extern bool g_enTest;
 extern bool needSendFirmVer;
-extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern bool returnConfigWifi;
 extern bool begin_active_device;
+extern bool state_bleWifi;
+extern bool waitScanWifiComplete;
+extern bool getInfoWifiMobileToEsp;
+extern uint8_t *wifi_list_char_str;
 extern uint32_t g_user_ID;
+extern uint32_t timeServerDisconnected;
+extern dataInfoWifiRepeater_t infoWifiRepeater;
+
 /*******************************************************************************
-* Variables
-******************************************************************************/
+ * Variables
+ ******************************************************************************/
 bool isWifiCofg;
 bool isHardReset = false;
 bool g_newInfoWifiPass = false;
 bool endProcessBuffer = false;
 bool check_userId = false;
-dataTimeoutDisconnect infoTimeoutDisconnect;
 int userIdTemp = 0;
+dataTimeoutDisconnect infoTimeoutDisconnect;
+
 /*******************************************************************************
- * BLE handler Call back
+ * BLE Handler Callback
  ******************************************************************************/
 void GatewayConfig_haveWifiFromBLE(char *ssid, char *password)
 {
@@ -135,7 +136,6 @@ void GatewayConfig_removeUser(uint32_t user_ID)
 	}
 }
 
-extern uint32_t timeServerDisconnected;
 void GatewayConfig_receivedBleDone()
 {
 	printf("received BLE done\n");
@@ -187,9 +187,8 @@ void GatewayConfig_receivedHardResetDone()
 }
 
 /*******************************************************************************
- * Wifi handler Call back
+ * Wifi Handler Callback
  ******************************************************************************/
-extern bool state_bleWifi;
 void GatewayConfig_wifiConnectDone()
 {
 	printf("wifi connect done\n");
@@ -203,9 +202,10 @@ void GatewayConfig_wifiConnectDone()
 		}
 	}
 }
-/************************************************
- * Application functions
- ************************************************/
+
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void GatewayConfig_init()
 {
 	printf("gateway config init\n");
@@ -251,9 +251,6 @@ void GatewayConfig_hardResetInfo(const char *hardReset)
 	BLE_sentToMobile(BLE_MES_RESET_OK);
 }
 
-extern bool waitScanWifiComplete;
-extern bool getInfoWifiMobileToEsp;
-extern uint8_t *wifi_list_char_str;
 static void task_checkTimeoutDisconnect(void *arg)
 {
 	uint16_t count_time = 0;
@@ -383,4 +380,5 @@ void Flash_loadInfoTimeoutDisconnect()
     printf("Timeout_Disconnect: %s, Mode: %s\n", infoTimeoutDisconnect.confirmTimeoutDisconnect == true ? "Yes" : "No", 
 												infoTimeoutDisconnect.wifiMode == 1 ? "Repeater" : (infoTimeoutDisconnect.wifiMode == 2 ? "Normal" : "None"));
 }
+
 /***********************************************/

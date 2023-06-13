@@ -1,13 +1,24 @@
-
+/**
+ ******************************************************************************
+ * @file    OutputControl.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "OutputControl.h"
 #include "MqttHandler.h"
 #include "Gateway_config.h"
 #include "UART_Handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include <stdlib.h>
 #include "WatchDog.h"
 #include "MKP_W_Protocol.h"
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_ALL
 #define OUTPUT_CONTROL_LOG_INFO_ON
 #endif
@@ -18,6 +29,9 @@
 #define log_info(format, ... )
 #endif
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 const gpio_num_t initOutputs[NUM_OF_OUTPUT] = {
 	LED1,
 	LED2,
@@ -31,6 +45,10 @@ const gpio_num_t ledTable[NUM_OF_LED] = {
 };
 
 icon_enale_t iconEnable = {1,{0,23}};
+
+/*******************************************************************************
+ * Initialize Led
+ ******************************************************************************/
 void Out_initAllOutput()
 {
 	gpio_config_t io_conf;
@@ -54,12 +72,14 @@ void Out_initAllOutput()
 	Out_ledStart();
 }
 
+/*******************************************************************************
+ * Application Functions
+ ******************************************************************************/
 void Out_setGpioState(gpio_num_t gpio_num, uint8_t state)
 {
 	gpio_set_level(gpio_num,state);
 }
 
-// For Led control
 void Out_toggleAllLed()
 {
 	for (int i = 0; i < NUM_OF_LED; i++)
@@ -170,6 +190,9 @@ void Out_ledHardReset()
 	}
 }
 
+/*******************************************************************************
+ * Process MCU
+ ******************************************************************************/
 void Out_initResetMcu()
 {
 	gpio_pad_select_gpio(RESET_MCU);
@@ -203,3 +226,5 @@ void Restart_Switch(bool state)
 	}
 	else MQTT_PublishDataCommon( "0", PROPERTY_CODE_DEVICE_RESET);
 }
+
+/***********************************************/

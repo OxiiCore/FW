@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "UART_Handler.h"
-#include "FlashHandle.h"
+#include "FlashHandler.h"
 #include "OTA_http.h"
 #include "UartVoice.h"
 // #define READ_BIN_VIA_CACHE
@@ -156,7 +156,6 @@ void bldMcu_updateStatusMqtt(bld_status_t stt)
 
     pubTopicFromProductId(g_product_Id,"UP","1","MCU_OTA_STATUS",pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-    // MQTT_PublishToServerMkp(pubTopicName,pData);  
 }
 //offset_msp430 2422: E300->FFFF (7.25kB= 7424 B)
 bool bld_binDataReadFromPartition(size_t offset_rx130, void* dst, size_t size)

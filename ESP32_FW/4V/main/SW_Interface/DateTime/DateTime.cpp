@@ -1,3 +1,12 @@
+/**
+ ******************************************************************************
+ * @file    DateTime.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "DateTime.h"
 #include <string.h>
 #include <time.h>
@@ -12,7 +21,10 @@
 #include "MKP_W_Protocol.h"
 #include "cJSON.h"
 #include "OutputControl.h"
-//////
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 #ifndef DISABLE_LOG_ALL
 #define DATE_TIME_LOG_INFO_ON
 #endif
@@ -25,11 +37,16 @@
 #define log_err(format, ...)
 #endif
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 static const char *TAG = "DateTime";
-#define SCHEDULE_FILE "/spiflash/schedule.txt"
-extern bool g_enTest;
+// const char *base_path = "/spiflash";
+// static wl_handle_t s_wl_handle = WL_INVALID_HANDLE;
 
-
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
 void time_logDateTime(time_t now)
 {
     char strftime_buf[64];
@@ -38,6 +55,7 @@ void time_logDateTime(time_t now)
     strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
     log_info("The time log is: %s", strftime_buf);
 }
+
 void setTimeZone()
 {
     time_t now;
@@ -59,7 +77,6 @@ void time_sync_notification_cb(struct timeval *tv)
     ESP_LOGI(TAG, "Notification of a time synchronization event");
     time_logDateTime(tv->tv_sec);
 }
-
 
 static void initialize_sntp(void)
 {
@@ -89,13 +106,10 @@ static void obtain_time(void)
     // }
 }
 
-
-
-/*RTC timer: Allows keeping the system time during any resets and sleep modes, 
-            only the power-up reset leads to resetting the RTC timer
-The settings for the system time source are as follows:
-            RTC and high-resolution timer (default)
-RTC Clock Source: Internal 150kHz RC oscillator (default)
+/*RTC timer: Allows keeping the system time during any resets and sleep modes, only the power-up reset leads to resetting the RTC timer
+    The settings for the system time source are as follows:
+    RTC and high-resolution timer (default)
+    RTC Clock Source: Internal 150kHz RC oscillator (default)
 */
 
 void dateTime_init()
@@ -115,32 +129,30 @@ void dateTime_init()
     obtain_time();          //init one time ke ca co wifi hay k va co thoi gian, mat wifi co wifi lai auto poll sntp
   
 }
+
 void initDateTime()
 {
     dateTime_init();
 }
 
+// void mount_fs()
+// {
+//     log_info("Mounting FAT filesystem");
+//     // To mount device we need name of device partition, define base_path
+//     // and allow format partition in case if it is new one and was not formated before
+//     const esp_vfs_fat_mount_config_t mount_config = {
+//         format_if_mount_failed : true,
+//         max_files : 4,
+//     };
+//     esp_err_t err = esp_vfs_fat_spiflash_mount(base_path, "storage", &mount_config, &s_wl_handle);
+//     if (err != ESP_OK)
+//     {
+//         ESP_LOGE(TAG, "=====================");
+//         ESP_LOGE(TAG, "Failed to mount FATFS (0x%x)", err);
+//         ESP_LOGE(TAG, "=====================\r\n");
+//         return;
+//     }
+//     log_info("FATFS mounted.");
+// }
 
-const char *base_path = "/spiflash";
-static wl_handle_t s_wl_handle = WL_INVALID_HANDLE;
-
-//--------------------
-void mount_fs()
-{
-    log_info("Mounting FAT filesystem");
-    // To mount device we need name of device partition, define base_path
-    // and allow format partition in case if it is new one and was not formated before
-    const esp_vfs_fat_mount_config_t mount_config = {
-        format_if_mount_failed : true,
-        max_files : 4,
-    };
-    esp_err_t err = esp_vfs_fat_spiflash_mount(base_path, "storage", &mount_config, &s_wl_handle);
-    if (err != ESP_OK)
-    {
-        ESP_LOGE(TAG, "=====================");
-        ESP_LOGE(TAG, "Failed to mount FATFS (0x%x)", err);
-        ESP_LOGE(TAG, "=====================\r\n");
-        return;
-    }
-    log_info("FATFS mounted.");
-}
+/***********************************************/
