@@ -57,9 +57,9 @@
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 
 #define TIME_TASK_IR 200
-#define TIME_TIMEOUT_IR 2000
-#define TIME_TIMEOUT_CALL_SWITCH 6000
-#define TIME_TIMEOUT_BLINK_LED 15000
+#define TIME_OUT_IR 2000
+#define TIME_OUT_CALL_SWITCH 6000
+#define TIME_OUT_BLINK_LED 15000
 
 /*******************************************************************************
  * Extern Variables
@@ -86,7 +86,6 @@ extern bool checkApConnect;
 extern bool stateSmartRepeater;
 extern bool s_bleConnectBlinkLedSwitch;
 extern bool stateSmartRepeater;
-extern bool s_bleConnectBlinkLedSwitch;
 // extern uint8_t isIrIdSetting;
 extern uint8_t connect_count;
 extern uint16_t mcuFirmVer;
@@ -596,7 +595,7 @@ void app_taskCommon(void *arg)
         if (confirmCallSwitch)
         {
             if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_TIMEOUT_CALL_SWITCH) 
+            if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_OUT_CALL_SWITCH) 
             {
                confirmCallSwitch = false; 
                timeCountCallSwitch = 0;
@@ -607,7 +606,7 @@ void app_taskCommon(void *arg)
         if (s_bleConnectBlinkLedSwitch)
         {
             if (timeTurnOffBlinkLed == 0) timeTurnOffBlinkLed = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > TIME_TIMEOUT_BLINK_LED) 
+            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > TIME_OUT_BLINK_LED) 
             {
                 uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
                 s_bleConnectBlinkLedSwitch = false; 
@@ -619,7 +618,7 @@ void app_taskCommon(void *arg)
         if (checkStateIrSendCmd) 
         {
             if (timeOutIrSendCmd == 0) timeOutIrSendCmd = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_TIMEOUT_IR)
+            if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_OUT_IR)
             {
                 checkStateIrSendCmd = false;
                 timeOutIrSendCmd = 0;

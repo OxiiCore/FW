@@ -25,6 +25,7 @@
 #include "wifi_repeater.h"
 #include "gateway_config.h"
 #include "WatchDog.h"
+#include "hlw8012.h"
 
 /*******************************************************************************
  * Definitions
@@ -65,6 +66,7 @@ extern mqtt_environment_t envir;
 extern icon_enale_t iconEnable;
 extern irDecodeData_t irDecodeData[IR_DECODE_ID_MAX];
 extern schedule_t mySchedule;
+extern info_pwrThreshold power_threshold;
 
 /*******************************************************************************
  * Typedef Variables
@@ -82,13 +84,13 @@ void FlashHandler_init()
 {
     nvs_flash_init();
     nvs_flash_init_partition(PARTITION_IRDATA);
-    FlashHandler_getDataIrLocal();
-    FlashHandler_getDataOtaInStore();
     Flash_loadDataActiveDevice();
     Flash_loadInfoRepeater();
     Flash_loadSmartRepeater();
     Flash_loadReturnConfigWifi();
     Flash_loadInfoTimeoutDisconnect();
+    FlashHandler_getDataIrLocal();
+    FlashHandler_getDataOtaInStore();
 }
 
 void FlashHandler_resetUserSetting()
@@ -678,16 +680,14 @@ bool FlashHandler_saveMcuOtaStt()
 
 bool FlashHandler_getPowerMutiplier()
 {
-    uint32_t multi = 0;
-    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_POWER_MULTIPLIER,&multi))
+    if(FlashHandler_getData(NAMESPACE_GENARAL, KEY_POWER_MULTIPLIER, &_power_multiplier))
     {
-        log_info("got power mutiplier in store: %u",multi);
-        _power_multiplier = multi;
+        printf("got power mutiplier in store: %u\n", _power_multiplier);
         return true;
     }
     else
     {
-        log_info("got power mutiplier have not set yet");
+        printf("got power mutiplier have not set yet\n");
         return false;
     }
     
@@ -695,14 +695,43 @@ bool FlashHandler_getPowerMutiplier()
 
 bool FlashHandler_savePowerMutiplier()
 {
-    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_POWER_MULTIPLIER,&_power_multiplier,sizeof(_power_multiplier)))
+    if(FlashHandler_setData(NAMESPACE_GENARAL, KEY_POWER_MULTIPLIER, &_power_multiplier, sizeof(_power_multiplier)))
     {
-        log_info("save  power mutiplier [%u] in store done",_power_multiplier);
+        log_info("save power mutiplier [%u] in store done", _power_multiplier);
         return true;
     }
     else
     {
-        log_err("save  power mutiplier false");
+        log_err("save power mutiplier false");
+        return false;
+    }  
+}
+
+bool FlashHandler_getPowerThreshold()
+{
+    if(FlashHandler_getData(NAMESPACE_GENARAL, KEY_POWER_THRESHOLD, &power_threshold))
+    {
+        printf("state threshold: %d, threshold detect: %d\n", power_threshold.state_active, power_threshold.threshold_detect);
+        return true;
+    }
+    else
+    {
+        printf("got power threshold have not set yet\n");
+        return false;
+    }
+    
+}
+
+bool FlashHandler_savePowerThreshold()
+{
+    if(FlashHandler_setData(NAMESPACE_GENARAL, KEY_POWER_THRESHOLD, &power_threshold, sizeof(power_threshold)))
+    {
+        log_info("save power threshold in store done");
+        return true;
+    }
+    else
+    {
+        log_err("save power threshold false");
         return false;
     }  
 }
@@ -748,18 +777,18 @@ void FlashHandler_initInfoPwd()
     {
         FlashHandler_saveUserData(); 
     }
-    if(!FlashHandler_getRegisterStt())
-    {
-        FlashHandler_saveRegisterStt();  
-    }
+    // if(!FlashHandler_getRegisterStt())
+    // {
+    //     FlashHandler_saveRegisterStt();  
+    // }
     if(!FlashHandler_getMcuOtaStt())
     {
         FlashHandler_saveMcuOtaStt();
     }
-    if (!FlashHandler_getComMode())
-	{
-		FlashHandler_saveComMode();
-	}
+    // if (!FlashHandler_getComMode())
+	// {
+	// 	FlashHandler_saveComMode();
+	// }
     if(!FlashHandler_getIconEnableInStore())
     {
         FlashHandler_saveIconEnableInStore();
@@ -768,11 +797,15 @@ void FlashHandler_initInfoPwd()
     {
         FlashHandler_savePowerMutiplier();
     }
+    if(!FlashHandler_getPowerThreshold())
+    {
+        FlashHandler_savePowerThreshold();
+    }
     if(!FlashHandler_getPowerInStore())
     {
         FlashHandler_savePowerInStore();
     }
-    bldMcu_initPw();
+    // bldMcu_initPw();
 }
 
 bool FlashHandler_getPowerInStore()

@@ -52,7 +52,6 @@
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
-extern bool g_enTest;
 extern bool returnConfigWifi;
 extern bool checkVoiceAutoLocalSend;
 extern bool g_mcuOtaRunning ;
@@ -312,15 +311,7 @@ void uartVoice_handleVersion(uint8_t* data_in)
 #endif
         isCheckStateWhenOta = false;
     }   
-    // if(g_enTest)
-    // {
-    //     char info[60] = "";
-    //     sprintf(info,"[MCU2_INFO,0,HW-%d,FW-%d,MD-%d]",hw, fw, md);
-    //     UART_sendRightNow(info);
-    // }
-    //send state wifi
-    // uartVoice_sendWifiState(); // tạm thời không dùng đến
-    uartVoice_needUpdateAllParam();
+    // uartVoice_needUpdateAllParam();
 }
 
 void uartVoice_sendTestEn()

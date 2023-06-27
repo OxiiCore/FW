@@ -54,13 +54,12 @@
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
-extern bool g_enTest;
 extern bool returnConfigWifi;
 extern bool checkVoiceAutoLocalSend;
 extern bool g_mcuOtaRunning ;
 extern bool isWifiCofg;
 extern bool g_isMqttConnected;
-
+extern bool calculateThreshold;
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern uint16_t ra_mcu_firm;
 extern Wifi_State wifiState;
@@ -85,12 +84,10 @@ bool needSendFirmVerMqtt = false;
 bool needSendFirmVer = false;
 bool confirmCallSwitch = false;
 bool isCheckStateWhenOta = false;
-
 uint8_t g_switchState[NUM_SWITCH] = {0,0,0,0};
 uint8_t g_lockState = 0;
 uint8_t g_stateMode = 0;
 uint8_t cntBtnIdx = 0;
-
 infoGetPowerMcu dataPowerMcu;
 QueueHandle_t s_uartQueue;
 
@@ -318,14 +315,6 @@ void uartVoice_handleVersion(uint8_t* data_in)
 #endif
         isCheckStateWhenOta = false;
     }   
-    // if(g_enTest)
-    // {
-    //     char info[60] = "";
-    //     sprintf(info,"[MCU2_INFO,0,HW-%d,FW-%d,MD-%d]",hw, fw, md);
-    //     UART_sendRightNow(info);
-    // }
-    //send state wifi
-    // uartVoice_sendWifiState(); // tạm thời không dùng đến
     // uartVoice_needUpdateAllParam();
 }
 
@@ -497,6 +486,11 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
     {
         //code sau them calib sx
         uint32_t pulse = atoi(data);
+        if (calculateThreshold)
+        {
+            hlw8012_calculatePowerThreshold(pulse);
+            return;
+        }
         uartVoice_sendConfirmEnergy(1);
         dataPowerMcu.pulse += pulse;
         dataPowerMcu.wh =  hlw8012_getEnergy_Ws(dataPowerMcu.pulse)/3600;
@@ -504,10 +498,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         printf("pulse cnt: %u, wh: %u\n", dataPowerMcu.pulse, dataPowerMcu.wh);
         char wh_str[10]; 
         sprintf(wh_str,"%d",dataPowerMcu.wh);
-        if(!g_enTest)
-        {
-            MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);
-        }
+        MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);
     }
     else if(strcmp(property, PROPERTY_CODE_STATE_MODE) == 0)
     {

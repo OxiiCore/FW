@@ -30,6 +30,7 @@ extern "C" {
 #define KEY_IR_ID_SETTING "irIdSetting"
 #define KEY_VOICE_SETTING "voiceSetting"
 #define KEY_POWER_MULTIPLIER "powerMulti"
+#define KEY_POWER_THRESHOLD "pwrThreshold"
 #define KEY_USER_ID "userId"
 
 /* Exported functions ------------------------------------------------------- */
@@ -73,6 +74,8 @@ bool FlashHandler_getVoiceSettingInStore();
 bool FlashHandler_saveVoiceSettingInStore();
 bool FlashHandler_getPowerMutiplier();
 bool FlashHandler_savePowerMutiplier();
+bool FlashHandler_getPowerThreshold();
+bool FlashHandler_savePowerThreshold();
 uint32_t FlashHandler_getSizeMyJobs();
 
 }

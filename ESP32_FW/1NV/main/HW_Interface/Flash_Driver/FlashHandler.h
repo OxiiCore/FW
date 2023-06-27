@@ -29,6 +29,7 @@ extern "C" {
 #define KEY_ICON_ENABLE "iconEnable"
 #define KEY_IR_ID_SETTING "irIdSetting"
 #define KEY_POWER_MULTIPLIER "powerMulti"
+#define KEY_POWER_THRESHOLD "pwrThreshold"
 #define KEY_USER_ID "userId"
 
 /* Exported functions ------------------------------------------------------- */
@@ -70,6 +71,8 @@ bool FlashHandler_getIrSettingInStore();
 bool FlashHandler_saveIrSettingInStore();
 bool FlashHandler_getPowerMutiplier();
 bool FlashHandler_savePowerMutiplier();
+bool FlashHandler_getPowerThreshold();
+bool FlashHandler_savePowerThreshold();
 uint32_t FlashHandler_getSizeMyJobs();
 
 }

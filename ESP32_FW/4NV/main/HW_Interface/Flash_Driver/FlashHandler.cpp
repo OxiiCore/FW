@@ -79,13 +79,13 @@ void FlashHandler_init()
 {
     nvs_flash_init();
     nvs_flash_init_partition(PARTITION_IRDATA);
-    FlashHandler_getDataIrLocal();
-    FlashHandler_getDataOtaInStore();
     Flash_loadDataActiveDevice();
     Flash_loadInfoRepeater();
     Flash_loadSmartRepeater();
     Flash_loadReturnConfigWifi();
     Flash_loadInfoTimeoutDisconnect();
+    FlashHandler_getDataIrLocal();
+    FlashHandler_getDataOtaInStore();
 }
 
 void FlashHandler_resetUserSetting()
@@ -715,23 +715,23 @@ void FlashHandler_initInfoPwd()
     {
         FlashHandler_saveUserData(); 
     }
-    if(!FlashHandler_getRegisterStt())
-    {
-        FlashHandler_saveRegisterStt();  
-    }
+    // if(!FlashHandler_getRegisterStt())
+    // {
+    //     FlashHandler_saveRegisterStt();  
+    // }
     if(!FlashHandler_getMcuOtaStt())
     {
         FlashHandler_saveMcuOtaStt();
     }
-    if (!FlashHandler_getComMode())
-	{
-		FlashHandler_saveComMode();
-	}
+    // if (!FlashHandler_getComMode())
+	// {
+	// 	FlashHandler_saveComMode();
+	// }
     if(!FlashHandler_getIconEnableInStore())
     {
         FlashHandler_saveIconEnableInStore();
     }
-    bldMcu_initPw();
+    // bldMcu_initPw();
 }
 
 bool FlashHandler_getCertKeyMqttInStore()

@@ -203,7 +203,7 @@ void checkPulseOverThreshold()
 void hlw8012_task()
 {
     static uint32_t lastTimeUpdate = 0;
-    if ((uint32_t)(g_sysTime - lastTimeUpdate) > 1000)
+    if ((uint32_t)(g_sysTime - lastTimeUpdate) > 5000)
     {
         lastTimeUpdate = g_sysTime;
         checkPulseOverThreshold();

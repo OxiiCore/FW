@@ -58,7 +58,6 @@ extern bool confirmCallSwitch;
 extern bool isHardReset;
 extern bool checkStateIrSendCmd;
 extern bool g_mqttHaveNewCertificate;
-extern bool g_enTest;
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern char topic_filter[4][30];
 extern uint16_t mcuFirmVer;
@@ -1023,12 +1022,9 @@ void PROTO_processCertificate(char* topic, char* data)
 							{
 								FlashHandler_saveEnvironmentMqttInStore();
 								g_mqttHaveNewCertificate = true;
-								if(!g_enTest)
-                                {
-									printf("restart esp after 1s\n");
-                                    vTaskDelay(1000/portTICK_PERIOD_MS);
-									ESP_resetChip();
-                                }
+								printf("restart esp after 1s\n");
+                                vTaskDelay(1000/portTICK_PERIOD_MS);
+								ESP_resetChip();
 							}
 						}
 					}

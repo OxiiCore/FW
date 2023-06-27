@@ -57,7 +57,7 @@ extern bool confirmCallSwitch;
 extern bool isHardReset;
 extern bool checkStateIrSendCmd;
 extern bool g_mqttHaveNewCertificate;
-extern bool g_enTest;
+extern bool calculateThreshold;
 extern char topic_filter[4][30];
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern uint16_t mcuFirmVer;
@@ -518,7 +518,8 @@ void PROTO_processCmd(char *data)
 				cJSON* pwr_setThreshold = cJSON_GetObjectItem(msgObject,"d");
 				if(cJSON_HasObjectItem(pwr_setThreshold,"active") && cJSON_HasObjectItem(pwr_setThreshold,"pwrThreshold"))
 				{
-					hlw8012_setPowerThreshold(cJSON_GetObjectItem(pwr_setThreshold,"active")->valueint, cJSON_GetObjectItem(pwr_setThreshold,"pwrThreshold")->valueint);
+					if (!calculateThreshold) hlw8012_setPowerThreshold(cJSON_GetObjectItem(pwr_setThreshold,"active")->valueint, cJSON_GetObjectItem(pwr_setThreshold,"pwrThreshold")->valueint);
+					else ESP_LOGW(TAG,"Set power threshold is running");
 				}
             }
         }
@@ -802,12 +803,9 @@ void PROTO_processCertificate(char* topic, char* data)
 							{
 								FlashHandler_saveEnvironmentMqttInStore();
 								g_mqttHaveNewCertificate = true;
-								if(!g_enTest)
-                                {
-									printf("restart esp after 1s\n");
-                                    vTaskDelay(1000/portTICK_PERIOD_MS);
-									ESP_resetChip();
-                                }
+								printf("restart esp after 1s\n");
+                                vTaskDelay(1000/portTICK_PERIOD_MS);
+								ESP_resetChip();
 							}
 						}
 					}

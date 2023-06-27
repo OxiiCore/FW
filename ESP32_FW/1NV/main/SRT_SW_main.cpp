@@ -40,6 +40,7 @@
 #include "timeCheck.h"
 #include "wifi_repeater.h"
 #include "MKP_W_Protocol.h"
+#include "hlw8012.h"
 
 /*******************************************************************************
  * Definitions
@@ -56,9 +57,9 @@
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 
 #define TIME_TASK_IR 200
-#define TIME_TIMEOUT_IR 2000
-#define TIME_TIMEOUT_CALL_SWITCH 6000
-#define TIME_TIMEOUT_BLINK_LED 15000
+#define TIME_OUT_IR 2000
+#define TIME_OUT_CALL_SWITCH 6000
+#define TIME_OUT_BLINK_LED 15000
 
 /*******************************************************************************
  * Extern Variables
@@ -85,11 +86,10 @@ extern bool checkApConnect;
 extern bool stateSmartRepeater;
 extern bool s_bleConnectBlinkLedSwitch;
 extern bool stateSmartRepeater;
-extern bool s_bleConnectBlinkLedSwitch;
+extern bool calculateThreshold;
 // extern uint8_t isIrIdSetting;
 extern uint8_t connect_count;
 extern uint16_t mcuFirmVer;
-extern uint32_t _power_multiplier;
 extern struct tm timeLocal;
 extern icon_enale_t iconEnable;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
@@ -134,6 +134,7 @@ uint16_t timeoutCnt = 0;
 uint32_t timeOutIrSendCmd = 0;
 uint32_t timeTurnOffBlinkLed = 0;
 uint32_t timeServerDisconnected = 0;
+uint32_t timeSetPowerThreshold = 0;
 uint32_t g_user_ID = 0;
 ir_state_t irState = STATE_IR_NONE;
 RingbufHandle_t rb = NULL;
@@ -150,7 +151,7 @@ void printDataSwitch()
 {
     wifi_config_t getDataCfgWifi;
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
-    printf("Model: %d,Name: %s,ID: %s,PW: %s,User_ID: %d,Power_Calib: %d\n", MODEL_VER_NUMBER, MODEL_NAME, g_product_Id, g_password, g_user_ID, _power_multiplier);
+    printf("Model: %d,Name: %s,ID: %s,PW: %s,User_ID: %d\n", MODEL_VER_NUMBER, MODEL_NAME, g_product_Id, g_password, g_user_ID);
     printf("Version_String: %s,Common_Ver: %d,Firmware_Ver: %d,Hardware_Ver: %d\n", VER_STRING, COMMON_VER, FIRM_VER, HARD_VER);
     printf("Wifi_Station_Name: %s,Wifi_Station_Password: %s\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
 }
@@ -596,7 +597,7 @@ void app_taskCommon(void *arg)
         if (confirmCallSwitch)
         {
             if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_TIMEOUT_CALL_SWITCH) 
+            if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_OUT_CALL_SWITCH) 
             {
                confirmCallSwitch = false; 
                timeCountCallSwitch = 0;
@@ -607,7 +608,7 @@ void app_taskCommon(void *arg)
         if (s_bleConnectBlinkLedSwitch)
         {
             if (timeTurnOffBlinkLed == 0) timeTurnOffBlinkLed = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > TIME_TIMEOUT_BLINK_LED) 
+            if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > TIME_OUT_BLINK_LED) 
             {
                 uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
                 s_bleConnectBlinkLedSwitch = false; 
@@ -619,10 +620,26 @@ void app_taskCommon(void *arg)
         if (checkStateIrSendCmd) 
         {
             if (timeOutIrSendCmd == 0) timeOutIrSendCmd = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_TIMEOUT_IR)
+            if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_OUT_IR)
             {
                 checkStateIrSendCmd = false;
                 timeOutIrSendCmd = 0;
+            }
+        }
+
+        // sau khi được kích hoặt tính toán ngưỡng tự động,sau 30s sau khi bắt đầu,sẽ gửi lệnh nhận mức năng lượng,sau 1 phút sẽ time out
+        if (calculateThreshold) 
+        {
+            if (timeSetPowerThreshold == 0) timeSetPowerThreshold = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - timeSetPowerThreshold) > TIME_OUT_SET_THRESHOLD)
+            {
+                uartVoice_sendGetEnergy();
+                timeSetPowerThreshold = xTaskGetTickCount();
+            }
+            if ((xTaskGetTickCount() - timeSetPowerThreshold) > TIME_OUT_SET_THRESHOLD*2)
+            {
+                calculateThreshold = false;
+                timeSetPowerThreshold = 0;
             }
         }
 
