@@ -1,25 +1,40 @@
-/*
- * espUart.c
- *
- *  Created on: Feb 23, 2022
- *      Author: tranq
- */
+/**
+ ******************************************************************************
+ * @file    espUart.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "espUart.h"
 #include "softDebug.h"
 #include "DSpotter/DbgTrace.h"
 #include "driver.h"
 #include "uartMcu.h"
-extern buffer_t g_espUart;
 
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 /*Hardware design by MKP*/
 #define HARD_VER_NUM  2
 #define VERSION_SOFTWARE 4
-#define MODEL_NUM MODEL_RA_VOICE_4_NUT
+#define MODEL_NUM   MODEL_RA_VOICE_4_NUT
 #define MAX_LEN_CMD_NAME (15)
 #define MAX_NUM_CMD (22)
 #define MAX_NUM_STR (2)
+#define MSG_FIELDS_MAX 5
 
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern buffer_t g_espUart;
+
+/*******************************************************************************
+ * Typedef Variables
+ ******************************************************************************/
 typedef void(*cmd_ptr_function)(char* , char* );
+
 typedef struct
 {
     uint16_t cmd_id;
@@ -27,7 +42,16 @@ typedef struct
     cmd_ptr_function ptr_fun;
 } command_packet_t;
 
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+bool g_ioTestEn = false;
+static char bufTrim[MAX_NUM_DATA];
+uint8_t wifiState = WIFI_STATE_TO_MCU_DISCONNECT;
 
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
 void uart_handleVersion(char* data_in, char* data_out);
 void uart_handle_ControlProperty(char* data_in, char* data_out);
 void uart_handle_GetIo(char* data_in, char* data_out);
@@ -50,6 +74,10 @@ void uart_handle_handleBslPassword(char* data_in, char* data_out);
 void uart_handle_HandleIoTestEn(char* data_in, char* data_out);
 void uart_handle_HandleOutSet(char* data_in, char* data_out);
 void uart_handle_HandleInCheck(char* data_in, char* data_out);
+
+/*******************************************************************************
+ * Command
+ ******************************************************************************/
 command_packet_t cmd_user[MAX_NUM_CMD] =
 {
     {1,"MCU_INFO",uart_handleVersion},
@@ -75,18 +103,22 @@ command_packet_t cmd_user[MAX_NUM_CMD] =
     {21,"OUT_SET",uart_handle_HandleOutSet},
     {22,"IN_CHECK",uart_handle_HandleInCheck},
 };
-bool g_ioTestEn = false;
-uint8_t wifiState = WIFI_STATE_TO_MCU_DISCONNECT;
+
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 void espUart_sendMeassage(char* str)
 {
     DbgUartTrace(str);
 }
 
-void uart_handleVersion(char* data_in, char* data_out){
+void uart_handleVersion(char* data_in, char* data_out)
+{
     char buf[50] = "";
     sprintf(buf,"[MCU_INFO,HW-%d,FW-%d,MD-%d]",HARD_VER_NUM,VERSION_SOFTWARE,MODEL_NUM);
     espUart_sendMeassage(buf);
 }
+
 void uart_handle_ControlProperty(char* data_in, char* data_out)
 {
     //k xu li, vi da forward cho mcu
@@ -132,6 +164,7 @@ void uart_handle_ControlProperty(char* data_in, char* data_out)
 
 
 }
+
 void uart_handle_GetIo(char* data_in, char* data_out)
 {
     //k xu li, vi da forward cho mcu
@@ -139,42 +172,101 @@ void uart_handle_GetIo(char* data_in, char* data_out)
 //    control_setNeedUpAllSwitch();
 }
 
-
 //[WIFI_STATE,%d]
-void uart_handle_wifiState(char* data_in, char* data_out){
+void uart_handle_wifiState(char* data_in, char* data_out)
+{
     wifiState = atoi(data_in);
     DEBUG("wifi state: %d\n",wifiState);
 }
-void uart_handle_UartRespondCmd(char* data_in, char* data_out){}
-void uart_handle_handleBleWifi(char* data_in, char* data_out){}
-void uart_handle_handleSetId(char* data_in, char* data_out){}
-void uart_handle_handleGetId(char* data_in, char* data_out){}
-void uart_handle_handleRegStore(char* data_in, char* data_out){}
-void uart_handle_handleRegStt(char* data_in, char* data_out){}
-void uart_handle_handleGetPassword(char* data_in, char* data_out){}
-void uart_handle_handleGetHwFw(char* data_in, char* data_out){}
+
+void uart_handle_UartRespondCmd(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleBleWifi(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleSetId(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleGetId(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleRegStore(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleRegStt(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleGetPassword(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleGetHwFw(char* data_in, char* data_out)
+{
+
+}
+
 void uart_handle_handleTestReset(char* data_in, char* data_out)
 {
     R_IOPORT_PinWrite(&g_ioport_ctrl, PIN_RST_ESP, BSP_IO_LEVEL_LOW);
     R_BSP_SoftwareDelay(10, BSP_DELAY_UNITS_MILLISECONDS);
     R_IOPORT_PinWrite(&g_ioport_ctrl, PIN_RST_ESP, BSP_IO_LEVEL_HIGH);
 }
-void uart_hanlde_handleTestBootLoader(char* data_in, char* data_out){}
-void uart_handle_handleBleName(char* data_in, char* data_out){}
-void uart_handle_voiceCmd(char* data_in, char* data_out){}
-void uart_handle_voiceCmdOnline(char* data_in, char* data_out){}
-void uart_hanlde_handleTestCertificate(char* data_in, char* data_out){}
-void uart_handle_handleBslPassword(char* data_in, char* data_out){}
+
+void uart_hanlde_handleTestBootLoader(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleBleName(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_voiceCmd(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_voiceCmdOnline(char* data_in, char* data_out)
+{
+
+}
+
+void uart_hanlde_handleTestCertificate(char* data_in, char* data_out)
+{
+
+}
+
+void uart_handle_handleBslPassword(char* data_in, char* data_out)
+{
+
+}
+
 void uart_handle_HandleIoTestEn(char* data_in, char* data_out)
 {
 //    espUart_sendMeassage("[IOTEST_EN,1]");
     g_ioTestEn = true;
 }
+
 void uart_handle_HandleOutSet(char* data_in, char* data_out)
 {
 
 }
-#define MSG_FIELDS_MAX 5
+
 void uart_handle_HandleInCheck(char* data_in, char* data_out)
 {
     char data[20] = {0};
@@ -222,6 +314,7 @@ void uart_handle_HandleInCheck(char* data_in, char* data_out)
         break;
     }
 }
+
 void espUart_ProcessFrame(uint8_t* data_in, uint16_t length)
 {
     uint16_t i =0;
@@ -271,6 +364,7 @@ void espUart_sendResetToEsp()
 {
     espUart_sendMeassage("[MCU_RESET,0]");
 }
+
 void espUart_sendWifiConfigToEsp()
 {
     espUart_sendMeassage("[Wifi_conf,1]");
@@ -282,13 +376,13 @@ void espUart_sendSwitchState(uint8_t id, uint8_t state)
     sprintf(buf,"[UP,"PRO_SWITCH",%d:%d]",id,state);
     espUart_sendMeassage(buf);
 }
+
 void espUart_sendLockTouch(uint8_t state)
 {
     char buf[100];
     sprintf(buf,"[UP,"PRO_LOCK_TOUCH",%d]",state);
     espUart_sendMeassage(buf);
 }
-
 
 uint16_t espUart_trimFrame(char* bufOrigin, char* bufTem)
 {
@@ -315,7 +409,7 @@ uint16_t espUart_trimFrame(char* bufOrigin, char* bufTem)
     }
     return idxEnd;
 }
-static char bufTrim[MAX_NUM_DATA];
+
 void espUart_Task(void)
 {
     if(g_espUart.State > 0)
@@ -352,3 +446,5 @@ void espUart_Task(void)
         }
     }
 }
+
+/***********************************************/

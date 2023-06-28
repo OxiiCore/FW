@@ -50,7 +50,7 @@ volatile uint32_t _power_pulse_width = 0;                   // Unit: us
 volatile uint32_t _pulse_count = 0;                         // _pulse_count = nT //(T = 1/f)
 
 volatile uint32_t _pulse_count_old = 0;
-volatile uint32_t _threshold_detect = 0;                    // E(ws) = (pulse * _power_multiplier) / 1000000
+volatile uint32_t _threshold_detect = 0;                    // default _threshold_detect = 25 <=> pulse = 18000(1h) <=> E = 60Wh
 
 // double _current_multiplier; // Unit: us/A
 // double _voltage_multiplier; // Unit: us/V

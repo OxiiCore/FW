@@ -30,6 +30,7 @@ uint32_t _pulse_device_on = 0;
 uint32_t _pulse_device_off = 0;
 uint32_t _power_multiplier = 11998588;      // nhan them calib 1.16 // 10343611;   // Unit: us/W ~ 10s/W ~ 1s/10W ... f cang cao thi power cang lon
 info_pwrThreshold power_threshold;
+threshold_current info_thresholdCurrent;
 
 /*******************************************************************************
  * Application Funtions
@@ -103,15 +104,24 @@ void hlw8012_setPowerThreshold(uint8_t state, uint32_t threshold)
     }
 }
 
-void hlw8012_reportInfoThreshold(uint8_t state, uint32_t pulse)
+void hlw8012_processInfoThreshold(uint8_t state, uint32_t pulse)
 {
     if (state == 2 || state == 3)       // state 2: upper threshold, state 3: lower threshold
     {
-        char buf[100] = "";
-        printf("status: %s, value: %d\n", state == 2 ? "upper" : "lower", pulse);
-        sprintf(buf, "{\"state\":%d,\"value\":%d}", state == 2 ? 1 : 0, pulse);
-        MQTT_PublishDataCommon(buf, PROPERTY_INFO_PWR_THRESHOLD);
+        if (state == 2) info_thresholdCurrent.state = 1;
+        else info_thresholdCurrent.state = 0;
+        info_thresholdCurrent.value = pulse;
+        FlashHandler_saveStateThreshold();
+
+        hlw8012_reportStateThreshold();
     }
+}
+
+void hlw8012_reportStateThreshold()
+{
+    char buf[100] = "";
+    sprintf(buf, "{\"state\":%d,\"value\":%d}", info_thresholdCurrent.state, info_thresholdCurrent.value);
+    MQTT_PublishDataCommon(buf, PROPERTY_INFO_PWR_THRESHOLD);
 }
 
 void hlw8012_calculatePowerThreshold(uint32_t pulse)
@@ -195,10 +205,10 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
         power_threshold.state_active = 1;
         // số xung trung bình trong 1s
         power_threshold.threshold_detect = ((_pulse_device_on + _pulse_device_off)/(TIME_OUT_SET_THRESHOLD/1000))/2;
-        printf("pulse average: %d \n", power_threshold.threshold_detect);
+        printf("pulse average 1s: %d \n", power_threshold.threshold_detect);
         // số xung trung bình trong 5s
         power_threshold.threshold_detect *= 5; 
-        printf("pulse 5s: %d \n", power_threshold.threshold_detect);
+        printf("pulse average 5s: %d \n", power_threshold.threshold_detect);
         FlashHandler_savePowerThreshold();
 
         printf("_enable_threshold: %d, _threshold_detect: %d\n", power_threshold.state_active, power_threshold.threshold_detect);

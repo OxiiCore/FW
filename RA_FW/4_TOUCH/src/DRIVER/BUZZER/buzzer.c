@@ -1,9 +1,12 @@
-/*
- * buzzer.c
- *
- *  Created on: Jun 25, 2021
- *      Author: TranQuangThai
- */
+/**
+ ******************************************************************************
+ * @file    buzzer.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "buzzer.h"
 #include "stdbool.h"
 #include "time.h"
@@ -12,19 +15,58 @@
 #include "softDebug.h"
 #include "utils.h"
 #include "driver.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
 //de neu stop time time thi OUTPUT pin van la gia tri truoc do (co the la 0 hoac 1),
 //de tat di thi phai chuyen ve output mode roi set ve 0
 //start lai thi chuyen lai ve mode pwm (reset_set)
 #define BUZZER_ON   R_GPT_Start(&g_timerPwm_ctrl);//{TA2CCTL1 |= OUTMOD_7; Timer_A_startCounter(TIMER_A2_BASE, TIMER_A_UP_MODE);}
 #define BUZZER_OFF  R_GPT_Stop(&g_timerPwm_ctrl);//{Timer_A_stop(TIMER_A2_BASE);     TA2R = 0; TA2CCTL1 &= ~OUTMOD_7;/*set 3 bit = 0, do OUTMOD_7 = 111*/   TA2CCTL1 &= ~BIT2;}
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern volatile uint32_t g_sysTime;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 bool buzzerIsOn = false;
+bool isNeedOnPress = false;
+bool isNeedOnRelease = false;
+bool isFade = false;
+
+char myMusicSave[] = "cdefgabCCbagfedc";
+char durationSave[] ="1111111211111112";
+
+char myMusicTouch[] =  "ec";
+char durationTouch[] = "12";
+
+char names[] = {'c', 'd', 'e', 'f', 'g', 'a', 'b', 'C', 'D'};
+
+uint8_t stateOnBuzz = 0;
+uint8_t percent = 0;
+
+uint32_t tones_primary[] = {2093,2350,2637,2793,3136,3520,3951,4186,4682};
+uint32_t timeOnCheck = 0;
+uint32_t timeOnIn = 0;
+uint32_t timeStartOnIn = 0;
+
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
 void delay(uint32_t ms);
 void buzzer_turnOn(bool isOn);
 void buzzer_setFrequency(uint32_t hz);
 void buzzer_playNode(uint8_t node, uint8_t duration);
 void buzzer_playMusic(char* music, char* durat);
 void buzzer_test(bool isOnMelody);
+
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 void delay(uint32_t ms)
 {
     HAL_Delay(ms);
@@ -41,6 +83,7 @@ void buzzer_turnOn(bool isOn)
     }
     buzzerIsOn = isOn;
 }
+
 /*luu y timer msp430
  *
  * chia thanh 2 nhom timer groupA timer groupB
@@ -64,6 +107,7 @@ void buzzer_setFrequency(uint32_t hz)
     //TA2CCR0 = freqValue;
     //TA2CCR1 = freqValue/2;//default duty 50%
 }
+
 void buzzer_init()
 {
     fsp_err_t err;
@@ -83,18 +127,6 @@ void buzzer_init()
     buzzer_setFrequency(2093);  //node 'c'
 }
 
-
-
-
-char myMusicSave[] = "cdefgabCCbagfedc";
-char durationSave[] ="1111111211111112";
-
-char myMusicTouch[] =  "ec";
-char durationTouch[] = "12";
-
-char names[] =        { 'c', 'd', 'e', 'f', 'g', 'a', 'b', 'C' ,'D'};
-uint32_t tones_primary[] = { 2093,2350,2637,2793,3136,3520,3951,4186,4682};
-
 void buzzer_playNode(uint8_t node, uint8_t duration)
 {
     uint8_t i;
@@ -111,6 +143,7 @@ void buzzer_playNode(uint8_t node, uint8_t duration)
     buzzer_turnOn(false);
     delay(5);
 }
+
 void buzzer_test(bool isOnMelody)
 {
     if(!isOnMelody)
@@ -140,13 +173,6 @@ void buzzer_playMusic(char* music, char* durat)
     }
 }
 
-bool isNeedOnPress = false;
-bool isNeedOnRelease = false;
-uint8_t stateOnBuzz = 0;
-uint32_t timeOnCheck = 0;
-
-uint32_t timeOnIn = 0;
-uint32_t timeStartOnIn = 0;
 void buzzer_taskOnTouch()
 {
     if(isNeedOnPress)
@@ -192,6 +218,7 @@ void buzzer_taskOnTouch()
     }
 
 }
+
 void buzzer_onTouch()
 {
     stateOnBuzz = 0;
@@ -207,6 +234,7 @@ void buzzer_onRelease()
 //    isNeedOnPress = false;
 //    buzzer_playMusic((char*)myMusicTouch, (char*)durationTouch);
 }
+
 void buzzer_onInMs(uint16_t ms)
 {
     timeOnIn = ms;
@@ -226,13 +254,11 @@ void buzzer_checkBuzzer()
     }
 
 }
+
 void buzzer_onSave()
 {
     buzzer_playMusic((char*)myMusicSave, (char*)durationSave);
 }
-
-
-
 
 void ledVoice_setDutyPercent(uint8_t percent)
 {
@@ -247,8 +273,7 @@ void ledVoice_setDutyPercent(uint8_t percent)
     uint32_t duty_cycle_counts = (uint32_t)(((uint64_t)current_period_counts * percent)/100);
     R_GPT_DutyCycleSet(&g_timerPwm_ctrl, duty_cycle_counts, GPT_IO_PIN_GTIOCA);
 }
-bool isFade = false;
-uint8_t percent = 0;
+
 void ledVoice_fade()    //100ms
 {
     if(isFade)
@@ -269,6 +294,7 @@ void ledVoice_fade()    //100ms
 //        ledVoice_setDutyPercent(percent);
     }
 }
+
 void ledVoice_setFade(bool isOn)
 {
     isFade = isOn;
@@ -284,4 +310,4 @@ void ledVoice_setFade(bool isOn)
     }
 }
 
-
+/***********************************************/

@@ -1,19 +1,37 @@
-/*
- * uartMcu.c
- *
- *  Created on: Jul 5, 2022
- *      Author: tranq
- */
+/**
+ ******************************************************************************
+ * @file    uartMcu.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
 #include "uartMcu.h"
 #include "hal_data.h"
 #include "espUart.h"
 #include "softDebug.h"
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern volatile bool g_bUartSendFirmHard;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
+static char mcuUARTBufSend[256];
+static char bufTrimMcu[MAX_NUM_DATA];
 volatile buffer_t g_mcuUartBuf;
 
+/*******************************************************************************
+ * Prototypes
+ ******************************************************************************/
 static void myUart_waitWriteReady(void);
 
-static char mcuUARTBufSend[256];
-
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 void uartMcu_Init(void)
 {
     R_SCI_UART_Open(&g_uartMcu_ctrl, &g_uartMcu_cfg);
@@ -27,6 +45,7 @@ void uartMcu_SendMessage(char* str)
 {
     uartMcu_SendFrame((uint8_t*)str, (uint16_t)strlen(str));
 }
+
 void uartMcu_SendFrame(uint8_t *frame, uint16_t len)
 {
     myUart_waitWriteReady(); //do dung ngat truyen nen tranh lan sau ghi de lan truoc
@@ -35,7 +54,6 @@ void uartMcu_SendFrame(uint8_t *frame, uint16_t len)
     R_SCI_UART_Write(&g_uartMcu_ctrl, (uint8_t const*)mcuUARTBufSend, len);
 }
 
-extern volatile bool g_bUartSendFirmHard;
 #ifndef uartMcu_callback
 void uartMcu_callback(uart_callback_args_t *p_args)
 {
@@ -77,6 +95,7 @@ static void myUart_waitWriteReady(void)
         R_BSP_SoftwareDelay(10U, BSP_DELAY_UNITS_MICROSECONDS);
     }
 }
+
 uint16_t uartMcu_trimFrame(char* bufOrigin, char* bufTem)
 {
     uint16_t idxStart = 0, idxEnd = 0;
@@ -102,7 +121,7 @@ uint16_t uartMcu_trimFrame(char* bufOrigin, char* bufTem)
     }
     return idxEnd;
 }
-static char bufTrimMcu[MAX_NUM_DATA];
+
 void uartMcu_Task(void)
 {
     if(g_mcuUartBuf.State > 0)
@@ -141,3 +160,5 @@ void uartMcu_Task(void)
         }
     }
 }
+
+/***********************************************/

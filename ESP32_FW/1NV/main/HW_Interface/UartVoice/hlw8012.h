@@ -16,9 +16,15 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 typedef struct
 {
-    uint8_t state_active = 0;
-    uint32_t threshold_detect = 300;
+    uint8_t state_active = 1;
+    uint32_t threshold_detect = 25;
 } info_pwrThreshold;
+
+typedef struct
+{
+    uint8_t state = 0;
+    uint32_t value = 0;
+} threshold_current;
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
@@ -30,7 +36,8 @@ bool hlw8012_correctPowerMutiplier(uint32_t currentEnergy, uint32_t refEnergy);
 bool hlw8012_setPowerMultiplierPercent(double percent);
 uint32_t hlw8012_getPowerMutiplier();
 void hlw8012_setPowerThreshold(uint8_t state, uint32_t threshold);
-void hlw8012_reportInfoThreshold(uint8_t state, uint32_t pulse);
+void hlw8012_processInfoThreshold(uint8_t state, uint32_t pulse);
+void hlw8012_reportStateThreshold();
 void hlw8012_calculatePowerThreshold(uint32_t pulse);
 
 }

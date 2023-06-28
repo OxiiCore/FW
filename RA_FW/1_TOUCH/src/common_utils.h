@@ -1,5 +1,10 @@
+/**
+ ******************************************************************************
+ * @file    common_utils.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /***********************************************************************************************************************
- * File Name    : common_utils.h
  * Description  : Contains macros, data structures and functions used  common to the EP
  ***********************************************************************************************************************/
 /***********************************************************************************************************************
@@ -21,9 +26,10 @@
  * Copyright (C) 2020 Renesas Electronics Corporation. All rights reserved.
  ***********************************************************************************************************************/
 
-#ifndef COMMON_UTILS_H_
-#define COMMON_UTILS_H_
+#ifndef __COMMON_UTILS_H
+#define __COMMON_UTILS_H
 
+/* Includes ------------------------------------------------------------------*/
 /* generic headers */
 #include <stdio.h>
 #include <string.h>
@@ -32,7 +38,7 @@
 /* SEGGER RTT and error related headers */
 #include "SEGGER_RTT/SEGGER_RTT.h"
 
-
+/* Exported macro ------------------------------------------------------------*/
 #define BIT_SHIFT_8  (8u)
 #define SIZE_64      (64u)
 
@@ -65,5 +71,4 @@
 
 #define APP_CHECK_DATA          SEGGER_RTT_HasKey()
 
-
-#endif /* COMMON_UTILS_H_ */
+#endif /* __COMMON_UTILS_H */

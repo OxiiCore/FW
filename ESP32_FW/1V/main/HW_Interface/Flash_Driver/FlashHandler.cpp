@@ -69,6 +69,7 @@ extern irDecodeData_t irDecodeData[IR_DECODE_ID_MAX];
 extern voiceAutoRule_t voiceRule;
 extern schedule_t mySchedule;
 extern info_pwrThreshold power_threshold;
+extern threshold_current info_thresholdCurrent;
 
 /*******************************************************************************
  * Typedef Variables
@@ -741,6 +742,35 @@ bool FlashHandler_savePowerThreshold()
     }  
 }
 
+bool FlashHandler_getStateThreshold()
+{
+    if(FlashHandler_getData(NAMESPACE_GENARAL, KEY_STATE_THRESHOLD, &info_thresholdCurrent))
+    {
+        printf("state detect: %d, value detect: %d\n", info_thresholdCurrent.state, info_thresholdCurrent.value);
+        return true;
+    }
+    else
+    {
+        printf("got value threshold have not set yet\n");
+        return false;
+    }
+    
+}
+
+bool FlashHandler_saveStateThreshold()
+{
+    if(FlashHandler_setData(NAMESPACE_GENARAL, KEY_STATE_THRESHOLD, &info_thresholdCurrent, sizeof(info_thresholdCurrent)))
+    {
+        log_info("save value threshold in store done");
+        return true;
+    }
+    else
+    {
+        log_err("save value threshold false");
+        return false;
+    }  
+}
+
 bool FlashHandler_getMcuPassword()
 {
     uint8_t mcuPw[32];
@@ -805,6 +835,10 @@ void FlashHandler_initInfoPwd()
     if(!FlashHandler_getPowerThreshold())
     {
         FlashHandler_savePowerThreshold();
+    }
+    if(!FlashHandler_getStateThreshold())
+    {
+        FlashHandler_saveStateThreshold();
     }
     if(!FlashHandler_getPowerInStore())
     {

@@ -76,8 +76,8 @@ void checkInfoSwitch()
         Flash_setStateMode(2);
         Flash_setStateSwitch(false);
         Flash_setStateLocktouch(false);
-        Flash_setStateThreshold(false);
-        Flash_setThreshold(300);
+        Flash_setStateThreshold(true);
+        Flash_setThreshold(25);
     }
 
     switch (mode_switch)

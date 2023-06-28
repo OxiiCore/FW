@@ -1,3 +1,9 @@
+/**
+ ******************************************************************************
+ * @file    voice_main.c
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /*******************************************************************************
 * DISCLAIMER
 * This software is supplied by Renesas Electronics Corporation and is only
@@ -20,11 +26,9 @@
 * http://www.renesas.com/disclaimer *
 * Copyright (C) 2019 Renesas Electronics Corporation. All rights reserved.
 *******************************************************************************/
-
 /*******************************************************************************
- Include
-*******************************************************************************/
-
+ * Include
+ ******************************************************************************/
 #include "voice_main.h"
 #include "hal_data.h"
 #include "driver.h"
@@ -37,7 +41,6 @@
 #include "DSpotter/include/RingBuffer.h"
 #include "DSpotter/include/AGCApi.h"
 #include "DSpotter/include/CybVADApi.h"
-
 #include "DSpotter/DbgTrace.h"
 #include "DSpotter/UartMgr.h"
 #include "DSpotter/CybModelInfor.h"
@@ -48,8 +51,8 @@
 #include "Speex/PlaySpeex.h"
 
 /*******************************************************************************
- Macro definitions
-*******************************************************************************/
+ * Definitions
+ ******************************************************************************/
 #define HARD_VER    1
 #define FIRM_VER    2
 /** LED */
@@ -90,11 +93,9 @@
 #define I2SRBUF_SAMPLES          32
 
 /*******************************************************************************
- Private global functions
-*******************************************************************************/
-
+ * Private global functions
+ ******************************************************************************/
 static bool     voice_loop(void);
-
 static void     voice_release(void);
 static bool     ds_decode_init(void);
 static int      TestByteOrder();
@@ -102,10 +103,10 @@ static void     SetDSpotter(HANDLE hCyModel, int nGroupIndex, BYTE *pbyaDSpotter
 static void     OnDataReadCompleteCallback(void);
 static void     ToggleYellowLED();
 void voice_timeoutCallback();
-/*******************************************************************************
- Private global variables
-*******************************************************************************/
 
+/*******************************************************************************
+ * Private global variables
+ ******************************************************************************/
 static HANDLE   g_hDSpotter1 = NULL;
 static BYTE     g_byaDSpotterMem1[DSPOTTER_MEM_SIZE_1];     // The memory for DSpotter engine.
 static HANDLE   g_hCybModel1 = NULL;
@@ -149,10 +150,22 @@ static void     EnterNormalPowerMode();
 static void     EnterLowPowerMode();
 #endif
 /*my user custom code*/
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
 extern volatile uint32_t g_sysTime;
-volatile bool g_voiceEnable = true;;
+extern buffer_t g_espUart;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 bool isEnable = true;
 int nRetVoiceTask = true;
+volatile bool g_voiceEnable = true;
+
+/*******************************************************************************
+ * Code
+ ******************************************************************************/
 /*******************************************************************************
 * Function Name   : voice_main
 * Description     : Voice application main process
@@ -173,6 +186,7 @@ void voice_main(void)
     //Go to here when DSPOTTER_ERR_Expired (over trial limit).
     voice_release();
 }
+
 void voice_task(void)
 {
     if(true == nRetVoiceTask)
@@ -686,7 +700,6 @@ static void voice_release(void)
 /*******************************************************************************
  End of function voice_release
 *******************************************************************************/
-
 static int TestByteOrder()
 {
     short nTestWord = 0x0001;      //Little endian memory is 0x01 0x00, big endian memory is 0x00 0x01.
@@ -894,7 +907,7 @@ static bool ds_decode_init(void)
 
     return true;
 }
-extern buffer_t g_espUart;
+
 void OnDataReadCompleteCallback(void)
 {
     DBGTRACE("R:%c\r\n", g_byaUartRxBuffer[0]);
@@ -988,7 +1001,6 @@ static void EnterLowPowerMode()
     R_IOPORT_PinWrite(&g_ioport_ctrl, LED_G, BSP_IO_LEVEL_HIGH);     //Green   = OFF
 }
 #endif
-
 
 #ifdef SUPPORT_VOICE_TAG
 
@@ -1100,6 +1112,7 @@ static void VoiceTagProcess(short *lpsRecordSample)
 }
 
 #endif
+
 #include "softDebug.h"
 void voice_timeoutCallback()
 {
@@ -1107,6 +1120,7 @@ void voice_timeoutCallback()
     DEBUG("Voice: hi karofi timeout\r\n");
     ledVoice_setFade(false);
 }
+
 //cac lenh lay nuoc thi deu check sau khoang 2 phut ma k dung thi tu dong tat lay nuoc xem mo ta
 void voice_commandCallback(int mapId)
 {

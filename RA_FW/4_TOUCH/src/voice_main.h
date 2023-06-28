@@ -1,3 +1,9 @@
+/**
+ ******************************************************************************
+ * @file    voice_main.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 /*******************************************************************************
 * DISCLAIMER
 * This software is supplied by Renesas Electronics Corporation and is only
@@ -21,8 +27,8 @@
 * Copyright (C) 2019 Renesas Electronics Corporation. All rights reserved.
 *******************************************************************************/
 
-#ifndef VOICE_MAIN_H
-#define VOICE_MAIN_H
+#ifndef __VOICE_MAIN_H
+#define __VOICE_MAIN_H
 
 /*******************************************************************************
  Include
@@ -45,8 +51,6 @@
 //RESG    #define ONE_STAGE_GROUP_INDEX       GROUP_INDEX_COMMAND   // The index of recognition group(A packed model file may have many groups).
     #define ONE_STAGE_GROUP_INDEX       GROUP_INDEX_TRIGGER   //RESG The index of recognition group(A packed model file may have many groups).
 #endif
-
-
 
 enum
 {
@@ -93,7 +97,7 @@ void voice_init(void);
 void voice_commandCallback(int mapId);
 void voice_ledStart();
 
-#endif /* VOICE_MAIN_H */
+#endif /* __VOICE_MAIN_H */
 
 /*******************************************************************************
  End Of File

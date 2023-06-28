@@ -1,20 +1,22 @@
-/*
- * uartMcu.h
- *
- *  Created on: Jul 5, 2022
- *      Author: tranq
- */
+/**
+ ******************************************************************************
+ * @file    uartMcu.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef UARTMCU_H_
-#define UARTMCU_H_
+#ifndef __APP_UART_MCU_H
+#define __APP_UART_MCU_H
 
+/* Includes ------------------------------------------------------------------*/
 #include <stdbool.h>
 #include <stdint.h>
 #include "r_sci_uart.h"
 
-
+/* Exported functions ------------------------------------------------------- */
 void uartMcu_Init(void);
 void uartMcu_Task(void);
 void uartMcu_SendFrame(uint8_t *frame, uint16_t len);
 void uartMcu_SendMessage(char* str);
-#endif /* UARTMCU_H_ */
+
+#endif /* __APP_UART_MCU_H */

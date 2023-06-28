@@ -1,26 +1,27 @@
-/*
- * espUart.h
- *
- *  Created on: Feb 23, 2022
- *      Author: tranq
- */
+/**
+ ******************************************************************************
+ * @file    espUart.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
 
-#ifndef APP_ESP_UART_ESPUART_H_
-#define APP_ESP_UART_ESPUART_H_
+#ifndef __APP_ESP_UART_H
+#define __APP_ESP_UART_H
 
+/* Includes ------------------------------------------------------------------*/
 #include "stdint.h"
 #include "stdbool.h"
 
-
-#define     MODEL_RA_VOICE_4_NUT 1
-#define     MODEL_RA_VOICE_1_NUT 2
+/* Exported macro ------------------------------------------------------------*/
+#define MODEL_RA_VOICE_4_NUT    1
+#define MODEL_RA_VOICE_1_NUT    2
 
 #define MAX_NUM_DATA 256
-
 
 #define PRO_SWITCH "W_SWITCH"
 #define PRO_LOCK_TOUCH "lock_touch"
 
+/* Exported types ------------------------------------------------------------*/
 typedef struct
 {
     uint8_t Data[MAX_NUM_DATA];
@@ -30,12 +31,15 @@ typedef struct
     bool bUartDataWriting;
 } buffer_t;
 
-enum {
+enum 
+{
     WIFI_STATE_TO_MCU_DISCONNECT = 0,
     WIFI_STATE_TO_MCU_CONNECT,
     WIFI_STATE_TO_MCU_CONFIG,
     WIFI_STATE_TO_MCU_CONFIG_CONNECT
 };
+
+/* Exported functions ------------------------------------------------------- */
 void espUart_sendResetToEsp();
 void espUart_sendWifiConfigToEsp();
 void espUart_sendSwitchState(uint8_t id, uint8_t state);
@@ -44,4 +48,4 @@ void espUart_sendMeassage(char* str);
 void espUart_ProcessFrame(uint8_t* data, uint16_t length);
 void espUart_Task(void);
 
-#endif /* APP_ESP_UART_ESPUART_H_ */
+#endif /* __APP_ESP_UART_H */

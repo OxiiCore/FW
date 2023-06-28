@@ -333,6 +333,7 @@ void uartVoice_sendRaInfo()
 
 void uartVoice_needUpdateAllParam()
 {
+    hlw8012_reportStateThreshold();
     uartVoice_sendMeassage("[GET_IO,1]");
 }
 
@@ -517,7 +518,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         threshold = ptok;
         uint8_t state_temp = atoi(state);
         uint32_t threshold_temp = (uint32_t)atoi(threshold);
-        hlw8012_reportInfoThreshold(state_temp, threshold_temp);
+        hlw8012_processInfoThreshold(state_temp, threshold_temp);
     }
 }
 

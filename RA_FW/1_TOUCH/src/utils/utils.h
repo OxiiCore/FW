@@ -1,20 +1,17 @@
 /**
  ******************************************************************************
- * @file    util.h
- * @author  Makipos Co.,LTD.
- * @version 1.0
- * @date    Jan 26, 2021
- * @brief
- * @history
+ * @file    utils.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
  ******************************************************************************/
 
-
-#ifndef APPS_UTILITIES_UTIL_H_
-#define APPS_UTILITIES_UTIL_H_
+#ifndef __UTILS_UTILS_H
+#define __UTILS_UTILS_H
 
 /* Includes ------------------------------------------------------------------*/
 #include "stdint.h"
 #include "stdbool.h"
+
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
@@ -25,4 +22,5 @@ uint8_t util_CalculateChecksum(uint8_t *buf, uint32_t len);
 int util_mySoftwareReset(void);
 void util_softDelay(uint32_t ms);
 float util_interpolate(float y1, float x1, float y2, float x2, float x);
-#endif /* APPS_UTILITIES_UTIL_H_ */
+
+#endif /* __UTILS_UTILS_H */
