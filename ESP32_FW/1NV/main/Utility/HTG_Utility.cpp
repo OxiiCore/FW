@@ -284,12 +284,12 @@ uint16_t convStringToParam(char* dataString_in, char** string_out,char* divStr)
 /* -> for mqtt */
 void pubTopicFromProductId(char* product_Id, char *eventType, char *localId, char *propertyCode, char* topicName)
 {
-	sprintf(topicName,"d/%s/p/%s/%s/%s",product_Id,eventType,localId,propertyCode);
+	sprintf(topicName,"d/%s/p/%s/%s/%s/smarthiz",product_Id,eventType,localId,propertyCode);
 }
 
 void subTopicFromProductId(char* product_Id,char* topicName)
 {
-	sprintf(topicName,"d/%s/s/#",product_Id);
+	sprintf(topicName,"d/%s/s/smarthiz/#",product_Id);
 }
 
 bool Buffer_add(uint8_t *buff,uint16_t *buffLen,uint8_t *newData,uint16_t newDataLen)
