@@ -31,7 +31,7 @@ extern volatile uint32_t g_sysTime;
 /*******************************************************************************
  * Variables
  ******************************************************************************/
-bool _enable_threshold = false;
+bool _enable_threshold = true;
 volatile uint8_t _noti_count = 0;  
 
 // uint32_t _pulse_timeout = PULSE_TIMEOUT;                 // Unit: us
