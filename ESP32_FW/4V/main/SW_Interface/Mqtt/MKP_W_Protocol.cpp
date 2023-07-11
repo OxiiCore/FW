@@ -751,7 +751,7 @@ void PROTO_processCmd(char *data)
 				cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
 				if(myCronJob_getJobCallback(cronJobList) == true)
 				{
-					cron_job_reportAllJob();
+					myCronJob_reportAllJob();
 				}
 				else PROTO_getCronJob(0);
 			}

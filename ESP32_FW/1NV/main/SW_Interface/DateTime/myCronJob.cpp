@@ -18,37 +18,47 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
+#define TAG "myCronJob"
+
 #ifndef DISABLE_LOG_ALL
 #define CRONJOB_LOG_INFO_ON
 #endif
 
 #ifdef CRONJOB_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("CRONJOB", format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE("CRONJOB", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_err(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
 #define log_err(format, ...)
+#define log_warning(format, ...)
 #endif
 
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
+extern struct tm timeLocal;
 extern schedule_t mySchedule;
 extern infoGetPowerMcu dataPowerMcu;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 my_jobs_t myJobs;
+jobPowerDaily powerDaily_hour[MAX_POWER_DAILY_HOUR], powerDaily_day[MAX_POWER_DAILY_DAY];
 
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
 void myCronJob_init()
 {
-    copyDataOldCronjob();
+    myCronJob_copyOldData();
     FlashHandler_getMyJobsInStore();
     FlashHandler_getSizeMyJobs();
     myCronJob_resetSeconds();
 }
 
-void copyDataOldCronjob()
+void myCronJob_copyOldData()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_SCHEDULE,&myJobs))
     {
@@ -101,21 +111,85 @@ void myCronJob_resetSeconds()
 	{
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
-	FlashHandler_saveMyJobsInStore();
-	vTaskDelay(20/ portTICK_RATE_MS);
+    if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
+    else log_err("Reset Seconds Power Fail");
     myCronJob_logMyJobs();
 }
 
-void cron_job_sendDataPowerDaily()
+void myCronJob_resetPower()
 {
-    uartVoice_sendGetEnergy();
-    vTaskDelay(5000/ portTICK_RATE_MS);
-    dataPowerMcu.pulse = 0;
-    dataPowerMcu.wh = 0;
-    FlashHandler_savePowerInStore();
+    if (myCronJob_resetPowerDailyInStore()) 
+    {
+        log_warning("Reset Power Daily Success");
+        MQTT_PublishDataCommon("1", PROPERTY_CODE_ENERGY_CONFIRM);
+        if ((dataPowerMcu.pulse != 0) || (dataPowerMcu.wh != 0))
+        {
+            dataPowerMcu.pulse = 0;
+            dataPowerMcu.wh = 0;
+            if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery When Server Confirm Success");
+            else log_err("Reset Enegery When Server Confirm Fail");
+        }
+    }
+    else 
+    {
+        log_err("Reset Power Daily Fail");
+        MQTT_PublishDataCommon("0", PROPERTY_CODE_ENERGY_CONFIRM);
+    }
 }
 
-bool cron_job_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
+void myCronJob_sendDataPowerDaily()
+{
+    if (timeLocal.tm_year > (2016 - 1900))
+    {
+        char bufData[1000] = "[";
+        char bufSub[70] = "";
+        char timeString[40] = "";
+        bool checkListPowerDay = true, checkListPowerHour = true;
+
+        sprintf(timeString, "20%02d-%02d-%02d %02d:%02d:%02d", timeLocal.tm_year - 100, timeLocal.tm_mon+1, timeLocal.tm_mday,
+                                                                timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
+        
+        if (timeLocal.tm_hour == 23) checkListPowerDay = myCronJob_savePowerDayNoConfirm(timeString, dataPowerMcu.wh);
+        else checkListPowerHour = myCronJob_savePowerHourNoConfirm(timeString, dataPowerMcu.wh);
+            
+        for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
+        {
+            if (strcmp(powerDaily_day[i].time, "none") != 0) 
+            {
+                sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", powerDaily_day[i].time, powerDaily_day[i].power);
+                strcat(bufData, bufSub);
+            }
+        }
+        if (!checkListPowerDay) 
+        {
+            log_warning("Storage space of power by day was full, \"timeNow\": %s, \"powerCurrent\": %d", timeString, dataPowerMcu.wh);
+            sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", timeString, dataPowerMcu.wh);
+            strcat(bufData, bufSub);
+        }
+         
+        for (uint8_t j = 0; j < MAX_POWER_DAILY_HOUR; j++)
+        {
+            if (strcmp(powerDaily_hour[j].time, "none") != 0) 
+            {
+                sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", powerDaily_hour[j].time, powerDaily_hour[j].power);
+                strcat(bufData, bufSub);
+            }
+        }
+        if (!checkListPowerHour) 
+        {
+            log_warning("Storage space of power by hour was full, \"timeNow\": %s, \"powerCurrent\": %d", timeString, dataPowerMcu.wh);
+            sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", timeString, dataPowerMcu.wh);
+            strcat(bufData, bufSub);
+        }
+
+        bufData[strlen(bufData) - 1] = '\0'; //remove ','
+        strcat(bufData, "]");
+
+        MQTT_PublishPowerDaily(bufData);
+    }
+}
+
+bool myCronJob_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
 {
     if ((strcmp(timeMday, "?") == 0) || (strcmp(timeMday, "*") == 0)) return false;
     else if ((strcmp(timeMonth, "?") == 0) || (strcmp(timeMonth, "*") == 0)) return false;
@@ -123,13 +197,13 @@ bool cron_job_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
     else return true;
 }
 
-bool cron_job_checkAlwayRepeat(char *timeMday, char *timeMonth, char *timeWday)
+bool myCronJob_checkAlwayRepeat(char *timeMday, char *timeMonth, char *timeWday)
 {
     if ((strcmp(timeMday, "*") == 0) && (strcmp(timeMonth, "*") == 0) && (strcmp(timeWday, "*") == 0)) return true;
     else return false;
 }
 
-bool cron_job_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday)
+bool myCronJob_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday)
 {
     if (strcmp(timeMday, "?") != 0) return false;
     else if (strcmp(timeMonth, "*") != 0) return false;
@@ -137,23 +211,23 @@ bool cron_job_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday
     else return true;
 }
 
-bool cron_job_findWeekday(char *timeWday, uint8_t day)
+bool myCronJob_findWeekday(char *timeWday, uint8_t day)
 {
     char *find_weekday = NULL;
     char find_day[10];
     sprintf(find_day,"%d", day);
     find_weekday = strstr(timeWday, find_day);
     if (find_weekday == NULL) {
-        ESP_LOGW("CRONJOB", "Day: %s Weekday_Setting: %s Result: NULL", find_day, timeWday);
+        log_warning("Day: %s Weekday_Setting: %s Result: NULL", find_day, timeWday);
         return false;
     }
     else {
-        ESP_LOGW("CRONJOB", "Day: %s Weekday_Setting: %s Result: %s", find_day, timeWday, find_weekday);
+        log_warning("Day: %s Weekday_Setting: %s Result: %s", find_day, timeWday, find_weekday);
         return true;
     }
 }
 
-void cron_job_reportJobCurrent(int job_idx)
+void myCronJob_reportJobCurrent(int job_idx)
 {
     char bufJob[150] = "";
     if(job_idx == -1)
@@ -180,7 +254,7 @@ void cron_job_reportJobCurrent(int job_idx)
     MQTT_publishWithData(bufJob, PRO_CODE_F_JOBCURRENT);
 }
 
-void cron_job_reportAllJob()
+void myCronJob_reportAllJob()
 {
     char bufMainJob[1500] = "";
     if(mySchedule.totalJob == 0)
@@ -355,6 +429,67 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
         }
     }
     return false;
+}
+
+bool myCronJob_savePowerHourNoConfirm(char* time, uint32_t power)
+{
+    for (uint8_t i = 0; i < MAX_POWER_DAILY_HOUR; i++)
+    {
+        if (strcmp(powerDaily_hour[i].time, "none") == 0)
+        {
+            strcpy(powerDaily_hour[i].time, time);
+            powerDaily_hour[i].power = power;
+            if (FlashHandler_savePowerByHour())
+            {
+                dataPowerMcu.pulse = 0;
+                dataPowerMcu.wh = 0;
+                if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery By Hour Success");
+                else log_err("Reset Enegery By Hour Fail");
+            }
+            else log_err("Save Power By Hour Fail");
+            return true;
+        }
+    }
+    return false;
+}
+
+bool myCronJob_savePowerDayNoConfirm(char* time, uint32_t power)
+{
+    for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
+    {
+        if (strcmp(powerDaily_day[i].time, "none") == 0)
+        {
+            strcpy(powerDaily_day[i].time, time);
+            powerDaily_day[i].power = power;
+            if (FlashHandler_savePowerByDay())
+            {
+                dataPowerMcu.pulse = 0;
+                dataPowerMcu.wh = 0;
+                if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery By Day Success");
+                else log_err("Reset Enegery By Day Fail");
+            }
+            else log_err("Save Power By Day Fail");
+            return true;
+        }
+    }
+    return false;
+}
+
+bool myCronJob_resetPowerDailyInStore()
+{
+    for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
+    {
+        strcpy(powerDaily_day[i].time, "none");
+        powerDaily_day[i].power = 0;
+    }
+    for (uint8_t j = 0; j < MAX_POWER_DAILY_HOUR; j++)
+    {
+        strcpy(powerDaily_hour[j].time, "none");
+        powerDaily_hour[j].power = 0;
+    }
+    
+    if (FlashHandler_savePowerByDay() && FlashHandler_savePowerByHour()) return true;
+    else return false;
 }
 
 /***********************************************/

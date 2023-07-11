@@ -535,7 +535,10 @@ void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason)
     char pData[MAX_LEN_MSG] = "[]";
     char pubTopicName[100] = {0};
 	char timeString[50] = "";
-	sprintf(timeString, "%02d:%02d:%02d-%02d/%02d/%02d", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, timeLocal.tm_mday, timeLocal.tm_mon+1, timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
+    sprintf(timeString, "%s%02d-%02d-%02d %02d:%02d:%02d", timeLocal.tm_year >= 100 ? "20" : "19", 
+															timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
+															timeLocal.tm_mon+1, timeLocal.tm_mday,
+                                                            timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
     sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"log\":[{\"id\":%d,\"state\":%d,\"reason\":\"%s\"}]}}", timeString, localId, state, reason);
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
@@ -547,7 +550,10 @@ void MQTT_PublishOtherLog(char* log)
     char pData[MAX_LEN_MSG] = "[]";
     char pubTopicName[100] = {0};
 	char timeString[50] = "";
-	sprintf(timeString, "%02d:%02d:%02d-%02d/%02d/%02d", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, timeLocal.tm_mday, timeLocal.tm_mon+1, timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
+    sprintf(timeString, "%s%02d-%02d-%02d %02d:%02d:%02d", timeLocal.tm_year >= 100 ? "20" : "19", 
+															timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
+															timeLocal.tm_mon+1, timeLocal.tm_mday,
+                                                            timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
     sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"log\":%s}}", timeString, log);
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 

@@ -77,6 +77,7 @@ void MQTT_PublishStateUpdateFirmware(char* data);
 void MQTT_PublishUserData(uint32_t userId, int8_t state);
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishOtherLog(char* log);
+void MQTT_PublishPowerDaily(char* data);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);
 int MQTT_publishData(char* pValue, char* pCode);

@@ -48,6 +48,7 @@
 extern bool checkStateOtaEsp;
 extern bool isHardReset;
 extern bool IR_oldDataLocal;
+extern bool sendPowerByHour;
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
@@ -68,6 +69,7 @@ extern irDecodeData_t irDecodeData[IR_DECODE_ID_MAX];
 extern schedule_t mySchedule;
 extern info_pwrThreshold power_threshold;
 extern threshold_current info_thresholdCurrent;
+extern jobPowerDaily powerDaily_hour[MAX_POWER_DAILY_HOUR], powerDaily_day[MAX_POWER_DAILY_DAY];
 
 /*******************************************************************************
  * Typedef Variables
@@ -92,6 +94,64 @@ void FlashHandler_init()
     Flash_loadInfoTimeoutDisconnect();
     FlashHandler_getDataIrLocal();
     FlashHandler_getDataOtaInStore();
+    FlashHandler_initInfoSwitch();
+}
+
+void FlashHandler_initInfoSwitch()
+{
+    if (!FlashHandler_getDeviceInfoInStore())
+    {
+        FlashHandler_saveDeviceInfoInStore();      
+    }
+    if (!FlashHandler_getUserData())
+    {
+        FlashHandler_saveUserData(); 
+    }
+    // if(!FlashHandler_getRegisterStt())
+    // {
+    //     FlashHandler_saveRegisterStt();  
+    // }
+    if(!FlashHandler_getMcuOtaStt())
+    {
+        FlashHandler_saveMcuOtaStt();
+    }
+    // if (!FlashHandler_getComMode())
+	// {
+	// 	FlashHandler_saveComMode();
+	// }
+    if(!FlashHandler_getIconEnableInStore())
+    {
+        FlashHandler_saveIconEnableInStore();
+    }
+    if(!FlashHandler_getPowerMutiplier())
+    {
+        FlashHandler_savePowerMutiplier();
+    }
+    if(!FlashHandler_getPowerThreshold())
+    {
+        FlashHandler_savePowerThreshold();
+    }
+    if(!FlashHandler_getStateThreshold())
+    {
+        FlashHandler_saveStateThreshold();
+    }
+    if(!FlashHandler_getPowerInStore())
+    {
+        FlashHandler_savePowerInStore();
+    }
+    if(!FlashHandler_getInfoPowerDaily())
+    {
+        FlashHandler_saveInfoPowerDaily();
+    }
+    if(!FlashHandler_getPowerByHour())
+    {
+        FlashHandler_savePowerByHour();
+    }
+    if(!FlashHandler_getPowerByDay())
+    {
+        FlashHandler_savePowerByDay();
+    }
+    // bldMcu_initPw();
 }
 
 void FlashHandler_resetUserSetting()
@@ -114,7 +174,8 @@ void FlashHandler_resetUserSetting()
     FlashHandler_eraseData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI);
     FlashHandler_eraseData(NAMESPACE_TIME_OUT_DISCONNECT, KEY_TIME_OUT_DISCONNECT);
     // power mcu
-    // FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_DATA_POWER);
+    // FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_DATA_POWER_MCU);
+    FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_INFO_POWER_DAILY);
     // genaral data
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_COM_MODE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_REGISTER_STATUS);
@@ -766,6 +827,126 @@ bool FlashHandler_saveStateThreshold()
     }  
 }
 
+bool FlashHandler_getPowerInStore()
+{
+    if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_DATA_POWER_MCU,&dataPowerMcu))
+    {
+        printf("got power ok\n\r fulse: %d\n\r wh: %d\n\r", dataPowerMcu.pulse, dataPowerMcu.wh);
+        return true;
+    }
+    else
+    {
+        printf("get power fail\n");
+        return false;
+    }
+}
+
+bool FlashHandler_savePowerInStore()
+{
+    if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_DATA_POWER_MCU,&dataPowerMcu,sizeof(dataPowerMcu)))
+    {
+        log_info("save power ok");
+        return true;
+    }
+    else
+    {
+        log_err("save power false");
+        return false;
+    }
+}
+
+bool FlashHandler_getInfoPowerDaily()
+{
+    if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_INFO_POWER_DAILY,&sendPowerByHour))
+    {
+        printf("got info power daily ok\n\r state active: %d\n", sendPowerByHour);
+        return true;
+    }
+    else
+    {
+        printf("get info power daily fail\n");
+        return false;
+    }
+}
+
+bool FlashHandler_saveInfoPowerDaily()
+{
+    if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_INFO_POWER_DAILY,&sendPowerByHour,sizeof(sendPowerByHour)))
+    {
+        log_info("save info power daily ok");
+        return true;
+    }
+    else
+    {
+        log_err("save info power daily false");
+        return false;
+    }
+}
+
+bool FlashHandler_getPowerByHour()
+{
+    if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_POWER_BY_HOUR,&powerDaily_hour))
+    {
+        printf("got power by hour ok, size: %d\n", sizeof(powerDaily_hour));
+        for (uint8_t i = 0; i < MAX_POWER_DAILY_HOUR; i++)
+        {
+            printf("time: %s, power: %d\n", powerDaily_hour[i].time, powerDaily_hour[i].power);
+        }
+        return true;
+    }
+    else
+    {
+        printf("get power by hour fail\n");
+        return false;
+    }
+}
+
+bool FlashHandler_savePowerByHour()
+{
+    if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_POWER_BY_HOUR,&powerDaily_hour,sizeof(powerDaily_hour)))
+    {
+        log_info("save power by hour ok");
+        return true;
+    }
+    else
+    {
+        log_err("save power by hour false");
+        return false;
+    }
+}
+
+bool FlashHandler_getPowerByDay()
+{
+    if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_POWER_BY_DAY,&powerDaily_day))
+    {
+        printf("got power by day ok, size: %d\n", sizeof(powerDaily_day));
+        for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
+        {
+            printf("time: %s, power: %d\n", powerDaily_day[i].time, powerDaily_day[i].power);
+        }
+        return true;
+    }
+    else
+    {
+        printf("get power by day fail\n");
+        return false;
+    }
+}
+
+bool FlashHandler_savePowerByDay()
+{
+    if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_POWER_BY_DAY,&powerDaily_day,sizeof(powerDaily_day)))
+    {
+        log_info("save power by day ok");
+        return true;
+    }
+    else
+    {
+        log_err("save power by day false");
+        return false;
+    }
+}
+
 bool FlashHandler_getMcuPassword()
 {
     uint8_t mcuPw[32];
@@ -795,79 +976,6 @@ bool FlashHandler_saveMcuPassword()
         log_err("save mcu password status false");
         return false;
     }  
-}
-
-void FlashHandler_initInfoPwd()
-{
-    if (!FlashHandler_getDeviceInfoInStore())
-    {
-        FlashHandler_saveDeviceInfoInStore();      
-    }
-    if (!FlashHandler_getUserData())
-    {
-        FlashHandler_saveUserData(); 
-    }
-    // if(!FlashHandler_getRegisterStt())
-    // {
-    //     FlashHandler_saveRegisterStt();  
-    // }
-    if(!FlashHandler_getMcuOtaStt())
-    {
-        FlashHandler_saveMcuOtaStt();
-    }
-    // if (!FlashHandler_getComMode())
-	// {
-	// 	FlashHandler_saveComMode();
-	// }
-    if(!FlashHandler_getIconEnableInStore())
-    {
-        FlashHandler_saveIconEnableInStore();
-    }
-    if(!FlashHandler_getPowerMutiplier())
-    {
-        FlashHandler_savePowerMutiplier();
-    }
-    if(!FlashHandler_getPowerThreshold())
-    {
-        FlashHandler_savePowerThreshold();
-    }
-    if(!FlashHandler_getStateThreshold())
-    {
-        FlashHandler_saveStateThreshold();
-    }
-    if(!FlashHandler_getPowerInStore())
-    {
-        FlashHandler_savePowerInStore();
-    }
-    // bldMcu_initPw();
-}
-
-bool FlashHandler_getPowerInStore()
-{
-    if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_DATA_POWER,&dataPowerMcu))
-    {
-        printf("got power ok\n\r fulse: %d\n\r wh: %d\n\r", dataPowerMcu.pulse, dataPowerMcu.wh);
-        return true;
-    }
-    else
-    {
-        printf("get power fail\n");
-        return false;
-    }
-}
-
-bool FlashHandler_savePowerInStore()
-{
-    if(FlashHandler_setData(NAMESPACE_DATA_POWER,KEY_DATA_POWER,&dataPowerMcu,sizeof(dataPowerMcu)))
-    {
-        log_info("save power ok");
-        return true;
-    }
-    else
-    {
-        log_err("save power false");
-        return false;
-    }
 }
 
 bool FlashHandler_getCertKeyMqttInStore()

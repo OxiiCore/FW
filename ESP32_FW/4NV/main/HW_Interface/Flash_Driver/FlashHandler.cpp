@@ -86,6 +86,36 @@ void FlashHandler_init()
     Flash_loadInfoTimeoutDisconnect();
     FlashHandler_getDataIrLocal();
     FlashHandler_getDataOtaInStore();
+    FlashHandler_initInfoSwitch();
+}
+
+void FlashHandler_initInfoSwitch()
+{
+    if (!FlashHandler_getDeviceInfoInStore())
+    {
+        FlashHandler_saveDeviceInfoInStore();      
+    }
+    if (!FlashHandler_getUserData())
+    {
+        FlashHandler_saveUserData(); 
+    }
+    // if(!FlashHandler_getRegisterStt())
+    // {
+    //     FlashHandler_saveRegisterStt();  
+    // }
+    if(!FlashHandler_getMcuOtaStt())
+    {
+        FlashHandler_saveMcuOtaStt();
+    }
+    // if (!FlashHandler_getComMode())
+	// {
+	// 	FlashHandler_saveComMode();
+	// }
+    if(!FlashHandler_getIconEnableInStore())
+    {
+        FlashHandler_saveIconEnableInStore();
+    }
+    // bldMcu_initPw();
 }
 
 void FlashHandler_resetUserSetting()
@@ -703,35 +733,6 @@ bool FlashHandler_saveMcuPassword()
         log_err("save mcu password status false");
         return false;
     }  
-}
-
-void FlashHandler_initInfoPwd()
-{
-    if (!FlashHandler_getDeviceInfoInStore())
-    {
-        FlashHandler_saveDeviceInfoInStore();      
-    }
-    if (!FlashHandler_getUserData())
-    {
-        FlashHandler_saveUserData(); 
-    }
-    // if(!FlashHandler_getRegisterStt())
-    // {
-    //     FlashHandler_saveRegisterStt();  
-    // }
-    if(!FlashHandler_getMcuOtaStt())
-    {
-        FlashHandler_saveMcuOtaStt();
-    }
-    // if (!FlashHandler_getComMode())
-	// {
-	// 	FlashHandler_saveComMode();
-	// }
-    if(!FlashHandler_getIconEnableInStore())
-    {
-        FlashHandler_saveIconEnableInStore();
-    }
-    // bldMcu_initPw();
 }
 
 bool FlashHandler_getCertKeyMqttInStore()

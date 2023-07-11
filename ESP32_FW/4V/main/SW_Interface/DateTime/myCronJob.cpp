@@ -18,22 +18,30 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
+#define TAG "myCronJob"
+
 #ifndef DISABLE_LOG_ALL
 #define CRONJOB_LOG_INFO_ON
 #endif
 
 #ifdef CRONJOB_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("CRONJOB", format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE("CRONJOB", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_err(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
 #define log_err(format, ...)
+#define log_warning(format, ...)
 #endif
 
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
 extern schedule_t mySchedule;
+
+/*******************************************************************************
+ * Variables
+ ******************************************************************************/
 my_jobs_t myJobs;
 
 /*******************************************************************************
@@ -41,13 +49,13 @@ my_jobs_t myJobs;
  ******************************************************************************/
 void myCronJob_init()
 {
-    copyDataOldCronjob();
+    myCronJob_copyOldData();
     FlashHandler_getMyJobsInStore();
     FlashHandler_getSizeMyJobs();
     myCronJob_resetSeconds();
 }
 
-void copyDataOldCronjob()
+void myCronJob_copyOldData()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_SCHEDULE,&myJobs))
     {
@@ -100,12 +108,12 @@ void myCronJob_resetSeconds()
 	{
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
-	FlashHandler_saveMyJobsInStore();
-	vTaskDelay(20/ portTICK_RATE_MS);
+    if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
+    else log_err("Reset Seconds Power Fail");
     myCronJob_logMyJobs();
 }
 
-bool cron_job_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
+bool myCronJob_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
 {
     if ((strcmp(timeMday, "?") == 0) || (strcmp(timeMday, "*") == 0)) return false;
     else if ((strcmp(timeMonth, "?") == 0) || (strcmp(timeMonth, "*") == 0)) return false;
@@ -113,13 +121,13 @@ bool cron_job_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
     else return true;
 }
 
-bool cron_job_checkAlwayRepeat(char *timeMday, char *timeMonth, char *timeWday)
+bool myCronJob_checkAlwayRepeat(char *timeMday, char *timeMonth, char *timeWday)
 {
     if ((strcmp(timeMday, "*") == 0) && (strcmp(timeMonth, "*") == 0) && (strcmp(timeWday, "*") == 0)) return true;
     else return false;
 }
 
-bool cron_job_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday)
+bool myCronJob_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday)
 {
     if (strcmp(timeMday, "?") != 0) return false;
     else if (strcmp(timeMonth, "*") != 0) return false;
@@ -127,23 +135,23 @@ bool cron_job_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday
     else return true;
 }
 
-bool cron_job_findWeekday(char *timeWday, uint8_t day)
+bool myCronJob_findWeekday(char *timeWday, uint8_t day)
 {
     char *find_weekday = NULL;
     char find_day[10];
     sprintf(find_day,"%d", day);
     find_weekday = strstr(timeWday, find_day);
     if (find_weekday == NULL) {
-        ESP_LOGW("CRONJOB", "Day: %s Weekday_Setting: %s Result: NULL", find_day, timeWday);
+        log_warning("Day: %s Weekday_Setting: %s Result: NULL", find_day, timeWday);
         return false;
     }
     else {
-        ESP_LOGW("CRONJOB", "Day: %s Weekday_Setting: %s Result: %s", find_day, timeWday, find_weekday);
+        log_warning("Day: %s Weekday_Setting: %s Result: %s", find_day, timeWday, find_weekday);
         return true;
     }
 }
 
-void cron_job_reportJobCurrent(int job_idx)
+void myCronJob_reportJobCurrent(int job_idx)
 {
     char bufJob[150] = "";
     if(job_idx == -1)
@@ -170,7 +178,7 @@ void cron_job_reportJobCurrent(int job_idx)
     MQTT_publishWithData(bufJob, PRO_CODE_F_JOBCURRENT);
 }
 
-void cron_job_reportAllJob()
+void myCronJob_reportAllJob()
 {
     char bufMainJob[1500] = "";
     if(mySchedule.totalJob == 0)

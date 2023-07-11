@@ -739,7 +739,7 @@ void PROTO_processCmd(char *data)
         {
             if(cJSON_HasObjectItem(msgObject,"d"))
             {
-                uartVoice_sendConfirmEnergy(cJSON_GetObjectItem(msgObject,"d")->valueint);
+                if(cJSON_GetObjectItem(msgObject,"d")->valueint) myCronJob_resetPower();
             }
         }
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_GET_ENERGY) == 0)
@@ -747,6 +747,13 @@ void PROTO_processCmd(char *data)
             if(cJSON_HasObjectItem(msgObject,"d"))
             {
                 uartVoice_sendGetEnergy();
+            }
+        }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_SETTING_DAILY) == 0)
+        {
+            if(cJSON_HasObjectItem(msgObject,"d"))
+            {
+                setStatePowerDaily(cJSON_GetObjectItem(msgObject,"d")->valueint);
             }
         }
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_PWR_CONFIG) == 0)
@@ -801,7 +808,7 @@ void PROTO_processCmd(char *data)
 				cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
 				if(myCronJob_getJobCallback(cronJobList) == true)
 				{
-					cron_job_reportAllJob();
+					myCronJob_reportAllJob();
 				}
 				else PROTO_getCronJob(0);
 			}

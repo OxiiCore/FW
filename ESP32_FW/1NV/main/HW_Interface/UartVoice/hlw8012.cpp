@@ -12,11 +12,13 @@
 #include "MKP_W_Protocol.h"
 #include "UartVoice.h"
 #include "MqttHandler.h"
+#include "timeCheck.h"
 
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
 extern uint32_t timeSetPowerThreshold;
+extern struct tm timeLocal;
 
 /*******************************************************************************
  * Variables
@@ -78,50 +80,87 @@ uint32_t hlw8012_getPowerMutiplier()
 
 void hlw8012_setPowerThreshold(uint8_t state, uint32_t threshold)
 {
-    if ((state == 1) && (threshold == 1))       // set trạng thái khi thiết bị đang on
+    char buf_data[100] = "";
+
+    if (state == 0)        // hủy kích hoạt phát hiện công suất vượt ngưỡng
+    {
+        power_threshold.state_active = 0;
+        FlashHandler_savePowerThreshold();
+        printf("_enable_threshold: %d, _threshold_detect: %d\n", power_threshold.state_active, power_threshold.threshold_detect);
+        sprintf(buf_data, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
+        uartVoice_sendMeassage(buf_data);
+    }
+    else if ((state == 1) && (threshold == 1))       // set trạng thái auto khi thiết bị đang on
     {
         calculateThreshold = true;
         _state_pulseDevice = 1;
         uartVoice_sendGetEnergy();
     }
-    else if ((state == 1) && (threshold == 0))      // set trạng thái khi thiết bị đang off
+    else if ((state == 1) && (threshold == 0))      // set trạng thái auto khi thiết bị đang off
     {
         calculateThreshold = true;
         _state_pulseDevice = 0;
         uartVoice_sendGetEnergy();
     }
-    else if (state == 0)        // disable detect power
+    else if (state == 2)        // set trạng thái manual, state: on, threshold : _threshold_detect
     {
-        char buf1[100] = "";
-        char buf2[200] = "";
-        power_threshold.state_active = 0;
+        power_threshold.state_active = 1;
+        power_threshold.threshold_detect = threshold;
         FlashHandler_savePowerThreshold();
         printf("_enable_threshold: %d, _threshold_detect: %d\n", power_threshold.state_active, power_threshold.threshold_detect);
-        sprintf(buf1, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
-        uartVoice_sendMeassage(buf1);
-        sprintf(buf2, "{\"active\":%d,\"threshold\":%d}", power_threshold.state_active, power_threshold.threshold_detect);
-        MQTT_PublishDataCommon(buf2, PROPERTY_SET_PWR_THRESHOLD);
+        sprintf(buf_data, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
+        uartVoice_sendMeassage(buf_data);
     }
 }
 
 void hlw8012_processInfoThreshold(uint8_t state, uint32_t pulse)
 {
-    if (state == 2 || state == 3)       // state 2: upper threshold, state 3: lower threshold
+    if (state == 0 || state == 1)       // state 0,1: state of _enable_threshold, pulse: _threshold_detect
+    {
+        if ((state != power_threshold.state_active) || (pulse != power_threshold.threshold_detect))
+        {
+            power_threshold.state_active = state;
+            power_threshold.threshold_detect = pulse;
+            FlashHandler_savePowerThreshold();
+        }
+        hlw8012_reportSetPowerThreshold();
+    }
+    else if (state == 2 || state == 3)       // state 2: upper threshold, state 3: lower threshold, pulse: absolute value of (pulse received - _threshold_detect)
     {
         if (state == 2) info_thresholdCurrent.state = 1;
         else info_thresholdCurrent.state = 0;
         info_thresholdCurrent.value = pulse;
         FlashHandler_saveStateThreshold();
-
         hlw8012_reportStateThreshold();
+
+        char buf_data[250] = "";
+        char timeString[50] = "";
+        sprintf(timeString, "%s%02d-%02d-%02d %02d:%02d:%02d", timeLocal.tm_year >= 100 ? "20" : "19", 
+                                                                timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
+                                                                timeLocal.tm_mon+1, timeLocal.tm_mday,
+                                                                timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
+        sprintf(buf_data, "{\"mode\":\"running\",\"info\":[{\"time\":\"%s\",\"state\":%d,\"value\":%d}]}", timeString, info_thresholdCurrent.state, info_thresholdCurrent.value);
+        hlw8012_reportInfoThreshold(buf_data);
     }
+}
+
+void hlw8012_reportSetPowerThreshold()
+{
+    char buf[100] = "";
+    sprintf(buf, "{\"active\":%d,\"threshold\":%d,\"powerMultiplier\":%d}", power_threshold.state_active, power_threshold.threshold_detect, _power_multiplier);
+    MQTT_PublishDataCommon(buf, PROPERTY_SET_PWR_THRESHOLD);
 }
 
 void hlw8012_reportStateThreshold()
 {
-    char buf[100] = "";
-    sprintf(buf, "{\"state\":%d,\"value\":%d}", info_thresholdCurrent.state, info_thresholdCurrent.value);
-    MQTT_PublishDataCommon(buf, PROPERTY_INFO_PWR_THRESHOLD);
+    char buf[10] = "";
+    sprintf(buf, "%d", info_thresholdCurrent.state);
+    MQTT_PublishDataCommon(buf, PROPERTY_STATE_PWR_THRESHOLD);
+}
+
+void hlw8012_reportInfoThreshold(char* info)
+{
+    MQTT_PublishDataCommon(info, PROPERTY_INFO_PWR_THRESHOLD);
 }
 
 void hlw8012_calculatePowerThreshold(uint32_t pulse)
@@ -145,8 +184,8 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             calculateThreshold = false;
             timeSetPowerThreshold = 0;
             printf("set power threshold invalid\n");
-            char buf1[100] = "{\"active\":-1,\"threshold\":-1,\"value\":-1}";
-            MQTT_PublishDataCommon(buf1, PROPERTY_SET_PWR_THRESHOLD);
+            char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"invalid\"}]}";
+            hlw8012_reportInfoThreshold(buf1);
             return;
         }
 
@@ -158,8 +197,8 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             count_setThreshold = 1;
             calculateThreshold = false;
             timeSetPowerThreshold = 0;
-            char buf2[100] = "{\"active\":1,\"threshold\":1,\"value\":\"none\"}";
-            MQTT_PublishDataCommon(buf2, PROPERTY_SET_PWR_THRESHOLD);
+            char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"none\"}]}";
+            hlw8012_reportInfoThreshold(buf1);
         }
     }
     else if (calculateThreshold && (count_setThreshold == 1))
@@ -181,8 +220,8 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             calculateThreshold = false;
             timeSetPowerThreshold = 0;
             printf("set power threshold invalid\n");
-            char buf1[100] = "{\"active\":-1,\"threshold\":-1,\"value\":-1}";
-            MQTT_PublishDataCommon(buf1, PROPERTY_SET_PWR_THRESHOLD);
+            char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"invalid\"}]}";
+            hlw8012_reportInfoThreshold(buf1);
             return;
         }
 
@@ -194,13 +233,14 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             count_setThreshold = 2;
             calculateThreshold = false;
             timeSetPowerThreshold = 0;
+            char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"success\"}]}";
+            hlw8012_reportInfoThreshold(buf1);
         }
     }
 
     if(count_setThreshold == 2)     // kết thúc toàn bộ quá trình
     {
-        char buf1[100] = "";
-        char buf2[200] = "";
+        char buf_data[100] = "";
 
         power_threshold.state_active = 1;
         // số xung trung bình trong 1s
@@ -212,10 +252,8 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
         FlashHandler_savePowerThreshold();
 
         printf("_enable_threshold: %d, _threshold_detect: %d\n", power_threshold.state_active, power_threshold.threshold_detect);
-        sprintf(buf1, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
-        uartVoice_sendMeassage(buf1);
-        sprintf(buf2, "{\"active\":1,\"threshold\":0,\"value\":%d}", power_threshold.threshold_detect);
-        MQTT_PublishDataCommon(buf2, PROPERTY_SET_PWR_THRESHOLD);
+        sprintf(buf_data, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
+        uartVoice_sendMeassage(buf_data);
         count_setThreshold = 0;
     }
 }

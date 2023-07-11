@@ -37,7 +37,9 @@ bool hlw8012_setPowerMultiplierPercent(double percent);
 uint32_t hlw8012_getPowerMutiplier();
 void hlw8012_setPowerThreshold(uint8_t state, uint32_t threshold);
 void hlw8012_processInfoThreshold(uint8_t state, uint32_t pulse);
+void hlw8012_reportSetPowerThreshold();
 void hlw8012_reportStateThreshold();
+void hlw8012_reportInfoThreshold(char* info);
 void hlw8012_calculatePowerThreshold(uint32_t pulse);
 
 }

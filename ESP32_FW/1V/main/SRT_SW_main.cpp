@@ -152,9 +152,13 @@ void printDataSwitch()
 {
     wifi_config_t getDataCfgWifi;
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
-    printf("Model: %d,Name: %s,ID: %s,PW: %s,User_ID: %d\n", MODEL_VER_NUMBER, MODEL_NAME, g_product_Id, g_password, g_user_ID);
+    nvs_stats_t getNvsStatus;
+    nvs_get_stats(NULL, &getNvsStatus);
+
+    printf("\n\rModel: %d,Name: %s,ID: %s,PW: %s,User_ID: %d\n", MODEL_VER_NUMBER, MODEL_NAME, g_product_Id, g_password, g_user_ID);
     printf("Version_String: %s,Common_Ver: %d,Firmware_Ver: %d,Hardware_Ver: %d\n", VER_STRING, COMMON_VER, FIRM_VER, HARD_VER);
     printf("Wifi_Station_Name: %s,Wifi_Station_Password: %s\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
+    printf("\n\rInfo Partition \"nvs\":\n\r Used_Entries = (%d), Free_Entries = (%d), All_Entries = (%d), Amount_Name_Space = (%d)\n\n", getNvsStatus.used_entries, getNvsStatus.free_entries, getNvsStatus.total_entries, getNvsStatus.namespace_count);
 }
 
 /*******************************************************************************
@@ -755,7 +759,7 @@ void app_taskCommon(void *arg)
         // mỗi khi mạch online sẽ gửi update lại schedule
         if (needUpdateCronJobSetting && g_isMqttConnected)
         {
-            cron_job_reportAllJob();
+            myCronJob_reportAllJob();
             needUpdateCronJobSetting = false;
         }
         // mỗi khi mạch online sẽ gửi update IR local setting
@@ -806,7 +810,6 @@ void app_main()
         Wifi_init();
         // setProductId_defaultMac(); // set ProductId theo SN mạch ở nhà máy
     }
-    FlashHandler_initInfoPwd();
     myCronJob_init();
     voiceAuto_init();
     MQTT_Init();
@@ -818,13 +821,10 @@ void app_main()
     while (1)
     {
         printf("Free heap: %d bytes\n", xPortGetFreeHeapSize());
-        printf("Time local: \"%02d:%02d:%02d\"-\"day:%d\"-\"%02d/%02d/%02d\"\n", timeLocal.tm_hour, 
-                                                                                timeLocal.tm_min, 
-                                                                                timeLocal.tm_sec, 
-                                                                                timeLocal.tm_wday+1, 
-                                                                                timeLocal.tm_mday, 
-                                                                                timeLocal.tm_mon+1, 
-                                                                                timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
+        printf("Time local: \"%02d:%02d:%02d\"-\"day:%d\"-\"%02d/%02d/%s%02d\"\n", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, 
+                                                                                    timeLocal.tm_wday+1, timeLocal.tm_mday, timeLocal.tm_mon+1, 
+                                                                                    timeLocal.tm_year >= 100 ? "20" : "19", 
+                                                                                    timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
         vTaskDelay(5000/ portTICK_RATE_MS);
     }
 

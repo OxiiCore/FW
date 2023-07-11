@@ -34,9 +34,6 @@ typedef struct
 #define UART_NUM_VOICE UART_NUM_1
 #define DYNAMIC_PW_LEN  8
 
-#define NAMESPACE_DATA_POWER "data_power"
-#define KEY_DATA_POWER "power_mcu"
-
 /* Exported functions ------------------------------------------------------- */
 void UartVoice_Init();
 void UartVoice_updateFirmVer();

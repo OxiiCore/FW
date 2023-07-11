@@ -51,14 +51,14 @@ typedef struct
 
 /* Exported functions ------------------------------------------------------- */ 
 void myCronJob_init();
-void copyDataOldCronjob();
+void myCronJob_copyOldData();
 void myCronJob_resetSeconds();
-bool cron_job_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday);
-bool cron_job_checkAlwayRepeat(char *timeMday, char *timeMonth, char *timeWday);
-bool cron_job_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday);
-bool cron_job_findWeekday(char *timeWday, uint8_t day);
-void cron_job_reportJobCurrent(int job_idx);
-void cron_job_reportAllJob();
+bool myCronJob_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday);
+bool myCronJob_checkAlwayRepeat(char *timeMday, char *timeMonth, char *timeWday);
+bool myCronJob_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWday);
+bool myCronJob_findWeekday(char *timeWday, uint8_t day);
+void myCronJob_reportJobCurrent(int job_idx);
+void myCronJob_reportAllJob();
 void myCronJob_logMyJobs();
 bool myCronJob_getJobCallback(cJSON* jobObject);
 
