@@ -15,8 +15,15 @@
 #include "timeCheck.h"
 
 /*******************************************************************************
+ * Definitions
+ ******************************************************************************/
+#define THRESHOLD_ON 1
+#define THRESHOLD_OFF 0
+
+/*******************************************************************************
  * Extern Variables
  ******************************************************************************/
+extern uint8_t g_switchState[4];
 extern uint32_t timeSetPowerThreshold;
 extern struct tm timeLocal;
 
@@ -82,7 +89,7 @@ void hlw8012_setPowerThreshold(uint8_t state, uint32_t threshold)
 {
     char buf_data[100] = "";
 
-    if (state == 0)        // hủy kích hoạt phát hiện công suất vượt ngưỡng
+    if (state == INACTIVE)        // hủy kích hoạt phát hiện công suất vượt ngưỡng
     {
         power_threshold.state_active = 0;
         FlashHandler_savePowerThreshold();
@@ -90,19 +97,27 @@ void hlw8012_setPowerThreshold(uint8_t state, uint32_t threshold)
         sprintf(buf_data, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
         uartVoice_sendMeassage(buf_data);
     }
-    else if ((state == 1) && (threshold == 1))       // set trạng thái auto khi thiết bị đang on
+    else if (state == ACTIVE)        // kích hoạt phát hiện công suất vượt ngưỡng
+    {
+        power_threshold.state_active = 1;
+        FlashHandler_savePowerThreshold();
+        printf("_enable_threshold: %d, _threshold_detect: %d\n", power_threshold.state_active, power_threshold.threshold_detect);
+        sprintf(buf_data, "[CP," PROPERTY_SET_PWR_THRESHOLD ",%d:%d]", power_threshold.state_active, power_threshold.threshold_detect);
+        uartVoice_sendMeassage(buf_data);
+    }
+    else if ((state == SET_AUTO) && (threshold == THRESHOLD_ON))       // set trạng thái auto khi thiết bị đang on
     {
         calculateThreshold = true;
         _state_pulseDevice = 1;
         uartVoice_sendGetEnergy();
     }
-    else if ((state == 1) && (threshold == 0))      // set trạng thái auto khi thiết bị đang off
+    else if ((state == SET_AUTO) && (threshold == THRESHOLD_OFF))      // set trạng thái auto khi thiết bị đang off
     {
         calculateThreshold = true;
         _state_pulseDevice = 0;
         uartVoice_sendGetEnergy();
     }
-    else if (state == 2)        // set trạng thái manual, state: on, threshold : _threshold_detect
+    else if (state == SET_MANUAL)        // set trạng thái manual, state: on, threshold : _threshold_detect
     {
         power_threshold.state_active = 1;
         power_threshold.threshold_detect = threshold;
@@ -153,8 +168,8 @@ void hlw8012_reportSetPowerThreshold()
 
 void hlw8012_reportStateThreshold()
 {
-    char buf[10] = "";
-    sprintf(buf, "%d", info_thresholdCurrent.state);
+    char buf[50] = "";
+    sprintf(buf, "{\"s_det\":%d,\"s_btn01\":%d}", info_thresholdCurrent.state, g_switchState[0]);
     MQTT_PublishDataCommon(buf, PROPERTY_STATE_PWR_THRESHOLD);
 }
 

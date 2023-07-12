@@ -26,6 +26,14 @@ typedef struct
     uint32_t value = 0;
 } threshold_current;
 
+typedef enum
+{
+    INACTIVE = 0,
+    ACTIVE,
+    SET_AUTO,
+    SET_MANUAL
+} stateSetPwrThreshold;
+
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define TIME_OUT_SET_THRESHOLD 30000

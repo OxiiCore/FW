@@ -456,6 +456,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         MQTT_PublishSwitchState(id_int, state_int);
         MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
         g_switchState[id_int - 1] = state_int;
+        hlw8012_reportStateThreshold();
         // BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
     }
     else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
