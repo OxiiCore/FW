@@ -21,16 +21,16 @@
 #define TAG "myCronJob"
 
 #ifndef DISABLE_LOG_ALL
-#define CRONJOB_LOG_INFO_ON
+#define MY_CRONJOB_LOG_INFO_ON
 #endif
 
-#ifdef CRONJOB_LOG_INFO_ON
+#ifdef MY_CRONJOB_LOG_INFO_ON
 #define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 #define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
-#define log_err(format, ...)
+#define log_error(format, ...)
 #define log_warning(format, ...)
 #endif
 
@@ -112,7 +112,7 @@ void myCronJob_resetSeconds()
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
     if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
-    else log_err("Reset Seconds Power Fail");
+    else log_error("Reset Seconds Power Fail");
     myCronJob_logMyJobs();
 }
 
@@ -127,12 +127,12 @@ void myCronJob_resetPower()
             dataPowerMcu.pulse = 0;
             dataPowerMcu.wh = 0;
             if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery When Server Confirm Success");
-            else log_err("Reset Enegery When Server Confirm Fail");
+            else log_error("Reset Enegery When Server Confirm Fail");
         }
     }
     else 
     {
-        log_err("Reset Power Daily Fail");
+        log_error("Reset Power Daily Fail");
         MQTT_PublishDataCommon("0", PROPERTY_CODE_ENERGY_CONFIRM);
     }
 }
@@ -444,9 +444,9 @@ bool myCronJob_savePowerHourNoConfirm(char* time, uint32_t power)
                 dataPowerMcu.pulse = 0;
                 dataPowerMcu.wh = 0;
                 if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery By Hour Success");
-                else log_err("Reset Enegery By Hour Fail");
+                else log_error("Reset Enegery By Hour Fail");
             }
-            else log_err("Save Power By Hour Fail");
+            else log_error("Save Power By Hour Fail");
             return true;
         }
     }
@@ -466,9 +466,9 @@ bool myCronJob_savePowerDayNoConfirm(char* time, uint32_t power)
                 dataPowerMcu.pulse = 0;
                 dataPowerMcu.wh = 0;
                 if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery By Day Success");
-                else log_err("Reset Enegery By Day Fail");
+                else log_error("Reset Enegery By Day Fail");
             }
-            else log_err("Save Power By Day Fail");
+            else log_error("Save Power By Day Fail");
             return true;
         }
     }

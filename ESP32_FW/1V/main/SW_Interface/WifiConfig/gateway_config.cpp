@@ -26,7 +26,21 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#define GATEWAY_CONFIG_TAG "GATEWAY_CONFIG"
+#define TAG "GATEWAY_CONFIG"
+
+#ifndef DISABLE_LOG_ALL
+#define GATEWAY_CONFIG_LOG_INFO_ON
+#endif
+
+#ifdef GATEWAY_CONFIG_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
+#endif
 
 /*******************************************************************************
  * Extern Variables
@@ -62,18 +76,18 @@ void GatewayConfig_haveWifiFromBLE(char *ssid, char *password)
 {
 	if (!check_userId)
     {
-        ESP_LOGE(GATEWAY_CONFIG_TAG, "Check User ID Fail\n");
+        log_error("Check User ID Fail\n");
 		BLE_sentToMobile(BLE_MES_USER_FALSE);
         return;
     }
 	g_newInfoWifiPass = true;
-	ESP_LOGI(GATEWAY_CONFIG_TAG, "Have wifi, ssid: %s, password %s\n", ssid, password);
+	log_info("Have wifi, ssid: %s, password %s\n", ssid, password);
 	Wifi_startConnect(ssid, password);
 }
 
 void GatewayConfig_haveUserInfo(const char *userID)
 {
-	ESP_LOGI(GATEWAY_CONFIG_TAG, "User ID: %s\n", userID);
+	log_info("User ID: %s\n", userID);
 	userIdTemp =  atoi(userID);
 	if (GatewayConfig_checkUserId(userIdTemp))
 	{
@@ -91,25 +105,25 @@ bool GatewayConfig_checkUserId(int user_ID)
 {
 	if (user_ID < 0)
 	{
-		ESP_LOGE(GATEWAY_CONFIG_TAG, "User ID Invalid\n");
+		log_error("User ID Invalid\n");
 		BLE_sentToMobile(BLE_MES_USER_FALSE);
 		return false;
 	}
 	else if (g_user_ID == 0)
 	{
-		ESP_LOGW(GATEWAY_CONFIG_TAG, "User ID Yet Setting\n");
+		log_warning("User ID Yet Setting\n");
 		BLE_sentToMobile(BLE_MES_USER_OK);
 		return true;
 	}
 	else if (g_user_ID != user_ID)
 	{
-		ESP_LOGE(GATEWAY_CONFIG_TAG, "User ID Incorrect\n");
+		log_error("User ID Incorrect\n");
 		BLE_sentToMobile(BLE_MES_USER_FALSE);
 		return false;
 	}
 	else
 	{
-		ESP_LOGI(GATEWAY_CONFIG_TAG, "User ID Correct\n");
+		log_info("User ID Correct\n");
 		BLE_sentToMobile(BLE_MES_USER_OK);
 		return true;
 	}
@@ -142,7 +156,7 @@ void GatewayConfig_receivedBleDone()
 	uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
 	if (infoWifiRepeater.checkFactoryDefault && infoWifiRepeater.checkStateWifiDefault)
 	{
-		ESP_LOGW(GATEWAY_CONFIG_TAG,"Set State Wifi Default Success");
+		log_warning("Set State Wifi Default Success");
 		infoWifiRepeater.checkStateWifiDefault = false;
 		g_user_ID = (uint32_t) userIdTemp; // khi thiết bị chưa có user id sẽ lưu lại user id
 		FlashHandler_saveUserData();
@@ -154,14 +168,14 @@ void GatewayConfig_receivedBleDone()
         Flash_saveReturnConfigWifi();
 		if (infoTimeoutDisconnect.confirmTimeoutDisconnect) 
         {
-			ESP_LOGW(GATEWAY_CONFIG_TAG,"End process timeout disconnect");
+			log_warning("End process timeout disconnect");
 			timeServerDisconnected = xTaskGetTickCount();
             infoTimeoutDisconnect.confirmTimeoutDisconnect = false;
 			vTaskDelay(1000/ portTICK_RATE_MS);
 			// nếu mode wifi trước khi timeout disconnect đang repeater thì sẽ return repeater
 			if (infoTimeoutDisconnect.wifiMode == 1)
             {
-				ESP_LOGW(GATEWAY_CONFIG_TAG,"Return wifi repeater");
+				log_warning("Return wifi repeater");
                 infoWifiRepeater.check_wifiRepeater = true;
                 Flash_saveInfoRepeater();
             }
@@ -196,7 +210,7 @@ void GatewayConfig_wifiConnectDone()
 	{
 		if(g_newInfoWifiPass)
 		{
-			ESP_LOGW(GATEWAY_CONFIG_TAG,"Have a new info wifi");
+			log_warning("Have a new info wifi");
 			state_bleWifi = true;
 			BLE_sentToMobile(BLE_MES_WIFI_OK);
 		}
@@ -211,13 +225,13 @@ void GatewayConfig_init()
 	printf("gateway config init\n");
 	if (returnConfigWifi || infoWifiRepeater.checkFactoryDefault) 
 	{
-		ESP_LOGW(GATEWAY_CONFIG_TAG, "Mode Config wifi is running");
+		log_warning("Mode Config wifi is running");
 		return;
 	}
 	else if (isWifiCofg)
 	{
 		BLE_reAdvertising();
-		ESP_LOGW(GATEWAY_CONFIG_TAG, "Config wifi is running");
+		log_warning("Config wifi is running");
 		return;
 	}
 	MQTT_PublishBlufi(1, 0);
@@ -230,7 +244,7 @@ void GatewayConfig_hardResetInit()
 	printf("Hard Reset Init\n");
 	if (isHardReset)
 	{
-		ESP_LOGW(GATEWAY_CONFIG_TAG, "Hard Reset is running");
+		log_warning("Hard Reset is running");
 		return;
 	}
 	isHardReset = true;
@@ -259,7 +273,7 @@ static void task_checkTimeoutDisconnect(void *arg)
 	uint32_t timeOutConfigWifi_20s = 0;
 	bool retryConnectWhenHaveNewWifi = false;
 	
-	ESP_LOGW(GATEWAY_CONFIG_TAG,"Begin task check time out disconnect");
+	log_warning("Begin task check time out disconnect");
 	while (infoTimeoutDisconnect.confirmTimeoutDisconnect)
 	{
 		// nếu đang ở model config wifi or hard reset thì delete task
@@ -277,7 +291,7 @@ static void task_checkTimeoutDisconnect(void *arg)
 		// khi config wifi,nếu đang ở mode repeater thì tắt repeater rồi mới chuyển mode config wifi
 		if (infoWifiRepeater.check_wifiRepeater)
         {
-            ESP_LOGW(GATEWAY_CONFIG_TAG,"Turn-off repeater when timeout disconnect");
+            log_warning("Turn-off repeater when timeout disconnect");
             infoWifiRepeater.check_wifiRepeater = false;
             Flash_saveInfoRepeater();
             ESP_resetChip();
@@ -311,7 +325,7 @@ static void task_checkTimeoutDisconnect(void *arg)
             if ((xTaskGetTickCount() - timeOutConfigWifi_20s) > TIME_OUT_GET_DATA_WIFI) 
             {
                 uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
-                ESP_LOGW(GATEWAY_CONFIG_TAG,"Can't connect to router, restart...\n");
+                log_warning("Can't connect to router, restart...\n");
                 for (uint8_t i = 0; i < 5; i++)
                 {
                     Out_setLedWifi(COLOR_WIFI_YELLOW);
@@ -326,7 +340,7 @@ static void task_checkTimeoutDisconnect(void *arg)
 		count_time++;
 		if (count_time >= 6000)
 		{
-			ESP_LOGW(GATEWAY_CONFIG_TAG,"Timeout disconnect");
+			log_warning("Timeout disconnect");
 			count_time = 0;
 		}
 	}
@@ -334,7 +348,7 @@ static void task_checkTimeoutDisconnect(void *arg)
 	count_time = 0;
 	timeOutCheckStatusWifi = 0;
 	free(wifi_list_char_str);
-	ESP_LOGW(GATEWAY_CONFIG_TAG,"Delete task check timeout disconnect");
+	log_warning("Delete task check timeout disconnect");
 	vTaskDelay(100/portTICK_PERIOD_MS);
 	vTaskDelete(NULL);
 }
@@ -347,11 +361,11 @@ void GatewayConfig_processTimeoutDisconnect()
 bool Flash_saveReturnConfigWifi()
 {
     if (FlashHandler_setData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI, &returnConfigWifi, sizeof(returnConfigWifi))){
-        ESP_LOGI(GATEWAY_CONFIG_TAG, "Set return config wifi success");
+        log_info("Set return config wifi success");
 		return true;
     }
     else {
-        ESP_LOGE(GATEWAY_CONFIG_TAG, "Set return config wifi fail");
+        log_error("Set return config wifi fail");
 		return false;
     }
 }
@@ -365,11 +379,11 @@ void Flash_loadReturnConfigWifi()
 bool Flash_saveInfoTimeoutDisconnect()
 {
     if (FlashHandler_setData(NAMESPACE_TIME_OUT_DISCONNECT, KEY_TIME_OUT_DISCONNECT, &infoTimeoutDisconnect, sizeof(infoTimeoutDisconnect))){
-        ESP_LOGI(GATEWAY_CONFIG_TAG, "Set info timeout disconnect success");
+        log_info("Set info timeout disconnect success");
 		return true;
     }
     else {
-        ESP_LOGE(GATEWAY_CONFIG_TAG, "Set info timeout disconnect fail");
+        log_error("Set info timeout disconnect fail");
 		return false;
     }
 }

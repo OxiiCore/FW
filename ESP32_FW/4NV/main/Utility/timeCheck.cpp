@@ -29,6 +29,20 @@
  ******************************************************************************/
 #define TAG "time_check"
 
+#ifndef DISABLE_LOG_ALL
+#define TIME_CHECK_LOG_INFO_ON
+#endif
+
+#ifdef TIME_CHECK_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
+#endif
+
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
@@ -73,42 +87,42 @@ void timerIrTestFactoryStart()
 {
 	ESP_ERROR_CHECK(esp_timer_create(&IR_timer_test_factory, &IR_test_timer));
 	ESP_ERROR_CHECK(esp_timer_start_periodic(IR_test_timer, 1000)); // a periodic timer which will run every 1ms
-	ESP_LOGW(TAG, "Start timer test IR");
+	log_warning("Start timer test IR");
 }
 
 void timerIrTestFactoryStop()
 {
 	ESP_ERROR_CHECK(esp_timer_stop(IR_test_timer));
     ESP_ERROR_CHECK(esp_timer_delete(IR_test_timer));
-	ESP_LOGW(TAG, "Stop timer test IR");
+	log_warning("Stop timer test IR");
 }
 
 void timerActiveDeviceStart()
 {
 	ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
 	ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer, 1000000)); // a periodic timer which will run every 1s
-	ESP_LOGW(TAG, "Start timer active device");
+	log_warning("Start timer active device");
 }
 
 void timerActiveDeviceStop()
 {
 	ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
     ESP_ERROR_CHECK(esp_timer_delete(periodic_timer));
-	ESP_LOGW(TAG, "Stop timer active device");
+	log_warning("Stop timer active device");
 }
 
 void myScheduleStart()
 {
 	ESP_ERROR_CHECK(esp_timer_create(&my_schedule, &schedule_timer));
 	ESP_ERROR_CHECK(esp_timer_start_periodic(schedule_timer, 1000000)); // a periodic timer which will run every 1s
-	ESP_LOGW(TAG, "Start timer schedule");
+	log_warning("Start timer schedule");
 }
 
 void myScheduleStop()
 {
 	ESP_ERROR_CHECK(esp_timer_stop(schedule_timer));
     ESP_ERROR_CHECK(esp_timer_delete(schedule_timer));
-	ESP_LOGW(TAG, "Stop timer schedule");
+	log_warning("Stop timer schedule");
 }
 
 /*******************************************************************************
@@ -136,7 +150,7 @@ void activeDevice(void* arg)
 			Flash_saveBeginActive();
 			Flash_saveWaitTimeActive();
 			MQTT_PublishTimeActiveDevice(data);
-			ESP_LOGW(TAG, "Device used enough 48h");
+			log_warning("Device used enough 48h");
 		}
 	}
 	else 
@@ -159,8 +173,8 @@ void activeDevice(void* arg)
 			MQTT_PublishTimeActiveDevice(data);
 			Flash_saveEndActived();
 			Flash_saveTimeActived();
-			ESP_LOGI(TAG, "Device SN: %s actived success", g_product_Id);
-			ESP_LOGI(TAG, "End timer active device");
+			log_info("Device SN: %s actived success", g_product_Id);
+			log_info("End timer active device");
 			timerActiveDeviceStop();
 		}
 		else if ((time_actived.hour % 2) == 0 && (time_actived.minute == 0) && (time_actived.second == 0)) 
@@ -188,7 +202,7 @@ void mySheduleExecute(void* arg)
 					uint8_t temp_month = atoi(mySchedule.myTimeSetting[sch_count].month);
 					if ((temp_mday == timeLocal.tm_mday) && (temp_month == (timeLocal.tm_mon + 1)))
 					{
-						ESP_LOGW(TAG, "Schedule No Repeat");
+						log_warning("Schedule No Repeat");
 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 						{
 							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
@@ -205,7 +219,7 @@ void mySheduleExecute(void* arg)
 				{
 					if (mySchedule.myTimeSetting[sch_count].second == 0)
 					{
-						ESP_LOGW(TAG, "Schedule Alway Repeat");
+						log_warning("Schedule Alway Repeat");
 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 						{
 							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
@@ -223,7 +237,7 @@ void mySheduleExecute(void* arg)
 					{
 						if (myCronJob_findWeekday(mySchedule.myTimeSetting[sch_count].dayOfWeek, timeLocal.tm_wday))
 						{
-							ESP_LOGW(TAG, "Schedule Weekday Repeat");
+							log_warning("Schedule Weekday Repeat");
 							for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 							{
 								uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
@@ -271,11 +285,11 @@ void Flash_loadDataActiveDevice()
 bool Flash_saveBeginActive()
 {
     if (FlashHandler_setData(NAME_BEGIN_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &begin_active_device, sizeof(begin_active_device))){
-        ESP_LOGI(TAG, "Set begin active success");
+        log_info("Set begin active success");
 		return true;
     }
     else {
-        ESP_LOGE(TAG, "Set begin active fail");
+        log_error("Set begin active fail");
 		return false;
     }
 }
@@ -283,11 +297,11 @@ bool Flash_saveBeginActive()
 bool Flash_saveEndActived()
 {
     if (FlashHandler_setData(NAME_END_ACTIVE_DEVICE, KEY_ACTIVE_DEVICE, &end_active_device, sizeof(end_active_device))){
-        ESP_LOGI(TAG, "Set end actived success");
+        log_info("Set end actived success");
 		return true;
     }
     else {
-        ESP_LOGE(TAG, "Set end actived fail");
+        log_error("Set end actived fail");
 		return false;
     }
 }
@@ -295,11 +309,11 @@ bool Flash_saveEndActived()
 bool Flash_saveWaitTimeActive()
 {
     if (FlashHandler_setData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active, sizeof(wait_time_active))){
-        ESP_LOGI(TAG, "Set wait time active success");
+        log_info("Set wait time active success");
 		return true;
     }
     else {
-        ESP_LOGE(TAG, "Set wait time active fail");
+        log_error("Set wait time active fail");
 		return false;
     }
 }
@@ -307,11 +321,11 @@ bool Flash_saveWaitTimeActive()
 bool Flash_saveTimeActived()
 {
     if (FlashHandler_setData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived, sizeof(time_actived))){
-        ESP_LOGI(TAG, "Set time actived success");
+        log_info("Set time actived success");
 		return true;
     }
     else {
-        ESP_LOGE(TAG, "Set time actived fail");
+        log_error("Set time actived fail");
 		return false;
     }
 }
@@ -319,23 +333,6 @@ bool Flash_saveTimeActived()
 /*******************************************************************************
  * Application Functions
  ******************************************************************************/
-uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime)
-{
-	if(newTime >= oldTime)
-	{
-		return (newTime - oldTime);
-	}
-	else
-	{
-		return (newTime + (0xffffffff - oldTime) + 1);
-	}
-}
-
-bool timeIsAfter(uint32_t newTime,uint32_t oldTime)
-{
-	return (elapsedTime(newTime , oldTime) < 100000)? true:false;
-}
-
 void updateInfoActiveDevice()
 {
 	char data[50];			

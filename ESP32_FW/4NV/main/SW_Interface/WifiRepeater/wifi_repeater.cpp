@@ -33,6 +33,20 @@
  ******************************************************************************/
 #define TAG "Wifi_Repeater"
 
+#ifndef DISABLE_LOG_ALL
+#define WIFI_REPEATER_LOG_INFO_ON
+#endif
+
+#ifdef WIFI_REPEATER_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
+#endif
+
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
@@ -45,7 +59,6 @@ extern char IP_Device[20];
 
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern Wifi_State wifiState;
-
 
 /*******************************************************************************
  * Variables
@@ -72,7 +85,7 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         esp_wifi_connect();
         break;
     case SYSTEM_EVENT_STA_GOT_IP:
-        ESP_LOGI(TAG, "got ip:" IPSTR, IP2STR(&event->event_info.got_ip.ip_info.ip));
+        log_info("got ip:" IPSTR, IP2STR(&event->event_info.got_ip.ip_info.ip));
         sprintf(IP_Device, "%d.%d.%d.%d", IP2STR(&event->event_info.got_ip.ip_info.ip));
         wifiState = Wifi_State_Got_IP;
         time_waitConnect = false;
@@ -82,11 +95,11 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         // uartVoice_sendWifiState(); // tạm thời không dùng đến
         break;
     case WIFI_EVENT_STA_CONNECTED:
-        ESP_LOGI(TAG,"connecting...");
+        log_info("connecting...");
         time_waitConnect = true;
         break;
     case SYSTEM_EVENT_STA_DISCONNECTED:
-        ESP_LOGI(TAG,"disconnected - retry to connect to the AP");
+        log_info("disconnected - retry to connect to the AP");
         wifiState = Wifi_State_Started;
         time_waitConnect = false;
         xEventGroupClearBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
@@ -94,11 +107,11 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         break;
     case SYSTEM_EVENT_AP_STACONNECTED:
         connect_count++;
-        ESP_LOGI(TAG,"%d. station connected", connect_count);
+        log_info("%d. station connected", connect_count);
         break;
     case SYSTEM_EVENT_AP_STADISCONNECTED:
         connect_count--;
-        ESP_LOGI(TAG,"station disconnected - %d remain", connect_count);
+        log_info("station disconnected - %d remain", connect_count);
         break;
     default:
         break;
@@ -119,11 +132,11 @@ char* param_set_default(const char* def_val)
 bool Flash_saveInfoRepeater()
 {
     if (FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_WIFI_REPEATER, &infoWifiRepeater, sizeof(infoWifiRepeater))){
-        ESP_LOGI(TAG, "Set info repeater success");
+        log_info("Set info repeater success");
         return true;
     }
     else {
-        ESP_LOGE(TAG, "Set info repeater fail");
+        log_error("Set info repeater fail");
         return false;
     }
 }
@@ -131,11 +144,11 @@ bool Flash_saveInfoRepeater()
 bool Flash_saveSmartRepeater()
 {
     if (FlashHandler_setData(NAMESPACE_WIFI_REPEATER, KEY_SMART_REPEATER, &stateSmartRepeater, sizeof(stateSmartRepeater))){
-        ESP_LOGI(TAG, "Set smart repeater success");
+        log_info("Set smart repeater success");
         return true;
     }
     else {
-        ESP_LOGE(TAG, "Set smart repeater fail");
+        log_error("Set smart repeater fail");
         return false;
     }
 }
@@ -201,38 +214,38 @@ void Wifi_changeModeWifi(bool state)
 {
     if (isHardReset)
     {
-        ESP_LOGW(TAG, "Hard Reset is running");
+        log_warning("Hard Reset is running");
 		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) 
 	{
-		ESP_LOGW(TAG,"Config wifi is running,don't change wifi repeater");
+		log_warning("Config wifi is running,don't change wifi repeater");
 		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if(infoWifiRepeater.check_wifiRepeater && state)
     {
-        ESP_LOGW(TAG, "Wifi Repeater Is Running");
+        log_warning("Wifi Repeater Is Running");
         MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
         return;
     }
     else if(!infoWifiRepeater.check_wifiRepeater && !state)
     {
-        ESP_LOGW(TAG, "Wifi Normal Is Running");
+        log_warning("Wifi Normal Is Running");
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
         return;
     }
     else if(infoWifiRepeater.check_wifiRepeater && !state)
     {
-        ESP_LOGW(TAG, "Disable Wifi Repeater");
+        log_warning("Disable Wifi Repeater");
         infoWifiRepeater.check_wifiRepeater = state;
         Flash_saveInfoRepeater();
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
     }
     else if(!infoWifiRepeater.check_wifiRepeater && state)
     {
-        ESP_LOGW(TAG, "Enable Wifi Repeater");
+        log_warning("Enable Wifi Repeater");
         infoWifiRepeater.check_wifiRepeater = state;
         Flash_saveInfoRepeater();
         MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
@@ -246,7 +259,7 @@ void Wifi_activeSmartRepeater()
     else 
     {
         char buf[10] = "";
-        ESP_LOGW(TAG, "Active Smart Repeater");
+        log_warning("Active Smart Repeater");
         infoWifiRepeater.check_wifiRepeater = false;
         Flash_saveInfoRepeater();
         sprintf(buf, "%d", SMART_REPEATER_ACTIVE);
@@ -261,7 +274,7 @@ void Wifi_enableSmartRepeater()
     char buf[10] = "";
     if (!stateSmartRepeater)
     {
-        ESP_LOGW(TAG, "Enable Smart Repeater");
+        log_warning("Enable Smart Repeater");
         stateSmartRepeater = true;
         Flash_saveSmartRepeater();
     }
@@ -274,7 +287,7 @@ void Wifi_disableSmartRepeater()
     char buf[10] = "";
     if (stateSmartRepeater)
     {
-        ESP_LOGW(TAG, "Disable Smart Repeater");
+        log_warning("Disable Smart Repeater");
         stateSmartRepeater = false;
         Flash_saveSmartRepeater();
     }
@@ -288,24 +301,24 @@ void Wifi_updateStateWifiRepeater()
     if(infoWifiRepeater.check_wifiRepeater) 
     {
         MQTT_PublishWifiRepeaterState(1, REPEATER_ON);
-        ESP_LOGW(TAG, "Wifi Mode: Repeater");
+        log_warning("Wifi Mode: Repeater");
     }
     else 
     {
         MQTT_PublishWifiRepeaterState(1, REPEATER_OFF);
-        ESP_LOGW(TAG, "Wifi Mode: Normal");
+        log_warning("Wifi Mode: Normal");
     }
     if(stateSmartRepeater) 
     {
         sprintf(buf, "%d", SMART_REPEATER_ON);
         MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
-        ESP_LOGW(TAG, "Smart Repeater: Yes");
+        log_warning("Smart Repeater: Yes");
     }
     else 
     {
         sprintf(buf, "%d", SMART_REPEATER_OFF);
         MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
-        ESP_LOGW(TAG, "Smart Repeater: No");
+        log_warning("Smart Repeater: No");
     }
 
 }
@@ -372,10 +385,10 @@ void Wifi_repeaterInit(const char* ssid, const char* passwd, const char* ap_ssid
     ESP_ERROR_CHECK(esp_wifi_start());
 
     if (strlen(ssid) > 0) {
-        ESP_LOGI(TAG, "wifi_init_apsta finished.");
-        ESP_LOGI(TAG, "connect to ap SSID: %s ", ssid);
+        log_info("wifi_init_apsta finished.");
+        log_info("connect to ap SSID: %s ", ssid);
     } else {
-        ESP_LOGW(TAG, "wifi_init_ap with default finished.");      
+        log_warning("wifi_init_ap with default finished.");      
     }
 }
 
@@ -384,7 +397,7 @@ void Wifi_repeaterEnableNAT()
 #if IP_NAPT
     u32_t napt_netif_ip = MY_SERVER_IP_ADDR;
     ip_napt_enable(htonl(napt_netif_ip), 1);
-    ESP_LOGI(TAG, "NAT is enabled");
+    log_info("NAT is enabled");
 #endif
 }
 

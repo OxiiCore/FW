@@ -21,16 +21,16 @@
 #define TAG "myCronJob"
 
 #ifndef DISABLE_LOG_ALL
-#define CRONJOB_LOG_INFO_ON
+#define MY_CRONJOB_LOG_INFO_ON
 #endif
 
-#ifdef CRONJOB_LOG_INFO_ON
+#ifdef MY_CRONJOB_LOG_INFO_ON
 #define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 #define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
-#define log_err(format, ...)
+#define log_error(format, ...)
 #define log_warning(format, ...)
 #endif
 
@@ -109,7 +109,7 @@ void myCronJob_resetSeconds()
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
     if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
-    else log_err("Reset Seconds Power Fail");
+    else log_error("Reset Seconds Power Fail");
     myCronJob_logMyJobs();
 }
 

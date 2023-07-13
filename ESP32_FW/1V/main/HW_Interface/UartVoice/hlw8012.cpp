@@ -146,7 +146,7 @@ void hlw8012_processInfoThreshold(uint8_t state, uint32_t pulse)
         else info_thresholdCurrent.state = 0;
         info_thresholdCurrent.value = pulse;
         FlashHandler_saveStateThreshold();
-        hlw8012_reportStateThreshold();
+        hlw8012_reportInfoThreshold();
 
         char buf_data[250] = "";
         char timeString[50] = "";
@@ -155,7 +155,7 @@ void hlw8012_processInfoThreshold(uint8_t state, uint32_t pulse)
                                                                 timeLocal.tm_mon+1, timeLocal.tm_mday,
                                                                 timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
         sprintf(buf_data, "{\"mode\":\"running\",\"info\":[{\"time\":\"%s\",\"state\":%d,\"value\":%d}]}", timeString, info_thresholdCurrent.state, info_thresholdCurrent.value);
-        hlw8012_reportInfoThreshold(buf_data);
+        hlw8012_reportModeThreshold(buf_data);
     }
 }
 
@@ -166,16 +166,16 @@ void hlw8012_reportSetPowerThreshold()
     MQTT_PublishDataCommon(buf, PROPERTY_SET_PWR_THRESHOLD);
 }
 
-void hlw8012_reportStateThreshold()
+void hlw8012_reportInfoThreshold()
 {
     char buf[50] = "";
     sprintf(buf, "{\"s_det\":%d,\"s_btn01\":%d}", info_thresholdCurrent.state, g_switchState[0]);
-    MQTT_PublishDataCommon(buf, PROPERTY_STATE_PWR_THRESHOLD);
+    MQTT_PublishDataCommon(buf, PROPERTY_INFO_PWR_THRESHOLD);
 }
 
-void hlw8012_reportInfoThreshold(char* info)
+void hlw8012_reportModeThreshold(char* info)
 {
-    MQTT_PublishDataCommon(info, PROPERTY_INFO_PWR_THRESHOLD);
+    MQTT_PublishDataCommon(info, PROPERTY_STATE_PWR_THRESHOLD);
 }
 
 void hlw8012_calculatePowerThreshold(uint32_t pulse)
@@ -200,7 +200,7 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             timeSetPowerThreshold = 0;
             printf("set power threshold invalid\n");
             char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"invalid\"}]}";
-            hlw8012_reportInfoThreshold(buf1);
+            hlw8012_reportModeThreshold(buf1);
             return;
         }
 
@@ -213,7 +213,7 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             calculateThreshold = false;
             timeSetPowerThreshold = 0;
             char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"none\"}]}";
-            hlw8012_reportInfoThreshold(buf1);
+            hlw8012_reportModeThreshold(buf1);
         }
     }
     else if (calculateThreshold && (count_setThreshold == 1))
@@ -236,7 +236,7 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             timeSetPowerThreshold = 0;
             printf("set power threshold invalid\n");
             char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"invalid\"}]}";
-            hlw8012_reportInfoThreshold(buf1);
+            hlw8012_reportModeThreshold(buf1);
             return;
         }
 
@@ -249,7 +249,7 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
             calculateThreshold = false;
             timeSetPowerThreshold = 0;
             char buf1[100] = "{\"mode\":\"setup\",\"info\":[{\"type\":\"auto\",\"result\":\"success\"}]}";
-            hlw8012_reportInfoThreshold(buf1);
+            hlw8012_reportModeThreshold(buf1);
         }
     }
 

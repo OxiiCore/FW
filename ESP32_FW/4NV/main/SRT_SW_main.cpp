@@ -45,15 +45,20 @@
  * Definitions
  ******************************************************************************/
 #define TAG "Main App"
-#ifndef DISABLE_LOG_I
+
+#ifndef DISABLE_LOG_ALL
 #define MAIN_LOG_INFO_ON
 #endif
+
 #ifdef MAIN_LOG_INFO_ON
 #define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
 #endif
-#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 
 #define TIME_TASK_IR 200
 #define TIME_OUT_IR 2000
@@ -365,7 +370,7 @@ void app_taskCommon(void *arg)
             if (timeCountHardReset == 0) timeCountHardReset = xTaskGetTickCount();
             if ((xTaskGetTickCount() - timeCountHardReset) > TIME_OUT_HARD_RESET)
             {
-                ESP_LOGW(TAG,"Timeout Hard Reset, Restart Switch...\n");
+                log_warning("Timeout Hard Reset, Restart Switch...\n");
                 ESP_resetChip();
             }
         }
@@ -386,7 +391,7 @@ void app_taskCommon(void *arg)
             // khi config wifi,nếu đang ở mode repeater thì tắt repeater rồi mới chuyển mode config wifi
             if (infoWifiRepeater.check_wifiRepeater) 
             {
-                ESP_LOGW(TAG,"Turn-Off Repeater When Begin Config Wifi");
+                log_warning("Turn-Off Repeater When Begin Config Wifi");
                 Wifi_enableWifiBuffer();
                 ESP_resetChip();
             }
@@ -432,7 +437,7 @@ void app_taskCommon(void *arg)
                         isWifiCofg = false;
                         returnConfigWifi = true;
                         Flash_saveReturnConfigWifi();
-                        ESP_LOGW(TAG,"Can't Connect To Router, Set Mode Return Config Wifi\n");
+                        log_warning("Can't Connect To Router, Set Mode Return Config Wifi\n");
                     }
                     for (uint8_t i = 0; i < 5; i++)
                     {
@@ -441,7 +446,7 @@ void app_taskCommon(void *arg)
                         Out_setLedWifi(COLOR_WIFI_NONE);
                         vTaskDelay(200/ portTICK_RATE_MS);
                     }
-                    ESP_LOGW(TAG,"Timeout Config Wifi 15s, Restart...\n");
+                    log_warning("Timeout Config Wifi 15s, Restart...\n");
                     ESP_resetChip();
                 }
             }
@@ -451,11 +456,11 @@ void app_taskCommon(void *arg)
                 {
                     isWifiCofg = false;
                     // uartVoice_sendWifiState(); // tạm thời không dùng đến
-                    ESP_LOGW(TAG,"Timeout Config Wifi 2min, Restart...\n");
+                    log_warning("Timeout Config Wifi 2min, Restart...\n");
                     if (infoWifiRepeater.changeWifi_Buffer) // khi chuyển từ wifi repeater sang wifi thường mà không cấu hình,sau thời gian time out sẽ chuyển về wifi repeater
                     {
                         Wifi_disableWifiBuffer();
-                        ESP_LOGW(TAG,"Timeout Config Wifi 2min, Return Wifi Repeater\n");
+                        log_warning("Timeout Config Wifi 2min, Return Wifi Repeater\n");
                     }
                     ESP_resetChip();
                 }
@@ -464,14 +469,14 @@ void app_taskCommon(void *arg)
         // biến bộ đệm khi chuyển từ wifi repeater sang wifi thường để config wifi
         if (needCheckChangeWifiBuffer && infoWifiRepeater.changeWifi_Buffer && !returnConfigWifi && !endProcessBuffer) 
         {
-            ESP_LOGW(TAG,"Enable Change Wifi Buffer\n");
+            log_warning("Enable Change Wifi Buffer\n");
             GatewayConfig_init();
             needCheckChangeWifiBuffer = false;
         }
         // biến kết thúc bộ đệm chuyển wifi repeater khi config wifi thành công
         if (endProcessBuffer) 
         {
-            ESP_LOGW(TAG,"Turn-On Repeater When Config Wifi Done");
+            log_warning("Turn-On Repeater When Config Wifi Done");
             endProcessBuffer = false;
             Wifi_disableWifiBuffer();
             ESP_resetChip();
@@ -514,9 +519,9 @@ void app_taskCommon(void *arg)
             if (timeCountWaitConnect == 0) timeCountWaitConnect = xTaskGetTickCount();
             if ((xTaskGetTickCount() - timeCountWaitConnect) > WIFI_RECONNECT_INTERVAL)
             {
-                ESP_LOGW(TAG,"Timeout Wifi Wait Connect...");
+                log_warning("Timeout Wifi Wait Connect...");
                 Wifi_reConnect();
-                ESP_LOGW(TAG,"Reconnect...");
+                log_warning("Reconnect...");
                 timeCountWaitConnect = 0;
             }
         }
@@ -546,7 +551,7 @@ void app_taskCommon(void *arg)
         // khi ở mode factory,sau khi add thiết bị thành công mạch tự chuyển sang wifi repeater
         if (infoWifiRepeater.checkFactoryDefault && !infoWifiRepeater.checkStateWifiDefault)
         {
-            ESP_LOGW(TAG,"Set Mode Wifi Repeater Default");
+            log_warning("Set Mode Wifi Repeater Default");
             Wifi_setStateRepeaterDefault();
             ESP_resetChip();
         }

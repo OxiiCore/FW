@@ -75,9 +75,6 @@ bool Flash_saveBeginActive();
 bool Flash_saveEndActived();
 bool Flash_saveWaitTimeActive();
 bool Flash_saveTimeActived();
-
-uint32_t elapsedTime(uint32_t newTime,uint32_t oldTime);
-bool timeIsAfter(uint32_t newTime,uint32_t oldTime);
 void updateInfoActiveDevice();
 
 }
