@@ -24,13 +24,23 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-// #define READ_BIN_VIA_CACHE
-#define LOG_ON
-#ifdef LOG_ON
-#define log_info(format,... )  ESP_LOGI( "BLD", format,  ##__VA_ARGS__) 
-#else 
-#define log_info(format,... ) 
+#define TAG "BLD"
+
+#ifndef DISABLE_LOG_ALL
+#define BLD_LOG_INFO_ON
 #endif
+
+#ifdef BLD_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
+#endif
+
+// #define READ_BIN_VIA_CACHE
 
 #define OK (1)
 #define NG (0)

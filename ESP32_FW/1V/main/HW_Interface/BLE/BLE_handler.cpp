@@ -32,18 +32,21 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#define GATTS_TAG "BLE_HANDLER"
+#define TAG "BLE_HANDLER"
 
-#ifndef DISABLE_LOG_I
-#define BLE_HANDLER_LOG_INFO_ON
+#ifndef DISABLE_LOG_ALL
+#define BLE_LOG_INFO_ON
 #endif
 
-#ifdef BLE_HANDLER_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("BLE_HANDLER", format, ##__VA_ARGS__)
+#ifdef BLE_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
 #endif
-#define log_error(format, ...) ESP_LOGE("BLE_HANDLER", format, ##__VA_ARGS__)
 
 #define MAX_LEN_PROPERTY_CODE 20
 #define TEST_DEVICE_NAME DEVICE_NAME
@@ -411,7 +414,7 @@ void example_exec_write_event_env(prepare_type_env_t *prepare_write_env, esp_ble
 {
     if (param->exec_write.exec_write_flag == ESP_GATT_PREP_WRITE_EXEC)
     {
-        esp_log_buffer_hex(GATTS_TAG, prepare_write_env->prepare_buf, prepare_write_env->prepare_len);
+        esp_log_buffer_hex(TAG, prepare_write_env->prepare_buf, prepare_write_env->prepare_len);
     }
     else
     {
@@ -609,7 +612,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
     switch (event)
     {
     case ESP_GATTS_REG_EVT:
-        ESP_LOGI(GATTS_TAG, "B:REGISTER_APP_EVT, status %d, app_id %d\n", param->reg.status, param->reg.app_id);
+        log_info("B:REGISTER_APP_EVT, status %d, app_id %d\n", param->reg.status, param->reg.app_id);
         gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].service_id.is_primary = true;
         gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].service_id.id.inst_id = 0x00;
         gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].service_id.id.uuid.len = ESP_UUID_LEN_16;
@@ -635,18 +638,18 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
         break;
     }
     case ESP_GATTS_EXEC_WRITE_EVT:
-        ESP_LOGI(GATTS_TAG, "B:ESP_GATTS_EXEC_WRITE_EVT");
+        log_info("B:ESP_GATTS_EXEC_WRITE_EVT");
         esp_ble_gatts_send_response(gatts_if, param->write.conn_id, param->write.trans_id, ESP_GATT_OK, NULL);
         example_exec_write_event_env(&b_prepare_write_env, param);
         break;
     case ESP_GATTS_MTU_EVT:
-        ESP_LOGI(GATTS_TAG, "B:ESP_GATTS_MTU_EVT, MTU %d", param->mtu.mtu);
+        log_info("B:ESP_GATTS_MTU_EVT, MTU %d", param->mtu.mtu);
         break;
     case ESP_GATTS_UNREG_EVT:
         break;
     case ESP_GATTS_CREATE_EVT:
 
-        ESP_LOGI(GATTS_TAG, "B:CREATE_SERVICE_EVT, status %d,  service_handle %d\n", param->create.status, param->create.service_handle);
+        log_info("B:CREATE_SERVICE_EVT, status %d,  service_handle %d\n", param->create.status, param->create.service_handle);
         gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].service_handle = param->create.service_handle;
         gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].numberOfChar = CHAR_INST_ID_NUM;
 
@@ -673,7 +676,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
     case ESP_GATTS_ADD_INCL_SRVC_EVT:
         break;
     case ESP_GATTS_ADD_CHAR_EVT:
-        ESP_LOGI(GATTS_TAG, "B:ADD_CHAR_EVT, status %d,  attr_handle %d, service_handle %d\n",
+        log_info("B:ADD_CHAR_EVT, status %d,  attr_handle %d, service_handle %d\n",
                  param->add_char.status, param->add_char.attr_handle, param->add_char.service_handle);
         if (param->add_char.status)
             break;
@@ -693,13 +696,13 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
         break;
     case ESP_GATTS_ADD_CHAR_DESCR_EVT:
         gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].descr_handle = param->add_char_descr.attr_handle;
-        ESP_LOGI(GATTS_TAG, "B:ADD_DESCR_EVT, status %d, attr_handle %d, service_handle %d\n",
+        log_info("B:ADD_DESCR_EVT, status %d, attr_handle %d, service_handle %d\n",
                  param->add_char_descr.status, param->add_char_descr.attr_handle, param->add_char_descr.service_handle);
         break;
     case ESP_GATTS_DELETE_EVT:
         break;
     case ESP_GATTS_START_EVT:
-        ESP_LOGI(GATTS_TAG, "B:SERVICE_START_EVT, status %d, service_handle %d\n",
+        log_info("B:SERVICE_START_EVT, status %d, service_handle %d\n",
                  param->start.status, param->start.service_handle);
         break;
     case ESP_GATTS_STOP_EVT:
@@ -709,7 +712,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
         s_bleConnectBlinkLedSwitch = true;
         uartVoice_sendMeassage(LED_SWITCH_BLINK_ON);
         if(isWifiCofg) break;
-        ESP_LOGI(GATTS_TAG, "B:CONNECT_EVT, conn_id %d, remote %02x:%02x:%02x:%02x:%02x:%02x:",
+        log_info("B:CONNECT_EVT, conn_id %d, remote %02x:%02x:%02x:%02x:%02x:%02x:",
                  param->connect.conn_id,
                  param->connect.remote_bda[0], param->connect.remote_bda[1], param->connect.remote_bda[2],
                  param->connect.remote_bda[3], param->connect.remote_bda[4], param->connect.remote_bda[5]);
@@ -731,10 +734,10 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
         // }
         break;
     case ESP_GATTS_CONF_EVT:
-        ESP_LOGI(GATTS_TAG, "B:ESP_GATTS_CONF_EVT status %d attr_handle %d", param->conf.status, param->conf.handle);
+        log_info("B:ESP_GATTS_CONF_EVT status %d attr_handle %d", param->conf.status, param->conf.handle);
         if (param->conf.status != ESP_GATT_OK)
         {
-            esp_log_buffer_hex(GATTS_TAG, param->conf.value, param->conf.len);
+            esp_log_buffer_hex(TAG, param->conf.value, param->conf.len);
         }
         break;
     case ESP_GATTS_DISCONNECT_EVT:
@@ -854,7 +857,7 @@ void BLE_init()
     esp_err_t local_mtu_ret = esp_ble_gatt_set_local_mtu(500);
     if (local_mtu_ret)
     {
-        ESP_LOGE(GATTS_TAG, "set local  MTU failed, error code = %x", local_mtu_ret);
+        log_error("set local  MTU failed, error code = %x", local_mtu_ret);
     }
 
     char name[35] = "SMT-";
@@ -1006,7 +1009,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
     {
         if (isHardReset)
         {
-            ESP_LOGW("BLE_HANDLER", "hard reset is running");
+            log_warning("hard reset is running");
             return;
         }
         if (paramIndexNum != 2)
@@ -1042,7 +1045,7 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
     {
         if (!isHardReset)
         {
-            ESP_LOGW("BLE_HANDLER", "hard reset invalid");
+            log_warning("hard reset invalid");
             return;
         }
         if (paramIndexNum != 1)
@@ -1244,12 +1247,12 @@ void BLE_advWhenHaveConnect(bool isHaveWifi)
     } 
     if(isHaveWifi)
     {
-        ESP_LOGW("BLE_HANDLER","stop ble adv when connect");
+        log_warning("stop ble adv when connect");
         esp_ble_gap_stop_advertising();
     }
     else
     {
-        ESP_LOGW("BLE_HANDLER","start ble adv when disconnect");
+        log_warning("start ble adv when disconnect");
         test_adv_params.adv_type = ADV_TYPE_IND;
         test_manufacturer[0] = isHaveWifi;
         esp_ble_gap_config_adv_data(&bleControl_adv_data);

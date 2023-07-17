@@ -52,6 +52,7 @@ void uartVoice_sendGetEnergy();
 void uartVoice_needUpdateAllParam();
 void uartVoice_sendToggleSwitchState(uint8_t id);
 void uartVoice_sendAllSwitchState(uint8_t state);
+void uartVoice_resetAllStateSwitch();
 
 }
 

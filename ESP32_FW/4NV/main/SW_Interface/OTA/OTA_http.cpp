@@ -28,15 +28,19 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#ifndef DISABLE_LOG_I
+#define TAG "OTA_HTTP"
+
+#ifndef DISABLE_LOG_ALL
 #define HTTP_LOG_INFO_ON
 #endif
 
 #ifdef HTTP_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("OTA_Http", format, ##__VA_ARGS__)
-#define log_warning(format, ...) ESP_LOGW("OTA_Http", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
+#define log_error(format, ...)
 #define log_warning(format, ...)
 #endif
 

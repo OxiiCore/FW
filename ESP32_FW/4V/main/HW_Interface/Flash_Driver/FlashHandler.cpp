@@ -29,16 +29,20 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#ifndef DISABLE_LOG_I
+#define TAG "FLASH_HANDLER"
+
+#ifndef DISABLE_LOG_ALL
 #define FLASH_HANDLER_LOG_INFO_ON
 #endif
 
 #ifdef FLASH_HANDLER_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("FLASH_HANDLER", format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE("FLASH_HANDLER", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
-#define log_err(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
 #endif
 
 /*******************************************************************************
@@ -123,14 +127,7 @@ void FlashHandler_initInfoSwitch()
 void FlashHandler_resetUserSetting()
 {
     // reset state switch
-    uartVoice_sendStateMode(2);
-    vTaskDelay(20/ portTICK_RATE_MS);
-    for (uint8_t i = 0; i < 4; i++)
-    {
-        uartVoice_sendSwitchState(i + 1, 0);
-        vTaskDelay(20/ portTICK_RATE_MS);
-    }
-    uartVoice_sendLockTouch(0);
+    uartVoice_resetAllStateSwitch();
     // set wifi default
     Wifi_setStateDefault();
     // repeater data
@@ -230,21 +227,21 @@ void FlashHandler_getDataOtaInStore()
         printf("Old Version ESP: %d\n\rOld Version MCU: %d\n", VersionFwOld_t.VersionEspOld, VersionFwOld_t.VersionMcuOld);
     }
     else {
-        ESP_LOGW("FLASH_HANDLER", "Get Old version firmware: no data");
+        log_warning("Get Old version firmware: no data");
     }
     if (FlashHandler_getData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp)){
         log_info("Get state version firmware esp success");
         printf("State OTA ESP: %d\n", checkStateOtaEsp);
     }
     else {
-        ESP_LOGW("FLASH_HANDLER", "Get state version firmware esp: no data");
+        log_warning("Get state version firmware esp: no data");
     }
     if (FlashHandler_getData(NAME_CONFIRM_END_OTA, KEY_VERSION_FW_OLD, &ConfirmEndOta_t)){
         log_info("Get state end ota success");
         printf("State End OTA: %d\n", ConfirmEndOta_t.state);
     }
     else {
-        ESP_LOGW("FLASH_HANDLER", "Get state end ota: no data");
+        log_warning("Get state end ota: no data");
     }
 }
 
@@ -258,7 +255,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     err = nvs_open(nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open nvs error");
+        log_error("open nvs error");
         return false;
     }
 
@@ -267,7 +264,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     err = nvs_get_blob(my_handle, key, NULL, &required_size);
     if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND)
     {
-        log_err("nvs_get_blob error");
+        log_error("nvs_get_blob error");
         return false;
     }
 
@@ -278,7 +275,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
         err = nvs_get_blob(my_handle, key, dataStore, &required_size);
         if (err != ESP_OK)
         {
-            log_err("nvs_get_blob error");
+            log_error("nvs_get_blob error");
             return false;
         }
     }
@@ -287,7 +284,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     err = nvs_commit(my_handle);
     if (err != ESP_OK)
     {
-        log_err("nvs_commit error");
+        log_error("nvs_commit error");
         return false;
     }
     // Close
@@ -311,7 +308,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     err = nvs_open_from_partition(partition, nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open partition: %s error", partition);
+        log_error("open partition: %s error", partition);
         return false;
     }
 
@@ -320,7 +317,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     err = nvs_get_blob(my_handle, key, NULL, &required_size);
     if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND)
     {
-        log_err("nvs_get_blob error");
+        log_error("nvs_get_blob error");
         return false;
     }
 
@@ -331,7 +328,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
         err = nvs_get_blob(my_handle, key, dataStore, &required_size);
         if (err != ESP_OK)
         {
-            log_err("nvs_get_blob error");
+            log_error("nvs_get_blob error");
             return false;
         }
     }
@@ -340,7 +337,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     err = nvs_commit(my_handle);
     if (err != ESP_OK)
     {
-        log_err("nvs_commit error");
+        log_error("nvs_commit error");
         return false;
     }
     // Close
@@ -363,7 +360,7 @@ bool FlashHandler_getSizeDataFromKey(char* nameSpace,char* key, size_t* size)
     err = nvs_open(nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open nvs error");
+        log_error("open nvs error");
         return false;
     }
 
@@ -372,7 +369,7 @@ bool FlashHandler_getSizeDataFromKey(char* nameSpace,char* key, size_t* size)
     err = nvs_get_blob(my_handle, key, NULL, &required_size);
     if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND)
     {
-        log_err("nvs_get_blob error");
+        log_error("nvs_get_blob error");
         return false;
     }
 
@@ -382,7 +379,7 @@ bool FlashHandler_getSizeDataFromKey(char* nameSpace,char* key, size_t* size)
     err = nvs_commit(my_handle);
     if (err != ESP_OK)
     {
-        log_err("nvs_commit error");
+        log_error("nvs_commit error");
         return false;
     }
     // Close
@@ -401,7 +398,7 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
     err = nvs_open(nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open nvs error");
+        log_error("open nvs error");
         return false;
     }
 
@@ -414,7 +411,7 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
 
     if (err != ESP_OK)
     {
-        log_err("nvs_set_blob error %d", err);
+        log_error("nvs_set_blob error %d", err);
         return false;
     }
 
@@ -422,7 +419,7 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
     err = nvs_commit(my_handle);
     if (err != ESP_OK)
     {
-        log_err("nvs_commit error");
+        log_error("nvs_commit error");
         return false;
     }
     // Close
@@ -441,7 +438,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     err = nvs_open_from_partition(partition, nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open partition: %s error", partition);
+        log_error("open partition: %s error", partition);
         return false;
     }
 
@@ -454,7 +451,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
 
     if (err != ESP_OK)
     {
-        log_err("nvs_set_blob error %d", err);
+        log_error("nvs_set_blob error %d", err);
         return false;
     }
 
@@ -462,7 +459,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     err = nvs_commit(my_handle);
     if (err != ESP_OK)
     {
-        log_err("nvs_commit error");
+        log_error("nvs_commit error");
         return false;
     }
     // Close
@@ -479,7 +476,7 @@ bool FlashHandler_eraseData(char* nameSpace, const char *key)
     err = nvs_open(nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open nvs error");
+        log_error("open nvs error");
         return false;
     }
     if (key) 
@@ -493,14 +490,14 @@ bool FlashHandler_eraseData(char* nameSpace, const char *key)
     }
     if (err != ESP_OK) 
     {
-        log_err("Erase, nvs_erase_%s_%s failed, err %s", nameSpace, key, esp_err_to_name(err));
+        log_error("Erase, nvs_erase_%s_%s failed, err %s", nameSpace, key, esp_err_to_name(err));
         return false;
     }
 
     err = nvs_commit(my_handle);
     if (err != ESP_OK) 
     {
-        log_err("Erase, nvs_commit failed, err %s", esp_err_to_name(err));
+        log_error("Erase, nvs_commit failed, err %s", esp_err_to_name(err));
         return false;
     }
     if (key) 
@@ -518,7 +515,7 @@ bool FlashHandler_eraseDataForPartition(char* partition, char* nameSpace, const 
     err = nvs_open_from_partition(partition, nameSpace, NVS_READWRITE, &my_handle);
     if (err != ESP_OK)
     {
-        log_err("open nvs error");
+        log_error("open nvs error");
         return false;
     }
     if (key) 
@@ -532,14 +529,14 @@ bool FlashHandler_eraseDataForPartition(char* partition, char* nameSpace, const 
     }
     if (err != ESP_OK) 
     {
-        log_err("Erase, nvs_erase_%s_%s_%s failed, err %s", partition, nameSpace, key, esp_err_to_name(err));
+        log_error("Erase, nvs_erase_%s_%s_%s failed, err %s", partition, nameSpace, key, esp_err_to_name(err));
         return false;
     }
 
     err = nvs_commit(my_handle);
     if (err != ESP_OK) 
     {
-        log_err("Erase, nvs_commit failed, err %s", esp_err_to_name(err));
+        log_error("Erase, nvs_commit failed, err %s", esp_err_to_name(err));
         return false;
     }
     if (key) 
@@ -578,7 +575,7 @@ bool FlashHandler_saveDeviceInfoInStore()
     }
     else
     {
-        log_err("save device info false");
+        log_error("save device info false");
         return false;
     }
 }
@@ -607,7 +604,7 @@ bool FlashHandler_saveUserData()
     }
     else
     {
-        log_err("save user data false");
+        log_error("save user data false");
         return false;
     }  
 }
@@ -639,7 +636,7 @@ bool FlashHandler_saveComMode()
     }
     else
     {
-        log_err("save com mode false");
+        log_error("save com mode false");
         return false;
     }
     
@@ -672,7 +669,7 @@ bool FlashHandler_saveRegisterStt()
     }
     else
     {
-        log_err("save register status false");
+        log_error("save register status false");
         return false;
     }  
 }
@@ -704,7 +701,7 @@ bool FlashHandler_saveMcuOtaStt()
     }
     else
     {
-        log_err("save mcu firm ota status false");
+        log_error("save mcu firm ota status false");
         return false;
     }  
 }
@@ -735,7 +732,7 @@ bool FlashHandler_saveMcuPassword()
     }
     else
     {
-        log_err("save mcu password status false");
+        log_error("save mcu password status false");
         return false;
     }  
 }
@@ -765,7 +762,7 @@ bool FlashHandler_saveCertKeyMqttInStore()
     }
     else
     {
-        log_err("save cert key false");
+        log_error("save cert key false");
         return false;
     }
     
@@ -795,7 +792,7 @@ bool FlashHandler_saveEnvironmentMqttInStore()
     }
     else
     {
-        log_err("save environment false");
+        log_error("save environment false");
         return false;
     }
     
@@ -825,7 +822,7 @@ bool FlashHandler_saveIconEnableInStore()
     }
     else
     {
-        log_err("save icon enable false");
+        log_error("save icon enable false");
         return false;
     }
 }
@@ -854,7 +851,7 @@ bool FlashHandler_saveVoiceSettingInStore()
     }
     else
     {
-        log_err("save voice setting false");
+        log_error("save voice setting false");
         return false;
     }
 }
@@ -883,7 +880,7 @@ bool FlashHandler_saveIrSettingInStore()
     }
     else
     {
-        log_err("save ir setting false");
+        log_error("save ir setting false");
         return false;
     }
 }
@@ -912,7 +909,7 @@ bool FlashHandler_saveMyJobsInStore()
     }
     else
     {
-        log_err("save MyJobs false");
+        log_error("save MyJobs false");
         return false;
     }
 }

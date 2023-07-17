@@ -24,9 +24,10 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#ifndef DISABLE_LOG_I
-#define UART_VOICE_LOG_INFO_ON
 #define TAG "Uart_voice"
+
+#ifndef DISABLE_LOG_ALL
+#define UART_VOICE_LOG_INFO_ON
 #endif
 
 #ifdef UART_VOICE_LOG_INFO_ON
@@ -419,6 +420,15 @@ void uartVoice_backToStateBeforeOta()
             uartVoice_sendSwitchState(i+1, 1);
         }
     }
+}
+
+void uartVoice_resetAllStateSwitch()
+{
+    uartVoice_sendStateMode(2);
+    vTaskDelay(20/ portTICK_RATE_MS);
+    uartVoice_sendSwitchState(1, 0);
+    vTaskDelay(20/ portTICK_RATE_MS);
+    uartVoice_sendLockTouch(0);
 }
 
 void uartVoice_handleMcuToWifi(uint8_t* data_in)

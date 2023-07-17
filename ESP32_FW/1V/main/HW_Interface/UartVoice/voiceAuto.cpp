@@ -22,6 +22,20 @@
  ******************************************************************************/
 #define TAG "Voice_Auto"
 
+#ifndef DISABLE_LOG_ALL
+#define VOICE_AUTO_LOG_INFO_ON
+#endif
+
+#ifdef VOICE_AUTO_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
+#endif
+
 #define TIME_DELAY_IR_SEND 50
 #define MAX_VOLUME 5
 
@@ -132,14 +146,14 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
             {
                 if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER) == 0) && ((mapId == BAT_TIVI) || (mapId == TAT_TIVI))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
-                    ESP_LOGW(TAG,"%s", data);
+                    log_warning("%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
                     vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
                     break;
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_UP) == 0) && ((mapId == TANG_AM_LUONG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
-                    ESP_LOGW(TAG,"%s", data);
+                    log_warning("%s", data);
                     for (uint8_t k = 0; k < MAX_VOLUME; k++)
                     {
                         voiceAuto_irNonAcLocalSendCmd(data);
@@ -149,7 +163,7 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_DOWN) == 0) && ((mapId == GIAM_AM_LUONG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
-                    ESP_LOGW(TAG,"%s", data);
+                    log_warning("%s", data);
                     for (uint8_t k = 0; k < MAX_VOLUME; k++)
                     {
                         voiceAuto_irNonAcLocalSendCmd(data);
@@ -159,7 +173,7 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == BAT_TIENG) || (mapId == TAT_TIENG))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
-                    ESP_LOGW(TAG,"%s", data);
+                    log_warning("%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
                     vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
                     break;
@@ -228,7 +242,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
                     sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
                     break;
             }
-            ESP_LOGW(TAG,"%s", data);
+            log_warning("%s", data);
             voiceAuto_irAcLocalSendCmd(data);
             vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
         }
@@ -282,7 +296,7 @@ void voiceAuto_checkRule(int16_t mapId)
 
     if (voiceAutoCheckModeDefault)
     {
-        ESP_LOGW(TAG,"Voice Auto Default Is Running");
+        log_warning("Voice Auto Default Is Running");
         if(mapId == BAT_DEN)
         {
             uartVoice_sendSwitchState(1, 1);

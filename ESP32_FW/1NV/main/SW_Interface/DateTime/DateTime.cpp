@@ -25,22 +25,25 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
+#define TAG "Date_Time"
+
 #ifndef DISABLE_LOG_ALL
 #define DATE_TIME_LOG_INFO_ON
 #endif
 
 #ifdef DATE_TIME_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("DateTime", format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE("DateTime", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
-#define log_err(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
 #endif
 
 /*******************************************************************************
  * Variables
  ******************************************************************************/
-static const char *TAG = "DateTime";
 // const char *base_path = "/spiflash";
 // static wl_handle_t s_wl_handle = WL_INVALID_HANDLE;
 
@@ -74,7 +77,7 @@ void setTimeZone()
 void time_sync_notification_cb(struct timeval *tv)
 {
     printf("sntp syn status: %d\n", sntp_get_sync_status()); //status compltete
-    ESP_LOGI(TAG, "Notification of a time synchronization event");
+    log_info("Notification of a time synchronization event");
     time_logDateTime(tv->tv_sec);
 }
 
@@ -147,9 +150,9 @@ void initDateTime()
 //     esp_err_t err = esp_vfs_fat_spiflash_mount(base_path, "storage", &mount_config, &s_wl_handle);
 //     if (err != ESP_OK)
 //     {
-//         ESP_LOGE(TAG, "=====================");
-//         ESP_LOGE(TAG, "Failed to mount FATFS (0x%x)", err);
-//         ESP_LOGE(TAG, "=====================\r\n");
+//         log_error("=====================");
+//         log_error("Failed to mount FATFS (0x%x)", err);
+//         log_error("=====================\r\n");
 //         return;
 //     }
 //     log_info("FATFS mounted.");

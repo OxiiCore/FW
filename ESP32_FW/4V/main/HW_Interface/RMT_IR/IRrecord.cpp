@@ -16,12 +16,14 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
+#define TAG "IRRECORD"
+
 #ifndef DISABLE_LOG_ALL
 #define IRRECORD_LOG_INFO_ON
 #endif
 
 #ifdef IRRECORD_LOG_INFO_ON
-#define log_info(format, ... ) ESP_LOGI("IRRECORD",  format , ##__VA_ARGS__)
+#define log_info(format, ... ) ESP_LOGI(TAG,  format , ##__VA_ARGS__)
 #else
 #define log_info(format, ... )
 #endif

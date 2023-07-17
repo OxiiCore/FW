@@ -25,15 +25,20 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#ifndef DISABLE_LOG_I
+#define TAG "Wifi_handler"
+
+#ifndef DISABLE_LOG_ALL
 #define WIFI_HANDLER_LOG_INFO_ON
 #endif
 
 #ifdef WIFI_HANDLER_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("Wifi_handler", format, ##__VA_ARGS__)
-#define log_err(format, ...) ESP_LOGE("Wifi_handler", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
 #endif
 
 #define SSID_SEPARATE 0x06
@@ -259,7 +264,7 @@ void Wifi_startScan()
         }
         else
         {
-            log_err("can not scan wifi");   
+            log_error("can not scan wifi");   
         }
     }
 }
@@ -377,7 +382,7 @@ void Wifi_setStateDefault()
     strcpy((char *)wifi_config_default.sta.ssid, "");
     strcpy((char *)wifi_config_default.sta.password, "");
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config_default));
-    ESP_LOGW("Wifi_handler", "Config Wifi Normal Default Success");
+    log_warning("Config Wifi Normal Default Success");
 }
 
 /***********************************************/

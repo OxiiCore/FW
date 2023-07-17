@@ -30,15 +30,18 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
+#define TAG "UART_Handler"
+
 #ifndef DISABLE_LOG_ALL
 #define UART_LOG_ON
 #endif
 
 #ifdef UART_LOG_ON
-#define log_info(format, ...) ESP_LOGI("UART Handler", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
 #endif
+
 #define PATTERN_CHR_NUM (3) /*!< Set the number of consecutive and identical characters received by receiver which defines a UART pattern*/
 #define BUF_SIZE (512)
 #define RD_BUF_SIZE (BUF_SIZE)
@@ -413,7 +416,7 @@ static void rx_task(void *pvParameter)
         if (xQueueReceive(uart2_queue, (void *)&event, (portTickType)portMAX_DELAY))
         { //portMAX_DELAY: block den khi nhan dc thi thoi
             bzero(dtmpBufferUart, RD_BUF_SIZE);
-            //ESP_LOGI(TAG, "uart[%d] event:", EX_UART_NUM);
+            //log_info("uart[%d] event:", EX_UART_NUM);
             switch (event.type)
             {
             //Event of UART receving data
@@ -436,7 +439,7 @@ static void rx_task(void *pvParameter)
                 break;
             //Others
             default:
-                //ESP_LOGI(TAG, "uart event type: %d", event.type);
+                //log_info("uart event type: %d", event.type);
                 break;
             }
         }

@@ -31,14 +31,18 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
+#define TAG "MQTT_Handler"
+
 #ifndef DISABLE_LOG_ALL
-#define MQTT_TIME_LOG_INFO_ON
+#define MQTT_LOG_INFO_ON
 #endif
 
-#ifdef MQTT_TIME_LOG_INFO_ON
-#define log_info(format, ... ) ESP_LOGI("MQTT_Handler",  format , ##__VA_ARGS__)
+#ifdef MQTT_LOG_INFO_ON
+#define log_info(format, ... ) ESP_LOGI(TAG,  format , ##__VA_ARGS__)
+#define log_warning(format, ... ) ESP_LOGW(TAG,  format , ##__VA_ARGS__)
 #else
 #define log_info(format, ... )
+#define log_warning(format, ... )
 #endif
 
 #define MAX_LEN_MSG 250
@@ -319,13 +323,13 @@ void MQTT_connectToServerDone()
 	if (infoTimeoutDisconnect.confirmTimeoutDisconnect) 
     {
 		// khi có kết nối với server trở lại sẽ kết thúc task xử lý quá trình mất kết nối
-        ESP_LOGW("MQTT_Handler","End process timeout disconnect");
+        log_warning("End process timeout disconnect");
         infoTimeoutDisconnect.confirmTimeoutDisconnect = false;
 		vTaskDelay(1000/ portTICK_RATE_MS);
         if (infoTimeoutDisconnect.wifiMode == 1)
         {
 			// nếu mode wifi trước khi timeout disconnect đang repeater thì sẽ return repeater
-			ESP_LOGW("MQTT_Handler","Return wifi repeater");
+			log_warning("Return wifi repeater");
             infoWifiRepeater.check_wifiRepeater = true;
             Flash_saveInfoRepeater();
         }

@@ -18,18 +18,23 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#ifndef DISABLE_LOG_I
+#define TAG "HTTP"
+
+#ifndef DISABLE_LOG_ALL
 #define HTTP_LOG_INFO_ON
 #endif
 
 #ifdef HTTP_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGI("HTTP_Handler", format, ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
 #else
 #define log_info(format, ...)
+#define log_error(format, ...)
+#define log_warning(format, ...)
 #endif
 
 #define TIME_KEEP_TOCKEN 360000000 //MS - 100h
-#define HTTP_HANDLER_TAG "HTTP_Handler"
 #define MAX_LEN_TOCKEN 500
 
 /*******************************************************************************
@@ -139,7 +144,7 @@ bool Http_getDeviceTocken()
                     cJSON_Delete(root);
         }
     } else {
-        ESP_LOGE(HTTP_HANDLER_TAG, "getDeviceTocken request failed: %s", esp_err_to_name(err));
+        log_error("getDeviceTocken request failed: %s", esp_err_to_name(err));
     }
     free(postData);
     free(s_tokenDataStr);
@@ -152,7 +157,7 @@ bool Http_getTokenStr(char *tokenStr)
 {
     if (!Http_getDeviceTocken())
     {
-        ESP_LOGE(HTTP_HANDLER_TAG, "Can't get device tocken");
+        log_error("Can't get device tocken");
         return false;
     }
     strcpy(tokenStr,accessToken);
@@ -172,7 +177,7 @@ bool Http_getTokenStr(char *tokenStr)
 //     }
 //     if (!reqResult)
 //     {
-//         ESP_LOGE(HTTP_HANDLER_TAG, "Can't get device tocken");
+//         log_error("Can't get device tocken");
 //         vTaskDelete(NULL);
 //     }
 
@@ -203,7 +208,7 @@ bool Http_getTokenStr(char *tokenStr)
 //             result = 409;
 //         }
 //     } else {
-//         ESP_LOGE(HTTP_HANDLER_TAG, "addDeviceToUser request failed: %s", esp_err_to_name(err));
+//         log_error("addDeviceToUser request failed: %s", esp_err_to_name(err));
 //     }
 //     free(postData);
 //     esp_http_client_cleanup(client);
@@ -337,7 +342,7 @@ bool Http_getTokenStr(char *tokenStr)
 //             is_sentFirmVer = true;
 //         }
 //     } else {
-//         ESP_LOGE(HTTP_HANDLER_TAG, "Http_sendFirmWareVer request failed: %s", esp_err_to_name(err));
+//         log_error("Http_sendFirmWareVer request failed: %s", esp_err_to_name(err));
 //     }
 //     free(postData);
 //     esp_http_client_cleanup(client);
@@ -375,7 +380,7 @@ bool Http_getTokenStr(char *tokenStr)
 //             result = true;
 //         }
 //     } else {
-//         ESP_LOGE(HTTP_HANDLER_TAG, "sendDeviceLocation request failed: %s", esp_err_to_name(err));
+//         log_error("sendDeviceLocation request failed: %s", esp_err_to_name(err));
 //     }
 //     free(postData);
 //     esp_http_client_cleanup(client);
