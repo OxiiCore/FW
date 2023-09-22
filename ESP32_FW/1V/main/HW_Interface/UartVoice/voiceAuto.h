@@ -35,20 +35,20 @@ typedef enum
 {
     BAT_DEN = 3,
     TAT_DEN,
-    BAT_TIVI,
+    BAT_TIVI = 5,
     TAT_TIVI,
-    BAT_DIEU_HOA,
+    BAT_DIEU_HOA = 7,
     TAT_DIEU_HOA,
-    SUOI_AM,
-    LAM_MAT,
+    // SUOI_AM,
+    // LAM_MAT,
     TANG_AM_LUONG = 19,
     GIAM_AM_LUONG,
-    BAT_TIENG,
+    BAT_TIENG = 21,
     TAT_TIENG,
-    TANG_NHIET_DO,
+    TANG_NHIET_DO = 23,
     GIAM_NHIET_DO,
-    BAT_MANG,
-    TAT_MANG
+    // BAT_MANG,
+    // TAT_MANG
 } voice_cmd_ir;
 
 /* Exported constants --------------------------------------------------------*/

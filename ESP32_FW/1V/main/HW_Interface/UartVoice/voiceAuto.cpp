@@ -203,26 +203,26 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
                     strcpy(voiceLocalIr.power,"Off");
                     sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power);
                     break;
-                case SUOI_AM:
-                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
-                    strcpy(voiceLocalIr.mode,"Heat");
-                    if (!confirm_temperature) {
-                        voiceLocalIr.temperature = 28;
-                        confirm_temperature = true;
-                    }
-                    strcpy(voiceLocalIr.fan,"Max");
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
-                    break;
-                case LAM_MAT:
-                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
-                    strcpy(voiceLocalIr.mode,"Cool");
-                    if (!confirm_temperature) {
-                        voiceLocalIr.temperature = 20;
-                        confirm_temperature = true;
-                    }
-                    strcpy(voiceLocalIr.fan,"Max");
-                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
-                    break;
+                // case SUOI_AM:
+                //     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                //     strcpy(voiceLocalIr.mode,"Heat");
+                //     if (!confirm_temperature) {
+                //         voiceLocalIr.temperature = 28;
+                //         confirm_temperature = true;
+                //     }
+                //     strcpy(voiceLocalIr.fan,"Max");
+                //     sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                //     break;
+                // case LAM_MAT:
+                //     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                //     strcpy(voiceLocalIr.mode,"Cool");
+                //     if (!confirm_temperature) {
+                //         voiceLocalIr.temperature = 20;
+                //         confirm_temperature = true;
+                //     }
+                //     strcpy(voiceLocalIr.fan,"Max");
+                //     sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                //     break;
                 case TANG_NHIET_DO:
                     if (strcmp(voiceLocalIr.power,"Off") == 0) return;
                     if (!confirm_temperature) {
@@ -281,18 +281,18 @@ void voiceAuto_init()
 
 void voiceAuto_checkRule(int16_t mapId)
 {
-    if((mapId == BAT_MANG) || (mapId == TAT_MANG))
-    {
-        if (mapId == BAT_MANG) 
-        {
-            Wifi_changeModeWifi(true);
-        }
-        else
-        {
-            Wifi_changeModeWifi(false);
-        }
-        return;
-    }
+    // if((mapId == BAT_MANG) || (mapId == TAT_MANG))
+    // {
+    //     if (mapId == BAT_MANG) 
+    //     {
+    //         Wifi_changeModeWifi(true);
+    //     }
+    //     else
+    //     {
+    //         Wifi_changeModeWifi(false);
+    //     }
+    //     return;
+    // }
 
     if (voiceAutoCheckModeDefault)
     {
@@ -360,12 +360,12 @@ void voiceAuto_checkRule(int16_t mapId)
         case TAT_DIEU_HOA:
             voiceAuto_sendIrAcLocal(TAT_DIEU_HOA);
             break;
-        case SUOI_AM:
-            voiceAuto_sendIrAcLocal(SUOI_AM);
-            break;
-        case LAM_MAT:
-            voiceAuto_sendIrAcLocal(LAM_MAT);
-            break;
+        // case SUOI_AM:
+        //     voiceAuto_sendIrAcLocal(SUOI_AM);
+        //     break;
+        // case LAM_MAT:
+        //     voiceAuto_sendIrAcLocal(LAM_MAT);
+        //     break;
         case TANG_AM_LUONG:
             voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
             break;

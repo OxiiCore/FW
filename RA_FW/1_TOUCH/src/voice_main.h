@@ -54,7 +54,7 @@
 
 enum
 {
-    VOICE_MAP_ID_TRIGGER = -1,  //trigger: hi karofi,...
+    VOICE_MAP_ID_TRIGGER = -1,  // trigger: ô xi, ô xy...
 
     VOICE_MAP_ID_CHUC_NGU_NGON = 1,
     VOICE_MAP_ID_CHAO_BUOI_SANG = 2,
@@ -64,24 +64,16 @@ enum
     VOICE_MAP_ID_TAT_TIVI = 6,
     VOICE_MAP_ID_BAT_DIEU_HOA = 7,
     VOICE_MAP_ID_TAT_DIEU_HOA = 8,
-    VOICE_MAP_ID_SUOI_AM = 9,
-    VOICE_MAP_ID_LAM_MAT = 10,
     VOICE_MAP_ID_BAT_QUAT = 11,
     VOICE_MAP_ID_TAT_QUAT = 12,
     VOICE_MAP_ID_BAT_NONG_LANH = 13,
     VOICE_MAP_ID_TAT_NONG_LANH = 14,
-    VOICE_MAP_ID_LOC_KHONG_KHI = 15,
-    VOICE_MAP_ID_TAT_LOC_KHONG_KHI = 16,
-    VOICE_MAP_ID_ROT_NUOC_NONG = 17,
-    VOICE_MAP_ID_ROT_NUOC_LANH = 18,
     VOICE_MAP_ID_TANG_AM_LUONG = 19,
     VOICE_MAP_ID_GIAM_AM_LUONG = 20,
     VOICE_MAP_ID_BAT_TIENG = 21,
     VOICE_MAP_ID_TAT_TIENG = 22,
     VOICE_MAP_ID_TANG_NHIET_DO = 23,
     VOICE_MAP_ID_GIAM_NHIET_DO = 24,
-    VOICE_MAP_ID_BAT_MANG = 25,
-    VOICE_MAP_ID_TAT_MANG = 26
 };
 /*******************************************************************************
  Exported global variables
