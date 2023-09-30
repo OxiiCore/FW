@@ -1,0 +1,298 @@
+
+Type: TV
+Model: SAMSUNG_RM_00741A:
+Protocol: SAMSUNG
+Bit: 32
+Repeat: 0
+
+        begin codes
+                KEY_POWER                ->0xE0E040BF/KPOWER
+                KEY_0                    ->0xE0E08877/K0
+                KEY_1                    ->0xE0E020DF/K1
+                KEY_2                    ->0xE0E0A05F/K2
+                KEY_3                    ->0xE0E0609F/K3
+                KEY_4                    ->0xE0E010EF/K4
+                KEY_5                    ->0xE0E0906F/K5
+                KEY_6                    ->0xE0E050AF/K6
+                KEY_7                    ->0xE0E030CF/K7
+                KEY_8                    ->0xE0E0B04F/K8
+                KEY_9                    ->0xE0E0708F/K9
+                KEY_MENU                 ->0xE0E058A7/KMENU
+                KEY_OK                   ->0xE0E016E9/KOK
+                KEY_MUTE                 ->0xE0E0F00F/KMUTE
+                KEY_CHANNELUP            ->0xE0E048B7/KCHUP
+                KEY_CHANNELDOWN          ->0xE0E008F7/KCHDW
+                KEY_VOLUMEUP             ->0xE0E0E01F/KVOLUP
+                KEY_VOLUMEDOWN           ->0xE0E0D02F/KVOLDW
+                KEY_UP                   ->0xE0E006F9/KUP
+                KEY_DOWN                 ->0xE0E08679/KDOWN
+                KEY_RIGHT                ->0xE0E046B9/KRIGHT
+                KEY_LEFT                 ->0xE0E0A659/KLEFT
+                KEY_BACK                 ->0xE0E01AE5/KBACK
+                KEY_EXIT                 ->0xE0E0B44B/KEXIT
+                KEY_HOME                 ->0xE0E09E61/KHOME
+        end codes
+
+Type: TV
+Model: SONY_RM_839:
+Protocol: SONY
+Bit: 12
+Repeat: 2
+
+        begin codes
+                KEY_POWER                ->0xA90/KPOWER
+                KEY_0                    ->0x910/K0
+                KEY_1                    ->0x010/K1
+                KEY_2                    ->0x810/K2
+                KEY_3                    ->0x410/K3
+                KEY_4                    ->0xC10/K4
+                KEY_5                    ->0x210/K5
+                KEY_6                    ->0xA10/K6
+                KEY_7                    ->0x610/K7
+                KEY_8                    ->0xE10/K8
+                KEY_9                    ->0x110/K9
+                KEY_MENU                 ->0x6923/KMENU
+                KEY_OK                   ->0xA70/KOK
+                KEY_MUTE                 ->0x290/KMUTE
+                KEY_CHANNELUP            ->0x090/KCHUP
+                KEY_CHANNELDOWN          ->0x890/KCHDW
+                KEY_VOLUMEUP             ->0x490/KVOLUP
+                KEY_VOLUMEDOWN           ->0xC90/KVOLDW
+                KEY_UP                   ->0xB38/KUP
+                KEY_DOWN                 ->0xF38/KDOWN
+                KEY_RIGHT                ->0x738/KRIGHT
+                KEY_LEFT                 ->0x338/KLEFT
+                KEY_BACK                 ->0x1D0/KBACK
+                KEY_EXIT                 ->0xC70/KEXIT
+                KEY_HOME                 ->0x070/KHOME
+        end codes
+
+Type: TV	  
+Model: SONY_RM_L1370:
+Protocol: SONY
+Bit: 12
+Repeat: 2
+
+        begin codes
+                KEY_POWER                ->0xA90/KPOWER
+                KEY_0                    ->0x910/K0
+                KEY_1                    ->0x010/K1
+                KEY_2                    ->0x810/K2
+                KEY_3                    ->0x410/K3
+                KEY_4                    ->0xC10/K4
+                KEY_5                    ->0x210/K5
+                KEY_6                    ->0xA10/K6
+                KEY_7                    ->0x610/K7
+                KEY_8                    ->0xE10/K8
+                KEY_9                    ->0x110/K9
+                KEY_MENU                 ->0x6923/KMENU
+                KEY_OK                   ->0xA70/KOK
+                KEY_MUTE                 ->0x290/KMUTE
+                KEY_CHANNELUP            ->0x90/KCHUP
+                KEY_CHANNELDOWN          ->0x890/KCHDW
+                KEY_VOLUMEUP             ->0x490/KVOLUP
+                KEY_VOLUMEDOWN           ->0xC90/KVOLDW
+                KEY_UP                   ->0x2F0/KUP
+                KEY_DOWN                 ->0xAF0/KDOWN
+                KEY_RIGHT                ->0xCD0/KRIGHT
+                KEY_LEFT                 ->0x2D0/KLEFT
+                KEY_BACK                 ->0x62E9/KBACK
+                KEY_EXIT                 ->0xC70/KEXIT
+                KEY_HOME                 ->0x070/KHOME
+        end codes
+
+Type: TV
+Model: VSMART_RM_1:
+Protocol: NEC
+Bit: 32
+Repeat: 0
+	  
+        begin codes
+                KEY_POWER                ->0xAF548B7/KPOWER
+                KEY_0                    ->0xAF502FD/K0	
+                KEY_1                    ->0xAF5827D/K1
+                KEY_2                    ->0xAF542BD/K2
+                KEY_3                    ->0xAF5C23D/K3
+                KEY_4                    ->0xAF522DD/K4
+                KEY_5                    ->0xAF5A25D/K5
+                KEY_6                    ->0xAF5629D/K6
+                KEY_7                    ->0xAF5E21D/K7
+                KEY_8                    ->0xAF512ED/K8
+                KEY_9                    ->0xAF5926D/K9
+                KEY_MENU                 ->0xAF58C73/KMENU
+                KEY_OK                   ->0xAF5708F/KOK
+                KEY_MUTE                 ->0xAF57689/KMUTE
+                KEY_CHANNELUP            ->0xAF5A05F/KCHUP
+                KEY_CHANNELDOWN          ->0xAF5609F/KCHDW
+                KEY_VOLUMEUP             ->0xAF518E7/KVOLUP
+                KEY_VOLUMEDOWN           ->0xAF59867/KVOLDW
+                KEY_UP                   ->0xAF558A7/KUP
+                KEY_DOWN                 ->0xAF5D827/KDOWN
+                KEY_RIGHT                ->0xAF5BC43/KRIGHT
+                KEY_LEFT                 ->0xAF5B44B/KLEFT
+                KEY_BACK                 ->0xAF5FC03/KBACK
+                KEY_EXIT                 
+                KEY_HOME                 
+        end codes
+
+Type: TV		
+Model: SAMSUNG_RM_01386F:
+Protocol: SAMSUNG
+Bit: 32
+Repeat: 0
+
+        begin codes
+                KEY_POWER                ->0xE0E06798/KPOWER
+                KEY_0                    ->0xE0E08877/K0
+                KEY_1                    ->0xE0E020DF/K1
+                KEY_2                    ->0xE0E0A05F/K2
+                KEY_3                    ->0xE0E0609F/K3
+                KEY_4                    ->0xE0E010EF/K4
+                KEY_5                    ->0xE0E0906F/K5
+                KEY_6                    ->0xE0E050AF/K6
+                KEY_7                    ->0xE0E030CF/K7
+                KEY_8                    ->0xE0E0B04F/K8
+                KEY_9                    ->0xE0E0708F/K9
+                KEY_MENU                 ->0xE0E058A7/KMENU
+                KEY_OK                   ->0xE0E016E9/KOK
+                KEY_MUTE                 ->0xE0E0F00F/KMUTE
+                KEY_CHANNELUP            ->0xE0E048B7/KCHUP
+                KEY_CHANNELDOWN          ->0xE0E008F7/KCHDW
+                KEY_VOLUMEUP             ->0xE0E0E01F/KVOLUP
+                KEY_VOLUMEDOWN           ->0xE0E0D02F/KVOLDW
+                KEY_UP                   ->0xE0E006F9/KUP
+                KEY_DOWN                 ->0xE0E08679/KDOWN
+                KEY_RIGHT                ->0xE0E046B9/KRIGHT
+                KEY_LEFT                 ->0xE0E0A659/KLEFT
+                KEY_BACK                 ->0xE0E01AE5/KBACK
+                KEY_EXIT                 ->0xE0E0B44B/KEXIT
+                KEY_HOME                 ->0xE0E09E61/KHOME
+        end codes
+
+Type: TV	  
+Model: FPT_RM_1:
+Protocol: NEC
+Bit: 32
+Repeat: 0
+	  
+        begin codes
+                KEY_POWER                ->0x807F8F70/KPOWER
+                KEY_0                    ->0x807FC03F/K0	
+                KEY_1                    ->0x807F708F/K1
+                KEY_2                    ->0x807F609F/K2
+                KEY_3                    ->0x807FF00F/K3
+                KEY_4                    ->0x807F48B7/K4
+                KEY_5                    ->0x807FE01F/K5
+                KEY_6                    ->0x807FC837/K6
+                KEY_7                    ->0x807F6897/K7
+                KEY_8                    ->0x807F40BF/K8
+                KEY_9                    ->0x807FE817/K9
+                KEY_MENU                 ->0x807F728D/KMENU
+                KEY_OK                   ->0x807F5AA5/KOK
+                KEY_MUTE                 ->0x807FD827/KMUTE
+                KEY_CHANNELUP            ->0x807F08F7/KCHUP
+                KEY_CHANNELDOWN          ->0x807F8877/KCHDW
+                KEY_VOLUMEUP             ->0x807F10EF/KVOLUP
+                KEY_VOLUMEDOWN           ->0x807F07F8/KVOLDW
+                KEY_UP                   ->0x807F7A85/KUP
+                KEY_DOWN                 ->0x807F6A95/KDOWN
+                KEY_RIGHT                ->0x807F1AE5/KRIGHT
+                KEY_LEFT                 ->0x807FDA25/KLEFT
+                KEY_BACK                 ->0x807FEA15/KBACK
+                KEY_EXIT
+                KEY_HOME                 
+        end codes
+
+Type: TV		
+Model: LG_RM_AKB760:
+Protocol: NEC
+Bit: 32
+Repeat: 0
+	  
+        begin codes
+                KEY_POWER                ->0x20DF10EF/KPOWER
+                KEY_0                    ->0x20DF08F7/K0	
+                KEY_1                    ->0x20DF8877/K1
+                KEY_2                    ->0x20DF48B7/K2
+                KEY_3                    ->0x20DFC837/K3
+                KEY_4                    ->0x20DF28D7/K4
+                KEY_5                    ->0x20DFA857/K5
+                KEY_6                    ->0x20DF6897/K6
+                KEY_7                    ->0x20DFE817/K7
+                KEY_8                    ->0x20DF18E7/K8
+                KEY_9                    ->0x20DF9867/K9
+                KEY_MENU                 ->0x20DFC23D/KMENU
+                KEY_OK                   ->0x20DF22DD/KOK
+                KEY_MUTE                 ->0x20DF906F/KMUTE
+                KEY_CHANNELUP            ->0x20DF00FF/KCHUP
+                KEY_CHANNELDOWN          ->0x20DF807F/KCHDW
+                KEY_VOLUMEUP             ->0x20DF40BF/KVOLUP
+                KEY_VOLUMEDOWN           ->0x20DFC03F/KVOLDW
+                KEY_UP                   ->0x20DF02FD/KUP
+                KEY_DOWN                 ->0x20DF827D/KDOWN
+                KEY_RIGHT                ->0x20DF609F/KRIGHT
+                KEY_LEFT                 ->0x20DFE01F/KLEFT
+                KEY_BACK                 ->0x20DF14EB/KBACK
+                KEY_EXIT                 ->0x20DFDA25/KEXIT
+                KEY_HOME                 ->0x20DF3EC1/KHOME
+        end codes
+
+Type: TV	  
+Model: KPLUS_RM_1:
+Protocol: NEC
+Bit: 32
+Repeat: 0
+	  
+        begin codes
+                KEY_POWER                ->0x08A948B7/KPOWER
+                KEY_0                    ->0x08A900FF/K0	
+                KEY_1                    ->0x08A9807F/K1
+                KEY_2                    ->0x08A940BF/K2
+                KEY_3                    ->0x08A9C03F/K3
+                KEY_4                    ->0x08A920DF/K4
+                KEY_5                    ->0x08A9A05F/K5
+                KEY_6                    ->0x08A9609F/K6
+                KEY_7                    ->0x08A9E01F/K7
+                KEY_8                    ->0x08A910EF/K8
+                KEY_9                    ->0x08A9906F/K9
+                KEY_MENU                 ->0x08A928D7/KMENU
+                KEY_OK                   ->0x08A9A857/KOK
+                KEY_MUTE                 ->0x08A9F00F/KMUTE
+                KEY_CHANNELUP            ->0x08A924DB/KCHUP
+                KEY_CHANNELDOWN          ->0x08A9A45B/KCHDW
+                KEY_VOLUMEUP             ->0x08A9B04F/KVOLUP
+                KEY_VOLUMEDOWN           ->0x08A9708F/KVOLDW
+                KEY_UP                   ->0x08A904FB/KUP
+                KEY_DOWN                 ->0x08A9C43B/KDOWN
+                KEY_RIGHT                ->0x08A944BB/KRIGHT
+                KEY_LEFT                 ->0x08A9847B/KLEFT
+                KEY_BACK                 ->0x08A950AF/KBACK
+                KEY_EXIT                 ->0x08A98877/KEXIT
+                KEY_HOME                 ->0x08A928D7/KHOME
+        end codes
+
+Type: FAN	  
+Model: SUNHOUSE_RM_1:
+Protocol: SYMPHONY
+Bit: 12
+Repeat: 6
+
+        begin codes
+                KEY_POWER                ->0xD81/FPOWER
+                KEY_SWING                ->0xD90/FSWING
+                KEY_SPEED                ->0xD82/FSPEED
+        end codes
+
+Type: FAN	  
+Model: MEDIA_RM_1:
+Protocol: SYMPHONY
+Bit: 12
+Repeat: 6
+
+        begin codes
+                KEY_POWER                ->0xD81/FPOWER
+                KEY_SWING                ->0xD90/FSWING
+                KEY_SPEED_1              ->0xDC3/FSPEED1
+                KEY_SPEED_2              ->0xD88/FSPEED2
+                KEY_SPEED_3              ->0xD82/FSPEED3
+        end codes

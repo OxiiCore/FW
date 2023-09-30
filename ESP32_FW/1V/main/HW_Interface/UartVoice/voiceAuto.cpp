@@ -178,6 +178,13 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
                     vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
                     break;
                 }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER_FAN) == 0) && ((mapId == BAT_QUAT) || (mapId == TAT_QUAT))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    log_warning("%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    break;
+                }
             }
         }
     }
@@ -366,6 +373,12 @@ void voiceAuto_checkRule(int16_t mapId)
         // case LAM_MAT:
         //     voiceAuto_sendIrAcLocal(LAM_MAT);
         //     break;
+        case BAT_QUAT:
+            voiceAuto_sendIrNonAcLocal(BAT_QUAT);
+            break;
+        case TAT_QUAT:
+            voiceAuto_sendIrNonAcLocal(TAT_QUAT);
+            break;
         case TANG_AM_LUONG:
             voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
             break;

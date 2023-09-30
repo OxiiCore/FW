@@ -41,6 +41,8 @@ typedef enum
     TAT_DIEU_HOA,
     // SUOI_AM,
     // LAM_MAT,
+    BAT_QUAT = 11,
+    TAT_QUAT,
     TANG_AM_LUONG = 19,
     GIAM_AM_LUONG,
     BAT_TIENG = 21,
@@ -62,6 +64,8 @@ typedef enum
 #define KEY_IR_VOL_DOWN "KVOLDW"
 #define KEY_IR_CH_UP "KCHUP"
 #define KEY_IR_CH_DOWN "KCHDW"
+
+#define KEY_IR_POWER_FAN "FPOWER"
 
 /* Exported functions ------------------------------------------------------- */
 void voiceAuto_init();

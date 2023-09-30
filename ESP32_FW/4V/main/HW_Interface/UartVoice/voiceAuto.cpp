@@ -369,6 +369,12 @@ void voiceAuto_checkRule(int16_t mapId)
         // case LAM_MAT:
         //     voiceAuto_sendIrAcLocal(LAM_MAT);
         //     break;
+        case BAT_QUAT:
+            voiceAuto_sendIrNonAcLocal(BAT_QUAT);
+            break;
+        case TAT_QUAT:
+            voiceAuto_sendIrNonAcLocal(TAT_QUAT);
+            break;
         case TANG_AM_LUONG:
             voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
             break;
