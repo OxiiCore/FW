@@ -17,7 +17,7 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 enum s_topic_filter
 {
-    USER_NAME ,
+    USER_NAME,
     EVENT_TYPE,
     LOCAL_ID,
     PROPERTY_CODE
@@ -36,6 +36,8 @@ typedef struct
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
+#define USER_NAME_MQTT_SMARTHIZ     "smarthiz"
+
 // #define AWS_PHASE_PRODUCTION
 // #define ENVIR_STR    "PROD"
 

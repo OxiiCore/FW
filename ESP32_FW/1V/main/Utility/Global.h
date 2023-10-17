@@ -35,9 +35,9 @@ extern ComMode_t g_comMode;
 #define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_VOICE_1_TOUCH"
 
-#define COMMON_VER (3044)
-#define VER_STRING "3.0.4.4"
-#define FIRM_VER (2044)
+#define COMMON_VER (3045)
+#define VER_STRING "3.0.4.5"
+#define FIRM_VER (2045)
 
 /*Hardware design by MKP*/
 #define HARD_VER 2  

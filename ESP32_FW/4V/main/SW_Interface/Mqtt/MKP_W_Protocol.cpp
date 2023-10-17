@@ -639,7 +639,8 @@ void PROTO_processCmd(char *data)
 		return;
 	}
 
-	if (strcmp(topic_filter[EVENT_TYPE], EVT_CONTROL_PROPERTY) == 0) //event type: control property CP
+	// event type: control property (CP)
+	if (strcmp(topic_filter[EVENT_TYPE], EVT_CONTROL_PROPERTY) == 0)
 	{
 		if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ACTIVE_DEVICE) == 0)
 		{
@@ -878,7 +879,8 @@ void PROTO_processCmd(char *data)
 			}
 		}
 	}
-	else if (strcmp(topic_filter[EVENT_TYPE], EVT_UPDATE_FIRMWARE) == 0) //event type: update firmware UF
+	// event type: update firmware (UF)
+	else if ((strcmp(topic_filter[EVENT_TYPE], EVT_UPDATE_FIRMWARE) == 0) && (strcmp(topic_filter[USER_NAME], USER_NAME_MQTT_SMARTHIZ) == 0))
 	{
 		if(cJSON_HasObjectItem(msgObject, "linkOTAesp"))
 		{
@@ -896,9 +898,10 @@ void PROTO_processCmd(char *data)
 		if (checkInfoLinkFileOta()) PROTO_progressUpdateFirmware();
 		else caseUpdateCheckLinkOta();
 	}
-	else if (strcmp(topic_filter[EVENT_TYPE], EVT_SCHEDULE_CHANGE) == 0) //event type: schedule change SC
+	// event type: schedule change (SC)
+	else if (strcmp(topic_filter[EVENT_TYPE], EVT_SCHEDULE_CHANGE) == 0)
 	{
-
+		// chưa xử lý
 	}
 
 deleteMsgObject:
