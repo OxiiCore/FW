@@ -3,7 +3,7 @@
 # project subdirectory.
 #
 
-PROJECT_NAME := SRT_SW
+PROJECT_NAME := SMT_FW
 
 include $(IDF_PATH)/make/project.mk
 

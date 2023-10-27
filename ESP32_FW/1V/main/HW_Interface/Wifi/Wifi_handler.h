@@ -38,7 +38,7 @@ typedef enum
 #define WIFI_RECONNECT_INTERVAL 20000
 #define WIFI_RECONNECT_NEW_WIFI 5000
 #define TIME_OUT_CONFIG_WIFI 120000
-#define TIME_OUT_GET_DATA_WIFI 15000
+#define TIME_OUT_GET_DATA_WIFI 20000
 
 #define WIFI_HANDLER_IS_CONECTED  (xEventGroupGetBits(wifi_event_group) & CONNECTED_BIT)
 #define WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_event_group, CONNECTED_BIT,false, true, portMAX_DELAY)& CONNECTED_BIT)  == 0)

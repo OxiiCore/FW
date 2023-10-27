@@ -284,7 +284,7 @@ Repeat: 6
         end codes
 
 Type: FAN	  
-Model: MEDIA_RM_1:
+Model: MIDEA_RM_1:
 Protocol: SYMPHONY
 Bit: 12
 Repeat: 6
