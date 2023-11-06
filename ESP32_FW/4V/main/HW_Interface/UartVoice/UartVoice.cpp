@@ -38,10 +38,6 @@
 #define BUF_SIZE (1050)
 #define RD_BUF_SIZE (BUF_SIZE)
 
-#define STOP_WATER_CMD_ID 8
-#define RESUME_WATER_CMD_ID 11
-
-#define RO_200_ML_CMD_ID 9
 #define VOICE_RXD_PIN (GPIO_NUM_17)
 #define VOICE_TXD_PIN (GPIO_NUM_18)
 
@@ -466,10 +462,10 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         uint8_t state_int = (uint8_t)atoi(state);
         MQTT_PublishActivityLog(id_int, state_int, "msp_buttonTouch");
     }
-    else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
-    {
-        confirmCallSwitch = true;
-    } 
+    // else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
+    // {
+    //     confirmCallSwitch = true;
+    // } 
     else if(strcmp(property, PROPERTY_CODE_LOCK_TOUCH) == 0)
     {
         g_lockState = atoi(data);
@@ -652,20 +648,7 @@ void UartVoice_dataHandle(char *data, uint16_t len)
                 cmdIndex = atoi(commandStr);
                 if (s_group1IsActive)
                 {
-                    // if (cmdIndex == RO_200_ML_CMD_ID)
-                    // {
-                    //     Iro_sendGetWaterCmd(WATER_TYPE_RO, 200, 20);
-                    // }
-                    // else
-                    // {
-                        log_info("cmd index [%d]", cmdIndex);
-                        // UART_SendVoiceCmd(cmdIndex);
-                    // }
-                }
-                else if (cmdIndex == STOP_WATER_CMD_ID ||  cmdIndex == RESUME_WATER_CMD_ID)
-                {
-                    log_info("cmd index without trigger [%d]", cmdIndex);
-                    // UART_SendVoiceCmd(cmdIndex);
+                    log_info("cmd index [%d]", cmdIndex);
                 }
             }
             s_group1IsActive = false;
@@ -682,6 +665,7 @@ void UartVoice_dataHandle(char *data, uint16_t len)
         cmdStr_end = strstr(cmdStr_start, ",");
         strncpy(bufCmdStr, cmdStr_start, cmdStr_end - cmdStr_start);
         printf("VOICE_CMD_STR:%s\n",bufCmdStr);
+        if (cmdIndex == -1) return;
         voiceAuto_checkRule(cmdIndex);
         if (!checkVoiceAutoLocalSend) UartVoice_logVoiceCommand(bufCmdStr, cmdIndex);
         checkVoiceAutoLocalSend = false;

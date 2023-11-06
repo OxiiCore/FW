@@ -35,9 +35,9 @@ extern ComMode_t g_comMode;
 #define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_VOICE_4_TOUCH"
 
-#define COMMON_VER (3045)
-#define VER_STRING "3.0.4.5"
-#define FIRM_VER (2045)
+#define COMMON_VER (3046)
+#define VER_STRING "3.0.4.6"
+#define FIRM_VER (2046)
 
 /*Hardware design by MKP*/
 #define HARD_VER 2
@@ -51,7 +51,6 @@ extern ComMode_t g_comMode;
 
 #define MODEL_VER_NUMBER    MODEL_VER_MCU_RA_VOICE_4_NUT     
 
-// #define SERVER_TECOMEN
 #define NO_DEFINE_SERVER
 
 #define HTTP_PWD "Smarthiz"
@@ -77,21 +76,6 @@ extern ComMode_t g_comMode;
 #define DEVICE_TYPE_MCU_STR_VOICE ""
 #define DEVICE_TYPE_ID ""
 #define DEVICE_TYPE_ID_AWS MODEL_VER_NUMBER
-#endif
-
-#ifdef SERVER_TECOMEN
-#define URL_GET_TOCKEN  "http://360server.karofi.com:3028/devices/authentication"
-#define URL_RELATIONS   "http://360server.karofi.com:3028/relations"
-#define URL_SCHEDULE    "http://360server.karofi.com:3028/devices-schedule"
-#define URL_CHECK_UPDATE    "http://360server.karofi.com:3028/update-device"
-#define URL_PRE_OTA_DOWNLOAD_LINK "http://360server.karofi.com:3028/update-device-static/"
-#define URL_DEVICE_INFO "http://360server.karofi.com:3028/devices"
-#define MQTT_SERVER "360server.karofi.com"
-#define DEVICE_TYPE_STR "SRT_SW_AWS_esp"
-#define DEVICE_TYPE_MCU_STR "SRT_SW_AWS_mcu"
-#define DEVICE_TYPE_MCU_STR_VOICE "SRT_SW_AWS-mcu-voice"
-#define DEVICE_TYPE_ID ""
-#define DEVICE_TYPE_ID_AWS  
 #endif
 
 }

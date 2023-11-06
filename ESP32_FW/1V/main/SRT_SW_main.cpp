@@ -64,13 +64,12 @@
 
 #define TIME_TASK_IR 200
 #define TIME_OUT_IR 2000
-#define TIME_OUT_CALL_SWITCH 6000
+// #define TIME_OUT_CALL_SWITCH 6000
 #define TIME_OUT_BLINK_LED 15000
 
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
-extern bool g_enTest;
 extern bool isWifiCofg;
 extern bool isHardReset;
 extern bool needSendFirmVerMqtt; 
@@ -190,7 +189,7 @@ void app_irFuntion()
             raw_pul_t raw_test = {NULL, 0};
             if(item) 
             {
-                printf("RMT RX: size %d\n",rx_size/2);
+                printf("RMT RX: size %d\n", rx_size/2);
                 if(rx_size/2 <= 10)
                 {
                     // printf("Ignore For Noise\n");
@@ -214,7 +213,7 @@ void app_irFuntion()
 
                     if(isLearningIr /*|| isIrIdSetting*/)
                     {
-                        printf("Item %4d: +%5d, -%5d\n",i,mark_us, space_us);
+                        printf("Item %4d: +%5d, -%5d\n", i, mark_us, space_us);
                     }
                     if(rx_size/2 > MAX_PULSE_U16_LEN_BUFFER)
                     {
@@ -450,7 +449,7 @@ void app_taskCommon(void *arg)
                         Out_setLedWifi(COLOR_WIFI_NONE);
                         vTaskDelay(200/ portTICK_RATE_MS);
                     }
-                    log_warning("Timeout Config Wifi 15s, Restart...\n");
+                    log_warning("Timeout Config Wifi 25s, Restart...\n");
                     ESP_resetChip();
                 }
             }
@@ -604,15 +603,15 @@ void app_taskCommon(void *arg)
         }
 
         // khi call swicth,sau 6s mới cho phép gọi lần tiếp theo
-        if (confirmCallSwitch)
-        {
-            if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_OUT_CALL_SWITCH) 
-            {
-               confirmCallSwitch = false; 
-               timeCountCallSwitch = 0;
-            }
-        }
+        // if (confirmCallSwitch)
+        // {
+        //     if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
+        //     if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_OUT_CALL_SWITCH) 
+        //     {
+        //        confirmCallSwitch = false; 
+        //        timeCountCallSwitch = 0;
+        //     }
+        // }
 
         // khi có kết nối ble,sau 15s sẽ gửi lệnh tắt trạng thái nhấp nháy led công tắc
         if (s_bleConnectBlinkLedSwitch)

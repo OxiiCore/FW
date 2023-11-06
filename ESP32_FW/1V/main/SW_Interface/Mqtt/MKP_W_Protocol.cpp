@@ -711,14 +711,14 @@ void PROTO_processCmd(char *data)
 				}
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_W_SWITCH) == 0)
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				uartVoice_sendSwitchState(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
-				MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server_stateSwitch");
-			}
-		}
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_W_SWITCH) == 0)
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		uartVoice_sendSwitchState(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
+		// 		MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server_stateSwitch");
+		// 	}
+		// }
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_LOCK_TOUCH) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))

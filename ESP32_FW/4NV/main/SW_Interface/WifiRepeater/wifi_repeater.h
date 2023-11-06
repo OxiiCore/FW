@@ -56,10 +56,12 @@ enum statusSmartRepeater
 #define WIFI_REPEATER_CONNECTED_BIT BIT0
 #define REPEATER_CONNECTED_BIT BIT0
 #define JOIN_TIMEOUT_MS (2000)
+
 #define MY_DNS_IP_ADDR 0x08080808 // 8.8.8.8
 #define MY_SERVER_IP_ADDR 0xC0A80401 // 192.168.4.1
-#define WIFI_REPEATER_HANDLER_IS_CONECTED  (xEventGroupGetBits(wifi_repeater_event_group) & REPEATER_CONNECTED_BIT)
-#define WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT,false, true, portMAX_DELAY)& REPEATER_CONNECTED_BIT)  == 0)
+
+#define WIFI_REPEATER_HANDLER_IS_CONECTED (xEventGroupGetBits(wifi_repeater_event_group) & REPEATER_CONNECTED_BIT)
+#define WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT, false, true, portMAX_DELAY) & REPEATER_CONNECTED_BIT) == 0)
 
 #define TIME_OUT_WIFI_REPEATER_CONNECT 3600000
 
