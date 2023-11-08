@@ -134,13 +134,29 @@ void voiceAuto_irAcLocalSendCmd(char* ir_dataRaw)
     }
 }
 
-void voiceAuto_sendIrNonAcLocal(int16_t mapId)
+void voiceAuto_sendIrNonAcLocal(int16_t mapId, uint8_t typeDeviceId)
 {
     char data[100];
     for (int t = 0; t < MAX_IR_NON_AC_COMMON; t++)
     {
         if (dataIrNonAcLocalCommon_Store[t].MapID_Local != 0)
         {
+            uint8_t type_device = UNKNOWN_DEVICE;
+
+            if (strncmp(dataIrNonAcLocalPrivate_Store[t*MAX_IR_NON_AC_COMMAND].Key_dataLocal, "K", 1) == 0) {
+                printf("type device: \"television\"\n");
+                type_device = TELEVISION;
+            }
+            else if (strncmp(dataIrNonAcLocalPrivate_Store[t*MAX_IR_NON_AC_COMMAND].Key_dataLocal, "F", 1) == 0) {
+                printf("type device: \"fan\"\n");
+                type_device = FAN;
+            }
+
+            if (typeDeviceId != type_device) {
+                printf("device unduplicated, continue check\n");
+                continue;
+            }
+
             if (checIrSendCommand()) return;
             for (int m = (t*MAX_IR_NON_AC_COMMAND); m < (t*MAX_IR_NON_AC_COMMAND + MAX_IR_NON_AC_COMMAND); m++)
             {
@@ -172,6 +188,13 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId)
                     break;
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_MUTE) == 0) && ((mapId == BAT_TIENG) || (mapId == TAT_TIENG))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    log_warning("%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER_FAN) == 0) && ((mapId == BAT_QUAT) || (mapId == TAT_QUAT))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     log_warning("%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
@@ -352,10 +375,10 @@ void voiceAuto_checkRule(int16_t mapId)
     switch (mapId)
     {
         case BAT_TIVI:
-            voiceAuto_sendIrNonAcLocal(BAT_TIVI);
+            voiceAuto_sendIrNonAcLocal(BAT_TIVI, TELEVISION);
             break;
         case TAT_TIVI:
-            voiceAuto_sendIrNonAcLocal(TAT_TIVI);
+            voiceAuto_sendIrNonAcLocal(TAT_TIVI, TELEVISION);
             break;
         case BAT_DIEU_HOA:
             voiceAuto_sendIrAcLocal(BAT_DIEU_HOA);
@@ -370,22 +393,22 @@ void voiceAuto_checkRule(int16_t mapId)
         //     voiceAuto_sendIrAcLocal(LAM_MAT);
         //     break;
         case BAT_QUAT:
-            voiceAuto_sendIrNonAcLocal(BAT_QUAT);
+            voiceAuto_sendIrNonAcLocal(BAT_QUAT, FAN);
             break;
         case TAT_QUAT:
-            voiceAuto_sendIrNonAcLocal(TAT_QUAT);
+            voiceAuto_sendIrNonAcLocal(TAT_QUAT, FAN);
             break;
         case TANG_AM_LUONG:
-            voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
+            voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG, TELEVISION);
             break;
         case GIAM_AM_LUONG:
-            voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG);
+            voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG, TELEVISION);
             break;
         case BAT_TIENG:
-            voiceAuto_sendIrNonAcLocal(BAT_TIENG);
+            voiceAuto_sendIrNonAcLocal(BAT_TIENG, TELEVISION);
             break;
         case TAT_TIENG:
-            voiceAuto_sendIrNonAcLocal(TAT_TIENG);
+            voiceAuto_sendIrNonAcLocal(TAT_TIENG, TELEVISION);
             break;
         case TANG_NHIET_DO:
             voiceAuto_sendIrAcLocal(TANG_NHIET_DO);

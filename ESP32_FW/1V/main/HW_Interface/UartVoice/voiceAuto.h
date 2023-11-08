@@ -53,6 +53,14 @@ typedef enum
     // TAT_MANG
 } voice_cmd_ir;
 
+typedef enum
+{
+    UNKNOWN_DEVICE = 0,
+    TELEVISION = 1,
+    FAN = 2,
+    MAX_DEVICE
+} type_device_ir_non_ac;
+
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define NAME_VOICE_AUTO_DEFAULT "voice_au"
