@@ -86,8 +86,8 @@
 #define VOLUME_SCALE_VOICE_TAG   800                     // The AGC volume scale percentage for record voice tag (near field).
 #define GROUP_INDEX_TRIGGER      0                       // The group index of trigger.
 #define GROUP_INDEX_COMMAND      1                       // The group index of command.
-#define COMMAND_STAGE_TIME_MIN   6000                    // When no result at command recognition stage, the minimum recording time in ms.
-#define COMMAND_STAGE_TIME_MAX   8000                    // When no result at command recognition stage, the maximum recording time in ms.
+#define COMMAND_STAGE_TIME_MIN   4000                    // When no result at command recognition stage, the minimum recording time in ms.
+#define COMMAND_STAGE_TIME_MAX   6000                    // When no result at command recognition stage, the maximum recording time in ms.
 #define VOICE_TAG_VOICE_SIZE     12000                   // According SDK document, voice tag length can be 3000*12/16 ms.
 #define VOICE_TAG_MODEL_SIZE     2048                    // Voice tag model, it has 340B header(H) and 400B for each voice tag(T).
 #define I2SRBUF_SAMPLES          32
