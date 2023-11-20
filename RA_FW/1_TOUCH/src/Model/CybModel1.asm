@@ -5,6 +5,6 @@
 .global uCYModel1End
 
 uCYModel1Begin:
-.incbin "../src/Model/Smarthiz_VIE_pack_WithTxt_231117.bin"
+.incbin "../src/Model/smarthiz_pack_WithTxt_231120.bin"
 uCYModel1End:
 
