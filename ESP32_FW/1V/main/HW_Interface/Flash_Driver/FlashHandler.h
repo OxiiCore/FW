@@ -39,6 +39,7 @@ extern "C" {
 #define KEY_INFO_POWER_DAILY 	"infoPwrDaily"
 #define KEY_POWER_BY_HOUR 	    "pwrByHour"
 #define KEY_POWER_BY_DAY 	    "pwrByDay"
+#define KEY_POWER_DAILY_OLD 	"pwrDay_old"
 
 /* Exported functions ------------------------------------------------------- */
 void FlashHandler_init();

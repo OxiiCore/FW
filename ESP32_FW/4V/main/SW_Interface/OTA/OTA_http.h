@@ -25,7 +25,6 @@ enum
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
-void OTA_http_checkAndDo();
 void OTA_http_DoOTA(char *linkFile, uint8_t phase);
 
 }

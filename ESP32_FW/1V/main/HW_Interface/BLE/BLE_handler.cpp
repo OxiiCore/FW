@@ -183,7 +183,7 @@ bool inited = false;
 char g_new_ssid[32], g_new_pwd[32];
 uint8_t *wifi_list_char_str = NULL;     //chuyen sang malloc de vao config wifi moi cap phat
 uint32_t lastWriteTranID;
-ComMode_t g_comMode = COM_MODE_WIFI;
+ComMode_t g_comMode = COM_MODE_WIFI_BLE;
 esp_bd_addr_t cur_bda;  
 
 /*******************************************************************************
@@ -1025,8 +1025,6 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         {
             getInfoWifiMobileToEsp = true;
             g_haveNewSsid = true;
-            g_comMode = COM_MODE_WIFI;
-            FlashHandler_saveComMode();
         }
     }
     else if (strncmp(PRE_CMD_USER_ID, cmdTypeStr, paramIndexList[0]) == 0)
@@ -1058,21 +1056,6 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         hardReset[cmdLineLen - paramIndexList[0]] = '\0';
         GatewayConfig_hardResetInfo(hardReset);
     }
-    // else if (strncmp(PRE_CMD_LOCATION, cmdTypeStr, paramIndexList[0]) == 0)
-    // {
-    //     if (paramIndexNum != 2)
-    //     {
-    //         log_error("locaiton message, syntax error");
-    //         return;
-    //     }
-    //     char latStr[15], lonStr[15];
-    //     memcpy(latStr, cmdLine + paramIndexList[0], (paramIndexList[1] - paramIndexList[0] - 1));
-    //     latStr[paramIndexList[1] - paramIndexList[0] - 1] = '\0';
-    //     memcpy(lonStr, cmdLine + paramIndexList[1], (cmdLineLen - paramIndexList[1]));
-    //     lonStr[cmdLineLen - paramIndexList[1]] = '\0';
-    //     log_info("new locaiton %s , %s", latStr, lonStr);
-    //     Http_sendDeviceLocation(latStr, lonStr);
-    // }
     else if (strncmp(PRE_CMD_END, cmdTypeStr, paramIndexList[0]) == 0)
     {
         if (isHardReset) 
@@ -1082,13 +1065,6 @@ void processCmd(uint8_t *cmdLine, uint16_t cmdLineLen)
         }
         GatewayConfig_receivedBleDone();
     }
-    // else if (strncmp(PRE_CMD_USE_BLE, cmdTypeStr, paramIndexList[0]) == 0)
-    // {
-    //     BLE_startBleControlMode();
-    //     BLE_sentToMobile(BLE_MES_BLE_CONTROL_MODE_OK);
-    //     g_comMode = COM_MODE_BLE;
-    //     FlashHandler_saveComMode();
-    // }
 }
 
 void BLE_setPropertyData(const char *pcode, const char *pdata)

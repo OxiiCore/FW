@@ -23,24 +23,24 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 typedef enum
 {
-    COM_MODE_WIFI,
-    COM_MODE_BLE,
-}ComMode_t;
+    COM_MODE_WIFI_BLE = 1,
+    COM_MODE_WIFI_REPEATER = 2,
+} ComMode_t;
 
 /* Extern variables ----------------------------------------------------------*/
 extern ComMode_t g_comMode;
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define DEVICE_NAME "SMARTHIZ_SMART_SWITCH"
+#define DEVICE_NAME "SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_VOICE_4_TOUCH"
 
-#define COMMON_VER (3047)
-#define VER_STRING "3.0.4.7"
-#define FIRM_VER (2047)
+#define COMMON_VER (3049)
+#define VER_STRING "3.0.4.9"
+#define FIRM_VER (2049)
 
 /*Hardware design by MKP*/
-#define HARD_VER 2
+#define HARD_VER 2  
 
 #define PARTITION_IRDATA "irdata"
 
@@ -51,9 +51,8 @@ extern ComMode_t g_comMode;
 
 #define MODEL_VER_NUMBER    MODEL_VER_MCU_RA_VOICE_4_NUT     
 
-#define NO_DEFINE_SERVER
-
 #define HTTP_PWD "Smarthiz"
+
 #define PASSWORD_LEN 20
 #define PRODUCT_ID_LEN 30
 
@@ -62,21 +61,6 @@ extern ComMode_t g_comMode;
 
 #define NOT_REGISTER 0
 #define HAD_REGISTER 1
-
-#ifdef NO_DEFINE_SERVER
-#define URL_GET_TOCKEN ""
-#define URL_RELATIONS ""
-#define URL_SCHEDULE ""
-#define URL_CHECK_UPDATE ""
-#define URL_PRE_OTA_DOWNLOAD_LINK ""
-#define URL_DEVICE_INFO ""
-#define MQTT_SERVER ""
-#define DEVICE_TYPE_STR ""
-#define DEVICE_TYPE_MCU_STR ""
-#define DEVICE_TYPE_MCU_STR_VOICE ""
-#define DEVICE_TYPE_ID ""
-#define DEVICE_TYPE_ID_AWS MODEL_VER_NUMBER
-#endif
 
 }
 

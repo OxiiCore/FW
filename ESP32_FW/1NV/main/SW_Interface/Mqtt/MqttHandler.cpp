@@ -77,7 +77,6 @@ bool g_mqttHaveNewCertificate = false;
 bool needConfirmNewCerificate = false;
 bool s_isFirstConnected = true;
 char topic_filter[4][30] = {0};
-char g_mqttHost[50] = MQTT_SERVER;
 int msgIdSubConfirm = -1;
 
 mqtt_certKey_t certKeyMqtt = {"none", "none"};

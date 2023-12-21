@@ -75,6 +75,17 @@ voiceAutoRule_t voiceRule = {
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
+void voiceAuto_defaultInit()
+{
+    for (uint8_t i = 0; i < NUM_CMD_ARRAY_VOICE; i++)
+    {
+        voiceRule.ruleList[i].numMapIdState_0 = 1;
+        voiceRule.ruleList[i].numMapIdState_1 = 1;
+        voiceRule.ruleList[i].mapIdList[0][0] = TAT_DEN;
+        voiceRule.ruleList[i].mapIdList[1][0] = BAT_DEN;
+    }
+}
+
 void voiceAuto_irNonAcLocalSendCmd(char* ir_dataRaw)
 {
     uint32_t countTimeEndCmd = 0;
@@ -274,8 +285,8 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
 
 void voiceAuto_logVoiceAutoRule()
 {
-    printf("Log voice rule, num of rule: %d, size %d\n", MAX_VOICE_LOCAL_ID, sizeof(voiceRule));
-    for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+    printf("Log voice rule, num of rule: %d, size %d\n", NUM_CMD_ARRAY_VOICE, sizeof(voiceRule));
+    for(uint8_t i = 0; i < NUM_CMD_ARRAY_VOICE; i++)
     {
         printf("Lid: [%d].\n",i+1);
         printf("   State 0: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_0);
@@ -283,18 +294,24 @@ void voiceAuto_logVoiceAutoRule()
         {
             printf("%d, ",voiceRule.ruleList[i].mapIdList[0][j]);
         }
-        printf("\n   State 1: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_1);
+        printf("\n");
+        printf("   State 1: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_1);
         for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_1; j++)
         {
             printf("%d, ",voiceRule.ruleList[i].mapIdList[1][j]);
         }
         printf("\n");
     }
+    printf("\n");
 }
 
 void voiceAuto_init()
 {
-    Flash_loadVoiceAutoDefault();
+    voiceAuto_defaultInit();
+    if(!Flash_loadVoiceAutoDefault())
+    {
+        Flash_saveVoiceAutoDefault();
+    }
     if(!FlashHandler_getVoiceSettingInStore())
     {
         FlashHandler_saveVoiceSettingInStore();
@@ -320,7 +337,7 @@ void voiceAuto_checkRule(int16_t mapId)
     if (voiceAutoCheckModeDefault)
     {
         log_warning("Voice Auto Default Is Running");
-        for(uint8_t k = 0; k < MAX_VOICE_LOCAL_ID; k++)
+        for(uint8_t k = 0; k < NUM_CMD_ARRAY_VOICE; k++)
         {
             if(mapId == BAT_DEN)
             {
@@ -338,7 +355,7 @@ void voiceAuto_checkRule(int16_t mapId)
     }
     else 
     {
-        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+        for(uint8_t i = 0; i < NUM_CMD_ARRAY_VOICE; i++)
         {
             bool isInState_0 = false;
             for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_0; j++)
@@ -421,138 +438,128 @@ void voiceAuto_checkRule(int16_t mapId)
 
 bool voiceAuto_parseRule(cJSON* msg)
 {
-    bool isNew = false;
     if(cJSON_IsArray(msg))
     {
         uint8_t numLid = cJSON_GetArraySize(msg);
-        if(numLid > MAX_VOICE_LOCAL_ID)
+        if ((numLid == 0) || (numLid > NUM_CMD_ARRAY_VOICE))
         {
+            log_error("Voice setting invalid");
             return false;
         }
 
-        bool haveLid[MAX_VOICE_LOCAL_ID] = {false, false, false, false};
-        for(uint8_t i = 0; i < numLid; i++)
+        for (uint8_t check_lid = 0; check_lid < numLid; check_lid++)
         {
-            cJSON* item = cJSON_GetArrayItem(msg, i);
-            if(cJSON_HasObjectItem(item, "lid") && cJSON_HasObjectItem(item, "map"))
+            cJSON* item_check = cJSON_GetArrayItem(msg, check_lid);
+            if (cJSON_HasObjectItem(item_check, "lid") && cJSON_HasObjectItem(item_check, "map"))
             {
-                uint8_t lid = cJSON_GetObjectItem(item,"lid")->valueint;
-                haveLid[lid - 1] = true;
-                if((voiceRule.ruleList[lid - 1].numMapIdState_0 == 0 && voiceRule.ruleList[lid - 1].numMapIdState_1 == 0))
+                uint8_t lid = cJSON_GetObjectItem(item_check,"lid")->valueint;
+                cJSON* map = cJSON_GetObjectItem(item_check, "map");
+
+                if ((lid < 1) || (lid > 4))
                 {
-                    isNew = true;
+                    log_error("Voice setting invalid");
+                    return false;
                 }
 
-                cJSON* map = cJSON_GetObjectItem(item, "map");
-                if(cJSON_HasObjectItem(map,"state_0"))
+                if(cJSON_HasObjectItem(map,"state_0") && cJSON_HasObjectItem(map,"state_1"))
                 {
                     cJSON* arr_0 = cJSON_GetObjectItem(map,"state_0");
-                    uint8_t numState_0 = cJSON_GetArraySize(arr_0);
-                    // printf("arr 0 size: %d\n", numState_0);
-                    if(voiceRule.ruleList[lid - 1].numMapIdState_0 != numState_0)
+                    cJSON* arr_1 = cJSON_GetObjectItem(map,"state_1");
+
+                    if (!cJSON_IsArray(arr_0) || !cJSON_IsArray(arr_1))
                     {
-                        isNew = true;
-                        voiceRule.ruleList[lid - 1].numMapIdState_0 = numState_0;
+                        log_error("Voice setting invalid");
+                        return false;
                     }
-                    for(uint8_t j = 0; j < numState_0; j++)
+                    else
                     {
-                        if(voiceRule.ruleList[lid - 1].mapIdList[0][j] != cJSON_GetArrayItem(arr_0,j)->valueint)
+                        uint8_t numState_0 = cJSON_GetArraySize(arr_0);
+                        uint8_t numState_1 = cJSON_GetArraySize(arr_1);
+
+                        if ((numState_0 > MAX_VOICE_CMD_ONE_STATE) || (numState_1 > MAX_VOICE_CMD_ONE_STATE) || (numState_0 != numState_1)) 
                         {
-                            isNew = true;
-                            voiceRule.ruleList[lid - 1].mapIdList[0][j] = cJSON_GetArrayItem(arr_0,j)->valueint;
+                            log_error("Voice setting invalid");
+                            return false;
                         }
                     }
                 }
                 else
                 {
-                    if(voiceRule.ruleList[lid - 1].numMapIdState_0 > 0)
-                    {
-                        voiceRule.ruleList[lid - 1].numMapIdState_0 = 0;
-                        isNew = true;
-                    }
-                }
-                if(cJSON_HasObjectItem(map,"state_1"))
-                {
-                    cJSON* arr_1 = cJSON_GetObjectItem(map,"state_1");
-                    uint8_t numState_1 = cJSON_GetArraySize(arr_1);
-                    // printf("arr 1 size: %d\n", numState_1);
-                    if(voiceRule.ruleList[lid - 1].numMapIdState_1 != numState_1)
-                    {
-                        isNew = true;
-                        voiceRule.ruleList[lid - 1].numMapIdState_1 = numState_1;
-                    }
-                    for(uint8_t j = 0; j < numState_1; j++)
-                    {
-                        if(voiceRule.ruleList[lid - 1].mapIdList[1][j] != cJSON_GetArrayItem(arr_1,j)->valueint)
-                        {
-                            isNew = true;
-                            voiceRule.ruleList[lid - 1].mapIdList[1][j] = cJSON_GetArrayItem(arr_1,j)->valueint;
-                        }
-                    }
-                }
-                else {
-                    if(voiceRule.ruleList[lid - 1].numMapIdState_1 > 0)
-                    {
-                        voiceRule.ruleList[lid - 1].numMapIdState_1 = 0;
-                        isNew = true;
-                    }
+                    log_error("Voice setting invalid");
+                    return false;
                 }
             }
-            
-        }
-        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
-        {
-            if(!haveLid[i])
+            else
             {
-                if(voiceRule.ruleList[i].numMapIdState_0 > 0 || voiceRule.ruleList[i].numMapIdState_1 > 0)
-                {
-                    voiceRule.ruleList[i].numMapIdState_0 = 0;
-                    voiceRule.ruleList[i].numMapIdState_1 = 0;
-                    isNew = true;
-                }
-            }
-        }
-
-        if(!isNew)
-        {
-            printf("all voice rule is exist\n");          
-        }   
-        voiceAuto_logVoiceAutoRule();
-        if(isNew)
-        {
-            if(!FlashHandler_saveVoiceSettingInStore())
-            {
+                log_error("Voice setting invalid");
                 return false;
             }
         }
         
+        for (uint8_t write_lid = 0; write_lid < numLid; write_lid++)
+        {
+            cJSON* item_write = cJSON_GetArrayItem(msg, write_lid);
+            uint8_t lid = cJSON_GetObjectItem(item_write,"lid")->valueint;
+            cJSON* map = cJSON_GetObjectItem(item_write, "map");
+            cJSON* arr_0 = cJSON_GetObjectItem(map,"state_0");
+            cJSON* arr_1 = cJSON_GetObjectItem(map,"state_1");
+            uint8_t numState_0 = cJSON_GetArraySize(arr_0);
+            uint8_t numState_1 = cJSON_GetArraySize(arr_1);
+
+            voiceRule.ruleList[lid - 1].numMapIdState_0 = numState_0;
+            voiceRule.ruleList[lid - 1].numMapIdState_1 = numState_1;
+
+            for (uint8_t i = 0; i < numState_0; i++)
+            {
+                voiceRule.ruleList[lid - 1].mapIdList[0][i] = cJSON_GetArrayItem(arr_0,i)->valueint;
+            }
+            for (uint8_t j = 0; j < numState_1; j++)
+            {
+                voiceRule.ruleList[lid - 1].mapIdList[1][j] = cJSON_GetArrayItem(arr_1,j)->valueint;
+            }
+        }
+
+        printf("Check rule voice setting ok\n");
+        if(!FlashHandler_saveVoiceSettingInStore())
+        {
+            log_error("Voice setting save fail");
+            return false;
+        }
+        else voiceAuto_logVoiceAutoRule();
     }
-    else {
+    else 
+    {
+        log_error("Voice setting invalid");
         return false;
     }
+
     return true;
 }
 
+/*******************************************************************************
+ * Flash Functions
+ ******************************************************************************/
 bool Flash_saveVoiceAutoDefault()
 {
-    if (FlashHandler_setData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault, sizeof(voiceAutoCheckModeDefault))){
-        printf("Set voice auto default success\n");
+    if (FlashHandler_setData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault, sizeof(voiceAutoCheckModeDefault))) {
+        log_info("Set voice auto default success\n");
         return true;
     }
     else {
-        printf("Set voice auto default fail\n");
+        log_error("Set voice auto default fail\n");
         return false;
     }
 }
 
-void Flash_loadVoiceAutoDefault()
+bool Flash_loadVoiceAutoDefault()
 {
-    if (FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault)){
-        printf("Get voice auto default success\n");
-        printf("Voice auto default: %s\n", (voiceAutoCheckModeDefault == true) ? "true" : "false");
+    if (FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault)) {
+        printf("Get voice auto default: %s\n", (voiceAutoCheckModeDefault == true) ? "Yes" : "No");
+        return true;
     }
     else {
         printf("Get voice auto default: no data\n");
+        return false;
     }
 }
 

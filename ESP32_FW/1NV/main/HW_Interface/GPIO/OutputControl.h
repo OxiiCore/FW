@@ -58,6 +58,7 @@ void Out_setAllOutput(uint8_t state);
 void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop);
 void Out_ledStart();
 void Out_ledWaitConnect();
+void Out_ledFailConnect();
 void Out_ledAddUser();
 void Out_ledHardReset();
 void Out_initResetMcu();

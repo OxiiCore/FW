@@ -326,13 +326,7 @@ static void task_checkTimeoutDisconnect(void *arg)
             {
                 uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
                 log_warning("Can't connect to router, restart...\n");
-                for (uint8_t i = 0; i < 5; i++)
-                {
-                    Out_setLedWifi(COLOR_WIFI_YELLOW);
-					vTaskDelay(200/ portTICK_RATE_MS);
-					Out_setLedWifi(COLOR_WIFI_NONE);
-					vTaskDelay(200/ portTICK_RATE_MS);
-                }
+                Out_ledFailConnect();
                 ESP_resetChip();
             }
         }

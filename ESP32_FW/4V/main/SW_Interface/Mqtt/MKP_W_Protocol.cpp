@@ -242,6 +242,8 @@ void PROTO_progressUpdateFirmware()
 	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 	Flash_saveOldVersionFirmware();
 
+	BLE_releaseBle();
+
 	xTaskCreate(task_processUF,"task_processUF", 4*1024, NULL, 5, NULL);
 }
 

@@ -99,6 +99,7 @@ void FlashHandler_init()
     FlashHandler_getDataIrLocal();
     FlashHandler_getDataOtaInStore();
     FlashHandler_initInfoSwitch();
+    FlashHandler_hlw8012FlashInit();
 }
 
 void FlashHandler_initInfoSwitch()
@@ -126,34 +127,6 @@ void FlashHandler_initInfoSwitch()
     if(!FlashHandler_getIconEnableInStore())
     {
         FlashHandler_saveIconEnableInStore();
-    }
-    if(!FlashHandler_getPowerMutiplier())
-    {
-        FlashHandler_savePowerMutiplier();
-    }
-    if(!FlashHandler_getPowerThreshold())
-    {
-        FlashHandler_savePowerThreshold();
-    }
-    if(!FlashHandler_getStateThreshold())
-    {
-        FlashHandler_saveStateThreshold();
-    }
-    if(!FlashHandler_getPowerInStore())
-    {
-        FlashHandler_savePowerInStore();
-    }
-    if(!FlashHandler_getInfoPowerDaily())
-    {
-        FlashHandler_saveInfoPowerDaily();
-    }
-    if(!FlashHandler_getPowerByHour())
-    {
-        FlashHandler_savePowerByHour();
-    }
-    if(!FlashHandler_getPowerByDay())
-    {
-        FlashHandler_savePowerByDay();
     }
     // bldMcu_initPw();
 }
@@ -281,7 +254,7 @@ void FlashHandler_getDataOtaInStore()
 
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
 {
-    log_info("Getting data store in flash");
+    // log_info("Getting data store in flash");
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -305,7 +278,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     // Read previously saved blob if available
     if (required_size > 0)
     {
-        log_info("Found data store in flash");
+        // log_info("Found data store in flash");
         err = nvs_get_blob(my_handle, key, dataStore, &required_size);
         if (err != ESP_OK)
         {
@@ -323,7 +296,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     }
     // Close
     nvs_close(my_handle);
-    log_info("Get data store in flash done");
+    // log_info("Get data store in flash done");
     if (required_size >0)
     {
         return true;
@@ -334,7 +307,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
 
 bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* key,void* dataStore)
 {
-    log_info("Getting data store in flash (partition: %s)", partition);
+    // log_info("Getting data store in flash (partition: %s)", partition);
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -358,7 +331,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     // Read previously saved blob if available
     if (required_size > 0)
     {
-        log_info("Found data store in flash (partition: %s)", partition);
+        // log_info("Found data store in flash (partition: %s)", partition);
         err = nvs_get_blob(my_handle, key, dataStore, &required_size);
         if (err != ESP_OK)
         {
@@ -376,7 +349,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     }
     // Close
     nvs_close(my_handle);
-    log_info("Get data store in partition: %s done", partition);
+    // log_info("Get data store in partition: %s done", partition);
     if (required_size >0)
     {
         return true;
@@ -424,7 +397,7 @@ bool FlashHandler_getSizeDataFromKey(char* nameSpace,char* key, size_t* size)
 
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize)
 {
-    log_info("Saving data to flash");
+    // log_info("Saving data to flash");
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -440,7 +413,7 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
     size_t required_size = 0; // value will default to 0, if not set yet in NVS
     // Write value including previously saved blob if available
     required_size = dataSize;
-    log_info("store data size: %d", required_size);
+    // log_info("store data size: %d", required_size);
     err = nvs_set_blob(my_handle, key, dataStore, required_size);
 
     if (err != ESP_OK)
@@ -458,13 +431,13 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
     }
     // Close
     nvs_close(my_handle);
-    log_info("Data is saved\n");
+    // log_info("Data is saved\n");
     return true;
 }
 
 bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,void* dataStore,size_t dataSize)
 {
-    log_info("Saving data to flash (partition: %s)", partition);
+    // log_info("Saving data to flash (partition: %s)", partition);
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -480,7 +453,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     size_t required_size = 0; // value will default to 0, if not set yet in NVS
     // Write value including previously saved blob if available
     required_size = dataSize;
-    log_info("store data size: %d", required_size);
+    // log_info("store data size: %d", required_size);
     err = nvs_set_blob(my_handle, key, dataStore, required_size);
 
     if (err != ESP_OK)
@@ -498,7 +471,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     }
     // Close
     nvs_close(my_handle);
-    log_info("Data is saved partition: %s\n", partition);
+    // log_info("Data is saved partition: %s\n", partition);
     return true;
 }
 
@@ -917,6 +890,8 @@ bool FlashHandler_savePowerByHour()
 
 bool FlashHandler_getPowerByDay()
 {
+    FlashHandler_hlw8012EraseOldDataPowerDay();
+    
     if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_POWER_BY_DAY,&powerDaily_day))
     {
         printf("got power by day ok, size: %d\n", sizeof(powerDaily_day));

@@ -12,12 +12,20 @@
 #include "stdbool.h"
 #include "stdint.h"
 #include "cJSON.h"
+#include "Global.h"
 
 extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
 #define MAX_VOICE_LOCAL_ID 4
+#define MAX_VOICE_CMD_ONE_STATE 1
 #define MAX_NUM_CMD_VOICE_FOR_ONE_LOCAL_ID 20
+
+#if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT))
+    #define NUM_CMD_ARRAY_VOICE 4
+#elif ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
+	#define NUM_CMD_ARRAY_VOICE 1
+#endif
 
 typedef struct 
 {
@@ -80,7 +88,7 @@ void voiceAuto_init();
 void voiceAuto_checkRule(int16_t mapId);
 bool voiceAuto_parseRule(cJSON* msg);
 bool Flash_saveVoiceAutoDefault();
-void Flash_loadVoiceAutoDefault();
+bool Flash_loadVoiceAutoDefault();
 
 }
 

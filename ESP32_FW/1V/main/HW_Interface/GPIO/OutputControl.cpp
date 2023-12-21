@@ -164,6 +164,17 @@ void Out_ledWaitConnect()
 	}
 }
 
+void Out_ledFailConnect()
+{
+	for (uint8_t i = 0; i < 5; i++)
+    {
+        Out_setLedWifi(COLOR_WIFI_YELLOW);
+        vTaskDelay(200/ portTICK_PERIOD_MS);
+        Out_setLedWifi(COLOR_WIFI_NONE);
+        vTaskDelay(200/ portTICK_PERIOD_MS);
+    }
+}
+
 void Out_ledAddUser()
 {
 	static uint32_t timeCountLedBlink = 0;
