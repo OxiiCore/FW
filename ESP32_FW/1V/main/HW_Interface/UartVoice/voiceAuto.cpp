@@ -452,7 +452,7 @@ bool voiceAuto_parseRule(cJSON* msg)
                 uint8_t lid = cJSON_GetObjectItem(item_check,"lid")->valueint;
                 cJSON* map = cJSON_GetObjectItem(item_check, "map");
 
-                if ((lid < 1) || (lid > 4))
+                if (lid != 1)
                 {
                     log_error("Voice setting invalid");
                     return false;

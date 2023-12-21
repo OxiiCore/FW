@@ -18,7 +18,7 @@
  ******************************************************************************/
 /*Hardware design by MKP*/
 #define HARD_VER_NUM  2
-#define VERSION_SOFTWARE 5
+#define VERSION_SOFTWARE 6
 #define MODEL_NUM   MODEL_RA_VOICE_1_NUT
 #define MAX_LEN_CMD_NAME (15)
 #define MAX_NUM_CMD (22)
