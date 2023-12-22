@@ -319,15 +319,15 @@ void FlashHandler_hlw8012FlashInit()
     {
         FlashHandler_saveInfoPowerDaily();
     }
-    // nhận dữ liệu công suất theo giờ
-    if(!FlashHandler_getPowerByHour())
-    {
-        FlashHandler_savePowerByHour();
-    }
     // nhận dữ liệu công suất theo ngày
     if(!FlashHandler_getPowerByDay())
     {
         FlashHandler_savePowerByDay();
+    }
+    // nhận dữ liệu công suất theo giờ
+    if(!FlashHandler_getPowerByHour())
+    {
+        FlashHandler_savePowerByHour();
     }
 }
 

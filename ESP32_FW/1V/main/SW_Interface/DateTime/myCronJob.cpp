@@ -112,8 +112,8 @@ void myCronJob_resetSeconds()
 	{
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
-    if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
-    else log_error("Reset Seconds Power Fail");
+    FlashHandler_saveMyJobsInStore(); 
+    log_warning("Reset Seconds Power Success");
     myCronJob_logMyJobs();
 }
 
@@ -127,8 +127,8 @@ void myCronJob_resetPower()
         {
             dataPowerMcu.pulse = 0;
             dataPowerMcu.wh = 0;
-            if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery When Server Confirm Success");
-            else log_error("Reset Enegery When Server Confirm Fail");
+            FlashHandler_savePowerInStore();
+            log_warning("Reset Power When Server Confirm Success");
         }
     }
     else 

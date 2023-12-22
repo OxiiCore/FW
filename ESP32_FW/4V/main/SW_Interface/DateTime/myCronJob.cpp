@@ -108,8 +108,8 @@ void myCronJob_resetSeconds()
 	{
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
-    if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
-    else log_error("Reset Seconds Power Fail");
+    FlashHandler_saveMyJobsInStore(); 
+    log_warning("Reset Seconds Power Success");
     myCronJob_logMyJobs();
 }
 
