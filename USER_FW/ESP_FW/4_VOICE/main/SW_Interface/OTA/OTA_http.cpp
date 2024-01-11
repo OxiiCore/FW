@@ -61,8 +61,7 @@ char s_linkDownLoad[210];
 char s_linkDownLoadMcu[210];
 uint8_t otaPhase = PHASE_OTA_NONE;
 uint32_t cntDelay_s = 0;
-uint32_t s_otaMcuRx130Offset = 0; //dung cho ca RA6M1
-uint64_t s_lastTimeUpdateFirm = 1601611951592;
+uint32_t s_otaMcuRx130Offset = 0; // dung cho ca RA6M1
 esp_ota_handle_t update_handle = 0;
 const esp_partition_t *update_partition = NULL;
 
@@ -76,73 +75,6 @@ void endOTA();
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
-uint64_t getLastTimeUpdate()
-{
-    nvs_handle my_handle;
-    esp_err_t err = nvs_open("storage", NVS_READWRITE, &my_handle);
-    if (err != ESP_OK)
-    {
-        log_info("Error (%d) opening NVS handle!\n", err);
-    }
-    else
-    {
-        log_info("open storage Done\n");
-        // Read
-        log_info("Reading restart counter from NVS ... ");
-        uint64_t lastTimeUp = 0; // value will default to 0, if not set yet in NVS
-        err = nvs_get_u64(my_handle, "lastTimeUp", &lastTimeUp);
-        switch (err)
-        {
-        case ESP_OK:
-            log_info("Done\n");
-            log_info("last update is %llu\n", lastTimeUp);
-            nvs_close(my_handle);
-            return lastTimeUp;
-            break;
-        case ESP_ERR_NVS_NOT_FOUND:
-            log_info("The value is not initialized yet!\n");
-            nvs_close(my_handle);
-            return 0;
-            break;
-        default:
-            log_info("Error (%d) reading!\n", err);
-        }
-        // Close
-        nvs_close(my_handle);
-    }
-    return 0;
-}
-
-bool setLastTimeUpdate(uint64_t firmwaveTime)
-{
-    nvs_handle my_handle;
-    esp_err_t err = nvs_open("storage", NVS_READWRITE, &my_handle);
-    if (err != ESP_OK)
-    {
-        log_info("Error (%d) opening NVS handle!\n", err);
-        return false;
-    }
-    else
-    {
-        log_info("open storage Done\n");
-        err = nvs_set_u64(my_handle, "lastTimeUp", firmwaveTime);
-        printf("Committing updates: %llu in NVS ... \n",firmwaveTime);
-        err = nvs_commit(my_handle);
-        if (err != ESP_OK)
-        {
-            printf("Failed!\n");
-            nvs_close(my_handle);
-            return false;
-        }
-        else 
-        {
-            printf("Done\n");
-            nvs_close(my_handle);
-        }
-    }
-    return true;
-}
-
 esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
 {
     switch(evt->event_id) 
@@ -162,7 +94,8 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
         case HTTP_EVENT_ON_DATA:
             // log_info( "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
             // printf("0");
-            if (!esp_http_client_is_chunked_response(evt->client)) {
+            if (!esp_http_client_is_chunked_response(evt->client)) 
+            {
                 // printf("1");
                 // Write out data
                 // printf("%.*s", evt->data_len, (char*)evt->data);
@@ -202,9 +135,8 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
     return ESP_OK;
 }
 
-bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime)
+bool downloadUpdateFile(char *linkFile)
 {
-    // EWD_enableHardTimer();
     if (otaPhase == PHASE_OTA_ESP)
     {
         initOTA();    
@@ -214,8 +146,12 @@ bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime)
         bld_createGetPartitionFileDownload(otaPhase);
         s_otaMcuRx130Offset = 0;
     }
-    else return false;
-    log_info("start download file:%s", linkFile);
+    else 
+    {
+        return false;
+    }
+    
+    log_info("start download file: %s", linkFile);
     bool result = false;
 
     esp_http_client_config_t config = {
@@ -226,24 +162,24 @@ bool downloadUpdateFile(char *linkFile, uint64_t firmwaveTime)
     esp_http_client_handle_t client = esp_http_client_init(&config);
 
     esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "downloadUpdateFile Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
+    if (err == ESP_OK) 
+    {
+        log_info( "downloadUpdateFile Status = %d, content_length = %d", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
         {
             if(otaPhase == PHASE_OTA_ESP)  
             {
-                setLastTimeUpdate(firmwaveTime);
                 endOTA();
             } 
             result = true;
         }
-    } else {
+    } 
+    else 
+    {
         log_warning( "downloadUpdateFile request failed: %s", esp_err_to_name(err));
     }
     esp_http_client_cleanup(client);
-    // EWD_disableHardTimer();
+
     return result;
 }
 
@@ -259,16 +195,13 @@ void initOTA()
 
     if (configured != running)
     {
-        log_info("Configured OTA boot partition at offset 0x%08x, but running from offset 0x%08x",
-                 configured->address, running->address);
+        log_info("Configured OTA boot partition at offset 0x%08x, but running from offset 0x%08x", configured->address, running->address);
         log_info("(This can happen if either the OTA boot data or preferred boot image become corrupted somehow.)");
     }
-    log_info("Running partition type %d subtype %d (offset 0x%08x)",
-             running->type, running->subtype, running->address);
+    log_info("Running partition type %d subtype %d (offset 0x%08x)", running->type, running->subtype, running->address);
 
     update_partition = esp_ota_get_next_update_partition(NULL);
-    log_info("Writing to partition subtype %d at offset 0x%x",
-             update_partition->subtype, update_partition->address);
+    log_info("Writing to partition subtype %d at offset 0x%x", update_partition->subtype, update_partition->address);
     assert(update_partition != NULL);
 
     err = esp_ota_begin(update_partition, OTA_SIZE_UNKNOWN, &update_handle);
@@ -322,7 +255,7 @@ static void otaTask_v2(void *arg)
     {
         if (otaPhase == PHASE_OTA_ESP)
         {
-            if (downloadUpdateFile(s_linkDownLoad, s_lastTimeUpdateFirm))
+            if (downloadUpdateFile(s_linkDownLoad))
                 break;
         }
         else if (otaPhase == PHASE_OTA_MCU || otaPhase == PHASE_OTA_MCU_VOICE)
@@ -332,7 +265,7 @@ static void otaTask_v2(void *arg)
                 printf("ota busy....\n");
                 break;
             }   
-            if (downloadUpdateFile(s_linkDownLoadMcu, s_lastTimeUpdateFirm))
+            if (downloadUpdateFile(s_linkDownLoadMcu))
             {
                 //set state HAVE_NEW_FIRM_MCU
                 g_newFirmMcuOta = HAD_NEW_FIRM_MCU;

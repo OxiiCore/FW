@@ -61,6 +61,10 @@
 #define log_warning(format, ...)
 #endif
 
+#define INFO_RAM_DEFAULT (MALLOC_CAP_DEFAULT)
+#define INFO_RAM_INTERNAL (MALLOC_CAP_8BIT | MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)
+#define INFO_RAM_EXTERNAL (MALLOC_CAP_SPIRAM) 
+
 #define TIME_TASK_IR 200
 #define TIME_OUT_IR_SEND 2000
 // #define TIME_OUT_CALL_SWITCH 6000
@@ -142,6 +146,7 @@ uint32_t timeSetPowerThreshold = 0;
 uint32_t g_user_ID = 0;
 ir_state_t irState = STATE_IR_NONE;
 RingbufHandle_t rb = NULL;
+time_t time_now;
 
 /*******************************************************************************
  * Print Data Switch
@@ -459,7 +464,6 @@ void app_taskCommon(void *arg)
     uint32_t timeCountHardReset = 0;
     uint32_t timeApConnectWifiRepeater = 0;
     uint16_t countTime_1 = 0, countTime_2 = 0;
-    time_t now;
     bool checkServerDisconnect = true;
     bool cronjobIsStarted = false;
     bool retryConnectWhenHaveNewWifi = false;
@@ -684,8 +688,8 @@ void app_taskCommon(void *arg)
         if(countTime_2++ >= 5)
         {
             countTime_2 = 0;
-            time(&now);
-            localtime_r(&now, &timeLocal);
+            time(&time_now);
+            localtime_r(&time_now, &timeLocal);
             if (timeLocal.tm_year > (2016 - 1900))
             {
                 if(cronjobIsStarted == false)
@@ -858,15 +862,24 @@ void app_main()
 
     while (1)
     {
-        printf("Free heap default: %d bytes\n", xPortGetFreeHeapSize());
+        // Print data RAM
+        printf("Free heap default: %d bytes\n", heap_caps_get_free_size(INFO_RAM_DEFAULT));
 
-        // printf("Total heap internal: %d bytes\n", heap_caps_get_total_size(MALLOC_CAP_INTERNAL));
-        printf("Free heap internal: %d bytes\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        printf("Free heap internal: [total - %d] [free - %d] [min free - %d]\n", heap_caps_get_total_size(INFO_RAM_INTERNAL), 
+                                                                                heap_caps_get_free_size(INFO_RAM_INTERNAL), 
+                                                                                heap_caps_get_minimum_free_size(INFO_RAM_INTERNAL));
 
-        printf("Time local: \"%02d:%02d:%02d\"-\"day:%d\"-\"%02d/%02d/%s%02d\"\n", timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec, 
-                                                                                    timeLocal.tm_wday+1, timeLocal.tm_mday, timeLocal.tm_mon+1, 
-                                                                                    timeLocal.tm_year >= 100 ? "20" : "19", 
-                                                                                    timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year);
+        printf("Free heap external: [total - %d] [free - %d] [min free - %d]\n", heap_caps_get_total_size(INFO_RAM_EXTERNAL), 
+                                                                                heap_caps_get_free_size(INFO_RAM_EXTERNAL), 
+                                                                                heap_caps_get_minimum_free_size(INFO_RAM_EXTERNAL));
+
+        // Print time local
+        printf("Timestamp: %ld, Time local: \"day of week: %d\" \"%s%02d-%02d-%02d %02d:%02d:%02d\"\n", time_now, timeLocal.tm_wday+1, 
+                                                                                                    timeLocal.tm_year >= 100 ? "20" : "19", 
+                                                                                                    timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
+                                                                                                    timeLocal.tm_mon+1, timeLocal.tm_mday,
+                                                                                                    timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
+
         vTaskDelay(10000/portTICK_PERIOD_MS);
         printf("\r\n");
     }

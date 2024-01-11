@@ -41,9 +41,6 @@ extern uint16_t lenCert;
 extern uint16_t lenKey;
 extern mqtt_certKey_t *pMqttCertKey;
 
-extern const char howsmyssl_com_root_cert_pem_start[] asm("_binary_howsmyssl_com_root_cert_pem_start");
-extern const char howsmyssl_com_root_cert_pem_end[]   asm("_binary_howsmyssl_com_root_cert_pem_end");
-
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
@@ -65,7 +62,8 @@ esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
         case HTTP_EVENT_ON_DATA:
             // log_info( "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
             // printf("0");
-            if (!esp_http_client_is_chunked_response(evt->client)) {
+            if (!esp_http_client_is_chunked_response(evt->client)) 
+            {
                 // Write out data
                 // printf("%.*s", evt->data_len, (char*)evt->data);
                 memcpy(pMqttCertKey->cert + lenCert,evt->data,evt->data_len);
@@ -91,32 +89,31 @@ esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
 
 bool Http_downloadFileCertificate(char *linkFile)
 {
-    // EWD_enableHardTimer();
     bool result = false;
     esp_http_client_config_t config = {
-        .url = linkFile,//"https://tecomen-iotp-dev-s3-certificate.s3-ap-southeast-1.amazonaws.com/5f0dd1e5b3-certificate.pem.crt",
+        .url = linkFile,
         .event_handler = downloadCerificate_callback,
         .transport_type = HTTP_TRANSPORT_OVER_SSL,
-        // .cert_pem = howsmyssl_com_root_cert_pem_start,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
 
     esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "download ceritficate file Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
+    if (err == ESP_OK) 
+    {
+        log_info( "download ceritficate file Status = %d, content_length = %d", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
         {
             result = true;
             pMqttCertKey->cert[lenCert] = '\0';
             log_info( "download ceritficate file OK");
         }
-    } else {
+    } 
+    else 
+    {
         log_info( "download ceritficate file failed: %s", esp_err_to_name(err));
     }
     esp_http_client_cleanup(client);
-    // EWD_disableHardTimer();
+
     return result;
 }
 
@@ -138,7 +135,8 @@ esp_err_t downloadCKey_callback(esp_http_client_event_t *evt)
         case HTTP_EVENT_ON_DATA:
             // log_info( "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
             // printf("0");
-            if (!esp_http_client_is_chunked_response(evt->client)) {
+            if (!esp_http_client_is_chunked_response(evt->client)) 
+            {
                 // Write out data
                 // printf("%.*s", evt->data_len, (char*)evt->data);
                 memcpy(pMqttCertKey->key + lenKey,evt->data,evt->data_len);
@@ -164,32 +162,31 @@ esp_err_t downloadCKey_callback(esp_http_client_event_t *evt)
 
 bool Http_downloadFileKeyMqtt(char *linkFile)
 {
-    // EWD_enableHardTimer();
     bool result = false;
     esp_http_client_config_t config = {
-        .url = linkFile,//"https://tecomen-iotp-dev-s3-certificate.s3-ap-southeast-1.amazonaws.com/5f0dd1e5b3-private.pem.key",
+        .url = linkFile,
         .event_handler = downloadCKey_callback,
         .transport_type = HTTP_TRANSPORT_OVER_SSL,
-        // .cert_pem = howsmyssl_com_root_cert_pem_start,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
 
     esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        log_info( "download key file Status = %d, content_length = %d",
-                esp_http_client_get_status_code(client),
-                esp_http_client_get_content_length(client));
+    if (err == ESP_OK) 
+    {
+        log_info( "download key file Status = %d, content_length = %d", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
         {
             result = true;
             pMqttCertKey->key[lenKey] = '\0';
             log_info( "download key file OK");
         }
-    } else {
+    } 
+    else 
+    {
         log_info( "download key file failed: %s", esp_err_to_name(err));
     }
     esp_http_client_cleanup(client);
-    // EWD_disableHardTimer();
+    
     return result;
 }
 
