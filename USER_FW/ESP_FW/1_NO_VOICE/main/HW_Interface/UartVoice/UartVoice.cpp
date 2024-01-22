@@ -20,6 +20,7 @@
 #include "BleControl.h"
 #include "hlw8012.h"
 #include "FlashHandler.h"
+#include "timeCheck.h"
 
 /*******************************************************************************
  * Definitions
@@ -461,7 +462,6 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
         g_switchState[id_int - 1] = state_int;
         hlw8012_reportInfoThreshold();
-        // BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
     }
     else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
     {
@@ -486,32 +486,31 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         g_lockState = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_LOCK_TOUCH);
         MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
-        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_LOCK_TOUCH);
     }    
     else if(strcmp(property, PROPERTY_CODE_ENERGY) == 0)
     {
         //code sau them calib sx
         uint32_t pulse = atoi(data);
-        if (calculateThreshold)
-        {
+        if (calculateThreshold) {
             hlw8012_calculatePowerThreshold(pulse);
             return;
         }
         uartVoice_sendConfirmEnergy(1);
-        dataPowerMcu.pulse += pulse;
-        dataPowerMcu.wh =  hlw8012_getEnergy_Ws(dataPowerMcu.pulse)/3600;
-        FlashHandler_savePowerInStore();
-        printf("pulse cnt: %u, wh: %u\n", dataPowerMcu.pulse, dataPowerMcu.wh);
-        char wh_str[10]; 
-        sprintf(wh_str,"%d",dataPowerMcu.wh);
-        MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);
+        if (checkRealTimeLocal()) {
+            dataPowerMcu.pulse += pulse;
+            dataPowerMcu.wh =  hlw8012_getEnergy_Ws(dataPowerMcu.pulse)/3600;
+            FlashHandler_savePowerInStore();
+            printf("pulse cnt: %u, wh: %u\n", dataPowerMcu.pulse, dataPowerMcu.wh);
+            char wh_str[10]; 
+            sprintf(wh_str,"%d",dataPowerMcu.wh);
+            MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);
+        }
     }
     else if(strcmp(property, PROPERTY_CODE_STATE_MODE) == 0)
     {
         g_stateMode = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_STATE_MODE);
         MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
-        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_STATE_MODE);
     } 
     else if(strcmp(property, PROPERTY_INFO_PWR_THRESHOLD) == 0)
     {

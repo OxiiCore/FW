@@ -352,6 +352,16 @@ bool Flash_saveTimeActived()
 /*******************************************************************************
  * Application Functions
  ******************************************************************************/
+bool checkRealTimeLocal()
+{
+	if (timeLocal.tm_year > (2016 - 1900)) {
+		return true;
+	}
+	else {
+		return false;
+	}
+}
+
 void updateInfoActiveDevice()
 {
 	char data[50];			

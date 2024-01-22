@@ -404,7 +404,7 @@ void app_processLedIndication()
         if (infoWifiRepeater.checkFactoryDefault) Out_ledAddUser();
         else Out_ledWaitConnect();
     }
-    else if (timeLocal.tm_year < (2016 - 1900))
+    else if (checkRealTimeLocal())
     {
         if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
         {
@@ -691,7 +691,7 @@ void app_taskCommon(void *arg)
             countTime_2 = 0;
             time(&time_now);
             localtime_r(&time_now, &timeLocal);
-            if (timeLocal.tm_year > (2016 - 1900))
+            if (checkRealTimeLocal())
             {
                 if(cronjobIsStarted == false)
                 {

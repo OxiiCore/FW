@@ -446,7 +446,6 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         MQTT_PublishSwitchState(id_int, state_int);
         MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
         g_switchState[id_int - 1] = state_int;
-        // BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
     }
     else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
     {
@@ -471,14 +470,12 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         g_lockState = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_LOCK_TOUCH);
         MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
-        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_LOCK_TOUCH);
     }
     else if(strcmp(property, PROPERTY_CODE_STATE_MODE) == 0)
     {
         g_stateMode = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_STATE_MODE);
         MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
-        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_STATE_MODE);
     } 
 }
 
