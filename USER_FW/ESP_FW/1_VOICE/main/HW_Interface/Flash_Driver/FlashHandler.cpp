@@ -196,9 +196,9 @@ void FlashHandler_getDataIrLocal()
     printf("size of data IR Non AC local common: %d\n", sizeof(dataIrNonAcLocalCommon_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store)) 
     {
-        log_info("Get IR Non AC local common success");
+        // log_info("Get IR Non AC local common success");
         for (int i = 0; i < MAX_IR_NON_AC_COMMON; i++){
-            printf("model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
+            printf(" model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
                                                                             dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
                                                                             dataIrNonAcLocalCommon_Store[i].Bit_Local, 
                                                                             dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
@@ -210,7 +210,7 @@ void FlashHandler_getDataIrLocal()
     printf("size of data IR Non AC local private: %d\n", sizeof(dataIrNonAcLocalPrivate_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store)) 
     {
-        log_info("Get IR Non AC local private success");
+        // log_info("Get IR Non AC local private success");
         for (int j = 0; j < MAX_IR_NON_AC_PRIVATE; j++){
             if (dataIrNonAcLocalPrivate_Store[j].Data_Local != 0) {
                 countCmdIrNonAc++;
@@ -224,9 +224,9 @@ void FlashHandler_getDataIrLocal()
     printf("size of data IR AC local: %d\n", sizeof(dataIrAcLocal_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store)) 
     {
-        log_info("Get IR AC local success");
+        // log_info("Get IR AC local success");
         for (int k = 0; k < MAX_IR_AC; k++){
-            printf("model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
+            printf(" model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
         }
     }
     else FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store, sizeof(dataIrAcLocal_Store));
@@ -235,25 +235,25 @@ void FlashHandler_getDataIrLocal()
 void FlashHandler_getDataOtaInStore()
 {
     if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
-        log_info("Get Old version firmware success");
+        // log_info("Get Old version firmware success");
         printf("Old Version ESP: %d\n\rOld Version MCU: %d\n", VersionFwOld_t.VersionEspOld, VersionFwOld_t.VersionMcuOld);
     }
     else {
-        log_warning("Get Old version firmware: no data");
+        printf("Get Old version firmware: no data\n");
     }
     if (FlashHandler_getData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp)){
-        log_info("Get state version firmware esp success");
+        // log_info("Get state version firmware esp success");
         printf("State OTA ESP: %d\n", checkStateOtaEsp);
     }
     else {
-        log_warning("Get state version firmware esp: no data");
+        printf("Get state version firmware esp: no data\n");
     }
     if (FlashHandler_getData(NAME_CONFIRM_END_OTA, KEY_VERSION_FW_OLD, &ConfirmEndOta_t)){
-        log_info("Get state end ota success");
+        // log_info("Get state end ota success");
         printf("State End OTA: %d\n", ConfirmEndOta_t.state);
     }
     else {
-        log_warning("Get state end ota: no data");
+        printf("Get state end ota: no data\n");
     }
 }
 
@@ -563,7 +563,7 @@ bool FlashHandler_getDeviceInfoInStore()
     DataIdInfo_t deviceInfo;
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_DEVICE_INFO_ID_PWS,&deviceInfo))
     {
-        log_info("got data in store id:%s, pw: %s",deviceInfo.productId,deviceInfo.password);
+        // log_info("got data in store id:%s, pw: %s",deviceInfo.productId,deviceInfo.password);
         strcpy(g_password,deviceInfo.password);
         strcpy(g_product_Id,deviceInfo.productId);
         return true;
@@ -596,7 +596,7 @@ bool FlashHandler_getUserData()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_USER_ID,&g_user_ID))
     {
-        log_info("got user data in store done");
+        // log_info("got user data in store done");
         return true;
     }
     else
@@ -691,7 +691,7 @@ bool FlashHandler_getMcuOtaStt()
     uint8_t mcuFirmStt = NO_HAD_FIRM_MCU;
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_FIRM_MCU_STATUS,&mcuFirmStt))
     {
-        log_info("got mcu firm ota status in store: %d",mcuFirmStt);
+        printf("got mcu firm ota status in store: %d\n", mcuFirmStt);
         g_newFirmMcuOta = mcuFirmStt;
         return true;
     }
@@ -868,7 +868,7 @@ bool FlashHandler_getPowerByHour()
         printf("got power by hour ok, size: %d\n", sizeof(powerDaily_hour));
         for (uint8_t i = 0; i < MAX_POWER_DAILY_HOUR; i++)
         {
-            printf("time: %s, power: %d\n", powerDaily_hour[i].time, powerDaily_hour[i].power);
+            printf(" time: %s, power: %d\n", powerDaily_hour[i].time, powerDaily_hour[i].power);
         }
         return true;
     }
@@ -902,7 +902,7 @@ bool FlashHandler_getPowerByDay()
         printf("got power by day ok, size: %d\n", sizeof(powerDaily_day));
         for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
         {
-            printf("time: %s, power: %d\n", powerDaily_day[i].time, powerDaily_day[i].power);
+            printf(" time: %s, power: %d\n", powerDaily_day[i].time, powerDaily_day[i].power);
         }
         return true;
     }

@@ -140,7 +140,7 @@ void myCronJob_resetPower()
 
 void myCronJob_sendDataPowerDaily()
 {
-    if (timeLocal.tm_year > (2016 - 1900))
+    if (checkRealTimeLocal())
     {
         char *bufData = (char*)calloc(1500, sizeof(char));
         char bufSub[70] = "";
