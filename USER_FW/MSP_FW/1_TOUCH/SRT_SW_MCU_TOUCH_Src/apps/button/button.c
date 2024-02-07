@@ -31,6 +31,13 @@ BtnControl_t btnControls[BUTTON_NUM] = {
 /*******************************************************************************
  * Code
  ******************************************************************************/
+void Touch_Calibration()
+{
+    tSensor *pSensor_0;
+    pSensor_0 = &BTN00;
+    CAPT_calibrateSensor(pSensor_0);
+}
+
 void TouchBtnPressed_cb(ButtonId_t btn)
 {
     // if(touchIsLock)
@@ -61,14 +68,10 @@ void TouchBtnHold_cb(ButtonId_t btn,uint32_t holdingTime)
     // {
     //     return;
     // }
-    if(holdingTime == HOLD_TIME2)
+    if(holdingTime == HOLD_TIME1)
     {
         espUart_sendWifiConfigToEsp();
     }
-    // else if(holdingTime == HOLD_TIME3)
-    // {
-    //     CAPT_calibrateSensor(&BTN00);
-    // }
 }
 
 void Touch_Btn_cb(tSensor* pSensor)
@@ -114,22 +117,6 @@ void button_btnProcess()
             {
                 btnControls[btnId].state = BTN_STATE_HOLD1;
                 TouchBtnHold_cb((ButtonId_t)btnId, HOLD_TIME1);
-            }
-            if(((uint32_t)(g_sysTime - btnControls[btnId].timePress)) > HOLD_TIME2)
-            {
-                if(btnControls[btnId].state == BTN_STATE_HOLD1)
-                {
-                    btnControls[btnId].state = BTN_STATE_HOLD2;
-                    TouchBtnHold_cb((ButtonId_t)btnId, HOLD_TIME2);
-                }
-                // if(((uint32_t)(g_sysTime - btnControls[btnId].timePress)) > HOLD_TIME3)
-                // {
-                //     if(btnControls[btnId].state == BTN_STATE_HOLD2)
-                //     {
-                //         btnControls[btnId].state = BTN_STATE_HOLD3;
-                //         TouchBtnHold_cb((ButtonId_t)btnId,HOLD_TIME3);
-                //     }
-                // }
             }
         }
     }

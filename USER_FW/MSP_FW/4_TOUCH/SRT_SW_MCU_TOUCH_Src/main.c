@@ -80,6 +80,7 @@ extern volatile uint8_t g_run1msFlag;
 uint32_t mclk_source = 0;
 uint32_t smclk_source = 0;
 volatile uint8_t g_task1ms, g_task10ms, g_task100ms, g_task1s, g_task5s;
+volatile uint32_t g_taskCalib = 0;
 
 /*******************************************************************************
  * Code
@@ -203,6 +204,13 @@ void main(void)
 		    g_task10ms = g_sysTime;
 		    control_task();
 		}
+
+        if((uint32_t)(g_sysTime - g_taskCalib) > 60000)
+        {
+            g_taskCalib = g_sysTime;
+            Touch_Calibration();
+        }
+        
 		//
 		// This is a great place to add in any 
 		// background application code.
