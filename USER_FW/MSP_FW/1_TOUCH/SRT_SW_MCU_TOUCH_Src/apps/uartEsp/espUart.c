@@ -23,7 +23,7 @@
  ******************************************************************************/
 /*Hardware design by MKP*/
 #define HARD_VER_NUM "2"
-#define VERSION_SOFTWARE "5"
+#define VERSION_SOFTWARE "6"
 #define MODEL_NUM "2"       //MODEL_MSP_1_NUT
 
 /*******************************************************************************
