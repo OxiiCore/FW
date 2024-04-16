@@ -38,11 +38,11 @@
 #endif
 
 #ifdef MQTT_LOG_INFO_ON
-#define log_info(format, ... ) ESP_LOGI(TAG,  format , ##__VA_ARGS__)
-#define log_warning(format, ... ) ESP_LOGW(TAG,  format , ##__VA_ARGS__)
+#define log_info(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
+#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 #else
-#define log_info(format, ... )
-#define log_warning(format, ... )
+#define log_info(format, ...)
+#define log_error(format, ...)
 #endif
 
 #define MAX_LEN_MSG 250
@@ -147,26 +147,24 @@ void MQTT_data_cb(esp_mqtt_event_handle_t event)
 	char *data = (char *)malloc(event->data_len + 1);
 	memcpy(data, event->data + event->current_data_offset, event->data_len);
 	data[event->data_len] = 0;
-	log_info("[Receive] data[%d/%d bytes]:\n%s",
-			 event->data_len + event->current_data_offset,
-			 event->total_data_len, data);
+	printf("[Receive] data [%d/%d bytes]: %s\n", event->data_len + event->current_data_offset, event->total_data_len, data);
 
 	if(strncmp(topic,"certificates",12) == 0)
 	{	
 		PROTO_processCertificate(topic, data);
 	}
-	else{
+	else
+	{
 		topic_name_filter(topic, event->topic_len);
 
-		log_info("Username: %s\n", topic_filter[USER_NAME]);
-		log_info("EventType: %s\n", topic_filter[EVENT_TYPE]);
-		log_info("LocalID: %s\n", topic_filter[LOCAL_ID]);
-		log_info("PropertyCode: %s\n", topic_filter[PROPERTY_CODE]);
+		// log_info("Username: %s\n", topic_filter[USER_NAME]);
+		// log_info("EventType: %s\n", topic_filter[EVENT_TYPE]);
+		// log_info("LocalID: %s\n", topic_filter[LOCAL_ID]);
+		// log_info("PropertyCode: %s\n", topic_filter[PROPERTY_CODE]);
 
 		PROTO_processCmd(data);
-	}
+	}	
 	
-
 	free(topic);
 	free(data);
 }
@@ -179,66 +177,65 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 	// your_context_t *context = event->context;
 	switch (event->event_id)
 	{
-	case MQTT_EVENT_CONNECTED:
-	{
-		log_info("MQTT_EVENT_CONNECTED");
-		MQTT_SubscribeToDeviceTopic(g_product_Id);
-		if(!g_mqttHaveNewCertificate)
-			MQTT_SubscribeTopicGetCert();
-		if(needConfirmNewCerificate)
-			msgIdSubConfirm = MQTT_SubscribeTopicConfirmCert();
-		g_isMqttConnected = true;
-		if (s_isFirstConnected)
+		case MQTT_EVENT_CONNECTED:
 		{
-			if(!g_enTest)
-			{
-				uartVoice_sendRaInfo();
-				if(!g_mqttHaveNewCertificate)
-				{
-					MQTT_PublishRequestGetCeritificate(g_product_Id);
-				}
-			}
-			s_isFirstConnected = false;
-		}
+			log_info("MQTT_EVENT_CONNECTED");
+			MQTT_SubscribeToDeviceTopic(g_product_Id);
+			if(!g_mqttHaveNewCertificate) MQTT_SubscribeTopicGetCert();
+			if(needConfirmNewCerificate) msgIdSubConfirm = MQTT_SubscribeTopicConfirmCert();
 
-		MQTT_connectToServerDone();
-		uartVoice_needUpdateAllParam();
-		break;
-	}
-	case MQTT_EVENT_DISCONNECTED:
-	{
-		log_info("MQTT_EVENT_DISCONNECTED");
-		g_isMqttConnected = false;
-		break;
-	}
-	case MQTT_EVENT_SUBSCRIBED:
-		log_info("MQTT_EVENT_SUBSCRIBED, msg_id=%d", event->msg_id);
-		if(event->msg_id == msgIdSubConfirm)
-		{
-			if(needConfirmNewCerificate)
+			g_isMqttConnected = true;
+			if (s_isFirstConnected)
 			{
-				MQTT_PublishRequestConfirmCeritificate(g_product_Id);
-				needConfirmNewCerificate = false;
+				if(!g_enTest)
+				{
+					uartVoice_sendRaInfo();
+					if(!g_mqttHaveNewCertificate)
+					{
+						MQTT_PublishRequestGetCeritificate(g_product_Id);
+					}
+				}
+				s_isFirstConnected = false;
 			}
-		}	
-		break;
-	case MQTT_EVENT_UNSUBSCRIBED:
-		log_info("MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
-		break;
-	case MQTT_EVENT_PUBLISHED:
-		log_info("MQTT_EVENT_PUBLISHED, msg_id=%d", event->msg_id);
-		break;
-	case MQTT_EVENT_DATA:
-		log_info("MQTT_EVENT_DATA");
-		MQTT_data_cb(event);
-		break;
-	case MQTT_EVENT_ERROR:
-		log_info("MQTT_EVENT_ERROR");
-		break;
-	default:
-		log_info("Other event id:%d", event->event_id);
-		break;
-	}
+
+			MQTT_connectToServerDone();
+			uartVoice_needUpdateAllParam();
+			break;
+		}
+		case MQTT_EVENT_DISCONNECTED:
+		{
+			log_info("MQTT_EVENT_DISCONNECTED");
+			g_isMqttConnected = false;
+			break;
+		}
+		case MQTT_EVENT_SUBSCRIBED:
+			log_info("MQTT_EVENT_SUBSCRIBED, msg_id=%d", event->msg_id);
+			if(event->msg_id == msgIdSubConfirm)
+			{
+				if(needConfirmNewCerificate)
+				{
+					MQTT_PublishRequestConfirmCeritificate(g_product_Id);
+					needConfirmNewCerificate = false;
+				}
+			}	
+			break;
+		case MQTT_EVENT_UNSUBSCRIBED:
+			log_info("MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
+			break;
+		case MQTT_EVENT_PUBLISHED:
+			log_info("MQTT_EVENT_PUBLISHED, msg_id=%d", event->msg_id);
+			break;
+		case MQTT_EVENT_DATA:
+			log_info("MQTT_EVENT_DATA");
+			MQTT_data_cb(event);
+			break;
+		case MQTT_EVENT_ERROR:
+			log_info("MQTT_EVENT_ERROR");
+			break;
+		default:
+			log_info("Other event id:%d", event->event_id);
+			break;
+		}
 	return ESP_OK;
 }
 
@@ -261,7 +258,8 @@ void MQTT_Init()
 		{
 			g_mqttHaveNewCertificate = false;
 		}
-		else{
+		else
+		{
 			g_mqttHaveNewCertificate = true;
 			if(strcmp(envir.environment, ENVIR_STR) != 0)    //sai envir hoac envir moi
             {
@@ -322,13 +320,13 @@ void MQTT_connectToServerDone()
 	if (infoTimeoutDisconnect.confirmTimeoutDisconnect) 
     {
 		// khi có kết nối với server trở lại sẽ kết thúc task xử lý quá trình mất kết nối
-        log_warning("End process timeout disconnect");
+        log_info("End process timeout disconnect");
         infoTimeoutDisconnect.confirmTimeoutDisconnect = false;
 		vTaskDelay(1000/ portTICK_RATE_MS);
         if (infoTimeoutDisconnect.wifiMode == 1)
         {
 			// nếu mode wifi trước khi timeout disconnect đang repeater thì sẽ return repeater
-			log_warning("Return wifi repeater");
+			log_info("Return wifi repeater");
             infoWifiRepeater.check_wifiRepeater = true;
             Flash_saveInfoRepeater();
         }
@@ -350,15 +348,19 @@ int MQTT_PublishToDeviceTopic(char* pubTopicName,char* pubData)
 		return 0;
 	}
 	if (!g_isMqttConnected)
+	{
 		return -1;
+	}
 	if(esp_mqtt_client_publish(g_mqttCientHandle, pubTopicName, pubData, strlen(pubData), 0, 0) == -1)
 	{
 		return -1;
 	}
-	log_info(" [Device] Publish Topic: %s",pubTopicName);
-	log_info(" [Device] Publish Data: %s",pubData);
+	log_info(" [Device] Publish Topic: %s", pubTopicName);
+	printf(" [Device] Publish Data: %s\n", pubData);
+
 	//pubTopicFromProductId(productId, topicName);
 	//mqtt_publish(client, topicName, pubData, strlen(pubData), 0, 0);
+	
 	return 0;
 }
 

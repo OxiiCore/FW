@@ -601,8 +601,7 @@ void uartVoice_handleFrameMcuVoice(uint8_t *data_rcv, uint16_t length)
         }
         buf_data_in[length - 1] = '\0';
         uint8_t num_cmd = 0;
-        if (ptr_arr[1] != NULL)
-            log_info("cmd: %s   value: %s", (const char *)ptr_arr[0], (const char *)ptr_arr[1]);
+        // if (ptr_arr[1] != NULL) log_info("cmd: %s   value: %s", (const char *)ptr_arr[0], (const char *)ptr_arr[1]);
         for (num_cmd = 0; num_cmd < MAX_NUM_CMD; num_cmd++)
         {
             if (strcmp((const char *)ptr_arr[0], voice_cmd_user[num_cmd].cmd_name) == 0)

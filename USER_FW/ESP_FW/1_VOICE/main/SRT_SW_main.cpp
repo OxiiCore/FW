@@ -865,7 +865,7 @@ void app_main()
     while (1)
     {
         // Print data RAM
-        printf("Free heap default: %d bytes\n", heap_caps_get_free_size(INFO_RAM_DEFAULT));
+        log_warning("Timestamp: %ld, Free heap default: %d bytes", time_now, heap_caps_get_free_size(INFO_RAM_DEFAULT));
 
         printf("Free heap internal: [total - %d] [free - %d] [min free - %d]\n", heap_caps_get_total_size(INFO_RAM_INTERNAL), 
                                                                                 heap_caps_get_free_size(INFO_RAM_INTERNAL), 
@@ -876,11 +876,11 @@ void app_main()
                                                                                 heap_caps_get_minimum_free_size(INFO_RAM_EXTERNAL));
 
         // Print time local
-        printf("Timestamp: %ld, Time local: \"day of week: %d\" \"%s%02d-%02d-%02d %02d:%02d:%02d\"\n", time_now, timeLocal.tm_wday+1, 
-                                                                                                    timeLocal.tm_year >= 100 ? "20" : "19", 
-                                                                                                    timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
-                                                                                                    timeLocal.tm_mon+1, timeLocal.tm_mday,
-                                                                                                    timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
+        log_info("Time local: \"day of week: %d\" \"%s%02d-%02d-%02d %02d:%02d:%02d\"", timeLocal.tm_wday+1, 
+                                                                                        timeLocal.tm_year >= 100 ? "20" : "19", 
+                                                                                        timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
+                                                                                        timeLocal.tm_mon+1, timeLocal.tm_mday,
+                                                                                        timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
 
         vTaskDelay(10000/portTICK_PERIOD_MS);
         printf("\r\n");
