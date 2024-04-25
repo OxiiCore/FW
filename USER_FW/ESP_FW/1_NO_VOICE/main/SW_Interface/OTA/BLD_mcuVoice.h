@@ -29,9 +29,8 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-/* **** Configuration of BootMode Entry **** */
-#define VOICE_RES_PIN (gpio_num_t)21  /* RESET# pin */
-#define VOICE_MD_PIN (gpio_num_t)19  /* MD pin */
+#define VOICE_RES_PIN       GPIO_NUM_21
+#define VOICE_MD_PIN        GPIO_NUM_19
 
 /* Exported functions ------------------------------------------------------- */
 void bldMcuVoice_pinInit(void);

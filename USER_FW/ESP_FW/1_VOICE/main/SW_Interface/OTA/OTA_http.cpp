@@ -17,7 +17,6 @@
 #include "esp_http_client.h"
 #include "esp_tls.h"
 #include "BLD_mcu.h"
-#include "UART_Handler.h"
 #include "FlashHandler.h"
 #include "BLD_mcuVoice.h"
 #include "MqttHandler.h"
@@ -68,7 +67,6 @@ const esp_partition_t *update_partition = NULL;
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
-static void otaTask_v2(void *arg);
 void initOTA();
 void endOTA();
 
@@ -80,10 +78,10 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
     switch(evt->event_id) 
     {
         case HTTP_EVENT_ERROR:
-            log_info( "HTTP_EVENT_ERROR");
+            log_error( "HTTP_EVENT_ERROR");
             break;
         case HTTP_EVENT_ON_CONNECTED:
-            log_info( "HTTP_EVENT_ON_CONNECTED");
+            log_warning( "HTTP_EVENT_ON_CONNECTED");
             break;
         case HTTP_EVENT_HEADER_SENT:
             // log_info( "HTTP_EVENT_HEADER_SENT");
@@ -123,7 +121,7 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
             log_info( "HTTP_EVENT_ON_FINISH");
             break;
         case HTTP_EVENT_DISCONNECTED:
-            log_info( "HTTP_EVENT_DISCONNECTED");
+            log_warning( "HTTP_EVENT_DISCONNECTED");
             // int mbedtls_err = 0;
             // esp_err_t err = esp_tls_get_and_clear_last_error(evt->data, &mbedtls_err, NULL);
             // if (err != 0) {
@@ -151,7 +149,7 @@ bool downloadUpdateFile(char *linkFile)
         return false;
     }
     
-    log_info("start download file: %s", linkFile);
+    log_warning("start download file: %s", linkFile);
     bool result = false;
 
     esp_http_client_config_t config = {
@@ -176,7 +174,7 @@ bool downloadUpdateFile(char *linkFile)
     } 
     else 
     {
-        log_warning( "downloadUpdateFile request failed: %s", esp_err_to_name(err));
+        log_error( "downloadUpdateFile request failed: %s", esp_err_to_name(err));
     }
     esp_http_client_cleanup(client);
 
@@ -195,8 +193,8 @@ void initOTA()
 
     if (configured != running)
     {
-        log_info("Configured OTA boot partition at offset 0x%08x, but running from offset 0x%08x", configured->address, running->address);
-        log_info("(This can happen if either the OTA boot data or preferred boot image become corrupted somehow.)");
+        log_error("Configured OTA boot partition at offset 0x%08x, but running from offset 0x%08x", configured->address, running->address);
+        log_error("(This can happen if either the OTA boot data or preferred boot image become corrupted somehow.)");
     }
     log_info("Running partition type %d subtype %d (offset 0x%08x)", running->type, running->subtype, running->address);
 
@@ -207,7 +205,7 @@ void initOTA()
     err = esp_ota_begin(update_partition, OTA_SIZE_UNKNOWN, &update_handle);
     if (err != ESP_OK)
     {
-        log_info("esp_ota_begin failed, error=%d", err);
+        log_error("esp_ota_begin failed, error=%d", err);
         ESP_resetChip();
     }
     log_info("esp_ota_begin succeeded");
@@ -217,28 +215,18 @@ void endOTA()
 {
     if (esp_ota_end(update_handle) != ESP_OK)
     {
-        log_info("esp_ota_end failed!");
+        log_error("esp_ota_end failed!");
         ESP_resetChip();
     }
     esp_err_t err = esp_ota_set_boot_partition(update_partition);
     if (err != ESP_OK)
     {
-        log_info("esp_ota_set_boot_partition failed! err=0x%x", err);
+        log_error("esp_ota_set_boot_partition failed! err=0x%x", err);
         ESP_resetChip();
     }
     log_info("Prepare to restart system!");
     ESP_resetChip();
     return;
-}
-
-bool OtaHttp_createDoOtaTask()
-{
-    if (!hasOtaTaskV2)
-    {
-        xTaskCreate(otaTask_v2, "otaTask_v2", 4*1024, NULL, 5, NULL);
-        return true;
-    }
-    return false;
 }
 
 static void otaTask_v2(void *arg)
@@ -247,7 +235,7 @@ static void otaTask_v2(void *arg)
 
     if (!infoWifiRepeater.check_wifiRepeater) WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
     else WIFI_REPEATER_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
-    
+
     BLE_releaseBle();
 
     uint8_t retryTime = 0;
@@ -256,7 +244,9 @@ static void otaTask_v2(void *arg)
         if (otaPhase == PHASE_OTA_ESP)
         {
             if (downloadUpdateFile(s_linkDownLoad))
+            {
                 break;
+            }
         }
         else if (otaPhase == PHASE_OTA_MCU || otaPhase == PHASE_OTA_MCU_VOICE)
         {
@@ -306,11 +296,21 @@ static void otaTask_v2(void *arg)
     vTaskDelete(NULL);
 }
 
+bool OtaHttp_createDoOtaTask()
+{
+    if(!hasOtaTaskV2)
+    {
+        xTaskCreate(otaTask_v2, "otaTask_v2", 4*1024, NULL, 5, NULL);
+        return true;
+    }
+    return false;
+}
+
 void OTA_http_DoOTA(char *linkFile, uint8_t phase)
 {
     if (hasOtaTaskV2) 
     {
-        log_info("task update running");
+        log_error("Task OTA is running");
         return;
     }
 
@@ -330,8 +330,11 @@ void OTA_http_DoOTA(char *linkFile, uint8_t phase)
         s_linkDownLoadMcu[0] = '\0';
 	    strcpy(s_linkDownLoadMcu,linkFile); 
     }
-    else return;
-
+    else
+    {
+       return;
+    }
+    
     otaPhase = phase;   
     OtaHttp_createDoOtaTask();
 }

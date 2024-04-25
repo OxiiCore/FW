@@ -14,13 +14,13 @@
 extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
-enum
+typedef enum
 {
     PHASE_OTA_NONE = 0,
     PHASE_OTA_ESP,
     PHASE_OTA_MCU,
     PHASE_OTA_MCU_VOICE
-};
+} phase_ota_mcu;
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/

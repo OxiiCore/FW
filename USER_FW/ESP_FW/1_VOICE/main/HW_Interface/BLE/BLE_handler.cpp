@@ -456,7 +456,7 @@ static void gatts_profile_a_event_handler(esp_gatts_cb_event_t event, esp_gatt_i
     case ESP_GATTS_WRITE_EVT:
     {
         // log_info( "GATT_WRITE_EVT, conn_id %d, trans_id %d, handle %d\n", param->write.conn_id, param->write.trans_id, param->write.handle);
-        log_info("A:GATT_WRITE_EVT, value len %d, value %s\n", param->write.len, (char *)param->write.value);
+        log_warning("A:GATT_WRITE_EVT, value len %d, value %s\n", param->write.len, (char *)param->write.value);
 
         if (param->write.handle == gl_profile_tab[PROFILE_A_APP_ID].charInsts[1].char_handle)
         {
@@ -629,7 +629,7 @@ static void gatts_profile_ble_control_event_handler(esp_gatts_cb_event_t event, 
     }
     case ESP_GATTS_WRITE_EVT:
     {
-        log_info("B:GATT_WRITE_EVT, value len %d, value %s\n", param->write.len, (char *)param->write.value);
+        log_warning("B:GATT_WRITE_EVT, value len %d, value %s\n", param->write.len, (char *)param->write.value);
 
         if (param->write.handle == gl_profile_tab[PROFILE_BLE_CONTROL_APP_ID].charInsts[CHAR_INST_ID_BLEC_COM].char_handle)
         {

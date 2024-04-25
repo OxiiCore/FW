@@ -95,11 +95,11 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         // uartVoice_sendWifiState(); // tạm thời không dùng đến
         break;
     case WIFI_EVENT_STA_CONNECTED:
-        log_info("connecting...");
+        log_warning("connecting...");
         time_waitConnect = true;
         break;
     case SYSTEM_EVENT_STA_DISCONNECTED:
-        log_info("disconnected - retry to connect to the AP");
+        log_warning("disconnected - retry to connect to the AP");
         wifiState = Wifi_State_Started;
         time_waitConnect = false;
         xEventGroupClearBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
@@ -107,11 +107,11 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         break;
     case SYSTEM_EVENT_AP_STACONNECTED:
         connect_count++;
-        log_info("%d. station connected", connect_count);
+        log_warning("%d. station connected", connect_count);
         break;
     case SYSTEM_EVENT_AP_STADISCONNECTED:
         connect_count--;
-        log_info("station disconnected - %d remain", connect_count);
+        log_warning("station disconnected - %d remain", connect_count);
         break;
     default:
         break;

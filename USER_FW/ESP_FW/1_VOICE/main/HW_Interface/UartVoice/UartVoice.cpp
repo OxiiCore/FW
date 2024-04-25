@@ -482,7 +482,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
     // else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
     // {
     //     confirmCallSwitch = true;
-    // } 
+    // }
     else if(strcmp(property, PROPERTY_CODE_LOCK_TOUCH) == 0)
     {
         g_lockState = atoi(data);
@@ -672,7 +672,6 @@ void UartVoice_dataHandle(char *data, uint16_t len)
     if (strstr(data, "group index 1 active") != NULL)
     {
         s_group1IsActive = true;
-        // UART_SendVoiceCmd(0);
     }
     else if (strstr(data, "group index 0 active") != NULL)
     {

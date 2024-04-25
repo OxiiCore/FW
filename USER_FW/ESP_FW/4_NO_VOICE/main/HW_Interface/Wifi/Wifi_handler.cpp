@@ -94,11 +94,11 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
         wifi_list_char_str = (uint8_t*)malloc(WIFI_LIST_MAX_LEN);
         if(wifi_list_char_str == NULL)
         {
-            log_info("Wifi list string malloc fail");
+            log_error("Wifi list string malloc fail");
         }
-        log_info("========================================================================================\n");
-        log_info("             SSID             |    RSSI    |           AUTH           |       MAC       \n");
-        log_info("========================================================================================\n");
+        log_warning("========================================================================================\n");
+        log_warning("             SSID             |    RSSI    |           AUTH           |       MAC       \n");
+        log_warning("========================================================================================\n");
         for (i = 0; i < apCount; i++)
         {
             char *authmode;
@@ -123,7 +123,7 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
                 authmode = "Unknown";
                 break;
             }
-            log_info("%26.26s    |    % 4d    |    %22.22s|%x:%x:%x:%x:%x:%x\n", list[i].ssid, list[i].rssi, authmode,list[i].bssid[0],list[i].bssid[1],list[i].bssid[2],list[i].bssid[3],list[i].bssid[4],list[i].bssid[5]);
+            log_warning("%26.26s    |    % 4d    |    %22.22s|%x:%x:%x:%x:%x:%x\n", list[i].ssid, list[i].rssi, authmode,list[i].bssid[0],list[i].bssid[1],list[i].bssid[2],list[i].bssid[3],list[i].bssid[4],list[i].bssid[5]);
            
             if(wifi_list_char_str == NULL)
             {
@@ -168,12 +168,12 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
     }
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_CONNECTED)
     {
-        log_info("SYSTEM_EVENT_STA_CONNECTED...\n");
+        log_warning("SYSTEM_EVENT_STA_CONNECTED...\n");
         time_waitConnect = true;
     }
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED)
     {
-        log_info("SYSTEM_EVENT_STA_DISCONNECTED...\n");
+        log_warning("SYSTEM_EVENT_STA_DISCONNECTED...\n");
         wifiState = Wifi_State_Started;
         time_waitConnect = false;
         xEventGroupClearBits(wifi_event_group, CONNECTED_BIT);
@@ -345,7 +345,7 @@ void Wifi_autoCfg()
     // {
     //     //ble mode
     //     BLE_startBleControlMode();
-    // }
+    // }   
     
 }
 
@@ -371,7 +371,7 @@ void Wifi_updateInfoWifi()
                                                                                                 g_macDevice[3], 
                                                                                                 g_macDevice[4], 
                                                                                                 g_macDevice[5], 
-                                                                                                IP_Device);
+                                            IP_Device);
     MQTT_PublishInfoWifi(data);
     Wifi_checkRssi();
 }

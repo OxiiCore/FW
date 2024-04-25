@@ -74,23 +74,23 @@ enum
 #define PRO_CODE_F_ICON_ENABLE			"f_icon_enable"
 #define PRO_CODE_F_VOICE_SETTING		"f_voice_setting"
 
-#define SW_JOB_VALUE_REQUEST 2
-#define SW_JOB_VALUE_OK 1
-#define SW_JOB_VALUE_FAIL 0
+#define SW_JOB_VALUE_REQUEST 			2
+#define SW_JOB_VALUE_OK 				1
+#define SW_JOB_VALUE_FAIL 				0
 
-#define NAME_VERSION_FW_OLD "ver_fw_old"
-#define NAME_VERSION_FW_ESP "ver_fw_esp"
-#define NAME_CONFIRM_END_OTA "cf_end_ota"
-#define KEY_VERSION_FW_OLD "update_fw"
+#define NAME_VERSION_FW_OLD 			"ver_fw_old"
+#define NAME_VERSION_FW_ESP 			"ver_fw_esp"
+#define NAME_CONFIRM_END_OTA 			"cf_end_ota"
+#define KEY_VERSION_FW_OLD 				"update_fw"
 
-#define MAX_LEN_COMMON 12
-#define MIN_LEN_COMMON 9
-#define MAX_LEN_ESP 10
-#define MIN_LEN_ESP 8
-#define MAX_LEN_RA 7
-#define MIN_LEN_RA 4 
-#define MAX_LEN_MSP 11
-#define MIN_LEN_MSP 5
+#define MAX_LEN_COMMON 					12
+#define MIN_LEN_COMMON 					9
+#define MAX_LEN_ESP 					10
+#define MIN_LEN_ESP 					8
+#define MAX_LEN_RA 						7
+#define MIN_LEN_RA 						4 
+#define MAX_LEN_MSP 					11
+#define MIN_LEN_MSP 					5
 
 /* Exported functions ------------------------------------------------------- */
 void PROTO_replyIrSend(char* data);

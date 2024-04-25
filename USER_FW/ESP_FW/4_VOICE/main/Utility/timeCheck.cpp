@@ -335,7 +335,7 @@ bool Flash_saveTimeActived()
  ******************************************************************************/
 bool checkRealTimeLocal()
 {
-	if (timeLocal.tm_year > (2016 - 1900)) {
+	if (timeLocal.tm_year > (2023 - 1900)) {
 		return true;
 	}
 	else {

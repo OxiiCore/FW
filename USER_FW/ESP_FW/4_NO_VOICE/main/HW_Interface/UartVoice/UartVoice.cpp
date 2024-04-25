@@ -619,7 +619,7 @@ void UartVoice_dataHandle(char *data, uint16_t len)
     if (strstr(data, "group index 1 active") != NULL)
     {
         s_group1IsActive = true;
-        // UART_SendVoiceCmd(0);
+
     }
     else if (strstr(data, "group index 0 active") != NULL)
     {
