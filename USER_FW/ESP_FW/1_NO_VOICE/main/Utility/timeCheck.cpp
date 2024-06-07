@@ -297,8 +297,8 @@ void Flash_loadDataActiveDevice()
 	FlashHandler_getData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active);
 	FlashHandler_getData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived);
 	
-	printf("Begin: %d,time wait active: %d:%d:%d\n",begin_active_device, wait_time_active.hour, wait_time_active.minute, wait_time_active.second);
-	printf("End: %d,time actived: %d:%d:%d\n", end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
+	log_warning("Begin: [%d], Time_Wait_Active: \"%d:%d:%d\"\n",begin_active_device, wait_time_active.hour, wait_time_active.minute, wait_time_active.second);
+	log_warning("End: [%d], Time_Actived: \"%d:%d:%d\"\n", end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
 }
 
 bool Flash_saveBeginActive()

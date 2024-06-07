@@ -35,9 +35,9 @@ extern ComMode_t g_comMode;
 #define DEVICE_NAME "SMART_SWITCH"
 #define MODEL_NAME "SMT_FW_VOICE_4_TOUCH"
 
-#define COMMON_VER (3054)
-#define VER_STRING "3.0.5.4"
-#define FIRM_VER (2054)
+#define COMMON_VER (3057)
+#define VER_STRING "3.0.5.7"
+#define FIRM_VER (2057)
 
 /*Hardware design by MKP*/
 #define HARD_VER 2  

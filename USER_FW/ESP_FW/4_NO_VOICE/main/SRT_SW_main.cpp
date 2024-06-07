@@ -150,7 +150,7 @@ time_t time_now;
  ******************************************************************************/
 void printResetReason()
 {
-    printf("\n\rReset reason is: [%d] \n", rtc_get_reset_reason(0));
+    log_warning("\n\rReset reason is: [%d] \n", rtc_get_reset_reason(0));
     /**************************************************************************/
     // NO_MEAN                =  0,
     // POWERON_RESET          =  1,    /**<1, Vbat power on reset*/
@@ -175,27 +175,27 @@ void printCommonMode()
 {
     if (infoWifiRepeater.check_wifiRepeater == true) {
         g_comMode = COM_MODE_WIFI_REPEATER;
-        printf("\n\rMain_Mode_Name: \"COM_MODE_WIFI_REPEATER\" [%d]\n", COM_MODE_WIFI_REPEATER);
+        log_warning("\n\rMain_Mode_Name: \"COM_MODE_WIFI_REPEATER\" [%d]\n", COM_MODE_WIFI_REPEATER);
     }
     else {
         g_comMode = COM_MODE_WIFI_BLE;
-        printf("\n\rMain_Mode_Name: \"COM_MODE_WIFI_BLE\" [%d]\n", COM_MODE_WIFI_BLE);
+        log_warning("\n\rMain_Mode_Name: \"COM_MODE_WIFI_BLE\" [%d]\n", COM_MODE_WIFI_BLE);
     }
 }
 
 void printCommonInfo()
 {
-    printf("\n\rDevice_Name: \"%s\", Model_Number: [%d], Model_Name: \"%s\"\n", DEVICE_NAME, MODEL_VER_NUMBER, MODEL_NAME);
-    printf("Serial_Number: \"%s\", Password: \"%s\", User_ID: [%d]\n", g_product_Id, g_password, g_user_ID);
-    printf("Version_String: \"%s\", Common_Ver: [%d], Firmware_Ver: [%d], Hardware_Ver: [%d]\n", VER_STRING, COMMON_VER, FIRM_VER, HARD_VER);
+    log_warning("\n\rDevice_Name: \"%s\", Model_Number: [%d], Model_Name: \"%s\"\n", DEVICE_NAME, MODEL_VER_NUMBER, MODEL_NAME);
+    log_warning("Serial_Number: \"%s\", Password: \"%s\", User_ID: [%d]\n", g_product_Id, g_password, g_user_ID);
+    log_warning("Version_String: \"%s\", Common_Ver: [%d], Firmware_Ver: [%d], Hardware_Ver: [%d]\n", VER_STRING, COMMON_VER, FIRM_VER, HARD_VER);
 
     wifi_config_t getDataCfgWifi;
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
-    printf("\n\rInfo Wifi:\n\r Wifi_Name: \"%s\", Wifi_Password: \"%s\"\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
+    log_warning("\n\rInfo Wifi:\n\r Wifi_Name: \"%s\", Wifi_Password: \"%s\"\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
 
     nvs_stats_t getNvsStatus;
     nvs_get_stats(NULL, &getNvsStatus);
-    printf("\n\rInfo Partition \"nvs\":\n\r Used_Entries = (%d), Free_Entries = (%d), All_Entries = (%d), Amount_Name_Space = (%d)\n", getNvsStatus.used_entries, getNvsStatus.free_entries, getNvsStatus.total_entries, getNvsStatus.namespace_count);
+    log_warning("\n\rInfo Partition \"nvs\":\n\r Used_Entries = (%d), Free_Entries = (%d), All_Entries = (%d), Amount_Name_Space = (%d)\n", getNvsStatus.used_entries, getNvsStatus.free_entries, getNvsStatus.total_entries, getNvsStatus.namespace_count);
 }
 
 void printDataSwitch()
