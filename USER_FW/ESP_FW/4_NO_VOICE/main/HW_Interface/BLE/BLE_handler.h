@@ -26,17 +26,15 @@ extern bool g_haveNewSsid ;
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
+#define BLE_MES_WIFI_OK                 "Wifi_OK"
 
-// message to sent to mobile
-#define BLE_MES_WIFI_OK "Wifi_OK"
+#define BLE_MES_RESET_OK                "Reset_OK"
+#define BLE_MES_RESET_FALSE             "Reset_FALSE"
 
-#define BLE_MES_RESET_OK "Reset_OK"
-#define BLE_MES_RESET_FALSE "Reset_FALSE"
-
-#define BLE_MES_USER_OK "User_OK"
-#define BLE_MES_USER_EXIST "User_EXIST"
-#define BLE_MES_USER_FALSE "User_FALSE"
-#define BLE_MES_BLE_CONTROL_MODE_OK "BLE_OK"
+#define BLE_MES_USER_OK                 "User_OK"
+#define BLE_MES_USER_EXIST              "User_EXIST"
+#define BLE_MES_USER_FALSE              "User_FALSE"
+#define BLE_MES_BLE_CONTROL_MODE_OK     "BLE_OK"
 
 /* Exported functions ------------------------------------------------------- */
 void BLE_init();
