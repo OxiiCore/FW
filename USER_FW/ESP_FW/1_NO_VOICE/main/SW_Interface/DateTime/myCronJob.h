@@ -50,7 +50,7 @@ typedef struct
 #endif
 
 /* Exported functions ------------------------------------------------------- */ 
-void myCronJob_init();
+void My_CronJob_Initialize();
 void myCronJob_copyOldData();
 void myCronJob_resetSeconds();
 void myCronJob_resetPower();

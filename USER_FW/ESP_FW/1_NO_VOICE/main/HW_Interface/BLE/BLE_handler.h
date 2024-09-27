@@ -38,18 +38,17 @@ extern bool g_haveNewSsid ;
 
 /* Exported functions ------------------------------------------------------- */
 void BLE_init();
-void BLE_start();
-void BLE_StopBLE();
+void BLE_startConfigMode();
+void BLE_startControlMode();
+void BLE_stopBle();
 void BLE_sentToMobile(const char *sentMes);
-void BLE_startBleControlMode();
 void BLE_sendToBleControlChar(const char *sentMes);
-void BLE_setPropertyData(const char *pcode, const char *pdata);
 void BLE_reAdvertising();
+void BLE_advertisingSpecial(uint32_t otp);
 void BLE_releaseBle();
 void BLE_sendInfoWhenBleStart();
 void BLE_startModeHardReset();
-void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
-void BLE_advWhenHaveConnect(bool isHaveWifi);
+void BLE_configAdvOxiiSpecical(bool state);
 
 }
 

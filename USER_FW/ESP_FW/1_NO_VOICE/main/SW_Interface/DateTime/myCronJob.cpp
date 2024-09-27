@@ -51,7 +51,7 @@ my_jobs_t myJobs;
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
-void myCronJob_init()
+void My_CronJob_Initialize()
 {
     myCronJob_copyOldData();
     FlashHandler_getMyJobsInStore();

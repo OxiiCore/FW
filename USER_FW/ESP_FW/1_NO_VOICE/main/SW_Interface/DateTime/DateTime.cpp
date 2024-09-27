@@ -133,29 +133,9 @@ void dateTime_init()
   
 }
 
-void initDateTime()
+void Date_Time_Initialize()
 {
     dateTime_init();
 }
-
-// void mount_fs()
-// {
-//     log_info("Mounting FAT filesystem");
-//     // To mount device we need name of device partition, define base_path
-//     // and allow format partition in case if it is new one and was not formated before
-//     const esp_vfs_fat_mount_config_t mount_config = {
-//         format_if_mount_failed : true,
-//         max_files : 4,
-//     };
-//     esp_err_t err = esp_vfs_fat_spiflash_mount(base_path, "storage", &mount_config, &s_wl_handle);
-//     if (err != ESP_OK)
-//     {
-//         log_error("=====================");
-//         log_error("Failed to mount FATFS (0x%x)", err);
-//         log_error("=====================\r\n");
-//         return;
-//     }
-//     log_info("FATFS mounted.");
-// }
 
 /***********************************************/

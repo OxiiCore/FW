@@ -55,7 +55,7 @@ icon_enale_t iconEnable = {1,{0,23}};
 /*******************************************************************************
  * Initialize Led
  ******************************************************************************/
-void Out_initAllOutput()
+void Output_Initialize()
 {
 	gpio_config_t io_conf;
 	//disable interrupt

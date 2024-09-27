@@ -62,6 +62,7 @@ extern bool isHardReset;
 extern bool checkStateIrSendCmd;
 extern bool g_mqttHaveNewCertificate;
 extern bool calculateThreshold;
+extern bool advertising_special;
 extern char topic_filter[4][30];
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern uint16_t mcuFirmVer;
@@ -473,7 +474,7 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
-				MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "server_lockTouch");
+				// MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "server_lockTouch");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_STATE_MODE) == 0)
@@ -485,7 +486,7 @@ void PROTO_processCmd(char *data)
 				else 
 				{
 					uartVoice_sendStateMode(stateMode_t);
-					MQTT_PublishActivityLog(1, stateMode_t, "server_stateMode");
+					// MQTT_PublishActivityLog(1, stateMode_t, "server_stateMode");
 				}
 			}
 		}
@@ -525,18 +526,18 @@ void PROTO_processCmd(char *data)
 				}
             }
         }
-		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_SET_PWR_THRESHOLD) == 0)
-        {
-            if(cJSON_HasObjectItem(msgObject,"d"))
-            {
-				cJSON* pwr_setThreshold = cJSON_GetObjectItem(msgObject,"d");
-				if(cJSON_HasObjectItem(pwr_setThreshold,"active") && cJSON_HasObjectItem(pwr_setThreshold,"pwrThreshold"))
-				{
-					if (!calculateThreshold) hlw8012_setPowerThreshold(cJSON_GetObjectItem(pwr_setThreshold,"active")->valueint, cJSON_GetObjectItem(pwr_setThreshold,"pwrThreshold")->valueint);
-					else log_warning("Set power threshold is running");
-				}
-            }
-        }
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_SET_PWR_THRESHOLD) == 0)
+        // {
+        //     if(cJSON_HasObjectItem(msgObject,"d"))
+        //     {
+		// 		cJSON* pwr_setThreshold = cJSON_GetObjectItem(msgObject,"d");
+		// 		if(cJSON_HasObjectItem(pwr_setThreshold,"active") && cJSON_HasObjectItem(pwr_setThreshold,"pwrThreshold"))
+		// 		{
+		// 			if (!calculateThreshold) hlw8012_setPowerThreshold(cJSON_GetObjectItem(pwr_setThreshold,"active")->valueint, cJSON_GetObjectItem(pwr_setThreshold,"pwrThreshold")->valueint);
+		// 			else log_warning("Set power threshold is running");
+		// 		}
+        //     }
+        // }
 		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ERROR_BLINK) == 0)
 		// {
 		// 	if(cJSON_HasObjectItem(msgObject,"d"))
@@ -666,6 +667,13 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				Restart_Switch(cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_ACT_LOCATE) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				BLE_configAdvOxiiSpecical((bool)cJSON_GetObjectItem(msgObject,"d")->valueint);
 			}
 		}
 	}

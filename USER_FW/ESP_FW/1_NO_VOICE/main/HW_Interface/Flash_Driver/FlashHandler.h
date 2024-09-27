@@ -32,6 +32,7 @@ extern "C" {
 #define KEY_POWER_THRESHOLD     "pwrThreshold"
 #define KEY_STATE_THRESHOLD     "stateThreshold"
 #define KEY_USER_ID             "userId"
+#define KEY_CHECK_LOCATE        "locateOxii"
 
 #define NAMESPACE_DATA_POWER    "data_power"
 #define KEY_DATA_POWER_MCU      "power_mcu"
@@ -41,7 +42,7 @@ extern "C" {
 #define KEY_POWER_DAILY_OLD 	"pwrDay_old"
 
 /* Exported functions ------------------------------------------------------- */
-void FlashHandler_init();
+void FlashHandler_Initialize();
 void FlashHandler_initInfoSwitch();
 void FlashHandler_resetUserSetting();
 void FlashHandler_eraseOldDataIrLocal();
@@ -87,6 +88,8 @@ bool FlashHandler_getIconEnableInStore();
 bool FlashHandler_saveIconEnableInStore();
 bool FlashHandler_getIrSettingInStore();
 bool FlashHandler_saveIrSettingInStore();
+bool FlashHandler_getOxiiLocateInStore();
+bool FlashHandler_saveOxiiLocateInStore();
 bool FlashHandler_getMyJobsInStore();
 bool FlashHandler_saveMyJobsInStore();
 uint32_t FlashHandler_getSizeMyJobs();

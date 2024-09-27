@@ -12,35 +12,46 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "esp_system.h"
+#include "esp32/rom/rtc.h"
 
 extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define WIFI_SEPARATE '+'
+#define OXII_GET_BIT(val, bit)           ((val>>bit) & 0x01)
+#define OXII_SET_BIT(val, bit)           (val |= (0x01<<bit))
+#define OXII_CLEAR_BIT(val, bit)         (val &= ~(0x01<<bit))
+#define OXII_TOGGLE_BIT(val, bit)        (val ^= (0x01<<bit))
 
 /* Exported functions ------------------------------------------------------- */
-int convertCharArrayToNumber(unsigned char length, char* input);
-/* Return true if str start with pre */
-bool startsWith(const char *str, const char *pre);
-/* Get subtring from source string return false if parent string is invalid */
-bool subString(char *child, const char *parent, uint8_t begin, uint8_t length);
-const char* Utils_errorToString(esp_err_t errCode);
-bool getWifiFromBLEMes(char* ssid, char* pwd, char* dataStr);
+uint32_t random_uint32_t(uint32_t min, uint32_t max);
+void Oxii_Delay_Ms_Random(uint32_t min, uint32_t max);
+const char* Error_To_String(esp_err_t errCode);
+const char* Reason_Reset_String(RESET_REASON reason_reset);
+void Oxii_Print_Data(uint8_t *data, uint32_t len);
+void Oxii_Print_Binary(uint8_t data);
+
 uint8_t DecodeCheckSum(uint8_t high, uint8_t low);
-void EncodeCheckSum(uint8_t checksum, char *high, char *low);
-uint8_t PROTO_CalculateChecksum(uint8_t *buf, uint32_t len);
-uint8_t getDeviceIdFromTopic(char *deviceId, char* topic);
-uint64_t at64i(char *dataStr);
-uint64_t valueFromHexString(char* hexStr);
-void hexStringFromValue(char* hexStr, uint64_t value);
-uint16_t convParamStringToNumber(uint8_t* dataString_in, uint16_t* dataNumber_out);
-/* -> for mqtt */
-void pubTopicFromProductId(char* product_Id, char *eventType, char *localId, char *propertyCode, char* topicName);
-void subTopicFromProductId(char* product_Id,char* topicName);
-bool Buffer_add(uint8_t *buff,uint16_t *buffLen,uint8_t *newData,uint16_t newDataLen);
-uint16_t convStringToParam(char* dataString_in, char** string_out,char* divStr);
+
+uint8_t oxii_read_uint8_t(const uint8_t *buffer, uint8_t pos);
+uint16_t oxii_read_uint16_t(const uint8_t *buffer, uint8_t pos);
+uint32_t oxii_read_uint32_t(const uint8_t *buffer, uint8_t pos);
+uint64_t oxii_read_uint64_t(const uint8_t *buffer, uint8_t pos);
+
+void uint8_to_hex_string(uint8_t data_in, char *data_out);
+void uint16_to_hex_string(uint16_t data_in, char *data_out);
+void uint32_to_hex_string(uint32_t data_in, char *data_out);
+void uint64_to_hex_string(uint64_t data_in, char *data_out);
+
+void pubTopicFromProductId(char* product_Id, char* eventType, char* localId, char* propertyCode, char* topicName);
+void subTopicFromProductId(char* product_Id, char* topicName);
+bool buffer_add(uint8_t *buff, uint16_t *buffLen, uint8_t *newData, uint16_t newDataLen);
+
+void md5_checksum_begin();
+void calculate_md5_checksum_multi(uint8_t *data_in, uint32_t data_len, uint8_t step);
+void calculate_md5_checksum_single(uint8_t *data_in, uint32_t data_len);
+void md5_checksum_finish(char *result);
 
 }
 

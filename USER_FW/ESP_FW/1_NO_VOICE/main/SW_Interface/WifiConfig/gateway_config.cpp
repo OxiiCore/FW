@@ -53,6 +53,7 @@ extern bool begin_active_device;
 extern bool state_bleWifi;
 extern bool waitScanWifiComplete;
 extern bool getInfoWifiMobileToEsp;
+extern bool advertising_special;
 extern uint8_t *wifi_list_char_str;
 extern uint32_t g_user_ID;
 extern uint32_t timeServerDisconnected;
@@ -81,7 +82,7 @@ void GatewayConfig_haveWifiFromBLE(char *ssid, char *password)
         return;
     }
 	g_newInfoWifiPass = true;
-	log_info("Have wifi, ssid: %s, password %s\n", ssid, password);
+	log_warning("Have wifi, ssid: %s, password %s\n", ssid, password);
 	Wifi_startConnect(ssid, password);
 }
 
@@ -230,13 +231,14 @@ void GatewayConfig_init()
 	}
 	else if (isWifiCofg)
 	{
-		BLE_reAdvertising();
 		log_warning("Config wifi is running");
 		return;
 	}
 	MQTT_PublishBlufi(1, 0);
+	advertising_special = false;
 	vTaskDelay(1000/ portTICK_RATE_MS);
 	isWifiCofg = true;
+	BLE_reAdvertising();
 }
 
 void GatewayConfig_hardResetInit()
@@ -247,6 +249,8 @@ void GatewayConfig_hardResetInit()
 		log_warning("Hard Reset is running");
 		return;
 	}
+	advertising_special = false;
+	vTaskDelay(1000/ portTICK_RATE_MS);
 	isHardReset = true;
 	BLE_startModeHardReset();
 }
@@ -306,7 +310,7 @@ static void task_checkTimeoutDisconnect(void *arg)
 		// khi có list wifi,phát BLE truy cập cả 2 profiles A,B
 		if (g_haveWifiList)
 		{
-			BLE_start();
+			BLE_startConfigMode();
 			g_haveWifiList = false;
 			waitScanWifiComplete = true;
 		}

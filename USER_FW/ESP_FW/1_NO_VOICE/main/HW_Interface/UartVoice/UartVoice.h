@@ -34,7 +34,7 @@ typedef struct
 #define UART_NUM_VOICE UART_NUM_1
 
 /* Exported functions ------------------------------------------------------- */
-void UartVoice_Init();
+void Uart_Voice_Initialize();
 void UartVoice_updateFirmVer();
 void uartVoice_sendWifiState();
 void uartVoice_sendTestEn();

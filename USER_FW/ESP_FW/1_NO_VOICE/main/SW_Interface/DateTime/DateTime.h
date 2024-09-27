@@ -17,8 +17,7 @@ extern "C" {
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */  
-void initDateTime();
-// void mount_fs();
+void Date_Time_Initialize();
 
 }
 

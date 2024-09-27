@@ -44,8 +44,9 @@ typedef enum
 #define WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_event_group, CONNECTED_BIT, false, true, portMAX_DELAY) & CONNECTED_BIT) == 0)
 
 /* Exported functions ------------------------------------------------------- */
-void Wifi_init();
+void Wifi_Initialize();
 void Wifi_start();
+void Wifi_stop();
 void Wifi_startConnect(char* ssid, char*password);
 Wifi_State getWifiState();
 void Wifi_reConnect();
