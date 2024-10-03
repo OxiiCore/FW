@@ -15,11 +15,20 @@
 #include <string.h>
 #include "stdlib.h"
 #include "mbedtls/md5.h"
+#include "mbedtls/md.h"
 #include "esp_system.h"
+
+/*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+extern char g_product_Id[PRODUCT_ID_LEN];
+extern char g_macDevice[6];
 
 /*******************************************************************************
  * Variables
  ******************************************************************************/
+char oxii_md5_sn[34] = "";
+char oxii_identify_otp[100] = "";
 mbedtls_md5_context oxii_md5_ctx;
 
 /*******************************************************************************
@@ -182,6 +191,71 @@ void Oxii_Print_Binary(uint8_t data)
 	printf(" => Hex: 0x%02x, Dec: %d, Bin: 0b%d%d%d%d%d%d%d%d\n", data, data, bit[7], bit[6], bit[5], bit[4], bit[3], bit[2], bit[1], bit[0]);
 }
 
+uint32_t Oxii_check_crc32(uint8_t *data, size_t length)
+{
+    uint32_t crc = 0xFFFFFFFF;
+    uint32_t polynomial = 0x04C11DB7;
+
+    for (size_t i = 0; i < length; i++) 
+    {
+        crc ^= ((uint32_t)data[i] << 24);
+
+        for (uint8_t bit = 0; bit < 8; bit++) 
+        {
+            if (crc & 0x80000000) {
+                crc = (crc << 1) ^ polynomial;
+            } 
+            else {
+                crc <<= 1;
+            }
+        }
+    }
+
+    return crc ^ 0xFFFFFFFF;
+}
+
+void Oxii_hmac_sha1(uint8_t *key, size_t key_len, uint8_t *message, size_t message_len, uint8_t *output) 
+{
+    mbedtls_md_context_t ctx;
+    const mbedtls_md_info_t *info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA1);
+    mbedtls_md_init(&ctx);
+    mbedtls_md_setup(&ctx, info, 1);
+    mbedtls_md_hmac_starts(&ctx, key, key_len);
+    mbedtls_md_hmac_update(&ctx, message, message_len);
+    mbedtls_md_hmac_finish(&ctx, output);
+    mbedtls_md_free(&ctx);
+}
+
+uint32_t Oxii_generate_totp(uint8_t *key, size_t key_len, uint64_t timestamp)
+{
+    uint64_t time_counter = timestamp/300;
+    uint8_t message[8];
+
+    for (int i = 7; i >= 0; i--) 
+    {
+        message[i] = time_counter & 0xFF;
+        time_counter >>= 8;
+    }
+
+    uint8_t hmac_result[20];
+    Oxii_hmac_sha1(key, key_len, message, sizeof(message), hmac_result);
+
+    int offset = hmac_result[19] & 0x0F;
+    uint32_t otp = (hmac_result[offset] & 0x7F) << 24 | (hmac_result[offset + 1] & 0xFF) << 16 | (hmac_result[offset + 2] & 0xFF) << 8 | (hmac_result[offset + 3] & 0xFF);
+
+    otp = otp % 1000000;
+    
+    return otp;
+}
+
+uint32_t Oxii_check_crc32_mac_device()
+{
+	char mac_device_string[20] = "";
+	sprintf(mac_device_string, "%02x%02x%02x%02x%02x%02x", g_macDevice[0], g_macDevice[1], g_macDevice[2], g_macDevice[3], g_macDevice[4], g_macDevice[5]);
+	uint32_t result = Oxii_check_crc32((uint8_t*)mac_device_string, strlen(mac_device_string));
+	return result;
+}
+
 /*******************************************************************************
  * Flash Functions
  ******************************************************************************/
@@ -310,6 +384,13 @@ void md5_checksum_finish(char *result)
         strncat(result, buf, 2);
     }
     printf(" (-_-) --> Oxii_Md5_Check_Sum: \"%s\" --> (^_^) \n", result);
+}
+
+void md5_checksum_serial_number() 
+{
+	md5_checksum_begin();
+    calculate_md5_checksum_single((uint8_t*)g_product_Id, strlen(g_product_Id));
+    md5_checksum_finish(oxii_md5_sn);
 }
 
 /***********************************************/

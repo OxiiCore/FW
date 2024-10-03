@@ -95,6 +95,8 @@ extern bool stateSmartRepeater;
 extern bool s_bleConnectBlinkLedSwitch;
 extern bool stateSmartRepeater;
 extern bool calculateThreshold;
+extern char oxii_md5_sn[34];
+extern char oxii_identify_otp[100];
 extern uint8_t connect_count;
 extern uint16_t mcuFirmVer;
 extern struct tm timeLocal;
@@ -743,6 +745,13 @@ static void app_subTaskCommon(void *arg)
     uint16_t countTime_1 = 0;
     uint32_t timeChangeAdvSpecial = 0;
 
+    uint32_t crc32_mac = Oxii_check_crc32_mac_device();
+    md5_checksum_serial_number();
+    sprintf(oxii_identify_otp, "OXII-%08x-%s", crc32_mac, oxii_md5_sn);
+
+    otp_set = Oxii_generate_totp((uint8_t*)oxii_identify_otp, strlen(oxii_identify_otp), 0);
+    // log_warning("oxii_identify: %s, otp: %d", oxii_identify_otp, otp_set);
+
     while (1)
     {
         // phát bản tin quảng bá check vị trí
@@ -751,9 +760,8 @@ static void app_subTaskCommon(void *arg)
             if (timeChangeAdvSpecial == 0) 
             {
                 timeChangeAdvSpecial = xTaskGetTickCount();
-                otp_set = random_uint32_t(0, 999999);
                 BLE_advertisingSpecial(otp_set);
-                MQTT_PublishInfoLocate(otp_set);
+                // MQTT_PublishInfoLocate(otp_set);
             }
             if ((xTaskGetTickCount() - timeChangeAdvSpecial) > TIME_ADV_SPECIAL) timeChangeAdvSpecial = 0;
         }
