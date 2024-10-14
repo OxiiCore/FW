@@ -29,9 +29,11 @@ const char* Error_To_String(esp_err_t errCode);
 const char* Reason_Reset_String(RESET_REASON reason_reset);
 void Oxii_Print_Data(uint8_t *data, uint32_t len);
 void Oxii_Print_Binary(uint8_t data);
+uint16_t Oxii_check_crc16(uint8_t *data, size_t length);
 uint32_t Oxii_check_crc32(uint8_t *data, size_t length);
 void Oxii_hmac_sha1(uint8_t *key, size_t key_len, uint8_t *message, size_t message_len, uint8_t *output);
 uint32_t Oxii_generate_totp(uint8_t *key, size_t key_len, uint64_t timestamp);
+uint32_t Oxii_check_crc16_mac_device();
 uint32_t Oxii_check_crc32_mac_device();
 
 uint8_t DecodeCheckSum(uint8_t high, uint8_t low);

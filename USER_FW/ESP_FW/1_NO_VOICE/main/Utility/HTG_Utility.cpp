@@ -191,6 +191,27 @@ void Oxii_Print_Binary(uint8_t data)
 	printf(" => Hex: 0x%02x, Dec: %d, Bin: 0b%d%d%d%d%d%d%d%d\n", data, data, bit[7], bit[6], bit[5], bit[4], bit[3], bit[2], bit[1], bit[0]);
 }
 
+uint16_t Oxii_check_crc16(uint8_t *data, size_t length) 
+{
+    uint16_t crc = 0xFFFF;
+    uint16_t polynomial = 0x04C1;
+
+    for (size_t i = 0; i < length; i++) 
+	{
+        crc ^= ((uint16_t)data[i] << 8);
+        for (uint8_t bit = 0; bit < 8; bit++) 
+		{
+            if (crc & 0x8000) {
+                crc = (crc << 1) ^ polynomial;
+            } 
+			else {
+                crc <<= 1;
+            }
+        }
+    }
+    return crc;
+}
+
 uint32_t Oxii_check_crc32(uint8_t *data, size_t length)
 {
     uint32_t crc = 0xFFFFFFFF;
@@ -199,7 +220,6 @@ uint32_t Oxii_check_crc32(uint8_t *data, size_t length)
     for (size_t i = 0; i < length; i++) 
     {
         crc ^= ((uint32_t)data[i] << 24);
-
         for (uint8_t bit = 0; bit < 8; bit++) 
         {
             if (crc & 0x80000000) {
@@ -210,7 +230,6 @@ uint32_t Oxii_check_crc32(uint8_t *data, size_t length)
             }
         }
     }
-
     return crc ^ 0xFFFFFFFF;
 }
 
@@ -246,6 +265,14 @@ uint32_t Oxii_generate_totp(uint8_t *key, size_t key_len, uint64_t timestamp)
     otp = otp % 1000000;
     
     return otp;
+}
+
+uint32_t Oxii_check_crc16_mac_device()
+{
+	char mac_device_string[20] = "";
+	sprintf(mac_device_string, "%02x%02x%02x%02x%02x%02x", g_macDevice[0], g_macDevice[1], g_macDevice[2], g_macDevice[3], g_macDevice[4], g_macDevice[5]);
+	uint32_t result = Oxii_check_crc16((uint8_t*)mac_device_string, strlen(mac_device_string));
+	return result;
 }
 
 uint32_t Oxii_check_crc32_mac_device()

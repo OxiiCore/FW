@@ -45,6 +45,7 @@ void BLE_sentToMobile(const char *sentMes);
 void BLE_sendToBleControlChar(const char *sentMes);
 void BLE_reAdvertising();
 void BLE_advertisingSpecial(uint32_t otp);
+void BLE_iBeaconSetSpecial(uint16_t major, uint16_t minor);
 void BLE_releaseBle();
 void BLE_sendInfoWhenBleStart();
 void BLE_startModeHardReset();

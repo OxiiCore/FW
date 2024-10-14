@@ -745,11 +745,15 @@ static void app_subTaskCommon(void *arg)
     uint16_t countTime_1 = 0;
     uint32_t timeChangeAdvSpecial = 0;
 
-    uint32_t crc32_mac = Oxii_check_crc32_mac_device();
+    uint16_t crc16_mac = Oxii_check_crc16_mac_device();
+    // uint32_t crc32_mac = Oxii_check_crc32_mac_device();
+
     md5_checksum_serial_number();
-    sprintf(oxii_identify_otp, "OXII-%08x-%s", crc32_mac, oxii_md5_sn);
+    sprintf(oxii_identify_otp, "OXII-%04x-%s", crc16_mac, oxii_md5_sn);
+    // sprintf(oxii_identify_otp, "OXII-%08x-%s", crc32_mac, oxii_md5_sn);
 
     otp_set = Oxii_generate_totp((uint8_t*)oxii_identify_otp, strlen(oxii_identify_otp), 0);
+    uint16_t otp_4n = otp_set/100;
     // log_warning("oxii_identify: %s, otp: %d", oxii_identify_otp, otp_set);
 
     while (1)
@@ -760,7 +764,8 @@ static void app_subTaskCommon(void *arg)
             if (timeChangeAdvSpecial == 0) 
             {
                 timeChangeAdvSpecial = xTaskGetTickCount();
-                BLE_advertisingSpecial(otp_set);
+                // BLE_advertisingSpecial(otp_set);
+                BLE_iBeaconSetSpecial(crc16_mac, otp_4n);
                 // MQTT_PublishInfoLocate(otp_set);
             }
             if ((xTaskGetTickCount() - timeChangeAdvSpecial) > TIME_ADV_SPECIAL) timeChangeAdvSpecial = 0;
