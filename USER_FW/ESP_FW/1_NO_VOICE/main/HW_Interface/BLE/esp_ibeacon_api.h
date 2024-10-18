@@ -80,7 +80,7 @@ typedef struct {
 #define OXII_UUID       {0xfc, 0x34, 0x9b, 0x5a, 0x80, 0x00, 0x05, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAD, 0x12, 0x00, 0x00}
 #define OXII_MAJOR      10000
 #define OXII_MINOR      0
-#define OXII_ID         0x6789
+#define OXII_ID         0x004C
 
 /* For iBeacon packet format, please refer to Apple "Proximity Beacon Specification" doc */
 /* Constant part of iBeacon data */
