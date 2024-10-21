@@ -1070,7 +1070,7 @@ void BLE_iBeaconSetSpecial(uint16_t major, uint16_t minor)
     esp_ble_ibeacon_t ibeacon_adv_data;
     vendor_config.major = ENDIAN_CHANGE_U16(major);
     vendor_config.minor = ENDIAN_CHANGE_U16(minor);
-    esp_err_t status = esp_ble_config_ibeacon_data (&vendor_config, &ibeacon_adv_data);
+    esp_err_t status = esp_ble_config_ibeacon_data(&vendor_config, &ibeacon_adv_data);
     if (status == ESP_OK)
     {
         ble_adv_params.adv_type = ADV_TYPE_NONCONN_IND;

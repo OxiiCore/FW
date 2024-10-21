@@ -38,7 +38,7 @@ const uint8_t uuid_zeros[ESP_UUID_LEN_128] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 /* For iBeacon packet format, please refer to Apple "Proximity Beacon Specification" doc */
 /* Constant part of iBeacon data */
 esp_ble_ibeacon_head_t ibeacon_common_head = {
-    .flags = {0x02, 0x01, 0x06},
+    .flags = {0x02, 0x01, 0x1A},
     .length = 0x1A,
     .type = 0xFF,
     .company_id = OXII_ID,
