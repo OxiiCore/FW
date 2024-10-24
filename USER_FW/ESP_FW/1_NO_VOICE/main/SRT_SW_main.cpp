@@ -41,6 +41,7 @@
 #include "wifi_repeater.h"
 #include "MKP_W_Protocol.h"
 #include "hlw8012.h"
+#include "esp_ibeacon_api.h"
 
 /*******************************************************************************
  * Definitions
@@ -68,7 +69,7 @@
 #define TIME_TASK_IR 200
 #define TIME_OUT_IR_SEND 2000
 #define TIME_OUT_BLINK_LED 15000
-#define TIME_ADV_SPECIAL 300000
+#define TIME_ADV_SPECIAL 20000
 
 /*******************************************************************************
  * Extern Variables
@@ -742,6 +743,7 @@ static void app_mainTaskCommon(void *arg)
 static void app_subTaskCommon(void *arg)
 {
     bool cronjobIsStarted = false;
+    uint8_t step_change_cid_ibeacon = 0;
     uint16_t countTime_1 = 0;
     uint32_t timeChangeAdvSpecial = 0;
 
@@ -761,14 +763,22 @@ static void app_subTaskCommon(void *arg)
         // phát bản tin quảng bá check vị trí
         if ((advertising_special== true) && (!isHardReset && !infoWifiRepeater.checkFactoryDefault && !isWifiCofg && !returnConfigWifi))
         {
-            if (timeChangeAdvSpecial == 0) 
+            if ((timeChangeAdvSpecial == 0) && (step_change_cid_ibeacon == 0)) 
             {
                 timeChangeAdvSpecial = xTaskGetTickCount();
-                // BLE_advertisingSpecial(otp_set);
-                BLE_iBeaconSetSpecial(crc16_mac, otp_4n);
-                // MQTT_PublishInfoLocate(otp_set);
+                BLE_iBeaconSetSpecial(APPLE_ID , crc16_mac, otp_4n);
+                step_change_cid_ibeacon = 1;
             }
-            if ((xTaskGetTickCount() - timeChangeAdvSpecial) > TIME_ADV_SPECIAL) timeChangeAdvSpecial = 0;
+            if (((xTaskGetTickCount() - timeChangeAdvSpecial) > TIME_ADV_SPECIAL) && (step_change_cid_ibeacon == 1))
+            {
+                BLE_iBeaconSetSpecial(NORDIC_ID , crc16_mac, otp_4n);
+                step_change_cid_ibeacon = 2;
+            }
+            if (((xTaskGetTickCount() - timeChangeAdvSpecial) > (TIME_ADV_SPECIAL*2)) && (step_change_cid_ibeacon == 2))
+            {
+                timeChangeAdvSpecial = 0;
+                step_change_cid_ibeacon = 0;
+            }
         }
 
         // khi có mạng sẽ cập nhật thời gian online,start cron job

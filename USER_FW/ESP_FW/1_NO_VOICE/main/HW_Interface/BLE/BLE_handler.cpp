@@ -113,7 +113,6 @@ extern uint16_t Wifi_ListSsidLen;
 extern uint32_t timeTurnOffBlinkLed;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
-extern esp_ble_ibeacon_vendor_t vendor_config;
 
 /*******************************************************************************
  * Typedef Variables
@@ -1060,22 +1059,39 @@ void BLE_advertisingSpecial(uint32_t otp)
     esp_ble_gap_config_adv_data(&oxii_special_adv_data);
 }
 
-void BLE_iBeaconSetSpecial(uint16_t major, uint16_t minor)
+void BLE_iBeaconSetSpecial(uint16_t cid, uint16_t major, uint16_t minor)
 {
     if (!ble_inited)
     {
         printf("wait BLE init...\n");
         return;
     } 
-    esp_ble_ibeacon_t ibeacon_adv_data;
-    vendor_config.major = ENDIAN_CHANGE_U16(major);
-    vendor_config.minor = ENDIAN_CHANGE_U16(minor);
-    esp_err_t status = esp_ble_config_ibeacon_data(&vendor_config, &ibeacon_adv_data);
+
+    uint8_t raw_ibeacon_data[ESP_BLE_ADV_DATA_LEN_MAX] = {
+        0x02, 0x01, 0x1A, 
+        0x1A, 0xFF, 
+        0x59, 0x00, 
+        0x02, 0x15, 
+        0xFC, 0x34, 0x9B, 0x5A, 0x80, 0x00, 0x05, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAD, 0x12, 0x00, 0x00, 
+        0xFF, 0x0C, 
+        0x24, 0x6E, 
+        0xC5
+    };
+    raw_ibeacon_data[5] = (cid) & 0xff;
+    raw_ibeacon_data[6] = (cid>>8) & 0xff;
+
+    raw_ibeacon_data[25] = (major>>8) & 0xff;
+    raw_ibeacon_data[26] = (major) & 0xff;
+
+    raw_ibeacon_data[27] = (minor>>8) & 0xff;
+    raw_ibeacon_data[28] = (minor) & 0xff;
+
+    ble_adv_params.adv_type = ADV_TYPE_NONCONN_IND;
+    esp_err_t status = esp_ble_gap_config_adv_data_raw((uint8_t*)&raw_ibeacon_data, sizeof(raw_ibeacon_data));
     if (status == ESP_OK)
     {
-        ble_adv_params.adv_type = ADV_TYPE_NONCONN_IND;
-        esp_ble_gap_config_adv_data_raw((uint8_t*)&ibeacon_adv_data, sizeof(ibeacon_adv_data));
-        log_warning("Config iBeacon Data %d - %d\n", major, minor);
+        
+        log_warning("Config iBeacon Data: Cid[0x%04x] Major[%d] Minor[%d]\n", cid, major, minor);
     }
     else 
     {

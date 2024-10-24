@@ -78,15 +78,17 @@ typedef struct {
  * Please refer to http://zb.weixin.qq.com for further information. */
 
 #define OXII_UUID       {0xfc, 0x34, 0x9b, 0x5a, 0x80, 0x00, 0x05, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAD, 0x12, 0x00, 0x00}
-#define OXII_MAJOR      10000
-#define OXII_MINOR      0
-#define OXII_ID         0x0059
+
+#define ESP_ID          0x02E5
+#define NORDIC_ID       0x0059
+#define APPLE_ID        0x004C
 
 /* For iBeacon packet format, please refer to Apple "Proximity Beacon Specification" doc */
 /* Constant part of iBeacon data */
 
 /* Extern Variables --------------------------------------------------------- */
 extern esp_ble_ibeacon_head_t ibeacon_common_head;
+extern esp_ble_ibeacon_vendor_t vendor_config;
 
 /* Exported functions ------------------------------------------------------- */
 bool esp_ble_is_ibeacon_packet(uint8_t *adv_data, uint8_t adv_data_len);

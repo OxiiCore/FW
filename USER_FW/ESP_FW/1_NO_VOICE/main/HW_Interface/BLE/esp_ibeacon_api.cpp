@@ -41,15 +41,15 @@ esp_ble_ibeacon_head_t ibeacon_common_head = {
     .flags = {0x02, 0x01, 0x1A},
     .length = 0x1A,
     .type = 0xFF,
-    .company_id = OXII_ID,
+    .company_id = ESP_ID,
     .beacon_type = 0x1502
 };
 
 /* Vendor part of iBeacon data*/
 esp_ble_ibeacon_vendor_t vendor_config = {
     .proximity_uuid = OXII_UUID,
-    .major = ENDIAN_CHANGE_U16(OXII_MAJOR),
-    .minor = ENDIAN_CHANGE_U16(OXII_MINOR),
+    .major = 0,
+    .minor = 0,
     .measured_power = (int8_t)0xC5
 };
 
