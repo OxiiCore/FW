@@ -1087,7 +1087,7 @@ void BLE_iBeaconSetSpecial(uint16_t cid, uint16_t major, uint16_t minor)
     raw_ibeacon_data[28] = (minor) & 0xff;
 
     ble_adv_params.adv_type = ADV_TYPE_NONCONN_IND;
-    esp_err_t status = esp_ble_gap_config_adv_data_raw((uint8_t*)&raw_ibeacon_data, sizeof(raw_ibeacon_data));
+    esp_err_t status = esp_ble_gap_config_adv_data_raw(raw_ibeacon_data, sizeof(raw_ibeacon_data));
     if (status == ESP_OK)
     {
         
