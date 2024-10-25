@@ -766,12 +766,12 @@ static void app_subTaskCommon(void *arg)
             if ((timeChangeAdvSpecial == 0) && (step_change_cid_ibeacon == 0)) 
             {
                 timeChangeAdvSpecial = xTaskGetTickCount();
-                BLE_iBeaconSetSpecial(APPLE_ID , crc16_mac, otp_4n);
+                BLE_iBeaconSetSpecial(APPLE_ID, crc16_mac, otp_4n);
                 step_change_cid_ibeacon = 1;
             }
             if (((xTaskGetTickCount() - timeChangeAdvSpecial) > TIME_ADV_SPECIAL) && (step_change_cid_ibeacon == 1))
             {
-                BLE_iBeaconSetSpecial(NORDIC_ID , crc16_mac, otp_4n);
+                BLE_iBeaconSetSpecial(NORDIC_ID, crc16_mac, otp_4n);
                 step_change_cid_ibeacon = 2;
             }
             if (((xTaskGetTickCount() - timeChangeAdvSpecial) > (TIME_ADV_SPECIAL*2)) && (step_change_cid_ibeacon == 2))

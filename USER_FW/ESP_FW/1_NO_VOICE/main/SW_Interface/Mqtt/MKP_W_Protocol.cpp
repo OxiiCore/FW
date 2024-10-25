@@ -409,21 +409,21 @@ void PROTO_processCmd(char *data)
 				if(cJSON_GetObjectItem(msgObject,"d")->valueint) end_active_device = true;
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_WIFI_REPEATER) == 0)
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
-			}
-		}
-		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_SMART_REPEATER) == 0)
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				if (cJSON_GetObjectItem(msgObject,"d")->valueint) Wifi_enableSmartRepeater();
-				else Wifi_disableSmartRepeater();
-			}
-		}
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_WIFI_REPEATER) == 0)
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
+		// 	}
+		// }
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_SMART_REPEATER) == 0)
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		if (cJSON_GetObjectItem(msgObject,"d")->valueint) Wifi_enableSmartRepeater();
+		// 		else Wifi_disableSmartRepeater();
+		// 	}
+		// }
 		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CALL_SWITCH) == 0)
 		// {
 		// 	if(cJSON_HasObjectItem(msgObject,"d"))
@@ -432,17 +432,17 @@ void PROTO_processCmd(char *data)
 		// 		else log_warning("Call switch is running");
 		// 	}
 		// }
-		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CHANGE_WIFI) == 0)
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				if (isHardReset) {
-					log_warning("Hard reset is running");
-					goto deleteMsgObject;
-				}
-				if(cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
-			}
-		}
+		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CHANGE_WIFI) == 0)
+		// {
+		// 	if(cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		if (isHardReset) {
+		// 			log_warning("Hard reset is running");
+		// 			goto deleteMsgObject;
+		// 		}
+		// 		if(cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
+		// 	}
+		// }
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_USER_DATA) == 0)
 		{
 			if(cJSON_HasObjectItem(msgObject,"d"))
