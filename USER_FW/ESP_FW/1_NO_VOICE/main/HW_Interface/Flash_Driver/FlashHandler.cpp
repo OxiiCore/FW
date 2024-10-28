@@ -91,16 +91,16 @@ typedef struct DataInfoIdStr
 void FlashHandler_Initialize()
 {
     nvs_flash_init();
-    nvs_flash_init_partition(PARTITION_IRDATA);
+    // nvs_flash_init_partition(PARTITION_IRDATA);
     Flash_loadDataActiveDevice();
-    Flash_loadInfoRepeater();
-    Flash_loadSmartRepeater();
-    Flash_loadReturnConfigWifi();
+    // Flash_loadInfoRepeater();
+    // Flash_loadSmartRepeater();
+    // Flash_loadReturnConfigWifi();
     // Flash_loadInfoTimeoutDisconnect();
-    FlashHandler_getDataIrLocal();
-    FlashHandler_getDataOtaInStore();
+    // FlashHandler_getDataIrLocal();
+    // FlashHandler_getDataOtaInStore();
     FlashHandler_initInfoSwitch();
-    FlashHandler_hlw8012FlashInit();
+    // FlashHandler_hlw8012FlashInit();
 }
 
 void FlashHandler_initInfoSwitch()
@@ -109,18 +109,18 @@ void FlashHandler_initInfoSwitch()
     {
         FlashHandler_saveDeviceInfoInStore();      
     }
-    if (!FlashHandler_getUserData())
-    {
-        FlashHandler_saveUserData(); 
-    }
-    if(!FlashHandler_getIconEnableInStore())
-    {
-        FlashHandler_saveIconEnableInStore();
-    }
-    if(!FlashHandler_getOxiiLocateInStore())
-    {
-        FlashHandler_saveOxiiLocateInStore();
-    }
+    // if (!FlashHandler_getUserData())
+    // {
+    //     FlashHandler_saveUserData(); 
+    // }
+    // if(!FlashHandler_getIconEnableInStore())
+    // {
+    //     FlashHandler_saveIconEnableInStore();
+    // }
+    // if(!FlashHandler_getOxiiLocateInStore())
+    // {
+    //     FlashHandler_saveOxiiLocateInStore();
+    // }
 }
 
 void FlashHandler_resetUserSetting()
