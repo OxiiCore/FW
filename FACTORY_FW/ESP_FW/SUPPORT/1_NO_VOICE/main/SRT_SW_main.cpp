@@ -180,7 +180,27 @@ void app_irTask()
                 {
                     irDecodeData_t decode = irRemoteLib_decodeTest((uint16_t*)raw_test.buf, raw_test.len);
                     // mode test IR,dùng để test cho jig,không chạy mode này khi hoạt động bình thường
-                    remoteControl_testFactory((uint16_t*)raw_test.buf, raw_test.len);
+                    // remoteControl_testFactory((uint16_t*)raw_test.buf, raw_test.len);
+                    if (decode.decode_type == NEC_LIKE)
+                    {
+                        if (decode.value == 0x1A2B3C4D)
+                        {
+                            printf("IR Test OK\n");
+                            char testBufSend[50] = "";
+                            sprintf(testBufSend,"[IR_TEST,PASS]$");
+                            UART_sendRightNow(testBufSend);
+                        }
+                        else
+                        {
+                            log_error("IR Test Fail");
+                            UART_sendRightNow("[IR_TEST,FAIL]$");
+                        }
+                    }
+                    else
+                    {
+                        log_error("IR Test Fail");
+                        UART_sendRightNow("[IR_TEST,FAIL]$");
+                    }
                     free(raw_test.buf);
                     raw_test.len = 0;
                     break;
