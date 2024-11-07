@@ -53,7 +53,6 @@ extern bool checkStateOtaEsp;
 extern bool isHardReset;
 extern bool IR_oldDataLocal;
 extern bool sendPowerByHour;
-extern bool advertising_special;
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
@@ -88,19 +87,19 @@ typedef struct DataInfoIdStr
 /*******************************************************************************
  * Application Functions
  ******************************************************************************/
-void FlashHandler_Initialize()
+void FlashHandler_init()
 {
     nvs_flash_init();
-    // nvs_flash_init_partition(PARTITION_IRDATA);
+    nvs_flash_init_partition(PARTITION_IRDATA);
     Flash_loadDataActiveDevice();
-    // Flash_loadInfoRepeater();
-    // Flash_loadSmartRepeater();
-    // Flash_loadReturnConfigWifi();
-    // Flash_loadInfoTimeoutDisconnect();
-    // FlashHandler_getDataIrLocal();
-    // FlashHandler_getDataOtaInStore();
+    Flash_loadInfoRepeater();
+    Flash_loadSmartRepeater();
+    Flash_loadReturnConfigWifi();
+    Flash_loadInfoTimeoutDisconnect();
+    FlashHandler_getDataIrLocal();
+    FlashHandler_getDataOtaInStore();
     FlashHandler_initInfoSwitch();
-    // FlashHandler_hlw8012FlashInit();
+    FlashHandler_hlw8012FlashInit();
 }
 
 void FlashHandler_initInfoSwitch()
@@ -109,18 +108,27 @@ void FlashHandler_initInfoSwitch()
     {
         FlashHandler_saveDeviceInfoInStore();      
     }
-    // if (!FlashHandler_getUserData())
+    if (!FlashHandler_getUserData())
+    {
+        FlashHandler_saveUserData(); 
+    }
+    // if(!FlashHandler_getRegisterStt())
     // {
-    //     FlashHandler_saveUserData(); 
+    //     FlashHandler_saveRegisterStt();  
     // }
-    // if(!FlashHandler_getIconEnableInStore())
-    // {
-    //     FlashHandler_saveIconEnableInStore();
-    // }
-    // if(!FlashHandler_getOxiiLocateInStore())
-    // {
-    //     FlashHandler_saveOxiiLocateInStore();
-    // }
+    if(!FlashHandler_getMcuOtaStt())
+    {
+        FlashHandler_saveMcuOtaStt();
+    }
+    // if (!FlashHandler_getComMode())
+	// {
+	// 	FlashHandler_saveComMode();
+	// }
+    if(!FlashHandler_getIconEnableInStore())
+    {
+        FlashHandler_saveIconEnableInStore();
+    }
+    // bldMcu_initPw();
 }
 
 void FlashHandler_resetUserSetting()
@@ -1060,36 +1068,6 @@ bool FlashHandler_saveIrSettingInStore()
     else
     {
         log_error("save ir setting false");
-        return false;
-    }
-}
-
-bool FlashHandler_getOxiiLocateInStore()
-{
-    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_CHECK_LOCATE,&advertising_special))
-    {
-        printf("got state locate ok\n");
-        printf(" state locate: %s\n", advertising_special == true ? "Yes" : "No");
-        return true;
-    }
-    else
-    {
-        printf("get state locate fail\n");
-        return false;
-    }
-    
-}
-
-bool FlashHandler_saveOxiiLocateInStore()
-{
-    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_CHECK_LOCATE,&advertising_special,sizeof(advertising_special)))
-    {
-        log_info("save state locate ok");
-        return true;
-    }
-    else
-    {
-        log_error("save state locate false");
         return false;
     }
 }

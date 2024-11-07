@@ -55,7 +55,6 @@ extern bool time_waitConnect;
 extern bool isWifiCofg;
 extern bool isHardReset;
 extern bool returnConfigWifi;
-extern bool advertising_special;
 extern char IP_Device[20];
 
 extern dataTimeoutDisconnect infoTimeoutDisconnect;
@@ -204,10 +203,10 @@ void Wifi_loadConfigWifiRepeater()
     strcpy(g_WifiRepeater_Password, infoWifiRepeater.WifiRepeater_Password);
 }
 
-void Wifi_setStateSwitchDefault()
+void Wifi_setStateRepeaterDefault()
 {
     infoWifiRepeater.checkFactoryDefault = false;
-    infoWifiRepeater.check_wifiRepeater = false;
+    infoWifiRepeater.check_wifiRepeater = true;
 	Flash_saveInfoRepeater();
 }
 
@@ -215,17 +214,14 @@ void Wifi_changeModeWifi(bool state)
 {
     if (isHardReset)
     {
-        log_error("Hard Reset is running");
+        log_warning("Hard Reset is running");
+		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) 
 	{
-		log_error("Config wifi is running,don't change wifi repeater");
-		return;
-    }
-    else if (advertising_special) 
-    {
-        log_error("Check locate is running,don't change wifi repeater");
+		log_warning("Config wifi is running,don't change wifi repeater");
+		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if(infoWifiRepeater.check_wifiRepeater && state)

@@ -27,6 +27,13 @@ typedef struct
 	char dataSend[100];
 }ConfirmEndOta;
 
+enum
+{
+	INDEX_UP,
+	INDEX_PRO_CODE,
+	INDEX_LEN_DATA
+};
+
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define PROPERTY_CODE_W_SWITCH   		"W_SWITCH"
@@ -65,9 +72,6 @@ typedef struct
 #define PRO_CODE_F_IR_SEND				"IRsend"
 #define PRO_CODE_F_IR_HVAC				"IRhvac"
 #define PRO_CODE_F_IR_ID_SETTING 		"IRidSetting"
-
-#define PROPERTY_CODE_ACT_LOCATE		"act_locate"
-#define PROPERTY_CODE_INFO_LOCATE		"info_locate"
 
 #define PROPERTY_RC_TEST        		"RC_TEST"
 #define PROPERTY_RC_LEARN       		"RC_LEARN"       

@@ -79,9 +79,6 @@ bool s_isFirstConnected = true;
 char topic_filter[4][30] = {0};
 int msgIdSubConfirm = -1;
 
-uint8_t count_error_connect = 0;
-uint16_t count_restart_client = 0;
-
 mqtt_certKey_t certKeyMqtt = {"none", "none"};
 mqtt_environment_t envir = {"none"};
 
@@ -183,9 +180,6 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 		case MQTT_EVENT_CONNECTED:
 		{
 			log_info("MQTT_EVENT_CONNECTED");
-			count_error_connect = 0;
-			count_restart_client = 0;
-
 			MQTT_SubscribeToDeviceTopic(g_product_Id);
 			if(!g_mqttHaveNewCertificate) MQTT_SubscribeTopicGetCert();
 			if(needConfirmNewCerificate) msgIdSubConfirm = MQTT_SubscribeTopicConfirmCert();
@@ -237,12 +231,6 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 			break;
 		case MQTT_EVENT_ERROR:
 			log_info("MQTT_EVENT_ERROR");
-			count_error_connect++;
-			if (count_error_connect >= 12) 
-			{
-				MQTT_restartClient();
-				count_error_connect = 0;
-			}
 			break;
 		default:
 			log_info("Other event id:%d", event->event_id);
@@ -254,7 +242,7 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
-void MQTT_Initialize()
+void MQTT_Init()
 {
 	if(FlashHandler_getEnvironmentMqttInStore() == false)
     {
@@ -318,16 +306,6 @@ void MQTT_Stop()
 	{
 		esp_mqtt_client_stop(g_mqttCientHandle);
 	}
-}
-
-void MQTT_restartClient()
-{
-	log_error(" -> Restart MQTT Client When MQTT_EVENT_ERROR");
-	Wifi_stop();
-	Oxii_Delay_Ms_Random(3000, 5000);
-	Wifi_start();
-	count_restart_client++;
-	log_error(" --> %s: %d", __func__, count_restart_client);
 }
 
 void MQTT_connectToServerDone()
@@ -584,21 +562,6 @@ void MQTT_PublishOtherLog(char* log)
     sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"log\":%s}}", timeString, log);
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
-    MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-}
-
-void MQTT_PublishInfoLocate(uint32_t otp)
-{
-    char pData[MAX_LEN_MSG] = "[]";
-    char pubTopicName[100] = {0};
-	char timeString[50] = "";
-    sprintf(timeString, "%s%02d-%02d-%02d %02d:%02d:%02d", timeLocal.tm_year >= 100 ? "20" : "19", 
-															timeLocal.tm_year >= 100 ?  timeLocal.tm_year - 100 : timeLocal.tm_year, 
-															timeLocal.tm_mon+1, timeLocal.tm_mday,
-                                                            timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
-    sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"otp\":%06d}}", timeString, otp);
-
-    pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_INFO_LOCATE,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
 }
 

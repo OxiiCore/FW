@@ -133,11 +133,11 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
             {
                 break;
             }
-            buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,list[i].ssid,strlen((char*)list[i].ssid));
+            Buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,list[i].ssid,strlen((char*)list[i].ssid));
             if (i != (apCount - 1))
             {
                 uint8_t tmp = SSID_SEPARATE;
-                buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,&tmp,1);
+                Buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,&tmp,1);
             }
                 
         }
@@ -221,7 +221,7 @@ void setProductId_defaultMac()
     printf("ProductId_default: %s\n",g_product_Id);
 }
 
-void Wifi_Initialize()
+void Wifi_init()
 {
     wifi_event_group = xEventGroupCreate();
     ESP_ERROR_CHECK(esp_netif_init());
@@ -242,19 +242,8 @@ void Wifi_start()
         ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler, NULL));
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_start());
-        log_warning("Start Wifi Success");
-    }
-}
 
-void Wifi_stop() 
-{
-    if (wifiState != Wifi_State_None)
-    {
-        wifiState = Wifi_State_None;
-        ESP_ERROR_CHECK(esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler));
-        ESP_ERROR_CHECK(esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler));
-        ESP_ERROR_CHECK(esp_wifi_stop());
-        log_warning("Stop Wifi Success");
+        // Wifi_getInfoStaCfg();
     }
 }
 
@@ -318,7 +307,6 @@ void Wifi_reConnect()
 
 void Wifi_startConfigMode() 
 {
-    vTaskDelay(1000/ portTICK_RATE_MS);
     if(wifiState == Wifi_State_Got_IP)
     {
         Wifi_startScan();

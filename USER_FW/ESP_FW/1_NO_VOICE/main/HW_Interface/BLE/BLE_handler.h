@@ -26,32 +26,30 @@ extern bool g_haveNewSsid ;
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
+#define BLE_MES_WIFI_OK                 "Wifi_OK"
 
-// message to sent to mobile
-#define BLE_MES_WIFI_OK "Wifi_OK"
+#define BLE_MES_RESET_OK                "Reset_OK"
+#define BLE_MES_RESET_FALSE             "Reset_FALSE"
 
-#define BLE_MES_RESET_OK "Reset_OK"
-#define BLE_MES_RESET_FALSE "Reset_FALSE"
-
-#define BLE_MES_USER_OK "User_OK"
-#define BLE_MES_USER_EXIST "User_EXIST"
-#define BLE_MES_USER_FALSE "User_FALSE"
-#define BLE_MES_BLE_CONTROL_MODE_OK "BLE_OK"
+#define BLE_MES_USER_OK                 "User_OK"
+#define BLE_MES_USER_EXIST              "User_EXIST"
+#define BLE_MES_USER_FALSE              "User_FALSE"
+#define BLE_MES_BLE_CONTROL_MODE_OK     "BLE_OK"
 
 /* Exported functions ------------------------------------------------------- */
 void BLE_init();
-void BLE_startConfigMode();
-void BLE_startControlMode();
-void BLE_stopBle();
+void BLE_start();
+void BLE_StopBLE();
 void BLE_sentToMobile(const char *sentMes);
+void BLE_startBleControlMode();
 void BLE_sendToBleControlChar(const char *sentMes);
+void BLE_setPropertyData(const char *pcode, const char *pdata);
 void BLE_reAdvertising();
-void BLE_advertisingSpecial(uint32_t otp);
-void BLE_iBeaconSetSpecial(uint16_t cid, uint16_t major, uint16_t minor);
 void BLE_releaseBle();
 void BLE_sendInfoWhenBleStart();
 void BLE_startModeHardReset();
-void BLE_configAdvOxiiSpecical(bool state);
+void BLE_beaconSetBeacon(uint16_t major, uint16_t minor);
+void BLE_advWhenHaveConnect(bool isHaveWifi);
 
 }
 

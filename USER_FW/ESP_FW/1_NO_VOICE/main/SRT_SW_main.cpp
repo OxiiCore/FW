@@ -41,7 +41,6 @@
 #include "wifi_repeater.h"
 #include "MKP_W_Protocol.h"
 #include "hlw8012.h"
-#include "esp_ibeacon_api.h"
 
 /*******************************************************************************
  * Definitions
@@ -68,9 +67,7 @@
 
 #define TIME_TASK_IR 200
 #define TIME_OUT_IR_SEND 2000
-// #define TIME_OUT_CALL_SWITCH 6000
 #define TIME_OUT_BLINK_LED 15000
-#define TIME_ADV_SPECIAL 10000
 
 /*******************************************************************************
  * Extern Variables
@@ -97,12 +94,6 @@ extern bool stateSmartRepeater;
 extern bool s_bleConnectBlinkLedSwitch;
 extern bool stateSmartRepeater;
 extern bool calculateThreshold;
-<<<<<<< HEAD
-extern char oxii_md5_sn[34];
-extern char oxii_identify_otp[100];
-=======
-// extern uint8_t isIrIdSetting;
->>>>>>> parent of ea105209 (edit ble)
 extern uint8_t connect_count;
 extern uint16_t mcuFirmVer;
 extern struct tm timeLocal;
@@ -138,21 +129,16 @@ bool returnConfigWifi = false;
 bool isIrTestFactory = true;
 bool time_waitConnect = false;
 bool waitScanWifiComplete = true;
-bool advertising_special = true;
 char g_product_Id[PRODUCT_ID_LEN];
 char g_password[PASSWORD_LEN] = HTTP_PWD;
 char g_macDevice[6];
 uint8_t g_registerStatus = NOT_REGISTER;
-// uint8_t beacon_stateServer = 0; 
 uint16_t timeoutCnt = 0;
-// uint16_t beaconMajor_WifiState = 1000;
-// uint16_t beaconMinor_DataWifiState = 0;
 uint32_t timeOutIrSendCmd = 0;
 uint32_t timeTurnOffBlinkLed = 0;
 uint32_t timeServerDisconnected = 0;
 uint32_t timeSetPowerThreshold = 0;
 uint32_t g_user_ID = 0;
-uint32_t otp_set = 0;
 ir_state_t irState = STATE_IR_NONE;
 RingbufHandle_t rb = NULL;
 time_t time_now;
@@ -185,11 +171,13 @@ void printResetReason()
 
 void printCommonMode()
 {
-    if (infoWifiRepeater.check_wifiRepeater == true) {
+    if (infoWifiRepeater.check_wifiRepeater == true) 
+    {
         g_comMode = COM_MODE_WIFI_REPEATER;
         log_warning("\n\rMain_Mode_Name: \"COM_MODE_WIFI_REPEATER\" [%d]\n", COM_MODE_WIFI_REPEATER);
     }
-    else {
+    else 
+    {
         g_comMode = COM_MODE_WIFI_BLE;
         log_warning("\n\rMain_Mode_Name: \"COM_MODE_WIFI_BLE\" [%d]\n", COM_MODE_WIFI_BLE);
     }
@@ -264,7 +252,7 @@ void app_processIr()
                     mark_us = (uint32_t)(item[i].duration0) * 10 / RMT_TICK_10_US;
                     space_us = (uint32_t)(item[i].duration1) * 10 / RMT_TICK_10_US;
 
-                    if (isLearningIr /*|| isIrIdSetting*/)
+                    if (isLearningIr)
                     {
                         printf("Item %4d: +%5d, -%5d\n", i, mark_us, space_us);
                     }
@@ -283,13 +271,8 @@ void app_processIr()
                 {
                     irDecodeData_t decode = irRemoteLib_decodeTest((uint16_t*)raw_test.buf, raw_test.len);
                     // Vào học lệnh
-                    if (isLearningIr /*|| isIrIdSetting*/)
+                    if (isLearningIr)
                     {
-                        // if(isIrIdSetting)
-                        // {
-                        //     irDecode_setDecode(decode,(ir_decode_id_t)(isIrIdSetting - 1));
-                        //     remoteControl_idSettingLearnRequest(0); // exit
-                        // }
                         if (isLearningIr) 
                         {
                             remoteControl_logReturnLearn(decode);
@@ -297,12 +280,7 @@ void app_processIr()
                             remoteControl_updateMode(false);
                         }
                         isLearningIr = false;
-                        // isIrIdSetting = false;
                     }
-                    // else
-                    // {
-                    //     irDecode_checkMatchData(decode);
-                    // }
                     free(raw_test.buf);
                     raw_test.len = 0;
                     break;
@@ -312,7 +290,7 @@ void app_processIr()
             } 
             else 
             {
-                if (isLearningIr /*|| isIrIdSetting*/)
+                if (isLearningIr)
                 {
                     timeoutCnt++;
                     Out_setLedIdx(LED_STATUS_IR, timeoutCnt%2);
@@ -327,7 +305,7 @@ void app_processIr()
                     timeoutCnt = 0;
                 }
 
-                if ((isLearningIr /*|| isIrIdSetting*/) && (timeoutCnt >= 100)) 
+                if ((isLearningIr) && (timeoutCnt >= 100)) 
                 {
                     if (isLearningIr)
                     {
@@ -335,11 +313,6 @@ void app_processIr()
                         remoteControl_updateMode(false);
                         isLearningIr = false;
                     }
-                    // if(isIrIdSetting)
-                    // {
-                    //     remoteControl_idSettingLearnRequest(0); //exit
-                    //     isIrIdSetting = false;
-                    // }
                     timeoutCnt = 0;
                     if (raw_test.buf != NULL)
                     {
@@ -402,58 +375,7 @@ void app_processIr()
 
 void app_processLedIndication()
 {
-<<<<<<< HEAD
     // Led Indication
-    // if (isHardReset)
-    // {
-    //     Out_ledHardReset();
-    // }
-    // else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect)
-    // {
-    //     if (infoWifiRepeater.checkFactoryDefault) Out_ledAddUser();
-    //     else Out_ledWaitConnect();
-    // }
-    // else if (checkRealTimeLocal())
-    // {
-    //     if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
-    //     {
-    //         // wait nofify sntp, nếu get được time thì chạy schedule
-    //         Out_setLedWifi((g_isMqttConnected == true) ? COLOR_WIFI_BLUE : COLOR_WIFI_YELLOW);
-    //     }
-    // }
-    // else
-    // {
-    //     bool isEnableIcon = true;
-    //     if (iconEnable.enable == false)
-    //     {
-    //         if (iconEnable.range[0] < iconEnable.range[1]) // vd 6h -> 18h
-    //         {
-    //             if(timeLocal.tm_hour >= iconEnable.range[0] && timeLocal.tm_hour < iconEnable.range[1])
-    //             {
-    //                 isEnableIcon = false;
-    //             }
-    //         }
-    //         else // vd 22h -> 5h
-    //         {
-    //             if (timeLocal.tm_hour >= iconEnable.range[1] && timeLocal.tm_hour < iconEnable.range[0])
-    //             {
-    //                 // không xử lý
-    //             }
-    //             else
-    //             {
-    //                 isEnableIcon = false;
-    //             }
-    //         }
-    //     }
-    //     if (isEnableIcon == false)
-    //     {
-    //         Out_setLedWifi(COLOR_WIFI_NONE);
-    //     }
-    //     else if (!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
-    //     {
-            if (g_isMqttConnected)
-=======
-    // led indicate
     if (isHardReset)
     {
         Out_ledHardReset();
@@ -474,9 +396,9 @@ void app_processLedIndication()
     else
     {
         bool isEnableIcon = true;
-        if(iconEnable.enable == false)
+        if (iconEnable.enable == false)
         {
-            if(iconEnable.range[0] < iconEnable.range[1]) // vd 6h -> 18h
+            if (iconEnable.range[0] < iconEnable.range[1]) // vd 6h -> 18h
             {
                 if(timeLocal.tm_hour >= iconEnable.range[0] && timeLocal.tm_hour < iconEnable.range[1])
                 {
@@ -485,7 +407,7 @@ void app_processLedIndication()
             }
             else // vd 22h -> 5h
             {
-                if(timeLocal.tm_hour >= iconEnable.range[1] && timeLocal.tm_hour < iconEnable.range[0])
+                if (timeLocal.tm_hour >= iconEnable.range[1] && timeLocal.tm_hour < iconEnable.range[0])
                 {
                     // không xử lý
                 }
@@ -495,14 +417,13 @@ void app_processLedIndication()
                 }
             }
         }
-        if(!isEnableIcon)
+        if (isEnableIcon == false)
         {
             Out_setLedWifi(COLOR_WIFI_NONE);
         }
-        else if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
+        else if (!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
         {
-            if(g_isMqttConnected)
->>>>>>> parent of ea105209 (edit ble)
+            if (g_isMqttConnected)
             {
                 Out_setLedWifi(COLOR_WIFI_BLUE);
             }
@@ -510,27 +431,32 @@ void app_processLedIndication()
             {
                 Out_setLedWifi(COLOR_WIFI_YELLOW);
             }
-    //     }
-    // }
-
-    vTaskDelay(200/portTICK_PERIOD_MS);
+        }
+    }
 }
 
-void app_taskCommon(void *arg)
+/*******************************************************************************
+ * App Main Task Common
+ ******************************************************************************/
+static void app_mainTaskCommon(void *arg)
 {
     uint32_t timeOutConfigWifi_2min = 0;
     uint32_t timeOutConfigWifi_20s = 0;
     uint32_t timeWifiDisconnected = 0;
     uint32_t timeCountRetryConnect = 0;
     uint32_t timeCountWaitConnect = 0;
+    uint32_t timeCountCallSwitch = 0;
     uint32_t timeCountHardReset = 0;
     uint32_t timeApConnectWifiRepeater = 0;
+    uint16_t countTime_1 = 0, countTime_2 = 0;
     bool checkServerDisconnect = true;
-    bool needUpdateOtpLocate = true;
+    bool cronjobIsStarted = false;
     bool retryConnectWhenHaveNewWifi = false;
+    
     irRemoteLib_registerFuncHardwareIrSend(IRSender_sendRaw);
     irRemoteLib_initReveive();
-    while(1)
+
+    while (1)
     {
         // khi hard reset,nếu time out sẽ reset lại mạch
         if (isHardReset)
@@ -574,7 +500,7 @@ void app_taskCommon(void *arg)
             // khi có list wifi,phát BLE truy cập cả 2 profiles A,B
             if (g_haveWifiList)
             {
-                BLE_startConfigMode();
+                BLE_start();
                 g_haveWifiList = false;
             }
             // khi config wifi,sau khi scan xong và có danh sách wifi và ble start thành công,khi có kết nối server mạch sẽ gửi info cho app
@@ -644,40 +570,39 @@ void app_taskCommon(void *arg)
             ESP_resetChip();
         }
 
-        // if (!g_isMqttConnected)
-        // {
-        //     // thời điểm mất kết nối với server
-        //     if (timeServerDisconnected == 0)
-        //     {
-        //         timeServerDisconnected = xTaskGetTickCount();
-        //     }
-        //     else if (!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
-        //     {
-        //         // khi mất kết nối tới server quá lâu sẽ lưu lại trạng thái timeout disconnect
-        //         if (((xTaskGetTickCount() - timeServerDisconnected) > MAX_TIME_NOT_CONNECTED) && (!infoTimeoutDisconnect.confirmTimeoutDisconnect))
-        //         {
-        //             infoTimeoutDisconnect.confirmTimeoutDisconnect = true;
-        //             if (infoWifiRepeater.check_wifiRepeater) infoTimeoutDisconnect.wifiMode = 1;
-        //             else infoTimeoutDisconnect.wifiMode = 2;
-        //             Flash_saveInfoTimeoutDisconnect();
-        //         }
-        //     }
-        // }       
-        // else
-        // {
-        //     timeServerDisconnected = 0;
-        // }
-
+        if (!g_isMqttConnected)
+        {
+            // thời điểm mất kết nối với server
+            if (timeServerDisconnected == 0)
+            {
+                timeServerDisconnected = xTaskGetTickCount();
+            }
+            else if (!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault)
+            {
+                // khi mất kết nối tới server quá lâu sẽ lưu lại trạng thái timeout disconnect
+                if (((xTaskGetTickCount() - timeServerDisconnected) > MAX_TIME_NOT_CONNECTED) && (!infoTimeoutDisconnect.confirmTimeoutDisconnect))
+                {
+                    infoTimeoutDisconnect.confirmTimeoutDisconnect = true;
+                    if (infoWifiRepeater.check_wifiRepeater) infoTimeoutDisconnect.wifiMode = 1;
+                    else infoTimeoutDisconnect.wifiMode = 2;
+                    Flash_saveInfoTimeoutDisconnect();
+                }
+            }
+        }       
+        else
+        {
+            timeServerDisconnected = 0;
+        }
         // khi mất kết nối quá lâu sẽ chạy task xử lý quá trình timeout disconnect
-        // if (checkServerDisconnect && infoTimeoutDisconnect.confirmTimeoutDisconnect && !g_newInfoWifiPass)
-        // {
-        //     checkServerDisconnect = false;
-        //     waitScanWifiComplete = false;
-        //     GatewayConfig_processTimeoutDisconnect();
-        // }
+        if (checkServerDisconnect && infoTimeoutDisconnect.confirmTimeoutDisconnect && !g_newInfoWifiPass)
+        {
+            checkServerDisconnect = false;
+            waitScanWifiComplete = false;
+            GatewayConfig_processTimeoutDisconnect();
+        }
 
         // thiết bị reconnect vào router khi router bị treo or full IP
-        if(time_waitConnect) 
+        if (time_waitConnect) 
         {
             if (timeCountWaitConnect == 0) timeCountWaitConnect = xTaskGetTickCount();
             if ((xTaskGetTickCount() - timeCountWaitConnect) > WIFI_RECONNECT_INTERVAL)
@@ -715,65 +640,25 @@ void app_taskCommon(void *arg)
         if (infoWifiRepeater.checkFactoryDefault && !infoWifiRepeater.checkStateWifiDefault)
         {
             log_warning("Set Mode Wifi Repeater Default");
-            Wifi_setStateSwitchDefault();
+            Wifi_setStateRepeaterDefault();
             ESP_resetChip();
         }
 
-<<<<<<< HEAD
-=======
-        // khi hard-reset thì luôn phát bản tin adv
-        // if((countTime_1++ >= 10) && !isHardReset)
-        // {
-        //     countTime_1 = 0;
-        //     if(!isWifiCofg && !returnConfigWifi && !infoWifiRepeater.checkFactoryDefault && !infoTimeoutDisconnect.confirmTimeoutDisconnect)
-        //     {
-        //         if(g_isMqttConnected)
-        //         {
-        //             if(beacon_stateServer == 0 && !infoWifiRepeater.check_wifiRepeater)
-        //             {
-        //                 // có kết nối tới server sẽ không phát bản tin adv
-        //                 beacon_stateServer = 1;
-        //                 BLE_advWhenHaveConnect(true);
-        //             }
-        //         }
-        //         else
-        //         {
-        //             if(beacon_stateServer == 1 && !infoWifiRepeater.check_wifiRepeater)
-        //             {
-        //                 // không có kết nối tới server sẽ không làm gì
-        //                 beacon_stateServer = 0;
-        //                 // BLE_advWhenHaveConnect(false);
-        //             }
-        //         }
-        //     }
-        // }
-
         // khi có mạng sẽ cập nhật thời gian online,start cron job
-        if(countTime_2++ >= 5)
+        if (countTime_2++ >= 5)
         {
             countTime_2 = 0;
             time(&time_now);
             localtime_r(&time_now, &timeLocal);
             if (checkRealTimeLocal())
             {
-                if(cronjobIsStarted == false)
+                if (cronjobIsStarted == false)
                 {
                     myScheduleStart();
                     cronjobIsStarted = true;
                 }
             }
         }
-
-        // khi call swicth,sau 6s mới cho phép gọi lần tiếp theo
-        // if (confirmCallSwitch)
-        // {
-        //     if (timeCountCallSwitch == 0) timeCountCallSwitch = xTaskGetTickCount();
-        //     if ((xTaskGetTickCount() - timeCountCallSwitch) > TIME_OUT_CALL_SWITCH) 
-        //     {
-        //        confirmCallSwitch = false; 
-        //        timeCountCallSwitch = 0;
-        //     }
-        // }
 
         // khi có kết nối ble,sau 15s sẽ gửi lệnh tắt trạng thái nhấp nháy led công tắc
         if (s_bleConnectBlinkLedSwitch)
@@ -798,22 +683,21 @@ void app_taskCommon(void *arg)
             }
         }
 
->>>>>>> parent of ea105209 (edit ble)
         // sau khi được kích hoặt tính toán ngưỡng tự động,sau 30s sau khi bắt đầu,sẽ gửi lệnh nhận mức năng lượng,sau 1 phút sẽ time out
-        // if (calculateThreshold) 
-        // {
-        //     if (timeSetPowerThreshold == 0) timeSetPowerThreshold = xTaskGetTickCount();
-        //     if ((xTaskGetTickCount() - timeSetPowerThreshold) > TIME_OUT_SET_THRESHOLD)
-        //     {
-        //         uartVoice_sendGetEnergy();
-        //         timeSetPowerThreshold = xTaskGetTickCount();
-        //     }
-        //     if ((xTaskGetTickCount() - timeSetPowerThreshold) > TIME_OUT_SET_THRESHOLD*2)
-        //     {
-        //         calculateThreshold = false;
-        //         timeSetPowerThreshold = 0;
-        //     }
-        // }
+        if (calculateThreshold) 
+        {
+            if (timeSetPowerThreshold == 0) timeSetPowerThreshold = xTaskGetTickCount();
+            if ((xTaskGetTickCount() - timeSetPowerThreshold) > TIME_OUT_SET_THRESHOLD)
+            {
+                uartVoice_sendGetEnergy();
+                timeSetPowerThreshold = xTaskGetTickCount();
+            }
+            if ((xTaskGetTickCount() - timeSetPowerThreshold) > TIME_OUT_SET_THRESHOLD*2)
+            {
+                calculateThreshold = false;
+                timeSetPowerThreshold = 0;
+            }
+        }
 
         // khi ở mode wifi repeater nếu sau 1h không có thiết bị kết nối vào,mạch sẽ tự động tắt wifi repeater
         if (infoWifiRepeater.check_wifiRepeater)
@@ -833,21 +717,21 @@ void app_taskCommon(void *arg)
         }
 
         // gửi thông tin firmware lên server bằng mqtt
-        if(needSendFirmVerMqtt && g_isMqttConnected)
+        if (needSendFirmVerMqtt && g_isMqttConnected)
         {
             MQTT_PublishVersion(HARD_VER, FIRM_VER, mcuFirmVer, COMMON_VER);
             MQTT_PublishInfoModel(1, MODEL_VER_NUMBER);
             needSendFirmVerMqtt = false;
         }
         // gửi thông tin wifi cho server
-        if(needUpdateWifiInfo && g_isMqttConnected)
+        if (needUpdateWifiInfo && g_isMqttConnected)
         {
             Wifi_updateInfoWifi();
             Wifi_updateStateWifiRepeater();
             needUpdateWifiInfo = false;
         }
         // sau khi kích hoạt,khi công tắc online sẽ gửi thông tin đã active lên server
-        if(needUpdateDataActived && begin_active_device && !end_active_device && g_isMqttConnected)
+        if (needUpdateDataActived && begin_active_device && !end_active_device && g_isMqttConnected)
         {
             updateInfoActiveDevice();
             needUpdateDataActived = false;
@@ -876,126 +760,15 @@ void app_taskCommon(void *arg)
             remoteControl_reportAllSettingIrLocal();
             needUpdateIrLocalSetting = false;
         }
-        // mỗi khi mạch online sẽ gửi update OTP locate hiện tại
-        if (needUpdateOtpLocate && g_isMqttConnected)
-        {
-            MQTT_PublishInfoLocate(otp_set);
-            needUpdateOtpLocate = false;
-        }
 
-        vTaskDelay(TIME_TASK_IR/portTICK_PERIOD_MS);
-    }
-}
-
-/*******************************************************************************
- * App Sub Task Common
- ******************************************************************************/
-static void app_subTaskCommon(void *arg)
-{
-    bool cronjobIsStarted = false;
-    uint8_t step_change_cid_ibeacon = 0;
-    uint16_t countTime_1 = 0;
-    uint32_t timeChangeAdvSpecial = 0;
-
-    uint16_t crc16_mac = Oxii_check_crc16_mac_device();
-    // uint32_t crc32_mac = Oxii_check_crc32_mac_device();
-
-    md5_checksum_serial_number();
-    sprintf(oxii_identify_otp, "OXII-%04x-%s", crc16_mac, oxii_md5_sn);
-    // sprintf(oxii_identify_otp, "OXII-%08x-%s", crc32_mac, oxii_md5_sn);
-
-    otp_set = Oxii_generate_totp((uint8_t*)oxii_identify_otp, strlen(oxii_identify_otp), 0);
-    uint16_t otp_4n = otp_set/100;
-    // log_warning("oxii_identify: %s, otp: %d", oxii_identify_otp, otp_set);
-
-    while (1)
-    {
-        // phát bản tin quảng bá check vị trí
-        if ((advertising_special== true)/* && (!isHardReset && !infoWifiRepeater.checkFactoryDefault && !isWifiCofg && !returnConfigWifi)*/)
-        {
-            if ((timeChangeAdvSpecial == 0) && (step_change_cid_ibeacon == 0)) 
-            {
-                timeChangeAdvSpecial = xTaskGetTickCount();
-                BLE_iBeaconSetSpecial(APPLE_ID, crc16_mac, otp_4n);
-                step_change_cid_ibeacon = 1;
-            }
-            if (((xTaskGetTickCount() - timeChangeAdvSpecial) > TIME_ADV_SPECIAL) && (step_change_cid_ibeacon == 1))
-            {
-                BLE_iBeaconSetSpecial(NORDIC_ID, crc16_mac, otp_4n);
-                step_change_cid_ibeacon = 2;
-            }
-            if (((xTaskGetTickCount() - timeChangeAdvSpecial) > (TIME_ADV_SPECIAL*2)) && (step_change_cid_ibeacon == 2))
-            {
-                timeChangeAdvSpecial = 0;
-                step_change_cid_ibeacon = 0;
-            }
-        }
-
-        // khi có mạng sẽ cập nhật thời gian online,start cron job
-        // if (countTime_1++ >= 5)
-        // {
-        //     countTime_1 = 0;
-        //     time(&time_now);
-        //     localtime_r(&time_now, &timeLocal);
-        //     if (checkRealTimeLocal())
-        //     {
-        //         if (cronjobIsStarted == false)
-        //         {
-        //             myScheduleStart();
-        //             cronjobIsStarted = true;
-        //         }
-        //     }
-        // }
-
-        // khi có kết nối ble,sau 15s sẽ gửi lệnh tắt trạng thái nhấp nháy led công tắc
-        // if (s_bleConnectBlinkLedSwitch)
-        // {
-        //     if (timeTurnOffBlinkLed == 0) timeTurnOffBlinkLed = xTaskGetTickCount();
-        //     if ((xTaskGetTickCount() - timeTurnOffBlinkLed) > TIME_OUT_BLINK_LED) 
-        //     {
-        //         uartVoice_sendMeassage(LED_SWITCH_BLINK_OFF);
-        //         s_bleConnectBlinkLedSwitch = false; 
-        //         timeTurnOffBlinkLed = 0;
-        //     }
-        // }
-
-        // sau khi lệnh IR được bắt đầu,sau 2s nếu lệnh không đc thực hiện sẽ cho lệnh tiếp theo bắt đầu
-        // if (checkStateIrSendCmd) 
-        // {
-        //     if (timeOutIrSendCmd == 0) timeOutIrSendCmd = xTaskGetTickCount();
-        //     if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_OUT_IR_SEND)
-        //     {
-        //         checkStateIrSendCmd = false;
-        //         timeOutIrSendCmd = 0;
-        //     }
-        // }
-
-        // app_processIr(); // Hàm xử lý IR
         app_processLedIndication(); // Hàm xử lý Led chỉ thị
+        app_processIr(); // Hàm xử lý IR
     }
 }
 
-<<<<<<< HEAD
 /*******************************************************************************
  * Application Start
  ******************************************************************************/
-void App_Initialize()
-{
-    if ((!begin_active_device) || (!end_active_device)) timerActiveDeviceStart();
-    BLE_startControlMode();
-    // if (infoWifiRepeater.check_wifiRepeater == false) 
-    // {
-    //     BLE_startControlMode(); // khi chạy mode wifi repeater thì không chạy BLE
-    //     Wifi_start();
-    // }
-    // else 
-    // {
-    //     Wifi_startWifiRepeaterMode();
-    // }
-    printDataSwitch();
-    // xTaskCreate(app_mainTaskCommon,"app_mainTaskCommon", 5*1024, NULL, 5, NULL);
-    xTaskCreate(app_subTaskCommon,"app_subTaskCommon", 3*1024, NULL, 5, NULL);
-=======
 void app_start()
 {
     if ((!begin_active_device) || (!end_active_device)) timerActiveDeviceStart();
@@ -1005,11 +778,8 @@ void app_start()
         Wifi_start();
     }
     else Wifi_startWifiRepeaterMode();
-    // IRrecord_start();
-    // timerIrTestFactoryStart(); // tạm thời không dùng đến
     printDataSwitch();
-    xTaskCreate(app_taskCommon,"appTask", 6*1024, NULL, 5, NULL);
->>>>>>> parent of ea105209 (edit ble)
+    xTaskCreate(app_mainTaskCommon,"app_mainTaskCommon", 6*1024, NULL, 5, NULL);
 }
 
 /*******************************************************************************
@@ -1024,33 +794,17 @@ extern "C" {
  ******************************************************************************/
 void app_main()
 {
-<<<<<<< HEAD
-    FlashHandler_Initialize();
-    Output_Initialize();
-    // Uart_Voice_Initialize();
-    Wifi_Initialize();
-    // if (infoWifiRepeater.check_wifiRepeater == false) Wifi_Initialize();
-    // My_CronJob_Initialize();
-    // MQTT_Initialize();
-    // Date_Time_Initialize();  
-    App_Initialize();
-=======
     FlashHandler_init();
     Out_initAllOutput();
-    // UART_Init(); // UART Jig Test
     UartVoice_Init();
     if (!infoWifiRepeater.check_wifiRepeater) 
     {
         Wifi_init();
-        // setProductId_defaultMac(); // set ProductId theo SN mạch ở nhà máy
     }
     myCronJob_init();
     MQTT_Init();
     initDateTime();  
-    // rmtDriver_receive();
-    // irDecode_Init();
     app_start();
->>>>>>> parent of ea105209 (edit ble)
 
     while (1)
     {
@@ -1072,7 +826,7 @@ void app_main()
                                                                                         timeLocal.tm_mon+1, timeLocal.tm_mday,
                                                                                         timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
 
-        vTaskDelay(30000/portTICK_PERIOD_MS);
+        vTaskDelay(10000/portTICK_PERIOD_MS);
         printf("\r\n");
     }
 

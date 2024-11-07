@@ -461,22 +461,22 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         MQTT_PublishSwitchState(id_int, state_int);
         MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
         g_switchState[id_int - 1] = state_int;
-        // hlw8012_reportInfoThreshold();
+        hlw8012_reportInfoThreshold();
     }
-    // else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
-    // {
-    //     char *id = NULL;
-    //     char* state = NULL;
-    //     ptok = strtok(data,":");
-    //     if(ptok == NULL) return;
-    //     id = ptok;
-    //     ptok = strtok(NULL, ":");
-    //     if(ptok == NULL) return;
-    //     state = ptok;
-    //     uint8_t id_int = (uint8_t)atoi(id);
-    //     uint8_t state_int = (uint8_t)atoi(state);
-    //     MQTT_PublishActivityLog(id_int, state_int, "msp_buttonTouch");
-    // }
+    else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
+    {
+        char *id = NULL;
+        char* state = NULL;
+        ptok = strtok(data,":");
+        if(ptok == NULL) return;
+        id = ptok;
+        ptok = strtok(NULL, ":");
+        if(ptok == NULL) return;
+        state = ptok;
+        uint8_t id_int = (uint8_t)atoi(id);
+        uint8_t state_int = (uint8_t)atoi(state);
+        MQTT_PublishActivityLog(id_int, state_int, "msp_buttonTouch");
+    }
     // else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
     // {
     //     confirmCallSwitch = true;
@@ -485,7 +485,7 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
     {
         g_lockState = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_LOCK_TOUCH);
-        // MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
+        MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
     }    
     else if(strcmp(property, PROPERTY_CODE_ENERGY) == 0)
     {
@@ -510,22 +510,22 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
     {
         g_stateMode = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_STATE_MODE);
-        // MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
+        MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
     } 
-    // else if(strcmp(property, PROPERTY_INFO_PWR_THRESHOLD) == 0)
-    // {
-    //     char *state = NULL;
-    //     char* threshold = NULL;
-    //     ptok = strtok(data,":");
-    //     if(ptok == NULL) return;
-    //     state = ptok;
-    //     ptok = strtok(NULL, ":");
-    //     if(ptok == NULL) return;
-    //     threshold = ptok;
-    //     uint8_t state_temp = atoi(state);
-    //     uint32_t threshold_temp = (uint32_t)atoi(threshold);
-    //     hlw8012_processInfoThreshold(state_temp, threshold_temp);
-    // }
+    else if(strcmp(property, PROPERTY_INFO_PWR_THRESHOLD) == 0)
+    {
+        char *state = NULL;
+        char* threshold = NULL;
+        ptok = strtok(data,":");
+        if(ptok == NULL) return;
+        state = ptok;
+        ptok = strtok(NULL, ":");
+        if(ptok == NULL) return;
+        threshold = ptok;
+        uint8_t state_temp = atoi(state);
+        uint32_t threshold_temp = (uint32_t)atoi(threshold);
+        hlw8012_processInfoThreshold(state_temp, threshold_temp);
+    }
 }
 
 void uartVoice_handleConfigWifiCmd(uint8_t* data_in)
@@ -755,7 +755,7 @@ static void UartVoice_rxTask(void *arg)
     vTaskDelete(NULL);
 }
 
-void Uart_Voice_Initialize()
+void UartVoice_Init()
 {
     const uart_config_t uart_config = {
         .baud_rate = 115200, //115200
