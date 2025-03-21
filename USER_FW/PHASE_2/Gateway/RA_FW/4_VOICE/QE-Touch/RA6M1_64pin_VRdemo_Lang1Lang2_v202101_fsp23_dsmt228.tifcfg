@@ -1,0 +1,638 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<ConfigurationInfoTable>
+            
+  
+  
+  
+  
+  <Version>2.1</Version>
+            
+  
+  
+  
+  
+  <McuName>R7FA6M1AD3CFM</McuName>
+            
+  
+  
+  
+  
+  <McuGroup>RA6M1</McuGroup>
+            
+  
+  
+  
+  
+  <TemplateInfoTable>
+                        
+    
+    
+    
+    
+    <Comment/>
+                        
+    
+    
+    
+    
+    <TouchIFSetting>
+                                    
+      
+      
+      
+      
+      <ID>0</ID>
+                                    
+      
+      
+      
+      
+      <HintID>0</HintID>
+                                    
+      
+      
+      
+      
+      <Label>Button00</Label>
+                                    
+      
+      
+      
+      
+      <Type>1</Type>
+                                    
+      
+      
+      
+      
+      <Direction>1</Direction>
+                                    
+      
+      
+      
+      
+      <Rectangle>
+                                                
+        
+        
+        
+        
+        <X>165</X>
+                                                
+        
+        
+        
+        
+        <Y>145</Y>
+                                                
+        
+        
+        
+        
+        <Width>50</Width>
+                                                
+        
+        
+        
+        
+        <Height>50</Height>
+                                              
+      
+      
+      
+      
+      </Rectangle>
+                                    
+      
+      
+      
+      
+      <TsInfo>
+                                                
+        
+        
+        
+        
+        <Number>1</Number>
+                                                
+        
+        
+        
+        
+        <Resistance>470</Resistance>
+                                                
+        
+        
+        
+        
+        <TXRX>0</TXRX>
+                                              
+      
+      
+      
+      
+      </TsInfo>
+                                    
+      
+      
+      
+      
+      <CFC>0</CFC>
+                                  
+    
+    
+    
+    
+    </TouchIFSetting>
+                        
+    
+    
+    
+    
+    <TouchIFSetting>
+                                    
+      
+      
+      
+      
+      <ID>1</ID>
+                                    
+      
+      
+      
+      
+      <HintID>1</HintID>
+                                    
+      
+      
+      
+      
+      <Label>Button01</Label>
+                                    
+      
+      
+      
+      
+      <Type>1</Type>
+                                    
+      
+      
+      
+      
+      <Direction>1</Direction>
+                                    
+      
+      
+      
+      
+      <Rectangle>
+                                                
+        
+        
+        
+        
+        <X>270</X>
+                                                
+        
+        
+        
+        
+        <Y>150</Y>
+                                                
+        
+        
+        
+        
+        <Width>50</Width>
+                                                
+        
+        
+        
+        
+        <Height>50</Height>
+                                              
+      
+      
+      
+      
+      </Rectangle>
+                                    
+      
+      
+      
+      
+      <TsInfo>
+                                                
+        
+        
+        
+        
+        <Number>2</Number>
+                                                
+        
+        
+        
+        
+        <Resistance>470</Resistance>
+                                                
+        
+        
+        
+        
+        <TXRX>0</TXRX>
+                                              
+      
+      
+      
+      
+      </TsInfo>
+                                    
+      
+      
+      
+      
+      <CFC>0</CFC>
+                                  
+    
+    
+    
+    
+    </TouchIFSetting>
+                        
+    
+    
+    
+    
+    <TouchIFSetting>
+                                    
+      
+      
+      
+      
+      <ID>2</ID>
+                                    
+      
+      
+      
+      
+      <HintID>2</HintID>
+                                    
+      
+      
+      
+      
+      <Label>Button02</Label>
+                                    
+      
+      
+      
+      
+      <Type>1</Type>
+                                    
+      
+      
+      
+      
+      <Direction>1</Direction>
+                                    
+      
+      
+      
+      
+      <Rectangle>
+                                                
+        
+        
+        
+        
+        <X>390</X>
+                                                
+        
+        
+        
+        
+        <Y>145</Y>
+                                                
+        
+        
+        
+        
+        <Width>50</Width>
+                                                
+        
+        
+        
+        
+        <Height>50</Height>
+                                              
+      
+      
+      
+      
+      </Rectangle>
+                                    
+      
+      
+      
+      
+      <TsInfo>
+                                                
+        
+        
+        
+        
+        <Number>6</Number>
+                                                
+        
+        
+        
+        
+        <Resistance>470</Resistance>
+                                                
+        
+        
+        
+        
+        <TXRX>0</TXRX>
+                                              
+      
+      
+      
+      
+      </TsInfo>
+                                    
+      
+      
+      
+      
+      <CFC>0</CFC>
+                                  
+    
+    
+    
+    
+    </TouchIFSetting>
+                        
+    
+    
+    
+    
+    <TouchIFSetting>
+                                    
+      
+      
+      
+      
+      <ID>3</ID>
+                                    
+      
+      
+      
+      
+      <HintID>3</HintID>
+                                    
+      
+      
+      
+      
+      <Label>Button03</Label>
+                                    
+      
+      
+      
+      
+      <Type>1</Type>
+                                    
+      
+      
+      
+      
+      <Direction>1</Direction>
+                                    
+      
+      
+      
+      
+      <Rectangle>
+                                                
+        
+        
+        
+        
+        <X>490</X>
+                                                
+        
+        
+        
+        
+        <Y>145</Y>
+                                                
+        
+        
+        
+        
+        <Width>50</Width>
+                                                
+        
+        
+        
+        
+        <Height>50</Height>
+                                              
+      
+      
+      
+      
+      </Rectangle>
+                                    
+      
+      
+      
+      
+      <TsInfo>
+                                                
+        
+        
+        
+        
+        <Number>7</Number>
+                                                
+        
+        
+        
+        
+        <Resistance>470</Resistance>
+                                                
+        
+        
+        
+        
+        <TXRX>0</TXRX>
+                                              
+      
+      
+      
+      
+      </TsInfo>
+                                    
+      
+      
+      
+      
+      <CFC>0</CFC>
+                                  
+    
+    
+    
+    
+    </TouchIFSetting>
+                      
+  
+  
+  
+  
+  </TemplateInfoTable>
+            
+  
+  
+  
+  
+  <MethodInfoTable>
+                        
+    
+    
+    
+    
+    <MethodSetting>
+                                    
+      
+      
+      
+      
+      <Name>config01</Name>
+                                    
+      
+      
+      
+      
+      <TifInfo>
+                                                
+        
+        
+        
+        
+        <TouchIFID>0</TouchIFID>
+                                                
+        
+        
+        
+        
+        <TouchIFID>1</TouchIFID>
+                                                
+        
+        
+        
+        
+        <TouchIFID>2</TouchIFID>
+                                                
+        
+        
+        
+        
+        <TouchIFID>3</TouchIFID>
+                                              
+      
+      
+      
+      
+      </TifInfo>
+                                  
+    
+    
+    
+    
+    </MethodSetting>
+                      
+  
+  
+  
+  
+  </MethodInfoTable>
+          
+  
+
+  
+
+  
+
+  
+
+  <ParameterDataTable>
+    <TunedData>
+      <MethodID>0</MethodID>
+      <TouchIFID>0</TouchIFID>
+      <TouchIFType>1</TouchIFType>
+      <Capacitance>12.421647</Capacitance>
+      <DrivePulseFrequency>1.875</DrivePulseFrequency>
+      <Threshold>371</Threshold>
+      <Hysteresis>18</Hysteresis>
+      <ScanTime>0.561067</ScanTime>
+      <CTSUSSDIV>2</CTSUSSDIV>
+      <CTSUSNUM>3</CTSUSNUM>
+      <CTSUSO>108</CTSUSO>
+      <CTSUSDPA>7</CTSUSDPA>
+    </TunedData>
+    <TunedData>
+      <MethodID>0</MethodID>
+      <TouchIFID>1</TouchIFID>
+      <TouchIFType>1</TouchIFType>
+      <Capacitance>10.647126</Capacitance>
+      <DrivePulseFrequency>1.875</DrivePulseFrequency>
+      <Threshold>341</Threshold>
+      <Hysteresis>17</Hysteresis>
+      <ScanTime>0.561067</ScanTime>
+      <CTSUSSDIV>2</CTSUSSDIV>
+      <CTSUSNUM>3</CTSUSNUM>
+      <CTSUSO>86</CTSUSO>
+      <CTSUSDPA>7</CTSUSDPA>
+    </TunedData>
+    <TunedData>
+      <MethodID>0</MethodID>
+      <TouchIFID>2</TouchIFID>
+      <TouchIFType>1</TouchIFType>
+      <Capacitance>12.421647</Capacitance>
+      <DrivePulseFrequency>1.875</DrivePulseFrequency>
+      <Threshold>333</Threshold>
+      <Hysteresis>16</Hysteresis>
+      <ScanTime>0.561067</ScanTime>
+      <CTSUSSDIV>2</CTSUSSDIV>
+      <CTSUSNUM>3</CTSUSNUM>
+      <CTSUSO>97</CTSUSO>
+      <CTSUSDPA>7</CTSUSDPA>
+    </TunedData>
+    <TunedData>
+      <MethodID>0</MethodID>
+      <TouchIFID>3</TouchIFID>
+      <TouchIFType>1</TouchIFType>
+      <Capacitance>12.421647</Capacitance>
+      <DrivePulseFrequency>1.875</DrivePulseFrequency>
+      <Threshold>271</Threshold>
+      <Hysteresis>13</Hysteresis>
+      <ScanTime>0.561067</ScanTime>
+      <CTSUSSDIV>2</CTSUSSDIV>
+      <CTSUSNUM>3</CTSUSNUM>
+      <CTSUSO>100</CTSUSO>
+      <CTSUSDPA>7</CTSUSDPA>
+    </TunedData>
+    <Vcc>3.3</Vcc>
+    <AdvancedTunedData>
+      <MethodID>0</MethodID>
+      <CTSUATUNE12>1</CTSUATUNE12>
+      <CTSUPOSEL>0</CTSUPOSEL>
+      <CTSUTXVSEL>0</CTSUTXVSEL>
+    </AdvancedTunedData>
+    <MultiFrequencyMeasurement>
+      <MeasurementTimes>1</MeasurementTimes>
+    </MultiFrequencyMeasurement>
+  </ParameterDataTable>
+</ConfigurationInfoTable>

@@ -1,0 +1,21 @@
+* Firmware Euro Window CommonVer.3050 STG
+
+	+ ESP-VOICE_4_TOUCH_SQUARE_EURO_WINDOW-CVER_3050-ESP_2050-RA_6-MSP_6-240125_STG.bin
+	+ bootloader_ew.bin
+	+ ota_data_initial_ew.bin
+	+ partition-table_ew.bin
+	
+	+ RA-VOICE_4_TOUCH_SQUARE_EURO_WINDOW-CVER_3050-ESP_2050-RA_6-MSP_6-240125_STG.bin
+	
+	+ MSP-4_TOUCH_SQUARE_EURO_WINDOW-CVER_3050-ESP_2050-RA_6-MSP_6-240125_STG.txt
+				
+- FW ESP: Ver.2050
+- FW RA: Ver.6
+- FW MSP: Ver.6
+
+* Firmware ESP
+
+- Thay đổi led wakeup từ red về blue.
+- Giảm thời gian khởi động chương trình tự động về dưới 5s.
+- Thêm các trạng thái phản hồi khi tác động bằng lệnh voice về cho app khi có kết nối.
+- Bỏ fix cứng thời gian reset ban đầu bằng thời gian cài đặt chu trình dài nhất.

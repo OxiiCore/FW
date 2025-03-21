@@ -1,0 +1,55 @@
+* Firmware Euro Window CommonVer.3049 STG
+
+	+ ESP-SMT_FW_VOICE_4_TOUCH_SQUARE_EW-CVER_3049-ESP_2049-RA_6-MSP_6-231226_STG.bin
+	+ bootloader_ew.bin
+	+ ota_data_initial_ew.bin
+	+ partition-table_ew.bin
+	
+	+ RA-SMT_FW_VOICE_4_TOUCH_SQUARE_EW-CVER_3049-ESP_2049-RA_6-MSP_6-231226_STG.bin
+	
+	+ MSP-SMT_FW_4_TOUCH_SQUARE_EW-CVER_3049-ESP_2049-RA_6-MSP_6-231226_STG.txt
+				
+- FW ESP: Ver.2049
+- FW RA: Ver.6
+- FW MSP: Ver.6
+
+* Firmware ESP
+
+- SN: MCTAS79FK
+- Phải nạp flash trực tiếp.
+	+ phân vùng
+		+> bootloader_ew.bin 																	0x1000
+		+> partition-table_ew.bin 																0x8000
+		+> ota_data_initial_ew.bin 																0x29000
+		+> ESP-SMT_FW_VOICE_4_TOUCH_SQUARE_EW-CVER_3049-ESP_2049-RA_6-MSP_6-231226_STG.bin 		0x30000
+- Logic: 
+	+ trước khi bắt đầu chạy kịch bản (có thể sử dụng bằng lệnh voice hoặc lệnh điều khiển từ app), gateway sẽ gửi lệnh reset tới tất cả các cửa
+		để đảm bảo tất cả các cửa luôn ở trạng thái đóng.
+	+ sau 60s (tương ứng với chu trình đóng/mở dài nhất) kịch bản sẽ bắt đầu.
+	+ khi kịch bản đang chạy thì các lệnh manual sẽ không đc thực thi, và các cài đặt từ app sẽ không hợp lệ.
+	+ muốn chạy các lệnh manual thì phải kết thúc chạy kịch bản tự động.
+	+ khi kịch bản đang chạy nếu có lệnh thay đổi kịch bản, kịch bản sẽ dừng chạy và bắt đầu chạy lại từ đầu.
+	
+* Firmware RA
+
+- Điều chỉnh lại độ nhạy của wake-up word
+	+ Giảm bớt độ nhạy.
+- Danh sách lệnh:
+	+ bật kịch bản một lên
+	+ bật kịch bản hai lên
+	+ bật kịch bản lên
+	+ tắt kịch bản đi
+	+ mở kính điện
+	+ đóng kính điện
+	+ mở cửa trượt dọc
+	+ đóng cửa trượt dọc
+	+ mở cửa trượt ngang
+	+ đóng cửa trượt ngang
+	+ mở cửa hất
+	+ đóng cửa hất
+	+ mở rèm
+	+ đóng rèm
+
+* Firmware MSP
+
+- Không có gì thay đổi,không yêu cầu flash

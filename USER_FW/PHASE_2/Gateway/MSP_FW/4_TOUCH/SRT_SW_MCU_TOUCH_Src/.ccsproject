@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?ccsproject version="1.0"?>
+<projectOptions>
+	<ccsVersion value="10.2.0"/>
+	<deviceVariant value="MSP430FR2512"/>
+	<deviceFamily value="MSP430"/>
+	<deviceEndianness value="little"/>
+	<codegenToolVersion value="20.2.2.LTS"/>
+	<isElfFormat value="true"/>
+	<linkerCommandFile value="lnk_msp430fr2512.cmd"/>
+	<rts value="libc.a"/>
+	<createSlaveProjects value=""/>
+	<templateProperties value="id=SRT_SW_MCU_MSP_TOUCH.projectspec.SRT_SW_MCU_MSP_TOUCH"/>
+	<origin value="D:\MAKIPOS\PROJECT\SHARITEK\SMH\SRT_SW_MCU\SRT_SW_MCU_MSP_TOUCH\SRT_SW_MCU_TOUCH_Src\CCS\SRT_SW_MCU_MSP_TOUCH.projectspec"/>
+	<filesToOpen value=""/>
+	<connection value="common/targetdb/connections/TIMSP430-USB.xml"/>
+	<isTargetManual value="false"/>
+</projectOptions>

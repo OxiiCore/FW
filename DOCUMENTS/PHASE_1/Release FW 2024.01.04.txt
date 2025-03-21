@@ -1,0 +1,34 @@
+* Firmware Euro Window CommonVer.3049 STG
+
+	+ ESP-SMT_FW_VOICE_4_TOUCH_SQUARE_EW-CVER_3049-ESP_2049-RA_6-MSP_6-240104_STG.bin	
+	+ RA-SMT_FW_VOICE_4_TOUCH_SQUARE_EW-CVER_3049-ESP_2049-RA_6-MSP_6-240104_STG.bin
+	
+- FW ESP: Ver.2049
+- FW RA: Ver.6
+- FW MSP: Ver.6
+
+* Firmware ESP
+
+- Logic: 
+	+ khi có kết nối với mobile,nếu nhận được lệnh update trạng thái,công tắc sẽ gửi cho mobile các trạng thái sau:
+		+> Trạng thái kịch bản có đang chạy hay không.
+		+> Trạng thái chu trình cuối có chạy hay không.
+		+> Trạng thái alive của từng cửa.
+	
+* Firmware RA
+
+- Danh sách lệnh:
+	+ bật kịch bản một lên
+	+ bật kịch bản hai lên
+	+ bật kịch bản lên
+	+ tắt kịch bản đi
+	+ mở kính điện lên
+	+ đóng kính điện đi
+	+ mở cửa dọc lên
+	+ đóng cửa dọc đi
+	+ mở cửa ngang lên
+	+ đóng cửa ngang đi
+	+ mở cửa hất lên
+	+ đóng cửa hất đi
+	+ mở rèm lên
+	+ đóng rèm đi

@@ -1,0 +1,52 @@
+* Firmware Euro Window CommonVer.3049 STG
+
+	+ ESP-VOICE_4_TOUCH_SQUARE_EURO_WINDOW-CVER_3049-ESP_2049-RA_6-MSP_6-240116_STG.bin	
+	+ RA-VOICE_4_TOUCH_SQUARE_EURO_WINDOW-CVER_3049-ESP_2049-RA_6-MSP_6-240116_STG.bin
+	+ MSP-4_TOUCH_SQUARE_EURO_WINDOW-CVER_3049-ESP_2049-RA_6-MSP_6-240116_STG.txt
+	
+- FW ESP: Ver.2049
+- FW RA: Ver.6
+- FW MSP: Ver.6
+
+* Firmware ESP
+
+- Thêm trạng thái hiển thị led voice
+	+ Thay trạng trạng thái led voice từ màu blue sang red
+	
+- Thay đổi logic chạy chương trình
+	+ Cho phép thay đổi thứ tự các cửa
+	+ Thêm thời gian nghỉ của từng cửa
+	+ Trước khi bắt đầu chạy chương trình tự động,sẽ check trạng thái alive của từng cửa,
+	nếu cửa nào không hoạt động,chu trình sẽ bỏ qua cửa đó.
+	+ Thêm lệnh điều khiển bật/tắt cho tất cả cửa
+	
+* Firmware RA
+
+- Bỏ điều khiển led voice
+	+ MCU ESP thực hiện việc này	
+	
+- Thay đổi danh sách khẩu lệnh:
+	+ bật kịch bản một lên
+	+ bật kịch bản hai lên
+	+ bật kịch bản lên
+	+ tắt kịch bản đi
+	+ chuyển kính trong
+	+ chuyển kính mờ
+	+ mở cửa dọc ra
+	+ đóng cửa dọc vào
+	+ mở cửa ngang ra
+	+ đóng cửa ngang vào
+	+ mở cửa hất lên
+	+ đóng cửa hất xuống
+	+ mở rèm ra
+	+ đóng rèm vào
+	+ mở tất cả cửa ra
+	+ đóng tất cả cửa vào
+
+* Firmware MSP
+
+- Thêm trạng thái hiển thị led voice command
+	+ khi nhận được đúng lệnh 4 led xanh nháy liên tục
+	+ khi nhận được đúng lệnh 4 led đỏ nháy liên tục
+	
+- Điều chính lại độ nhạy cảm ứng
