@@ -63,12 +63,12 @@ typedef enum
 /* Extern variables ----------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define DEVICE_NAME         "AIOTEC_VOI_TM"
+#define DEVICE_NAME         "AIOTEC_M25"
 #define MODEL_NAME          "M25_VER_2"
 
-#define COMMON_VER          (3094)
+#define COMMON_VER          (3000)
 #define VER_STRING          "3.0.9.4"
-#define FIRM_VER            (2094)
+#define FIRM_VER            (2000)
 #define HARD_VER            (2)
 
 #define MODEL_VER_NUMBER    MODEL_M25

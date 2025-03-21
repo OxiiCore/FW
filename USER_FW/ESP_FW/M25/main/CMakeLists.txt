@@ -1,4 +1,4 @@
-idf_component_register(SRCS     "voi_tm_main.c" 
+idf_component_register(SRCS     "m25_main.c" 
                                 HW_Interface/BLE/BLE_handler.c 
 								HW_Interface/Flash_Driver/FlashHandler.c 
 								HW_Interface/GPIO/OutputControl.c 

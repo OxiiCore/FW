@@ -3,7 +3,7 @@
 # project subdirectory.
 #
 
-PROJECT_NAME := AIOTEC_VOI_TM
+PROJECT_NAME := AIOTEC_M25
 
 include $(IDF_PATH)/make/project.mk
 
