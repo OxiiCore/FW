@@ -52,3 +52,5 @@
         + code cho công tắc
     - remotes/origin/OXII_SWITCH_SQUARE_VER_4
         + code cho công tắc
+    - remotes/origin/OXII_VRV_VER_1
+        + code cho điều hòa âm trần
