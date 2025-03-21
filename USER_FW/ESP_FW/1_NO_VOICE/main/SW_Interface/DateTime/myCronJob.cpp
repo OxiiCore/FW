@@ -14,7 +14,6 @@
 #include "MKP_W_Protocol.h"
 #include "UartVoice.h"
 #include "timeCheck.h"
-#include "hlw8012.h"
 
 /*******************************************************************************
  * Definitions
@@ -41,17 +40,17 @@
 extern struct tm timeLocal;
 extern schedule_t mySchedule;
 extern infoGetPowerMcu dataPowerMcu;
-extern jobPowerDaily powerDaily_hour[MAX_POWER_DAILY_HOUR], powerDaily_day[MAX_POWER_DAILY_DAY];
 
 /*******************************************************************************
  * Variables
  ******************************************************************************/
 my_jobs_t myJobs;
+jobPowerDaily powerDaily_hour[MAX_POWER_DAILY_HOUR], powerDaily_day[MAX_POWER_DAILY_DAY];
 
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
-void My_CronJob_Initialize()
+void myCronJob_init()
 {
     myCronJob_copyOldData();
     FlashHandler_getMyJobsInStore();
@@ -112,8 +111,8 @@ void myCronJob_resetSeconds()
 	{
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
-    FlashHandler_saveMyJobsInStore(); 
-    log_warning("Reset Seconds Power Success");
+    if (FlashHandler_saveMyJobsInStore()) log_warning("Reset Seconds Power Success");
+    else log_error("Reset Seconds Power Fail");
     myCronJob_logMyJobs();
 }
 
@@ -127,8 +126,8 @@ void myCronJob_resetPower()
         {
             dataPowerMcu.pulse = 0;
             dataPowerMcu.wh = 0;
-            FlashHandler_savePowerInStore();
-            log_warning("Reset Power When Server Confirm Success");
+            if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery When Server Confirm Success");
+            else log_error("Reset Enegery When Server Confirm Fail");
         }
     }
     else 
@@ -140,14 +139,13 @@ void myCronJob_resetPower()
 
 void myCronJob_sendDataPowerDaily()
 {
-    if (checkRealTimeLocal())
+    if (timeLocal.tm_year > (2016 - 1900))
     {
-        char *bufData = (char*)calloc(1500, sizeof(char));
+        char bufData[1000] = "[";
         char bufSub[70] = "";
         char timeString[40] = "";
         bool checkListPowerDay = true, checkListPowerHour = true;
 
-        *(bufData) = '[';
         sprintf(timeString, "20%02d-%02d-%02d %02d:%02d:%02d", timeLocal.tm_year - 100, timeLocal.tm_mon+1, timeLocal.tm_mday,
                                                                 timeLocal.tm_hour, timeLocal.tm_min, timeLocal.tm_sec);
         
@@ -159,8 +157,14 @@ void myCronJob_sendDataPowerDaily()
             if (strcmp(powerDaily_day[i].time, "none") != 0) 
             {
                 sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", powerDaily_day[i].time, powerDaily_day[i].power);
-                strncat(bufData, bufSub, strlen(bufSub));
+                strcat(bufData, bufSub);
             }
+        }
+        if (!checkListPowerDay) 
+        {
+            log_warning("Storage space of power by day was full, \"timeNow\": %s, \"powerCurrent\": %d", timeString, dataPowerMcu.wh);
+            sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", timeString, dataPowerMcu.wh);
+            strcat(bufData, bufSub);
         }
          
         for (uint8_t j = 0; j < MAX_POWER_DAILY_HOUR; j++)
@@ -168,14 +172,20 @@ void myCronJob_sendDataPowerDaily()
             if (strcmp(powerDaily_hour[j].time, "none") != 0) 
             {
                 sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", powerDaily_hour[j].time, powerDaily_hour[j].power);
-                strncat(bufData, bufSub, strlen(bufSub));
+                strcat(bufData, bufSub);
             }
         }
+        if (!checkListPowerHour) 
+        {
+            log_warning("Storage space of power by hour was full, \"timeNow\": %s, \"powerCurrent\": %d", timeString, dataPowerMcu.wh);
+            sprintf(bufSub, "{\"time\":\"%s\",\"power\":%d},", timeString, dataPowerMcu.wh);
+            strcat(bufData, bufSub);
+        }
 
-        *(bufData + strlen(bufData) -1) = ']'; // replace ',' -> ']'
+        bufData[strlen(bufData) - 1] = '\0'; //remove ','
+        strcat(bufData, "]");
 
         MQTT_PublishPowerDaily(bufData);
-        free(bufData);
     }
 }
 
@@ -423,77 +433,45 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
 
 bool myCronJob_savePowerHourNoConfirm(char* time, uint32_t power)
 {
-    // kiểm tra bộ nhớ còn trống không để lưu trữ
     for (uint8_t i = 0; i < MAX_POWER_DAILY_HOUR; i++)
     {
         if (strcmp(powerDaily_hour[i].time, "none") == 0)
         {
-            // nếu còn trống bộ nhớ sẽ lưu lại
             strcpy(powerDaily_hour[i].time, time);
             powerDaily_hour[i].power = power;
-            FlashHandler_savePowerByHour();
-            // reset lại công suất
-            dataPowerMcu.pulse = 0;
-            dataPowerMcu.wh = 0;
-            FlashHandler_savePowerInStore();
-            
-            log_warning("Write Power By Hour Ok");
+            if (FlashHandler_savePowerByHour())
+            {
+                dataPowerMcu.pulse = 0;
+                dataPowerMcu.wh = 0;
+                if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery By Hour Success");
+                else log_error("Reset Enegery By Hour Fail");
+            }
+            else log_error("Save Power By Hour Fail");
             return true;
         }
     }
-    // xóa dữ liệu cũ nhất và cập nhật lại dữ liệu mới
-    for (uint8_t j = 0; j < (MAX_POWER_DAILY_HOUR - 1); j++)
-    {
-        strcpy(powerDaily_hour[j].time, powerDaily_hour[j+1].time);
-        powerDaily_hour[j].power = powerDaily_hour[j+1].power;
-    }
-    strcpy(powerDaily_hour[MAX_POWER_DAILY_HOUR-1].time, time);
-    powerDaily_hour[MAX_POWER_DAILY_HOUR-1].power = power;
-    FlashHandler_savePowerByHour();
-    // reset lại công suất
-    dataPowerMcu.pulse = 0;
-    dataPowerMcu.wh = 0;
-    FlashHandler_savePowerInStore();
-
-    log_warning("Update New Power By Hour Ok");
     return false;
 }
 
 bool myCronJob_savePowerDayNoConfirm(char* time, uint32_t power)
 {
-    // kiểm tra bộ nhớ còn trống không để lưu trữ
     for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
     {
         if (strcmp(powerDaily_day[i].time, "none") == 0)
         {
-            // nếu còn trống bộ nhớ sẽ lưu lại
             strcpy(powerDaily_day[i].time, time);
             powerDaily_day[i].power = power;
-            FlashHandler_savePowerByDay();
-            // reset lại công suất
-            dataPowerMcu.pulse = 0;
-            dataPowerMcu.wh = 0;
-            FlashHandler_savePowerInStore();
-            
-            log_warning("Write Power By Day Ok");
+            if (FlashHandler_savePowerByDay())
+            {
+                dataPowerMcu.pulse = 0;
+                dataPowerMcu.wh = 0;
+                if (FlashHandler_savePowerInStore()) log_warning("Reset Enegery By Day Success");
+                else log_error("Reset Enegery By Day Fail");
+            }
+            else log_error("Save Power By Day Fail");
             return true;
         }
     }
-    // xóa dữ liệu cũ nhất và cập nhật lại dữ liệu mới
-    for (uint8_t j = 0; j < (MAX_POWER_DAILY_DAY - 1); j++)
-    {
-        strcpy(powerDaily_day[j].time, powerDaily_day[j+1].time);
-        powerDaily_day[j].power = powerDaily_day[j+1].power;
-    }
-    strcpy(powerDaily_day[MAX_POWER_DAILY_DAY-1].time, time);
-    powerDaily_day[MAX_POWER_DAILY_DAY-1].power = power;
-    FlashHandler_savePowerByDay();
-    // reset lại công suất
-    dataPowerMcu.pulse = 0;
-    dataPowerMcu.wh = 0;
-    FlashHandler_savePowerInStore();
-
-    log_warning("Update New Power By Day Ok");
     return false;
 }
 

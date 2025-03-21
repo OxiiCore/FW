@@ -21,6 +21,9 @@ extern "C" {
 #define MAX_LEN_CHAR_JOB 30
 #define MAX_CMD_IN_ONE_JOB 4
 
+#define MAX_POWER_DAILY_HOUR 12
+#define MAX_POWER_DAILY_DAY 3
+
 typedef struct 
 {
     uint8_t lid;
@@ -41,6 +44,12 @@ typedef struct
     one_job_t jobList[MAX_NUM_CRONJOB];
 } my_jobs_t;
 
+typedef struct
+{
+    char time[20] = "none";
+    uint32_t power = 0;
+} jobPowerDaily;
+
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT))
@@ -50,7 +59,7 @@ typedef struct
 #endif
 
 /* Exported functions ------------------------------------------------------- */ 
-void My_CronJob_Initialize();
+void myCronJob_init();
 void myCronJob_copyOldData();
 void myCronJob_resetSeconds();
 void myCronJob_resetPower();

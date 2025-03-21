@@ -75,7 +75,7 @@ void Wifi_enableWifiBuffer();
 void Wifi_disableWifiBuffer();
 void Wifi_saveConfigWifiRepeater();
 void Wifi_loadConfigWifiRepeater();
-void Wifi_setStateSwitchDefault();
+void Wifi_setStateRepeaterDefault();
 void Wifi_changeModeWifi(bool state);
 void Wifi_activeSmartRepeater();
 void Wifi_enableSmartRepeater();

@@ -1,0 +1,85 @@
+/**
+ ******************************************************************************
+ * @file    BleControl.cpp
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+/*******************************************************************************
+ * Include
+ ******************************************************************************/
+#include "BleControl.h"
+#include "BLE_handler.h"
+#include "cJSON.h"
+#include "MqttHandler.h"
+#include "MKP_W_Protocol.h"
+#include "HTG_Utility.h"
+#include "UartVoice.h"
+
+/*******************************************************************************
+ * Definitions
+ ******************************************************************************/
+#define TAG "BLE_CONTROL"
+
+#ifndef DISABLE_LOG_ALL
+#define BLE_CONTROL_LOG_INFO_ON
+#endif
+
+#ifdef BLE_CONTROL_LOG_INFO_ON
+#define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
+#else
+#define log_info(format, ...)
+#endif
+
+#define EVENT_TYPE_NEED_PROPERTIES "NP"
+#define EVENT_TYPE_CONTROL_PROPERTY "CP"
+
+#define MAX_LEN_MSG 150
+
+#define GET_WATER_CMD_START "POUR:START:"
+#define GET_WATER_CMD_GET "POUR:GET:"
+#define GET_WATER_CMD_PAUSE "POUR:Pause"
+#define GET_WATER_CMD_CONTINUE "POUR:Continue"
+#define GET_WATER_CMD_CANCEL "POUR:Cancel"
+#define GET_WATER_CMD_STATE "POUR:State"
+#define GET_WATER_CMD_ERROR "POUR:ERROR"
+
+/*******************************************************************************
+ * Application Funtions
+ ******************************************************************************/
+void BLEC_sendPropertyToMobile(char *localId, char *value_iro, char* pcode)
+{
+    char pData[MAX_LEN_MSG] = "";
+    sprintf(pData, "{\"d\":%s,\"lid\":\"%s\",\"pc\":\"%s\"}", value_iro, localId, pcode);
+    BLE_setPropertyData(pcode,pData);
+}
+
+void BLEC_processMess(char *mes)
+{
+    cJSON *msgObject = cJSON_Parse(mes);
+    if (msgObject == NULL)
+    {
+        log_info("CJSON_Parse unsuccess!");
+        return;
+    }
+    if (cJSON_HasObjectItem(msgObject, "et")) //kiem tra xem lenh gui xuong qua mqtt co ..
+    {                                          //.. chua thong tin gi khac khong: info,reason,mid
+        cJSON *et = cJSON_GetObjectItem(msgObject, "et");
+        if (strcmp(et->valuestring, EVENT_TYPE_NEED_PROPERTIES) == 0)
+        {
+            log_info("ET: NP");
+            uartVoice_needUpdateAllParam();
+        }
+        else if (strcmp(et->valuestring, EVENT_TYPE_CONTROL_PROPERTY) == 0)
+        {
+            log_info("ET: CP");
+            if(cJSON_HasObjectItem(msgObject,"pc"))
+            {
+                PROTO_processUpdateProperty(msgObject,cJSON_GetObjectItem(msgObject,"pc")->valuestring);
+            }
+        }
+    }
+
+    cJSON_Delete(msgObject);
+}
+
+/***********************************************/

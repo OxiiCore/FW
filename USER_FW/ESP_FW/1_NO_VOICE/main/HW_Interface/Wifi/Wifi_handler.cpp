@@ -15,6 +15,7 @@
 #include "MqttHandler.h"
 #include "HTG_Utility.h"
 #include "OutputControl.h"
+#include "UART_Handler.h"
 #include "WatchDog.h"
 #include "timeCheck.h"
 #include "esp_netif.h"
@@ -53,6 +54,7 @@ extern char g_product_Id[PRODUCT_ID_LEN];
 extern char g_macDevice[6];
 extern uint8_t *wifi_list_char_str;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 
 /*******************************************************************************
 * Variables
@@ -92,11 +94,11 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
         wifi_list_char_str = (uint8_t*)malloc(WIFI_LIST_MAX_LEN);
         if(wifi_list_char_str == NULL)
         {
-            log_error("Wifi list string malloc fail");
+            log_info("Wifi list string malloc fail");
         }
-        log_warning("========================================================================================\n");
-        log_warning("             SSID             |    RSSI    |           AUTH           |       MAC       \n");
-        log_warning("========================================================================================\n");
+        log_info("========================================================================================\n");
+        log_info("             SSID             |    RSSI    |           AUTH           |       MAC       \n");
+        log_info("========================================================================================\n");
         for (i = 0; i < apCount; i++)
         {
             char *authmode;
@@ -121,7 +123,7 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
                 authmode = "Unknown";
                 break;
             }
-            log_warning("%26.26s    |    % 4d    |    %22.22s|%x:%x:%x:%x:%x:%x\n", list[i].ssid, list[i].rssi, authmode,list[i].bssid[0],list[i].bssid[1],list[i].bssid[2],list[i].bssid[3],list[i].bssid[4],list[i].bssid[5]);
+            log_info("%26.26s    |    % 4d    |    %22.22s|%x:%x:%x:%x:%x:%x\n", list[i].ssid, list[i].rssi, authmode,list[i].bssid[0],list[i].bssid[1],list[i].bssid[2],list[i].bssid[3],list[i].bssid[4],list[i].bssid[5]);
            
             if(wifi_list_char_str == NULL)
             {
@@ -131,11 +133,11 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
             {
                 break;
             }
-            buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,list[i].ssid,strlen((char*)list[i].ssid));
+            Buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,list[i].ssid,strlen((char*)list[i].ssid));
             if (i != (apCount - 1))
             {
                 uint8_t tmp = SSID_SEPARATE;
-                buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,&tmp,1);
+                Buffer_add(wifi_list_char_str,&Wifi_ListSsidLen,&tmp,1);
             }
                 
         }
@@ -166,12 +168,12 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
     }
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_CONNECTED)
     {
-        log_warning("SYSTEM_EVENT_STA_CONNECTED...\n");
+        log_info("SYSTEM_EVENT_STA_CONNECTED...\n");
         time_waitConnect = true;
     }
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED)
     {
-        log_warning("SYSTEM_EVENT_STA_DISCONNECTED...\n");
+        log_info("SYSTEM_EVENT_STA_DISCONNECTED...\n");
         wifiState = Wifi_State_Started;
         time_waitConnect = false;
         xEventGroupClearBits(wifi_event_group, CONNECTED_BIT);
@@ -219,7 +221,7 @@ void setProductId_defaultMac()
     printf("ProductId_default: %s\n",g_product_Id);
 }
 
-void Wifi_Initialize()
+void Wifi_init()
 {
     wifi_event_group = xEventGroupCreate();
     ESP_ERROR_CHECK(esp_netif_init());
@@ -240,19 +242,8 @@ void Wifi_start()
         ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler, NULL));
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_start());
-        log_warning("Start Wifi Success");
-    }
-}
 
-void Wifi_stop() 
-{
-    if (wifiState != Wifi_State_None)
-    {
-        wifiState = Wifi_State_None;
-        ESP_ERROR_CHECK(esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler));
-        ESP_ERROR_CHECK(esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler));
-        ESP_ERROR_CHECK(esp_wifi_stop());
-        log_warning("Stop Wifi Success");
+        // Wifi_getInfoStaCfg();
     }
 }
 
@@ -301,7 +292,7 @@ void Wifi_startConnect(char* ssid, char*password)
     };
     strcpy((char *)wifi_config.sta.ssid, ssid);
     strcpy((char *)wifi_config.sta.password, password);
-    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) {
+    if(isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) {
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
     }
     ESP_ERROR_CHECK(esp_wifi_connect());
@@ -316,7 +307,6 @@ void Wifi_reConnect()
 
 void Wifi_startConfigMode() 
 {
-    vTaskDelay(1000/ portTICK_RATE_MS);
     if(wifiState == Wifi_State_Got_IP)
     {
         Wifi_startScan();
@@ -355,7 +345,7 @@ void Wifi_autoCfg()
     // {
     //     //ble mode
     //     BLE_startBleControlMode();
-    // }   
+    // }
     
 }
 
@@ -381,7 +371,7 @@ void Wifi_updateInfoWifi()
                                                                                                 g_macDevice[3], 
                                                                                                 g_macDevice[4], 
                                                                                                 g_macDevice[5], 
-                                            IP_Device);
+                                                                                                IP_Device);
     MQTT_PublishInfoWifi(data);
     Wifi_checkRssi();
 }

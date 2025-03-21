@@ -13,6 +13,7 @@
 #include "MqttHandler.h"
 #include "esp32/rom/rtc.h"
 #include "OTA_http.h"
+#include "UART_Handler.h"
 #include "HTG_Utility.h"
 #include "MqttHandler.h"
 #include "HttpHandler.h"
@@ -168,8 +169,6 @@ void PROTO_progressUpdateFirmware()
 	VersionFwOld_t.VersionEspOld = FIRM_VER;
 	VersionFwOld_t.VersionMcuOld = mcuFirmVer;
 	Flash_saveOldVersionFirmware();
-
-	BLE_releaseBle();
 
 	xTaskCreate(task_processUF,"task_processUF", 4*1024, NULL, 5, NULL);
 }
@@ -407,21 +406,21 @@ void PROTO_processCmd(char *data)
 				if(cJSON_GetObjectItem(msgObject,"d")->valueint) end_active_device = true;
 			}
 		}
-		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_WIFI_REPEATER) == 0)
-		// {
-		// 	if(cJSON_HasObjectItem(msgObject,"d"))
-		// 	{
-		// 		Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
-		// 	}
-		// }
-		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_SMART_REPEATER) == 0)
-		// {
-		// 	if(cJSON_HasObjectItem(msgObject,"d"))
-		// 	{
-		// 		if (cJSON_GetObjectItem(msgObject,"d")->valueint) Wifi_enableSmartRepeater();
-		// 		else Wifi_disableSmartRepeater();
-		// 	}
-		// }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_WIFI_REPEATER) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				Wifi_changeModeWifi(cJSON_GetObjectItem(msgObject,"d")->valueint);
+			}
+		}
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_SMART_REPEATER) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				if (cJSON_GetObjectItem(msgObject,"d")->valueint) Wifi_enableSmartRepeater();
+				else Wifi_disableSmartRepeater();
+			}
+		}
 		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_CALL_SWITCH) == 0)
 		// {
 		// 	if(cJSON_HasObjectItem(msgObject,"d"))
@@ -464,7 +463,7 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendSwitchState(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint);
-				// MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server_stateSwitch");
+				MQTT_PublishActivityLog(atoi(topic_filter[LOCAL_ID]), cJSON_GetObjectItem(msgObject,"d")->valueint, "server_stateSwitch");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_LOCK_TOUCH) == 0)
@@ -472,7 +471,7 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				uartVoice_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
-				// MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "server_lockTouch");
+				MQTT_PublishActivityLog(1, cJSON_GetObjectItem(msgObject,"d")->valueint, "server_lockTouch");
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_STATE_MODE) == 0)
@@ -484,7 +483,7 @@ void PROTO_processCmd(char *data)
 				else 
 				{
 					uartVoice_sendStateMode(stateMode_t);
-					// MQTT_PublishActivityLog(1, stateMode_t, "server_stateMode");
+					MQTT_PublishActivityLog(1, stateMode_t, "server_stateMode");
 				}
 			}
 		}
@@ -524,18 +523,18 @@ void PROTO_processCmd(char *data)
 				}
             }
         }
-		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_SET_PWR_THRESHOLD) == 0)
-        // {
-        //     if(cJSON_HasObjectItem(msgObject,"d"))
-        //     {
-		// 		cJSON* pwr_setThreshold = cJSON_GetObjectItem(msgObject,"d");
-		// 		if(cJSON_HasObjectItem(pwr_setThreshold,"active") && cJSON_HasObjectItem(pwr_setThreshold,"pwrThreshold"))
-		// 		{
-		// 			if (!calculateThreshold) hlw8012_setPowerThreshold(cJSON_GetObjectItem(pwr_setThreshold,"active")->valueint, cJSON_GetObjectItem(pwr_setThreshold,"pwrThreshold")->valueint);
-		// 			else log_warning("Set power threshold is running");
-		// 		}
-        //     }
-        // }
+		else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_SET_PWR_THRESHOLD) == 0)
+        {
+            if(cJSON_HasObjectItem(msgObject,"d"))
+            {
+				cJSON* pwr_setThreshold = cJSON_GetObjectItem(msgObject,"d");
+				if(cJSON_HasObjectItem(pwr_setThreshold,"active") && cJSON_HasObjectItem(pwr_setThreshold,"pwrThreshold"))
+				{
+					if (!calculateThreshold) hlw8012_setPowerThreshold(cJSON_GetObjectItem(pwr_setThreshold,"active")->valueint, cJSON_GetObjectItem(pwr_setThreshold,"pwrThreshold")->valueint);
+					else log_warning("Set power threshold is running");
+				}
+            }
+        }
 		// else if(strcmp(topic_filter[PROPERTY_CODE],PROPERTY_CODE_ERROR_BLINK) == 0)
 		// {
 		// 	if(cJSON_HasObjectItem(msgObject,"d"))
@@ -567,30 +566,30 @@ void PROTO_processCmd(char *data)
 				else PROTO_getCronJob(0);
 			}
 		}
-		// else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_ICON_ENABLE) == 0)
-		// {
-		// 	if(cJSON_HasObjectItem(msgObject,"d"))
-		// 	{
-		// 		cJSON* icon = cJSON_GetObjectItem(msgObject,"d");
-		// 		if(cJSON_HasObjectItem(icon,"e"))
-		// 		{
-		// 			if(cJSON_GetObjectItem(icon,"e")->valueint)
-		// 			{
-		// 				Out_setEnableIcon(true, 0, 23);
-		// 			}
-		// 			else
-		// 			{
-		// 				if(cJSON_HasObjectItem(icon,"r"))
-		// 				{
-		// 					cJSON* range = cJSON_GetObjectItem(icon,"r");
-		// 					Out_setEnableIcon(false, cJSON_GetArrayItem(range,0)->valueint,cJSON_GetArrayItem(range,1)->valueint);
-		// 				}
-		// 			}
-		// 		}
-		// 		PROTO_replyEnableIcon(data);
+		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_ICON_ENABLE) == 0)
+		{
+			if(cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* icon = cJSON_GetObjectItem(msgObject,"d");
+				if(cJSON_HasObjectItem(icon,"e"))
+				{
+					if(cJSON_GetObjectItem(icon,"e")->valueint)
+					{
+						Out_setEnableIcon(true, 0, 23);
+					}
+					else
+					{
+						if(cJSON_HasObjectItem(icon,"r"))
+						{
+							cJSON* range = cJSON_GetObjectItem(icon,"r");
+							Out_setEnableIcon(false, cJSON_GetArrayItem(range,0)->valueint,cJSON_GetArrayItem(range,1)->valueint);
+						}
+					}
+				}
+				PROTO_replyEnableIcon(data);
 
-		// 	}
-		// }
+			}
+		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_SEND) == 0)
 		{
 			if (checIrSendCommand()) goto deleteMsgObject;
@@ -665,13 +664,6 @@ void PROTO_processCmd(char *data)
 			if(cJSON_HasObjectItem(msgObject,"d"))
 			{
 				Restart_Switch(cJSON_GetObjectItem(msgObject,"d")->valueint);
-			}
-		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_ACT_LOCATE) == 0)
-		{
-			if(cJSON_HasObjectItem(msgObject,"d"))
-			{
-				BLE_configAdvOxiiSpecical((bool)cJSON_GetObjectItem(msgObject,"d")->valueint);
 			}
 		}
 	}

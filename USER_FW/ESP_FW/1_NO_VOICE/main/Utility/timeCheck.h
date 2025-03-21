@@ -75,9 +75,6 @@ bool Flash_saveBeginActive();
 bool Flash_saveEndActived();
 bool Flash_saveWaitTimeActive();
 bool Flash_saveTimeActived();
-
-/* Functions callback-------------------------------------------------------- */
-bool checkRealTimeLocal();
 void updateInfoActiveDevice();
 void setStatePowerDaily(bool state);
 

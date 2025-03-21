@@ -1,0 +1,468 @@
+#include "voiceAuto.h"
+
+#include "Global.h"
+#include "UartVoice.h"
+#include "FlashHandle.h"
+#include "remoteControl.h"
+#include "MKP_W_Protocol.h"
+#include "irRemoteLib.h"
+#include "timeCheck.h"
+
+#define TAG "Voice_Auto"
+
+extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
+extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
+extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
+extern bool checkStateIrSendCmd;
+
+bool voiceAutoCheckModeDefault = true;
+bool checkVoiceAutoLocalSend = false;
+
+struct voiceAutoLocal 
+{
+    uint8_t temperature = 24;
+    char mode[10] = "Cool";
+    char power[5] = "Off";
+    char fan[10] = "Medium";
+} voiceLocalIr;
+
+void voiceAuto_irNonAcLocalSendCmd(char* ir_dataRaw)
+{
+    uint32_t countTimeEndCmd = 0;
+                    
+    cJSON *msgIr = cJSON_Parse(ir_dataRaw);
+    cJSON* irSend = cJSON_GetObjectItem(msgIr,"d");
+    int error = irRemoteLib_controlIrSend(irSend); 
+	if(error == 0) {
+		PROTO_replyIrSend(ir_dataRaw);
+        checkVoiceAutoLocalSend = true;
+	}
+	else {
+		PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
+	}
+
+    cJSON_Delete(msgIr);
+    while (checkVoiceAutoLocalSend)
+    {
+        if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
+        if (!checkStateIrSendCmd) {
+            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
+            countTimeEndCmd = 0;
+            break;
+        }
+    }
+}
+
+void voiceAuto_irAcLocalSendCmd(char* ir_dataRaw)
+{
+    uint32_t countTimeEndCmd = 0;
+
+    cJSON *msgIr = cJSON_Parse(ir_dataRaw);
+    cJSON* irHvac = cJSON_GetObjectItem(msgIr,"d");
+	int error = irRemoteLib_controlIrHvac(irHvac); 
+	if(error == 0)
+	{
+		PROTO_replyIrHvac(ir_dataRaw);
+        checkVoiceAutoLocalSend = true;
+	}
+	else{
+		PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
+	}
+    cJSON_Delete(msgIr);
+    while (checkVoiceAutoLocalSend)
+    {
+        if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
+        if (!checkStateIrSendCmd) {
+            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
+            countTimeEndCmd = 0;
+            break;
+        }
+    }
+}
+
+void voiceAuto_sendIrNonAcLocal(int16_t mapId)
+{
+    char data[100];
+    for (int t = 0; t < MAX_IR_NON_AC_COMMON; t++)
+    {
+        if (dataIrNonAcLocalCommon_Store[t].MapID_Local != 0)
+        {
+            if (checIrSendCommand()) return;
+            for (int m = (t*MAX_IR_NON_AC_COMMAND); m < (t*MAX_IR_NON_AC_COMMAND + MAX_IR_NON_AC_COMMAND); m++)
+            {
+                if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER) == 0) && ((mapId == BAT_TIVI) || (mapId == TAT_TIVI))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_UP) == 0) && ((mapId == TANG_AM_LUONG))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_DOWN) == 0) && ((mapId == GIAM_AM_LUONG))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_CH_UP) == 0) && ((mapId == TANG_KENH))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+                else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_CH_DOWN) == 0) && ((mapId == GIAM_KENH))) {
+                    sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
+                    ESP_LOGW(TAG,"%s", data);
+                    voiceAuto_irNonAcLocalSendCmd(data);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void voiceAuto_sendIrAcLocal(int16_t mapId)
+{
+    char data[100];
+    uint32_t countTimeEndCmd = 0;
+    bool confirm_temperature = false;
+
+    for (int t = 0; t < MAX_IR_AC; t++)
+    {
+        if (dataIrAcLocal_Store[t].MapID_Local != 0)
+        {
+            if (checIrSendCommand()) return;
+            switch (mapId)
+            {
+                case BAT_DIEU_HOA:
+                    strcpy(voiceLocalIr.power,"On");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    break;
+                case TAT_DIEU_HOA:
+                    strcpy(voiceLocalIr.power,"Off");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power);
+                    break;
+                case SUOI_AM:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    strcpy(voiceLocalIr.mode,"Heat");
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature = 28;
+                        confirm_temperature = true;
+                    }
+                    strcpy(voiceLocalIr.fan,"Max");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                    break;
+                case LAM_MAT:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    strcpy(voiceLocalIr.mode,"Cool");
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature = 20;
+                        confirm_temperature = true;
+                    }
+                    strcpy(voiceLocalIr.fan,"Max");
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\",\"FanSpeed\":\"%s\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature, voiceLocalIr.fan);
+                    break;
+                case TANG_NHIET_DO:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature++;
+                        confirm_temperature = true;
+                    }
+                    if (voiceLocalIr.temperature >= 32) voiceLocalIr.temperature = 32;
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    break;
+                case GIAM_NHIET_DO:
+                    if (strcmp(voiceLocalIr.power,"Off") == 0) return;
+                    if (!confirm_temperature) {
+                        voiceLocalIr.temperature--;
+                        confirm_temperature = true;
+                    }
+                    if (voiceLocalIr.temperature <= 16) voiceLocalIr.temperature = 16;
+                    sprintf(data,"{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%d\"}}", dataIrAcLocal_Store[t].Vendor_Local, voiceLocalIr.power, voiceLocalIr.mode, voiceLocalIr.temperature);
+                    break;
+            }
+            ESP_LOGW(TAG,"%s", data);
+            voiceAuto_irAcLocalSendCmd(data);
+        }
+    }
+}
+
+voiceAutoRule_t voiceRule = {
+    0
+    //for test
+    // {"d":[  {"lid": 1,"map":{"state_0":[4,8],"state_1":[7,3]}},
+    //     {"lid": 2,"map":{"state_0":[4,14],"state_1":[13,3]}},
+    //     {"lid": 3,"map":{"state_0":[4,6],"state_1":[5,3]}},
+    //     {"lid": 4,"map":{"state_0":[4,12],"state_1":[11,3]}}
+    //  ]
+    // }
+};
+void voiceAuto_logVoiceAutoRule()
+{
+    printf("Log voice rule, num of rule: %d, size %d\n", MAX_VOICE_LOCAL_ID, sizeof(voiceRule));
+    for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+    {
+        printf("Lid: [%d].\n",i+1);
+        printf("   State 0: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_0);
+        for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_0; j++)
+        {
+            printf("%d, ",voiceRule.ruleList[i].mapIdList[0][j]);
+        }
+        printf("\n   State 1: num %d, mapId: ",voiceRule.ruleList[i].numMapIdState_1);
+        for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_1; j++)
+        {
+            printf("%d, ",voiceRule.ruleList[i].mapIdList[1][j]);
+        }
+        printf("\n");
+    }
+}
+void voiceAuto_init()
+{
+    Flash_loadVoiceAutoDefault();
+    if(!FlashHandler_getVoiceSettingInStore())
+    {
+        FlashHandler_saveVoiceSettingInStore();
+    }   
+    voiceAuto_logVoiceAutoRule();
+}
+void voiceAuto_checkRule(int16_t mapId)
+{
+    if (voiceAutoCheckModeDefault)
+    {
+        for(uint8_t k = 0; k < MAX_VOICE_LOCAL_ID; k++)
+        {
+            if(mapId == BAT_DEN)
+            {
+                uartVoice_sendSwitchState(k+1, 1);
+                vTaskDelay(25/ portTICK_RATE_MS);
+            }
+            else if(mapId == TAT_DEN)
+            {
+                uartVoice_sendSwitchState(k+1, 0);
+                vTaskDelay(25/ portTICK_RATE_MS);
+            }
+        }
+    }
+    else 
+    {
+        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+        {
+            bool isInState_0 = false;
+            for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_0; j++)
+            {
+                if(mapId == voiceRule.ruleList[i].mapIdList[0][j])
+                {
+                    //co the check neu on thi off
+                    uartVoice_sendSwitchState(i+1, 0);
+                    vTaskDelay(25/ portTICK_RATE_MS);
+                    isInState_0 = true; //neu id co trong lenh tat roi thi k co trong lenh bat nua
+                    break;
+                }
+            }
+            if(isInState_0)
+            {
+                continue;
+            }
+            for(uint8_t j = 0; j < voiceRule.ruleList[i].numMapIdState_1; j++)
+            {
+                if(mapId == voiceRule.ruleList[i].mapIdList[1][j])
+                {
+                    //co the check neu off thi on
+                    uartVoice_sendSwitchState(i+1, 1);
+                    vTaskDelay(25/ portTICK_RATE_MS);
+                    break;
+                }
+            }
+        }
+
+        // voice thực hiện cho data IR local
+        switch (mapId)
+        {
+            case BAT_TIVI:
+                voiceAuto_sendIrNonAcLocal(BAT_TIVI);
+                break;
+            case TAT_TIVI:
+                voiceAuto_sendIrNonAcLocal(TAT_TIVI);
+                break;
+            case BAT_DIEU_HOA:
+                voiceAuto_sendIrAcLocal(BAT_DIEU_HOA);
+                break;
+            case TAT_DIEU_HOA:
+                voiceAuto_sendIrAcLocal(TAT_DIEU_HOA);
+                break;
+            case SUOI_AM:
+                voiceAuto_sendIrAcLocal(SUOI_AM);
+                break;
+            case LAM_MAT:
+                voiceAuto_sendIrAcLocal(LAM_MAT);
+                break;
+            case TANG_AM_LUONG:
+                voiceAuto_sendIrNonAcLocal(TANG_AM_LUONG);
+                break;
+            case GIAM_AM_LUONG:
+                voiceAuto_sendIrNonAcLocal(GIAM_AM_LUONG);
+                break;
+            case TANG_KENH:
+                voiceAuto_sendIrNonAcLocal(TANG_KENH);
+                break;
+            case GIAM_KENH:
+                voiceAuto_sendIrNonAcLocal(GIAM_KENH);
+                break;
+            case TANG_NHIET_DO:
+                voiceAuto_sendIrAcLocal(TANG_NHIET_DO);
+                break;
+            case GIAM_NHIET_DO:
+                voiceAuto_sendIrAcLocal(GIAM_NHIET_DO);
+                break;
+        }
+    }
+}
+/*
+{"d":[  {"lid": 1,"map":{"state_0":[1,2],"state_1":[3,4]}},
+        {"lid": 2,"map":{"state_0":[1,2],"state_1":[3,4]}},
+        {"lid": 3,"map":{"state_0":[1,2],"state_1":[3,4]}},
+        {"lid": 4,"map":{"state_0":[1,2],"state_1":[3,4]}}
+     ]
+}
+
+
+*/
+bool voiceAuto_parseRule(cJSON* msg)
+{
+    bool isNew = false;
+    if(cJSON_IsArray(msg))
+    {
+        uint8_t numLid = cJSON_GetArraySize(msg);
+        if(numLid > MAX_VOICE_LOCAL_ID)
+        {
+            return false;
+        }
+
+
+        bool haveLid[MAX_VOICE_LOCAL_ID] = {false, false, false, false};
+        for(uint8_t i = 0; i < numLid; i++)
+        {
+            cJSON* item = cJSON_GetArrayItem(msg, i);
+            if(cJSON_HasObjectItem(item, "lid") && cJSON_HasObjectItem(item, "map"))
+            {
+                uint8_t lid = cJSON_GetObjectItem(item,"lid")->valueint;
+                haveLid[lid - 1] = true;
+                if((voiceRule.ruleList[lid - 1].numMapIdState_0 == 0 && voiceRule.ruleList[lid - 1].numMapIdState_1 == 0))
+                {
+                    isNew = true;
+                }
+
+                cJSON* map = cJSON_GetObjectItem(item, "map");
+                if(cJSON_HasObjectItem(map,"state_0"))
+                {
+                    cJSON* arr_0 = cJSON_GetObjectItem(map,"state_0");
+                    uint8_t numState_0 = cJSON_GetArraySize(arr_0);
+                    // printf("arr 0 size: %d\n", numState_0);
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_0 != numState_0)
+                    {
+                        isNew = true;
+                        voiceRule.ruleList[lid - 1].numMapIdState_0 = numState_0;
+                    }
+                    for(uint8_t j = 0; j < numState_0; j++)
+                    {
+                        if(voiceRule.ruleList[lid - 1].mapIdList[0][j] != cJSON_GetArrayItem(arr_0,j)->valueint)
+                        {
+                            isNew = true;
+                            voiceRule.ruleList[lid - 1].mapIdList[0][j] = cJSON_GetArrayItem(arr_0,j)->valueint;
+                        }
+                    }
+                }
+                else
+                {
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_0 > 0)
+                    {
+                        voiceRule.ruleList[lid - 1].numMapIdState_0 = 0;
+                        isNew = true;
+                    }
+                }
+                if(cJSON_HasObjectItem(map,"state_1"))
+                {
+                    cJSON* arr_1 = cJSON_GetObjectItem(map,"state_1");
+                    uint8_t numState_1 = cJSON_GetArraySize(arr_1);
+                    // printf("arr 1 size: %d\n", numState_1);
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_1 != numState_1)
+                    {
+                        isNew = true;
+                        voiceRule.ruleList[lid - 1].numMapIdState_1 = numState_1;
+                    }
+                    for(uint8_t j = 0; j < numState_1; j++)
+                    {
+                        if(voiceRule.ruleList[lid - 1].mapIdList[1][j] != cJSON_GetArrayItem(arr_1,j)->valueint)
+                        {
+                            isNew = true;
+                            voiceRule.ruleList[lid - 1].mapIdList[1][j] = cJSON_GetArrayItem(arr_1,j)->valueint;
+                        }
+                    }
+                }
+                else {
+                    if(voiceRule.ruleList[lid - 1].numMapIdState_1 > 0)
+                    {
+                        voiceRule.ruleList[lid - 1].numMapIdState_1 = 0;
+                        isNew = true;
+                    }
+                }
+            }
+            
+        }
+        for(uint8_t i = 0; i < MAX_VOICE_LOCAL_ID; i++)
+        {
+            if(!haveLid[i])
+            {
+                if(voiceRule.ruleList[i].numMapIdState_0 > 0 || voiceRule.ruleList[i].numMapIdState_1 > 0)
+                {
+                    voiceRule.ruleList[i].numMapIdState_0 = 0;
+                    voiceRule.ruleList[i].numMapIdState_1 = 0;
+                    isNew = true;
+                }
+            }
+        }
+
+        if(!isNew)
+        {
+            printf("all voice rule is exist\n");          
+        }   
+        voiceAuto_logVoiceAutoRule();
+        if(isNew)
+        {
+            if(!FlashHandler_saveVoiceSettingInStore())
+            {
+                return false;
+            }
+        }
+        
+    }
+    else{
+        return false;
+    }
+    return true;
+}
+
+void Flash_saveVoiceAutoDefault()
+{
+    if (FlashHandler_setData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault, sizeof(voiceAutoCheckModeDefault))){
+        printf("Set voice auto default success\n");
+    }
+    else {
+        printf("Set voice auto default fail\n");
+    }
+}
+
+void Flash_loadVoiceAutoDefault()
+{
+    if (FlashHandler_getData(NAME_VOICE_AUTO_DEFAULT, KEY_VOICE_AUTO_DEFAULT, &voiceAutoCheckModeDefault)){
+        printf("Get voice auto default success\n");
+        printf("Voice auto default: %s\n", (voiceAutoCheckModeDefault == true) ? "true" : "false");
+    }
+    else {
+        printf("Get voice auto default: no data\n");
+    }
+}

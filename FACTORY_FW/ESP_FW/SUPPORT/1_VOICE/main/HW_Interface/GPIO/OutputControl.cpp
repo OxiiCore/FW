@@ -1,0 +1,156 @@
+#include "OutputControl.h"
+#include "MqttHandler.h"
+#include "Gateway_config.h"
+#include "UART_Handler.h"
+#include "FlashHandle.h"
+#include <stdlib.h>
+
+
+#ifndef DISABLE_LOG_ALL
+#define OUTPUT_CONTROL_LOG_INFO_ON
+#endif
+
+
+#ifdef OUTPUT_CONTROL_LOG_INFO_ON
+#define log_info(format, ... ) ESP_LOGI("Output_Control",  format , ##__VA_ARGS__)
+#else
+#define log_info(format, ... )
+#endif
+
+const gpio_num_t initOutputs[NUM_OF_OUTPUT] = {
+	LED1,
+	LED2,
+	LED3,
+};
+
+const gpio_num_t ledTable[NUM_OF_LED] = {
+	LED1,
+	LED2,
+	LED3,
+};
+icon_enale_t iconEnable = {1,{0,23}};
+void Out_initAllOutput()
+{
+	gpio_config_t io_conf;
+	//disable interrupt
+	io_conf.intr_type = GPIO_INTR_DISABLE;
+	//set as output mode
+	io_conf.mode = GPIO_MODE_OUTPUT;
+	uint64_t outputPinSel = 0;
+	for (int i = 0; i < NUM_OF_OUTPUT; ++i)
+	{
+		outputPinSel |= ((uint64_t)1 << initOutputs[i]);
+	}
+	io_conf.pin_bit_mask = outputPinSel;
+	//disable pull-down mode
+	io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
+	//disable pull-up mode
+	io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
+	//configure GPIO with the given settings
+	gpio_config(&io_conf);
+	// Out_setAllOutput(0);
+	Out_ledStart();
+}
+
+// For Led control
+void Out_toggleAllLed()
+{
+	for (int i = 0; i < NUM_OF_LED; i++)
+	{
+		gpio_set_level(ledTable[i], !gpio_get_level(ledTable[i]));
+	}
+}
+void Out_setAllLed(uint8_t state)
+{
+	for (int i = 0; i < NUM_OF_LED; i++)
+	{
+		gpio_set_level(ledTable[i], state);
+	}
+}
+void Out_setAllOutput(uint8_t state)
+{
+	for (int i = 0; i < NUM_OF_OUTPUT; ++i)
+	{
+		gpio_set_level(initOutputs[i], state);
+	}
+}
+void Out_setLedIdx(uint8_t led, uint8_t state)
+{
+	gpio_set_level(ledTable[led], state);
+}
+void Out_setLedWifi(uint8_t color)
+{
+	if(color == COLOR_WIFI_NONE)
+	{
+		gpio_set_level(ledTable[LED_STATUS_WIFI_BLUE], 0);
+		gpio_set_level(ledTable[LED_STATUS_WIFI_YELLOW], 0);
+	}
+	else if(color == COLOR_WIFI_BLUE)
+	{
+		gpio_set_level(ledTable[LED_STATUS_WIFI_BLUE], 1);
+		gpio_set_level(ledTable[LED_STATUS_WIFI_YELLOW], 0);
+	}
+	else if(color == COLOR_WIFI_YELLOW)
+	{
+		gpio_set_level(ledTable[LED_STATUS_WIFI_BLUE], 0);
+		gpio_set_level(ledTable[LED_STATUS_WIFI_YELLOW], 1);
+	}
+}
+
+void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop)
+{
+	iconEnable.enable = isEnable;
+	iconEnable.range[0] = rangeStart;
+	iconEnable.range[1] = rangeStop;
+	FlashHandler_saveIconEnableInStore();
+}
+
+void Out_ledStart()
+{
+	Out_setAllLed(1);
+	vTaskDelay(1500/ portTICK_RATE_MS);
+	Out_setAllLed(0);
+}
+
+void Out_ledWaitConnect()
+{
+	static uint32_t timeCountLedToggle = 0;
+	if (timeCountLedToggle == 0)
+	{
+		timeCountLedToggle = xTaskGetTickCount();
+		Out_setLedWifi(COLOR_WIFI_BLUE);
+	}
+	if ((xTaskGetTickCount() - timeCountLedToggle) > 800)
+	{
+		Out_setLedWifi(COLOR_WIFI_YELLOW);
+		if ((xTaskGetTickCount() - timeCountLedToggle) > 1600) timeCountLedToggle = 0;
+	}
+}
+
+void Out_ledFailConnect()
+{
+	for (int i=0; i<5; i++)
+	{
+		Out_setLedWifi(COLOR_WIFI_YELLOW);
+		vTaskDelay(300/ portTICK_RATE_MS);
+		Out_setLedWifi(COLOR_WIFI_NONE);
+		vTaskDelay(300/ portTICK_RATE_MS);
+	}
+}
+
+void Out_ledTestJig()
+{
+	static uint32_t timeCountLedToggle = 0;
+	if (timeCountLedToggle == 0)
+	{
+		timeCountLedToggle = xTaskGetTickCount();
+		gpio_set_level(LED2, 1);
+		gpio_set_level(LED3, 1);
+	}
+	if ((xTaskGetTickCount() - timeCountLedToggle) > 800)
+	{
+		gpio_set_level(LED2, 0);
+		gpio_set_level(LED3, 0);
+		if ((xTaskGetTickCount() - timeCountLedToggle) > 1600) timeCountLedToggle = 0;
+	}
+}

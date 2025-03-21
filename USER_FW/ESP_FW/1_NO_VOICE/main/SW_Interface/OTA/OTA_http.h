@@ -14,17 +14,18 @@
 extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
-typedef enum
+enum
 {
     PHASE_OTA_NONE = 0,
     PHASE_OTA_ESP,
     PHASE_OTA_MCU,
     PHASE_OTA_MCU_VOICE
-} phase_ota_mcu;
+};
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
+void OTA_http_checkAndDo();
 void OTA_http_DoOTA(char *linkFile, uint8_t phase);
 
 }

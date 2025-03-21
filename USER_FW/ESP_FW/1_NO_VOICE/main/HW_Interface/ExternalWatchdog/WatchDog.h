@@ -10,13 +10,20 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "Global.h"
+// #include "driver/gpio.h"
 
 extern "C" {
    
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
+// #define WATCHDOG_GPIO GPIO_NUM_14
+
 /* Exported functions ------------------------------------------------------- */
+// void EWD_init(void);
+// void EWD_hardRestart();
+// void EWD_enableHardTimer();
+// void EWD_disableHardTimer();
 void ESP_resetChip();
 void ESP_resetChipWithMcu();
 

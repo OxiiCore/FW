@@ -55,8 +55,9 @@ extern bool time_waitConnect;
 extern bool isWifiCofg;
 extern bool isHardReset;
 extern bool returnConfigWifi;
-extern bool advertising_special;
 extern char IP_Device[20];
+
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern Wifi_State wifiState;
 
 /*******************************************************************************
@@ -94,11 +95,11 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         // uartVoice_sendWifiState(); // tạm thời không dùng đến
         break;
     case WIFI_EVENT_STA_CONNECTED:
-        log_warning("connecting...");
+        log_info("connecting...");
         time_waitConnect = true;
         break;
     case SYSTEM_EVENT_STA_DISCONNECTED:
-        log_warning("disconnected - retry to connect to the AP");
+        log_info("disconnected - retry to connect to the AP");
         wifiState = Wifi_State_Started;
         time_waitConnect = false;
         xEventGroupClearBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
@@ -106,11 +107,11 @@ static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
         break;
     case SYSTEM_EVENT_AP_STACONNECTED:
         connect_count++;
-        log_warning("%d. station connected", connect_count);
+        log_info("%d. station connected", connect_count);
         break;
     case SYSTEM_EVENT_AP_STADISCONNECTED:
         connect_count--;
-        log_warning("station disconnected - %d remain", connect_count);
+        log_info("station disconnected - %d remain", connect_count);
         break;
     default:
         break;
@@ -202,10 +203,10 @@ void Wifi_loadConfigWifiRepeater()
     strcpy(g_WifiRepeater_Password, infoWifiRepeater.WifiRepeater_Password);
 }
 
-void Wifi_setStateSwitchDefault()
+void Wifi_setStateRepeaterDefault()
 {
     infoWifiRepeater.checkFactoryDefault = false;
-    infoWifiRepeater.check_wifiRepeater = false;
+    infoWifiRepeater.check_wifiRepeater = true;
 	Flash_saveInfoRepeater();
 }
 
@@ -213,17 +214,14 @@ void Wifi_changeModeWifi(bool state)
 {
     if (isHardReset)
     {
-        log_error("Hard Reset is running");
+        log_warning("Hard Reset is running");
+		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
-    else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) 
+    else if (isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) 
 	{
-		log_error("Config wifi is running,don't change wifi repeater");
-		return;
-    }
-    else if (advertising_special) 
-    {
-        log_error("Check locate is running,don't change wifi repeater");
+		log_warning("Config wifi is running,don't change wifi repeater");
+		MQTT_PublishWifiRepeaterState(1, NO_CHANGE_REPEATER);
 		return;
     }
     else if(infoWifiRepeater.check_wifiRepeater && state)
@@ -257,7 +255,7 @@ void Wifi_changeModeWifi(bool state)
 
 void Wifi_activeSmartRepeater()
 {
-    if (isHardReset || isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault) return;
+    if (isHardReset || isWifiCofg || returnConfigWifi || infoWifiRepeater.checkFactoryDefault || infoTimeoutDisconnect.confirmTimeoutDisconnect) return;
     else 
     {
         char buf[10] = "";
@@ -322,6 +320,7 @@ void Wifi_updateStateWifiRepeater()
         MQTT_PublishDataCommon(buf, PROPERTY_CODE_SMART_REPEATER);
         log_warning("Smart Repeater: No");
     }
+
 }
 
 void Wifi_repeaterSetup()

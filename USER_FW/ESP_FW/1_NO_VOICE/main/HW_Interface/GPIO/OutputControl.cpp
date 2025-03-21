@@ -10,6 +10,7 @@
 #include "OutputControl.h"
 #include "MqttHandler.h"
 #include "Gateway_config.h"
+#include "UART_Handler.h"
 #include "FlashHandler.h"
 #include <stdlib.h>
 #include "WatchDog.h"
@@ -54,7 +55,7 @@ icon_enale_t iconEnable = {1,{0,23}};
 /*******************************************************************************
  * Initialize Led
  ******************************************************************************/
-void Output_Initialize()
+void Out_initAllOutput()
 {
 	gpio_config_t io_conf;
 	//disable interrupt
@@ -161,17 +162,6 @@ void Out_ledWaitConnect()
 		Out_setLedWifi(COLOR_WIFI_YELLOW);
 		if ((xTaskGetTickCount() - timeCountLedToggle) > 1600) timeCountLedToggle = 0;
 	}
-}
-
-void Out_ledFailConnect()
-{
-	for (uint8_t i = 0; i < 5; i++)
-    {
-        Out_setLedWifi(COLOR_WIFI_YELLOW);
-        vTaskDelay(200/ portTICK_PERIOD_MS);
-        Out_setLedWifi(COLOR_WIFI_NONE);
-        vTaskDelay(200/ portTICK_PERIOD_MS);
-    }
 }
 
 void Out_ledAddUser()

@@ -27,6 +27,13 @@ typedef struct
 	char dataSend[100];
 }ConfirmEndOta;
 
+enum
+{
+	INDEX_UP,
+	INDEX_PRO_CODE,
+	INDEX_LEN_DATA
+};
+
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define PROPERTY_CODE_W_SWITCH   		"W_SWITCH"
@@ -66,9 +73,6 @@ typedef struct
 #define PRO_CODE_F_IR_HVAC				"IRhvac"
 #define PRO_CODE_F_IR_ID_SETTING 		"IRidSetting"
 
-#define PROPERTY_CODE_ACT_LOCATE		"act_locate"
-#define PROPERTY_CODE_INFO_LOCATE		"info_locate"
-
 #define PROPERTY_RC_TEST        		"RC_TEST"
 #define PROPERTY_RC_LEARN       		"RC_LEARN"       
 #define PROPERTY_RC_LEARN_RETURN 		"RC_LEARN_RETURN"
@@ -78,23 +82,23 @@ typedef struct
 #define PRO_CODE_F_CRONJOB_SETTING		"f_cronjob_setting"
 #define PRO_CODE_F_ICON_ENABLE			"f_icon_enable"
 
-#define SW_JOB_VALUE_REQUEST 			2
-#define SW_JOB_VALUE_OK 				1
-#define SW_JOB_VALUE_FAIL 				0
+#define SW_JOB_VALUE_REQUEST 2
+#define SW_JOB_VALUE_OK 1
+#define SW_JOB_VALUE_FAIL 0
 
-#define NAME_VERSION_FW_OLD 			"ver_fw_old"
-#define NAME_VERSION_FW_ESP 			"ver_fw_esp"
-#define NAME_CONFIRM_END_OTA 			"cf_end_ota"
-#define KEY_VERSION_FW_OLD 				"update_fw"
+#define NAME_VERSION_FW_OLD "ver_fw_old"
+#define NAME_VERSION_FW_ESP "ver_fw_esp"
+#define NAME_CONFIRM_END_OTA "cf_end_ota"
+#define KEY_VERSION_FW_OLD "update_fw"
 
-#define MAX_LEN_COMMON 					12
-#define MIN_LEN_COMMON 					9
-#define MAX_LEN_ESP 					10
-#define MIN_LEN_ESP 					8
-#define MAX_LEN_RA 						7
-#define MIN_LEN_RA 						4 
-#define MAX_LEN_MSP 					11
-#define MIN_LEN_MSP 					5
+#define MAX_LEN_COMMON 12
+#define MIN_LEN_COMMON 9
+#define MAX_LEN_ESP 10
+#define MIN_LEN_ESP 8
+#define MAX_LEN_RA 7
+#define MIN_LEN_RA 4 
+#define MAX_LEN_MSP 11
+#define MIN_LEN_MSP 5
 
 /* Exported functions ------------------------------------------------------- */
 void PROTO_processCertificate(char* topic, char* data);

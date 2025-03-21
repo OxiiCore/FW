@@ -22,7 +22,7 @@
  ******************************************************************************/
 /*Hardware design by SMT*/
 #define HARD_VER_NUM "2"
-#define VERSION_SOFTWARE "6"
+#define VERSION_SOFTWARE "5"
 #define MODEL_NUM "1"       //MODEL_MSP_4_NUT
 
 /*******************************************************************************

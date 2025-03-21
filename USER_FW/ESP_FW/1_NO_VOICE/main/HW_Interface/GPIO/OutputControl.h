@@ -48,7 +48,7 @@ typedef struct
 #define NUM_OF_OUTPUT 3
 
 /* Exported functions ------------------------------------------------------- */
-void Output_Initialize();
+void Out_initAllOutput();
 void Out_setLedIdx(uint8_t led, uint8_t state);
 void Out_setLedWifi(uint8_t color);
 void Out_setGpioState(gpio_num_t gpio_num, uint8_t state);
@@ -58,7 +58,6 @@ void Out_setAllOutput(uint8_t state);
 void Out_setEnableIcon(bool isEnable, uint8_t rangeStart, uint8_t rangeStop);
 void Out_ledStart();
 void Out_ledWaitConnect();
-void Out_ledFailConnect();
 void Out_ledAddUser();
 void Out_ledHardReset();
 void Out_initResetMcu();

@@ -32,9 +32,10 @@ typedef struct
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define UART_NUM_VOICE UART_NUM_1
+#define DYNAMIC_PW_LEN  8
 
 /* Exported functions ------------------------------------------------------- */
-void Uart_Voice_Initialize();
+void UartVoice_Init();
 void UartVoice_updateFirmVer();
 void uartVoice_sendWifiState();
 void uartVoice_sendTestEn();

@@ -14,6 +14,7 @@
 #include "MKP_W_Protocol.h"
 #include "OutputControl.h"
 #include "HttpHandler.h"
+#include "UART_Handler.h"
 #include "lwip/sockets.h"
 #include "lwip/dns.h"
 #include "lwip/netdb.h"
@@ -37,11 +38,11 @@
 #endif
 
 #ifdef MQTT_LOG_INFO_ON
-#define log_info(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
-#define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
+#define log_info(format, ... ) ESP_LOGI(TAG,  format , ##__VA_ARGS__)
+#define log_warning(format, ... ) ESP_LOGW(TAG,  format , ##__VA_ARGS__)
 #else
-#define log_info(format, ...)
-#define log_error(format, ...)
+#define log_info(format, ... )
+#define log_warning(format, ... )
 #endif
 
 #define MAX_LEN_MSG 250
@@ -51,10 +52,12 @@
  * Extern Variables
  ******************************************************************************/
 extern bool returnConfigWifi;
+extern bool g_enTest;
 extern bool g_registerOk;
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern char g_password[PASSWORD_LEN];
 extern struct tm timeLocal;
+extern dataTimeoutDisconnect infoTimeoutDisconnect;
 extern dataInfoWifiRepeater_t infoWifiRepeater;
 extern mqtt_certKey_t *pMqttCertKey;
 
@@ -74,10 +77,8 @@ bool g_mqttHaveNewCertificate = false;
 bool needConfirmNewCerificate = false;
 bool s_isFirstConnected = true;
 char topic_filter[4][30] = {0};
+char g_mqttHost[50] = MQTT_SERVER;
 int msgIdSubConfirm = -1;
-
-uint8_t count_error_connect = 0;
-uint16_t count_restart_client = 0;
 
 mqtt_certKey_t certKeyMqtt = {"none", "none"};
 mqtt_environment_t envir = {"none"};
@@ -147,24 +148,26 @@ void MQTT_data_cb(esp_mqtt_event_handle_t event)
 	char *data = (char *)malloc(event->data_len + 1);
 	memcpy(data, event->data + event->current_data_offset, event->data_len);
 	data[event->data_len] = 0;
-	printf("[Receive] data [%d/%d bytes]: %s\n", event->data_len + event->current_data_offset, event->total_data_len, data);
+	log_info("[Receive] data[%d/%d bytes]:\n%s",
+			 event->data_len + event->current_data_offset,
+			 event->total_data_len, data);
 
 	if(strncmp(topic,"certificates",12) == 0)
 	{	
 		PROTO_processCertificate(topic, data);
 	}
-	else
-	{
+	else{
 		topic_name_filter(topic, event->topic_len);
 
-		// log_info("Username: %s\n", topic_filter[USER_NAME]);
-		// log_info("EventType: %s\n", topic_filter[EVENT_TYPE]);
-		// log_info("LocalID: %s\n", topic_filter[LOCAL_ID]);
-		// log_info("PropertyCode: %s\n", topic_filter[PROPERTY_CODE]);
+		log_info("Username: %s\n", topic_filter[USER_NAME]);
+		log_info("EventType: %s\n", topic_filter[EVENT_TYPE]);
+		log_info("LocalID: %s\n", topic_filter[LOCAL_ID]);
+		log_info("PropertyCode: %s\n", topic_filter[PROPERTY_CODE]);
 
 		PROTO_processCmd(data);
-	}	
+	}
 	
+
 	free(topic);
 	free(data);
 }
@@ -177,80 +180,73 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 	// your_context_t *context = event->context;
 	switch (event->event_id)
 	{
-		case MQTT_EVENT_CONNECTED:
+	case MQTT_EVENT_CONNECTED:
+	{
+		log_info("MQTT_EVENT_CONNECTED");
+		MQTT_SubscribeToDeviceTopic(g_product_Id);
+		if(!g_mqttHaveNewCertificate)
+			MQTT_SubscribeTopicGetCert();
+		if(needConfirmNewCerificate)
+			msgIdSubConfirm = MQTT_SubscribeTopicConfirmCert();
+		g_isMqttConnected = true;
+		if (s_isFirstConnected)
 		{
-			log_info("MQTT_EVENT_CONNECTED");
-			count_error_connect = 0;
-			count_restart_client = 0;
-
-			MQTT_SubscribeToDeviceTopic(g_product_Id);
-			if(!g_mqttHaveNewCertificate) MQTT_SubscribeTopicGetCert();
-			if(needConfirmNewCerificate) msgIdSubConfirm = MQTT_SubscribeTopicConfirmCert();
-
-			g_isMqttConnected = true;
-			if (s_isFirstConnected)
+			if(!g_enTest)
 			{
 				uartVoice_sendRaInfo();
-				vTaskDelay(100/portTICK_RATE_MS);
 				if(!g_mqttHaveNewCertificate)
 				{
 					MQTT_PublishRequestGetCeritificate(g_product_Id);
 				}
-				s_isFirstConnected = false;
 			}
+			s_isFirstConnected = false;
+		}
 
-			MQTT_connectToServerDone();
-			uartVoice_needUpdateAllParam();
-			vTaskDelay(100/portTICK_RATE_MS);
-			break;
-		}
-		case MQTT_EVENT_DISCONNECTED:
+		MQTT_connectToServerDone();
+		uartVoice_needUpdateAllParam();
+		break;
+	}
+	case MQTT_EVENT_DISCONNECTED:
+	{
+		log_info("MQTT_EVENT_DISCONNECTED");
+		g_isMqttConnected = false;
+		break;
+	}
+	case MQTT_EVENT_SUBSCRIBED:
+		log_info("MQTT_EVENT_SUBSCRIBED, msg_id=%d", event->msg_id);
+		if(event->msg_id == msgIdSubConfirm)
 		{
-			log_info("MQTT_EVENT_DISCONNECTED");
-			g_isMqttConnected = false;
-			break;
-		}
-		case MQTT_EVENT_SUBSCRIBED:
-			log_info("MQTT_EVENT_SUBSCRIBED, msg_id=%d", event->msg_id);
-			if(event->msg_id == msgIdSubConfirm)
+			if(needConfirmNewCerificate)
 			{
-				if(needConfirmNewCerificate)
-				{
-					MQTT_PublishRequestConfirmCeritificate(g_product_Id);
-					needConfirmNewCerificate = false;
-				}
-			}	
-			break;
-		case MQTT_EVENT_UNSUBSCRIBED:
-			log_info("MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
-			break;
-		case MQTT_EVENT_PUBLISHED:
-			log_info("MQTT_EVENT_PUBLISHED, msg_id=%d", event->msg_id);
-			break;
-		case MQTT_EVENT_DATA:
-			log_info("MQTT_EVENT_DATA");
-			MQTT_data_cb(event);
-			break;
-		case MQTT_EVENT_ERROR:
-			log_info("MQTT_EVENT_ERROR");
-			count_error_connect++;
-			if (count_error_connect >= 12) 
-			{
-				MQTT_restartClient();
-				count_error_connect = 0;
+				MQTT_PublishRequestConfirmCeritificate(g_product_Id);
+				needConfirmNewCerificate = false;
 			}
-			break;
-		default:
-			log_info("Other event id:%d", event->event_id);
-			break;
-		}
+		}	
+		break;
+	case MQTT_EVENT_UNSUBSCRIBED:
+		log_info("MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
+		break;
+	case MQTT_EVENT_PUBLISHED:
+		log_info("MQTT_EVENT_PUBLISHED, msg_id=%d", event->msg_id);
+		break;
+	case MQTT_EVENT_DATA:
+		log_info("MQTT_EVENT_DATA");
+		MQTT_data_cb(event);
+		break;
+	case MQTT_EVENT_ERROR:
+		log_info("MQTT_EVENT_ERROR");
+		break;
+	default:
+		log_info("Other event id:%d", event->event_id);
+		break;
+	}
 	return ESP_OK;
 }
 
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
-void MQTT_Initialize()
+void MQTT_Init()
 {
 	if(FlashHandler_getEnvironmentMqttInStore() == false)
     {
@@ -266,8 +262,7 @@ void MQTT_Initialize()
 		{
 			g_mqttHaveNewCertificate = false;
 		}
-		else
-		{
+		else{
 			g_mqttHaveNewCertificate = true;
 			if(strcmp(envir.environment, ENVIR_STR) != 0)    //sai envir hoac envir moi
             {
@@ -316,16 +311,6 @@ void MQTT_Stop()
 	}
 }
 
-void MQTT_restartClient()
-{
-	log_error(" -> Restart MQTT Client When MQTT_EVENT_ERROR");
-	Wifi_stop();
-	Oxii_Delay_Ms_Random(3000, 5000);
-	Wifi_start();
-	count_restart_client++;
-	log_error(" --> %s: %d", __func__, count_restart_client);
-}
-
 void MQTT_connectToServerDone()
 {
 	printf("mqtt connect done\n");
@@ -335,6 +320,23 @@ void MQTT_connectToServerDone()
         Flash_saveReturnConfigWifi();
 		ESP_resetChip();
 	}
+	if (infoTimeoutDisconnect.confirmTimeoutDisconnect) 
+    {
+		// khi có kết nối với server trở lại sẽ kết thúc task xử lý quá trình mất kết nối
+        log_warning("End process timeout disconnect");
+        infoTimeoutDisconnect.confirmTimeoutDisconnect = false;
+		vTaskDelay(1000/ portTICK_RATE_MS);
+        if (infoTimeoutDisconnect.wifiMode == 1)
+        {
+			// nếu mode wifi trước khi timeout disconnect đang repeater thì sẽ return repeater
+			log_warning("Return wifi repeater");
+            infoWifiRepeater.check_wifiRepeater = true;
+            Flash_saveInfoRepeater();
+        }
+        infoTimeoutDisconnect.wifiMode = 0;
+        Flash_saveInfoTimeoutDisconnect();
+		ESP_resetChip();
+    }
 }
 
 void MQTT_PublishToThisDeviceTopic(char *pubData)
@@ -349,19 +351,15 @@ int MQTT_PublishToDeviceTopic(char* pubTopicName,char* pubData)
 		return 0;
 	}
 	if (!g_isMqttConnected)
-	{
 		return -1;
-	}
 	if(esp_mqtt_client_publish(g_mqttCientHandle, pubTopicName, pubData, strlen(pubData), 0, 0) == -1)
 	{
 		return -1;
 	}
-	log_info(" [Device] Publish Topic: %s", pubTopicName);
-	printf(" [Device] Publish Data: %s\n", pubData);
-
+	log_info(" [Device] Publish Topic: %s",pubTopicName);
+	log_info(" [Device] Publish Data: %s",pubData);
 	//pubTopicFromProductId(productId, topicName);
 	//mqtt_publish(client, topicName, pubData, strlen(pubData), 0, 0);
-	
 	return 0;
 }
 
@@ -563,16 +561,6 @@ void MQTT_PublishOtherLog(char* log)
     sprintf((char*)pData,"{\"d\":{\"time\":\"%s\",\"log\":%s}}", timeString, log);
 
     pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_ACTIVITY_LOG,pubTopicName); 
-    MQTT_PublishToDeviceTopic(pubTopicName,pData);   
-}
-
-void MQTT_PublishInfoLocate(uint16_t major)
-{
-    char pData[MAX_LEN_MSG] = "[]";
-    char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}", major);
-
-    pubTopicFromProductId(g_product_Id,"UP","1",(char*)PROPERTY_CODE_INFO_LOCATE,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
 }
 

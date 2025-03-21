@@ -9,6 +9,7 @@
  ******************************************************************************/
 #include "UartVoice.h"
 #include "HTG_Utility.h"
+#include "UART_Handler.h"
 #include "driver/gpio.h"
 #include "MqttHandler.h"
 #include "BLD_mcu.h"
@@ -19,7 +20,6 @@
 #include "BleControl.h"
 #include "hlw8012.h"
 #include "FlashHandler.h"
-#include "timeCheck.h"
 
 /*******************************************************************************
  * Definitions
@@ -120,30 +120,30 @@ void uartVoice_HandleInCheck(uint8_t* data_in);
 command_packet_t voice_cmd_user[MAX_NUM_CMD] =
 {
     {"MCU_INFO", uartVoice_handleVersion},
-    {"MCU2_INFO", uartVoice_handleVersion},
+    {"MCU2_INFO", uartVoice_handleVersion},     //mcu msp thi se gui MCU2_INFO
     {"UP", uartVoice_handleMcuToWifi},
     {"Wifi_conf", uartVoice_handleConfigWifiCmd},
     {"HARD_RESET", uartVoice_handleHardResetCmd},
     {"RSP", uartVoice_HandleRespond},
-    {"MCU_RESET", uartVoice_HandleMcuReset},
-    {"MCU2_RESET", uartVoice_HandleMcuReset},
-    {"BLE_WIFI", uartVoice_handleBleWifi},
-    {"SET_ID", uartVoice_handleSetId},
-    {"GET_ID", uartVoice_handleGetId},
-    {"REG_STORE", uartVoice_handleRegStore},
-    {"REG_STT", uartVoice_handleRegStt},
-    {"GET_PW", uartVoice_handleGetPassword},
-    {"GET_HW_FW", uartVoice_handleGetHwFw},
-    {"RQS_RESET", uartVoice_handleTestReset},
+    {"MCU_RESET",uartVoice_HandleMcuReset},
+    {"MCU2_RESET",uartVoice_HandleMcuReset},
+    {"BLE_WIFI",uartVoice_handleBleWifi},
+    {"SET_ID",uartVoice_handleSetId},
+    {"GET_ID",uartVoice_handleGetId},
+    {"REG_STORE",uartVoice_handleRegStore},
+    {"REG_STT",uartVoice_handleRegStt},
+    {"GET_PW",uartVoice_handleGetPassword},
+    {"GET_HW_FW",uartVoice_handleGetHwFw},
+    {"RQS_RESET",uartVoice_handleTestReset},
     {"RQS_BLD", uartVoice_handleTestBootLoader},
     {"ONLINE_CMD",uartVoice_handleOnlineCmd},
     {"BSL_PW", uartVoice_handleBslPassword},
-    {"RQS_CERTIFI", uartVoice_handleRequestCertificate},
+    {"RQS_CERTIFI",uartVoice_handleRequestCertificate},
     {"WATER_STATE", uartVoice_handleWaterState},
     {"IOTEST_EN", uartVoice_HandleIoTestEn},
-    {"BTN_IDX", uartVoice_HandleButtonTouch},
-    {"OUT_SET", uartVoice_HandleOutSet},
-    {"IN_CHECK", uartVoice_HandleInCheck},
+    {"BTN_IDX",uartVoice_HandleButtonTouch},
+    {"OUT_SET",uartVoice_HandleOutSet},
+    {"IN_CHECK",uartVoice_HandleInCheck},
 };
 
 /*******************************************************************************
@@ -151,22 +151,47 @@ command_packet_t voice_cmd_user[MAX_NUM_CMD] =
  ******************************************************************************/
 void uartVoice_HandleIoTestEn(uint8_t *data_in)
 {
-
+    UART_sendRightNow("[IOTEST_EN,0]");
 }
 
 void uartVoice_HandleButtonTouch(uint8_t* data_in)
 {
-
+    cntBtnIdx++;
+    if(cntBtnIdx >= 9)
+    {
+        return;
+    }
+    printf("test touch: %d\n",cntBtnIdx);
+    if(cntBtnIdx == 1)
+    {
+        bldMcu_pinInit();
+    }
+    if(cntBtnIdx % 2 == 0)
+    {
+        gpio_set_level(TEST_PIN, 1);
+        gpio_set_level(RES_PIN, 0);
+    }
+    else{
+        gpio_set_level(TEST_PIN, 0);
+        gpio_set_level(RES_PIN, 1);
+    }
+    char buf[50] = "";
+    sprintf(buf,"[BTN_IDX,%s]",data_in);
+    UART_sendRightNow(buf);
 }
 
 void uartVoice_HandleOutSet(uint8_t* data_in)
 {
-
+    char buf[50] = "";
+    sprintf(buf,"[OUT_SET,%s]",data_in);
+    UART_sendRightNow(buf);
 }
 
 void uartVoice_HandleInCheck(uint8_t* data_in)
 {
-
+    char buf[50] = "";
+    sprintf(buf,"[IN_CHECK,%s]",data_in);
+    UART_sendRightNow(buf);
 }
 
 void UartVoice_updateFirmVer()
@@ -306,7 +331,7 @@ void uartVoice_sendRaInfo()
 void uartVoice_needUpdateAllParam()
 {
     uartVoice_sendMeassage("[GET_IO,1]");
-    // hlw8012_reportInfoThreshold();
+    hlw8012_reportInfoThreshold();
 }
 
 void uartVoice_sendSwitchState(uint8_t id, uint8_t state)
@@ -361,7 +386,7 @@ void uartVoice_sendBlinkError(uint8_t state, uint8_t blueOn)
 void uartVoice_sendToggleSwitchState(uint8_t id)
 {
     uartVoice_sendSwitchState(id, g_switchState[id-1] ^ 1);
-    // MQTT_PublishActivityLog(id, g_switchState[id-1] ^ 1, "esp_irStateSwicth");
+    MQTT_PublishActivityLog(id, g_switchState[id-1] ^ 1, "esp_irStateSwicth");
 }
 
 void uartVoice_sendAllSwitchState(uint8_t state)
@@ -372,7 +397,7 @@ void uartVoice_sendAllSwitchState(uint8_t state)
         {
             printf("Send switch %d state: %d\n",i+1,state);
             uartVoice_sendSwitchState(i+1, state);
-            // MQTT_PublishActivityLog(i+1, state, "esp_irStateSwicth");
+            MQTT_PublishActivityLog(i+1, state, "esp_irStateSwicth");
         }
     }
 }
@@ -396,8 +421,8 @@ void uartVoice_backToStateBeforeOta()
 void uartVoice_resetAllStateSwitch()
 {
     uartVoice_sendStateMode(2);
-    // vTaskDelay(20/ portTICK_RATE_MS);
-    // uartVoice_sendSwitchState(1, 0);
+    vTaskDelay(20/ portTICK_RATE_MS);
+    uartVoice_sendSwitchState(1, 0);
     vTaskDelay(20/ portTICK_RATE_MS);
     uartVoice_sendLockTouch(0);
 }
@@ -433,24 +458,25 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
         uint8_t id_int = (uint8_t)atoi(id);
         uint8_t state_int = (uint8_t)atoi(state);
         MQTT_PublishSwitchState(id_int, state_int);
-        // MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
+        MQTT_PublishActivityLog(id_int, state_int, "msp_stateSwitch");
         g_switchState[id_int - 1] = state_int;
-        // hlw8012_reportInfoThreshold();
+        hlw8012_reportInfoThreshold();
+        // BLEC_sendPropertyToMobile(id,state,PROPERTY_CODE_W_SWITCH);
     }
-    // else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
-    // {
-    //     char *id = NULL;
-    //     char* state = NULL;
-    //     ptok = strtok(data,":");
-    //     if(ptok == NULL) return;
-    //     id = ptok;
-    //     ptok = strtok(NULL, ":");
-    //     if(ptok == NULL) return;
-    //     state = ptok;
-    //     uint8_t id_int = (uint8_t)atoi(id);
-    //     uint8_t state_int = (uint8_t)atoi(state);
-    //     MQTT_PublishActivityLog(id_int, state_int, "msp_buttonTouch");
-    // }
+    else if(strcmp(property, PROPERTY_CODE_BUTTON_TOUCH) == 0)
+    {
+        char *id = NULL;
+        char* state = NULL;
+        ptok = strtok(data,":");
+        if(ptok == NULL) return;
+        id = ptok;
+        ptok = strtok(NULL, ":");
+        if(ptok == NULL) return;
+        state = ptok;
+        uint8_t id_int = (uint8_t)atoi(id);
+        uint8_t state_int = (uint8_t)atoi(state);
+        MQTT_PublishActivityLog(id_int, state_int, "msp_buttonTouch");
+    }
     // else if(strcmp(property, PROPERTY_CODE_CALL_SWITCH) == 0)
     // {
     //     confirmCallSwitch = true;
@@ -459,47 +485,48 @@ void uartVoice_handleMcuToWifi(uint8_t* data_in)
     {
         g_lockState = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_LOCK_TOUCH);
-        // MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
+        MQTT_PublishActivityLog(1, g_lockState, "msp_lockTouch");
+        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_LOCK_TOUCH);
     }    
     else if(strcmp(property, PROPERTY_CODE_ENERGY) == 0)
     {
         //code sau them calib sx
         uint32_t pulse = atoi(data);
-        if (calculateThreshold) {
+        if (calculateThreshold)
+        {
             hlw8012_calculatePowerThreshold(pulse);
             return;
         }
         uartVoice_sendConfirmEnergy(1);
-        if (checkRealTimeLocal()) {
-            dataPowerMcu.pulse += pulse;
-            dataPowerMcu.wh =  hlw8012_getEnergy_Ws(dataPowerMcu.pulse)/3600;
-            FlashHandler_savePowerInStore();
-            printf("pulse cnt: %u, wh: %u\n", dataPowerMcu.pulse, dataPowerMcu.wh);
-            char wh_str[10]; 
-            sprintf(wh_str,"%d",dataPowerMcu.wh);
-            MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);
-        }
+        dataPowerMcu.pulse += pulse;
+        dataPowerMcu.wh =  hlw8012_getEnergy_Ws(dataPowerMcu.pulse)/3600;
+        FlashHandler_savePowerInStore();
+        printf("pulse cnt: %u, wh: %u\n", dataPowerMcu.pulse, dataPowerMcu.wh);
+        char wh_str[10]; 
+        sprintf(wh_str,"%d",dataPowerMcu.wh);
+        MQTT_PublishDataCommon(wh_str, PROPERTY_CODE_ENERGY);
     }
     else if(strcmp(property, PROPERTY_CODE_STATE_MODE) == 0)
     {
         g_stateMode = atoi(data);
         MQTT_PublishDataCommon(data, PROPERTY_CODE_STATE_MODE);
-        // MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
+        MQTT_PublishActivityLog(1, g_stateMode, "msp_stateMode");
+        // BLEC_sendPropertyToMobile("1",data,PROPERTY_CODE_STATE_MODE);
     } 
-    // else if(strcmp(property, PROPERTY_INFO_PWR_THRESHOLD) == 0)
-    // {
-    //     char *state = NULL;
-    //     char* threshold = NULL;
-    //     ptok = strtok(data,":");
-    //     if(ptok == NULL) return;
-    //     state = ptok;
-    //     ptok = strtok(NULL, ":");
-    //     if(ptok == NULL) return;
-    //     threshold = ptok;
-    //     uint8_t state_temp = atoi(state);
-    //     uint32_t threshold_temp = (uint32_t)atoi(threshold);
-    //     hlw8012_processInfoThreshold(state_temp, threshold_temp);
-    // }
+    else if(strcmp(property, PROPERTY_INFO_PWR_THRESHOLD) == 0)
+    {
+        char *state = NULL;
+        char* threshold = NULL;
+        ptok = strtok(data,":");
+        if(ptok == NULL) return;
+        state = ptok;
+        ptok = strtok(NULL, ":");
+        if(ptok == NULL) return;
+        threshold = ptok;
+        uint8_t state_temp = atoi(state);
+        uint32_t threshold_temp = (uint32_t)atoi(threshold);
+        hlw8012_processInfoThreshold(state_temp, threshold_temp);
+    }
 }
 
 void uartVoice_handleConfigWifiCmd(uint8_t* data_in)
@@ -520,6 +547,8 @@ void uartVoice_HandleRespond(uint8_t* data_in)
 
 void uartVoice_HandleMcuReset(uint8_t* data_in)
 {
+    //send mcu info
+    UART_sendRightNow((char*)"[MCU_RESET,0]");
 #if ((MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_RA_VOICE_1_NUT))
     uartVoice_sendMeassage("[MCU_INFO,0,]");
 #elif ((MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_4_NUT) || (MODEL_VER_NUMBER == MODEL_VER_MCU_MSP_1_NUT))
@@ -624,7 +653,8 @@ void uartVoice_handleFrameMcuVoice(uint8_t *data_rcv, uint16_t length)
         }
         buf_data_in[length - 1] = '\0';
         uint8_t num_cmd = 0;
-        // if (ptr_arr[1] != NULL) log_info("cmd: %s   value: %s", (const char *)ptr_arr[0], (const char *)ptr_arr[1]);
+        if (ptr_arr[1] != NULL)
+            log_info("cmd: %s   value: %s", (const char *)ptr_arr[0], (const char *)ptr_arr[1]);
         for (num_cmd = 0; num_cmd < MAX_NUM_CMD; num_cmd++)
         {
             if (strcmp((const char *)ptr_arr[0], voice_cmd_user[num_cmd].cmd_name) == 0)
@@ -642,6 +672,7 @@ void UartVoice_dataHandle(char *data, uint16_t len)
     if (strstr(data, "group index 1 active") != NULL)
     {
         s_group1IsActive = true;
+        // UART_SendVoiceCmd(0);
     }
     else if (strstr(data, "group index 0 active") != NULL)
     {
@@ -727,7 +758,7 @@ static void UartVoice_rxTask(void *arg)
     vTaskDelete(NULL);
 }
 
-void Uart_Voice_Initialize()
+void UartVoice_Init()
 {
     const uart_config_t uart_config = {
         .baud_rate = 115200, //115200

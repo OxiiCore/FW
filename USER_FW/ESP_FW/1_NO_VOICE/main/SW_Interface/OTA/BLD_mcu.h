@@ -8,8 +8,6 @@
 #ifndef __BLD_MCU_H
 #define __BLD_MCU_H
 
-/* Includes ------------------------------------------------------------------*/
-
 extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
@@ -29,11 +27,13 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define TEST_PIN            GPIO_NUM_19  
-#define RES_PIN             GPIO_NUM_21
-
-#define HAD_NEW_FIRM_MCU    1
-#define NO_HAD_FIRM_MCU     0
+#define HAD_NEW_FIRM_MCU 1
+#define NO_HAD_FIRM_MCU 0
+/* **** Configuration of BootMode Entry **** */
+// #define UB_PIN 17  /* UB# pin */
+// #define MD_PIN 32  /* MD pin */
+#define TEST_PIN (gpio_num_t)19  /* MD pin */
+#define RES_PIN (gpio_num_t)21 /* RES# pin */
 
 /* Exported functions ------------------------------------------------------- */
 void bldMcu_pinInit(void);
@@ -41,7 +41,7 @@ void bldMcu_pinDeinit(void);
 void bldMcu_bootModeEntry(void);
 void bldMcu_bootModeRelease(void);
 void bldMcu_updateInfoMcu( uint16_t hard, uint16_t firm, uint16_t model);
-bool bld_binDataWriteToPartition(size_t offset_msp430, void* dst, size_t size);
+bool bld_binDataWriteToPartition(size_t offset_rx130, void* dst, size_t size);
 void bld_createGetPartitionFileDownload(uint8_t phase);
 void bldMcu_updateStatusMqtt(bld_status_t stt);
 void bldMcu_taskUpdate();
@@ -50,4 +50,4 @@ void bldMcu_handleGetBslPassword(uint8_t* bslPw, uint8_t len);
 
 }
 
-#endif /*__BLD_MCU_H*/
+#endif /* __BLD_MCU_H */

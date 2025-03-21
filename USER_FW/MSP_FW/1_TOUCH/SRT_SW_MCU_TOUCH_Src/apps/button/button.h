@@ -13,8 +13,8 @@
 #include "stdbool.h"
 
 /* Exported macro ------------------------------------------------------------*/
-#define HOLD_TIME1 5000
-#define HOLD_TIME2 10000
+#define HOLD_TIME1 1000
+#define HOLD_TIME2 5000
 #define HOLD_TIME3 15000
 
 /* Exported types ------------------------------------------------------------*/
@@ -25,13 +25,13 @@ typedef enum
     BTN_STATE_HOLD1,
     BTN_STATE_HOLD2,
     BTN_STATE_HOLD3,
-} BtnState_t;
+}BtnState_t;
 
 typedef struct
 {
     BtnState_t state;
     uint32_t timePress;
-} BtnControl_t;
+}BtnControl_t;
 
 typedef enum
 {
@@ -42,7 +42,6 @@ typedef enum
 typedef ButtonId_t btn_id_t;
 
 /* Exported functions ------------------------------------------------------- */
-void Touch_Calibration();
 void button_btnProcess();
 void button_init();
 void btn_setLockTouch(bool isLock);

@@ -207,7 +207,7 @@ void mySheduleExecute(void* arg)
 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 						{
 							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
-							// MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
 							vTaskDelay(10/ portTICK_RATE_MS);
 						}
 						mySchedule.myTimeSetting[sch_count].stateActive = 0;
@@ -224,7 +224,7 @@ void mySheduleExecute(void* arg)
 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 						{
 							uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
-							// MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
+							MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
 							vTaskDelay(10/ portTICK_RATE_MS);
 						}
 						mySchedule.myTimeSetting[sch_count].second = 1;
@@ -242,7 +242,7 @@ void mySheduleExecute(void* arg)
 							for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
 							{
 								uartVoice_sendSwitchState(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state);
-								// MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
+								MQTT_PublishActivityLog(mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].id, mySchedule.myTimeSetting[sch_count].myListId[cnt_cmd].state, "esp_scheduleStateSwitch");
 								vTaskDelay(10/ portTICK_RATE_MS);
 							}
 							mySchedule.myTimeSetting[sch_count].second = 1;
@@ -269,22 +269,22 @@ void mySheduleExecute(void* arg)
 			myCronJob_resetSeconds();
 		}
 	}
-	// else if (sendPowerByHour)
-	// {
-	// 	if ((timeLocal.tm_hour != 23) && (timeLocal.tm_min == 59))
-	// 	{
-	// 		if ((timeLocal.tm_sec) < 2 && !reset_schedule)
-	// 		{
-	// 			reset_schedule = true;
-	// 			uartVoice_sendGetEnergy();
-	// 		}
-	// 		else if ((timeLocal.tm_sec) > 2 && reset_schedule) 
-	// 		{
-	// 			reset_schedule = false;
-	// 			myCronJob_sendDataPowerDaily();
-	// 		}
-	// 	}
-	// }
+	else if (sendPowerByHour)
+	{
+		if ((timeLocal.tm_hour != 23) && (timeLocal.tm_min == 59))
+		{
+			if ((timeLocal.tm_sec) < 2 && !reset_schedule)
+			{
+				reset_schedule = true;
+				uartVoice_sendGetEnergy();
+			}
+			else if ((timeLocal.tm_sec) > 2 && reset_schedule) 
+			{
+				reset_schedule = false;
+				myCronJob_sendDataPowerDaily();
+			}
+		}
+	}
 }
 
 /*******************************************************************************
@@ -297,16 +297,8 @@ void Flash_loadDataActiveDevice()
 	FlashHandler_getData(NAME_WAIT_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &wait_time_active);
 	FlashHandler_getData(NAME_SAVE_TIME_ACTIVE, KEY_ACTIVE_DEVICE, &time_actived);
 	
-	printf("/**********---------- Program Start ----------**********/\n");
-	printf("State_Begin: [%s] -> Time_Wait_Active: \"%d:%d:%d\"\n", begin_active_device == true ? "Yes" : "No", 
-																		wait_time_active.hour, 
-																		wait_time_active.minute, 
-																		wait_time_active.second);
-	printf("State_End: [%s] -> Time_Actived: \"%d:%d:%d\"\n", end_active_device == true ? "Yes" : "No", 
-																		time_actived.hour, 
-																		time_actived.minute, 
-																		time_actived.second);
-	printf("/**********-----------------------------------**********/\n");
+	printf("Begin: %d,time wait active: %d:%d:%d\n",begin_active_device, wait_time_active.hour, wait_time_active.minute, wait_time_active.second);
+	printf("End: %d,time actived: %d:%d:%d\n", end_active_device, time_actived.hour, time_actived.minute, time_actived.second);
 }
 
 bool Flash_saveBeginActive()
@@ -360,16 +352,6 @@ bool Flash_saveTimeActived()
 /*******************************************************************************
  * Application Functions
  ******************************************************************************/
-bool checkRealTimeLocal()
-{
-	if (timeLocal.tm_year > (2023 - 1900)) {
-		return true;
-	}
-	else {
-		return false;
-	}
-}
-
 void updateInfoActiveDevice()
 {
 	char data[50];			

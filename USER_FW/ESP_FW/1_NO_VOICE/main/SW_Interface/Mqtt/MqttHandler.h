@@ -38,20 +38,19 @@ typedef struct
 /* Exported macro ------------------------------------------------------------*/
 #define USER_NAME_MQTT_SMARTHIZ     "smarthiz"
 
-// #define AWS_PHASE_PRODUCTION
-// #define ENVIR_STR    "PROD"
+#define AWS_PHASE_PRODUCTION
+#define ENVIR_STR    "PROD"
 
 // #define AWS_PHASE_DEVERLOP
 // #define ENVIR_STR    "DEV"
 
-#define AWS_PHASE_STAGING
-#define ENVIR_STR    "STG"
+// #define AWS_PHASE_STAGING
+// #define ENVIR_STR    "STG"
 
 /* Exported functions ------------------------------------------------------- */
-void MQTT_Initialize();
+void MQTT_Init();
 void MQTT_Start();
 void MQTT_Stop();
-void MQTT_restartClient();
 void MQTT_connectToServerDone();
 
 void MQTT_SubscribeToDeviceTopic(char* product_Id);
@@ -80,7 +79,6 @@ void MQTT_PublishStateUpdateFirmware(char* data);
 void MQTT_PublishUserData(uint32_t userId, int8_t state);
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishOtherLog(char* log);
-void MQTT_PublishInfoLocate(uint16_t major);
 void MQTT_PublishPowerDaily(char* data);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);

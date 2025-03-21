@@ -53,7 +53,6 @@ extern bool checkStateOtaEsp;
 extern bool isHardReset;
 extern bool IR_oldDataLocal;
 extern bool sendPowerByHour;
-extern bool advertising_special;
 extern char g_password[PASSWORD_LEN];
 extern char g_product_Id[PRODUCT_ID_LEN]; 
 extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
@@ -88,18 +87,18 @@ typedef struct DataInfoIdStr
 /*******************************************************************************
  * Application Functions
  ******************************************************************************/
-void FlashHandler_Initialize()
+void FlashHandler_init()
 {
     nvs_flash_init();
     nvs_flash_init_partition(PARTITION_IRDATA);
     Flash_loadDataActiveDevice();
     Flash_loadInfoRepeater();
-    // Flash_loadSmartRepeater();
+    Flash_loadSmartRepeater();
     Flash_loadReturnConfigWifi();
+    Flash_loadInfoTimeoutDisconnect();
     FlashHandler_getDataIrLocal();
     FlashHandler_getDataOtaInStore();
     FlashHandler_initInfoSwitch();
-    FlashHandler_hlw8012FlashInit();
 }
 
 void FlashHandler_initInfoSwitch()
@@ -112,14 +111,51 @@ void FlashHandler_initInfoSwitch()
     {
         FlashHandler_saveUserData(); 
     }
-    // if (!FlashHandler_getIconEnableInStore())
+    // if(!FlashHandler_getRegisterStt())
     // {
-    //     FlashHandler_saveIconEnableInStore();
+    //     FlashHandler_saveRegisterStt();  
     // }
-    if (!FlashHandler_getOxiiLocateInStore())
+    if(!FlashHandler_getMcuOtaStt())
     {
-        FlashHandler_saveOxiiLocateInStore();
+        FlashHandler_saveMcuOtaStt();
     }
+    // if (!FlashHandler_getComMode())
+	// {
+	// 	FlashHandler_saveComMode();
+	// }
+    if(!FlashHandler_getIconEnableInStore())
+    {
+        FlashHandler_saveIconEnableInStore();
+    }
+    if(!FlashHandler_getPowerMutiplier())
+    {
+        FlashHandler_savePowerMutiplier();
+    }
+    if(!FlashHandler_getPowerThreshold())
+    {
+        FlashHandler_savePowerThreshold();
+    }
+    if(!FlashHandler_getStateThreshold())
+    {
+        FlashHandler_saveStateThreshold();
+    }
+    if(!FlashHandler_getPowerInStore())
+    {
+        FlashHandler_savePowerInStore();
+    }
+    if(!FlashHandler_getInfoPowerDaily())
+    {
+        FlashHandler_saveInfoPowerDaily();
+    }
+    if(!FlashHandler_getPowerByHour())
+    {
+        FlashHandler_savePowerByHour();
+    }
+    if(!FlashHandler_getPowerByDay())
+    {
+        FlashHandler_savePowerByDay();
+    }
+    // bldMcu_initPw();
 }
 
 void FlashHandler_resetUserSetting()
@@ -136,6 +172,7 @@ void FlashHandler_resetUserSetting()
     FlashHandler_eraseDataForPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA);
     // gateway config data
     FlashHandler_eraseData(NAMESPACE_RETURN_WIFI, KEY_RETURN_WIFI);
+    FlashHandler_eraseData(NAMESPACE_TIME_OUT_DISCONNECT, KEY_TIME_OUT_DISCONNECT);
     // power mcu
     // FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_DATA_POWER_MCU);
     FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_INFO_POWER_DAILY);
@@ -181,9 +218,9 @@ void FlashHandler_getDataIrLocal()
     printf("size of data IR Non AC local common: %d\n", sizeof(dataIrNonAcLocalCommon_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store)) 
     {
-        // log_info("Get IR Non AC local common success");
+        log_info("Get IR Non AC local common success");
         for (int i = 0; i < MAX_IR_NON_AC_COMMON; i++){
-            printf(" model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
+            printf("model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
                                                                             dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
                                                                             dataIrNonAcLocalCommon_Store[i].Bit_Local, 
                                                                             dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
@@ -195,7 +232,7 @@ void FlashHandler_getDataIrLocal()
     printf("size of data IR Non AC local private: %d\n", sizeof(dataIrNonAcLocalPrivate_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store)) 
     {
-        // log_info("Get IR Non AC local private success");
+        log_info("Get IR Non AC local private success");
         for (int j = 0; j < MAX_IR_NON_AC_PRIVATE; j++){
             if (dataIrNonAcLocalPrivate_Store[j].Data_Local != 0) {
                 countCmdIrNonAc++;
@@ -209,9 +246,9 @@ void FlashHandler_getDataIrLocal()
     printf("size of data IR AC local: %d\n", sizeof(dataIrAcLocal_Store));
     if (FlashHandler_getDataFromPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store)) 
     {
-        // log_info("Get IR AC local success");
+        log_info("Get IR AC local success");
         for (int k = 0; k < MAX_IR_AC; k++){
-            printf(" model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
+            printf("model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
         }
     }
     else FlashHandler_setDataToPartition(PARTITION_IRDATA, NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store, sizeof(dataIrAcLocal_Store));
@@ -220,21 +257,21 @@ void FlashHandler_getDataIrLocal()
 void FlashHandler_getDataOtaInStore()
 {
     if (FlashHandler_getData(NAME_VERSION_FW_OLD, KEY_VERSION_FW_OLD, &VersionFwOld_t)){
-        // log_info("Get Old version firmware success");
+        log_info("Get Old version firmware success");
         printf("Old Version ESP: %d\n\rOld Version MCU: %d\n", VersionFwOld_t.VersionEspOld, VersionFwOld_t.VersionMcuOld);
     }
     else {
         log_warning("Get Old version firmware: no data");
     }
     if (FlashHandler_getData(NAME_VERSION_FW_ESP, KEY_VERSION_FW_OLD, &checkStateOtaEsp)){
-        // log_info("Get state version firmware esp success");
+        log_info("Get state version firmware esp success");
         printf("State OTA ESP: %d\n", checkStateOtaEsp);
     }
     else {
         log_warning("Get state version firmware esp: no data");
     }
     if (FlashHandler_getData(NAME_CONFIRM_END_OTA, KEY_VERSION_FW_OLD, &ConfirmEndOta_t)){
-        // log_info("Get state end ota success");
+        log_info("Get state end ota success");
         printf("State End OTA: %d\n", ConfirmEndOta_t.state);
     }
     else {
@@ -244,7 +281,7 @@ void FlashHandler_getDataOtaInStore()
 
 bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
 {
-    // log_info("Getting data store in flash");
+    log_info("Getting data store in flash");
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -268,7 +305,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     // Read previously saved blob if available
     if (required_size > 0)
     {
-        // log_info("Found data store in flash");
+        log_info("Found data store in flash");
         err = nvs_get_blob(my_handle, key, dataStore, &required_size);
         if (err != ESP_OK)
         {
@@ -286,7 +323,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
     }
     // Close
     nvs_close(my_handle);
-    // log_info("Get data store in flash done");
+    log_info("Get data store in flash done");
     if (required_size >0)
     {
         return true;
@@ -297,7 +334,7 @@ bool FlashHandler_getData(char* nameSpace,char* key,void* dataStore)
 
 bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* key,void* dataStore)
 {
-    // log_info("Getting data store in flash (partition: %s)", partition);
+    log_info("Getting data store in flash (partition: %s)", partition);
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -321,7 +358,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     // Read previously saved blob if available
     if (required_size > 0)
     {
-        // log_info("Found data store in flash (partition: %s)", partition);
+        log_info("Found data store in flash (partition: %s)", partition);
         err = nvs_get_blob(my_handle, key, dataStore, &required_size);
         if (err != ESP_OK)
         {
@@ -339,7 +376,7 @@ bool FlashHandler_getDataFromPartition(char* partition, char* nameSpace,char* ke
     }
     // Close
     nvs_close(my_handle);
-    // log_info("Get data store in partition: %s done", partition);
+    log_info("Get data store in partition: %s done", partition);
     if (required_size >0)
     {
         return true;
@@ -387,7 +424,7 @@ bool FlashHandler_getSizeDataFromKey(char* nameSpace,char* key, size_t* size)
 
 bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataSize)
 {
-    // log_info("Saving data to flash");
+    log_info("Saving data to flash");
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -403,7 +440,7 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
     size_t required_size = 0; // value will default to 0, if not set yet in NVS
     // Write value including previously saved blob if available
     required_size = dataSize;
-    // log_info("store data size: %d", required_size);
+    log_info("store data size: %d", required_size);
     err = nvs_set_blob(my_handle, key, dataStore, required_size);
 
     if (err != ESP_OK)
@@ -421,13 +458,13 @@ bool FlashHandler_setData(char* nameSpace,char* key,void* dataStore,size_t dataS
     }
     // Close
     nvs_close(my_handle);
-    // log_info("Data is saved\n");
+    log_info("Data is saved\n");
     return true;
 }
 
 bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,void* dataStore,size_t dataSize)
 {
-    // log_info("Saving data to flash (partition: %s)", partition);
+    log_info("Saving data to flash (partition: %s)", partition);
     nvs_handle my_handle;
     esp_err_t err;
 
@@ -443,7 +480,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     size_t required_size = 0; // value will default to 0, if not set yet in NVS
     // Write value including previously saved blob if available
     required_size = dataSize;
-    // log_info("store data size: %d", required_size);
+    log_info("store data size: %d", required_size);
     err = nvs_set_blob(my_handle, key, dataStore, required_size);
 
     if (err != ESP_OK)
@@ -461,7 +498,7 @@ bool FlashHandler_setDataToPartition(char* partition, char* nameSpace,char* key,
     }
     // Close
     nvs_close(my_handle);
-    // log_info("Data is saved partition: %s\n", partition);
+    log_info("Data is saved partition: %s\n", partition);
     return true;
 }
 
@@ -548,7 +585,7 @@ bool FlashHandler_getDeviceInfoInStore()
     DataIdInfo_t deviceInfo;
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_DEVICE_INFO_ID_PWS,&deviceInfo))
     {
-        // log_info("got data in store id:%s, pw: %s",deviceInfo.productId,deviceInfo.password);
+        log_info("got data in store id:%s, pw: %s",deviceInfo.productId,deviceInfo.password);
         strcpy(g_password,deviceInfo.password);
         strcpy(g_product_Id,deviceInfo.productId);
         return true;
@@ -557,6 +594,7 @@ bool FlashHandler_getDeviceInfoInStore()
     {
         return false;
     }
+    
 }
 
 bool FlashHandler_saveDeviceInfoInStore()
@@ -580,7 +618,7 @@ bool FlashHandler_getUserData()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_USER_ID,&g_user_ID))
     {
-        // log_info("got user data in store done");
+        log_info("got user data in store done");
         return true;
     }
     else
@@ -588,6 +626,7 @@ bool FlashHandler_getUserData()
         log_info("got user data have not set yet");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveUserData()
@@ -618,6 +657,7 @@ bool FlashHandler_getComMode()
         log_info("commode have not set yet");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveComMode()
@@ -633,6 +673,7 @@ bool FlashHandler_saveComMode()
         log_error("save com mode false");
         return false;
     }
+    
 }
 
 bool FlashHandler_getRegisterStt()
@@ -649,6 +690,7 @@ bool FlashHandler_getRegisterStt()
         log_info("register status have not set yet");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveRegisterStt()
@@ -671,7 +713,7 @@ bool FlashHandler_getMcuOtaStt()
     uint8_t mcuFirmStt = NO_HAD_FIRM_MCU;
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_FIRM_MCU_STATUS,&mcuFirmStt))
     {
-        printf("got mcu firm ota status in store: %d\n", mcuFirmStt);
+        log_info("got mcu firm ota status in store: %d",mcuFirmStt);
         g_newFirmMcuOta = mcuFirmStt;
         return true;
     }
@@ -680,6 +722,7 @@ bool FlashHandler_getMcuOtaStt()
         log_info("mcu firm ota status have not set yet");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveMcuOtaStt()
@@ -709,6 +752,7 @@ bool FlashHandler_getPowerMutiplier()
         printf("got power mutiplier have not set yet\n");
         return false;
     }
+    
 }
 
 bool FlashHandler_savePowerMutiplier()
@@ -846,7 +890,7 @@ bool FlashHandler_getPowerByHour()
         printf("got power by hour ok, size: %d\n", sizeof(powerDaily_hour));
         for (uint8_t i = 0; i < MAX_POWER_DAILY_HOUR; i++)
         {
-            printf(" time: %s, power: %d\n", powerDaily_hour[i].time, powerDaily_hour[i].power);
+            printf("time: %s, power: %d\n", powerDaily_hour[i].time, powerDaily_hour[i].power);
         }
         return true;
     }
@@ -873,14 +917,12 @@ bool FlashHandler_savePowerByHour()
 
 bool FlashHandler_getPowerByDay()
 {
-    FlashHandler_hlw8012EraseOldDataPowerDay();
-    
     if(FlashHandler_getData(NAMESPACE_DATA_POWER,KEY_POWER_BY_DAY,&powerDaily_day))
     {
         printf("got power by day ok, size: %d\n", sizeof(powerDaily_day));
         for (uint8_t i = 0; i < MAX_POWER_DAILY_DAY; i++)
         {
-            printf(" time: %s, power: %d\n", powerDaily_day[i].time, powerDaily_day[i].power);
+            printf("time: %s, power: %d\n", powerDaily_day[i].time, powerDaily_day[i].power);
         }
         return true;
     }
@@ -919,6 +961,7 @@ bool FlashHandler_getMcuPassword()
         log_info("mcu password have not set yet");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveMcuPassword()
@@ -948,6 +991,7 @@ bool FlashHandler_getCertKeyMqttInStore()
         printf("get cert key fail\n");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveCertKeyMqttInStore()
@@ -962,6 +1006,7 @@ bool FlashHandler_saveCertKeyMqttInStore()
         log_error("save cert key false");
         return false;
     }
+    
 }
 
 bool FlashHandler_getEnvironmentMqttInStore()
@@ -976,6 +1021,7 @@ bool FlashHandler_getEnvironmentMqttInStore()
         printf("get environment fail\n");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveEnvironmentMqttInStore()
@@ -990,6 +1036,7 @@ bool FlashHandler_saveEnvironmentMqttInStore()
         log_error("save environment false");
         return false;
     }
+    
 }
 
 bool FlashHandler_getIconEnableInStore()
@@ -1004,6 +1051,7 @@ bool FlashHandler_getIconEnableInStore()
         printf("get icon enable fail\n");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveIconEnableInStore()
@@ -1032,6 +1080,7 @@ bool FlashHandler_getIrSettingInStore()
         printf("get ir setting fail\n");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveIrSettingInStore()
@@ -1048,35 +1097,6 @@ bool FlashHandler_saveIrSettingInStore()
     }
 }
 
-bool FlashHandler_getOxiiLocateInStore()
-{
-    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_CHECK_LOCATE,&advertising_special))
-    {
-        printf("got state locate ok\n");
-        printf(" state locate: %s\n", advertising_special == true ? "Yes" : "No");
-        return true;
-    }
-    else
-    {
-        printf("get state locate fail\n");
-        return false;
-    }
-}
-
-bool FlashHandler_saveOxiiLocateInStore()
-{
-    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_CHECK_LOCATE,&advertising_special,sizeof(advertising_special)))
-    {
-        log_info("save state locate ok");
-        return true;
-    }
-    else
-    {
-        log_error("save state locate false");
-        return false;
-    }
-}
-
 bool FlashHandler_getMyJobsInStore()
 {
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_CRONJOB,&mySchedule))
@@ -1089,6 +1109,7 @@ bool FlashHandler_getMyJobsInStore()
         printf("get MyJobs fail\n");
         return false;
     }
+    
 }
 
 bool FlashHandler_saveMyJobsInStore()

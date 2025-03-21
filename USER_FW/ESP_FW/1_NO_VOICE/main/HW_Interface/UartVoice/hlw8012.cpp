@@ -31,7 +31,6 @@ extern struct tm timeLocal;
  * Variables
  ******************************************************************************/
 bool calculateThreshold = false;
-bool powerDaily_old = false;
 uint8_t count_setThreshold = 0;
 uint8_t count_getPulse = 0;
 uint8_t _state_pulseDevice = 0;
@@ -41,7 +40,6 @@ uint32_t _pulse_device_off = 0;
 uint32_t _power_multiplier = 11998588;      // nhan them calib 1.16 // 10343611;   // Unit: us/W ~ 10s/W ~ 1s/10W ... f cang cao thi power cang lon
 info_pwrThreshold power_threshold;
 threshold_current info_thresholdCurrent;
-jobPowerDaily powerDaily_hour[MAX_POWER_DAILY_HOUR], powerDaily_day[MAX_POWER_DAILY_DAY];
 
 /*******************************************************************************
  * Application Funtions
@@ -273,62 +271,6 @@ void hlw8012_calculatePowerThreshold(uint32_t pulse)
         uartVoice_sendMeassage(buf_data);
         count_setThreshold = 0;
     }
-}
-
-/*******************************************************************************
- * Flash Functions
- ******************************************************************************/
-void FlashHandler_hlw8012EraseOldDataPowerDay()
-{
-    FlashHandler_getData(NAMESPACE_DATA_POWER, KEY_POWER_DAILY_OLD, &powerDaily_old);
-    printf("State Power Daily Old: %d\n", powerDaily_old);
-    if (!powerDaily_old) 
-    {
-        FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_POWER_BY_DAY);
-        FlashHandler_eraseData(NAMESPACE_DATA_POWER, KEY_POWER_BY_HOUR);
-        printf("erase old data power daily success\n");
-        powerDaily_old = true;
-        FlashHandler_setData(NAMESPACE_DATA_POWER, KEY_POWER_DAILY_OLD, &powerDaily_old, sizeof(powerDaily_old));
-    }
-}
-
-void FlashHandler_hlw8012FlashInit()
-{
-    // nhận hệ số công suất
-    if(!FlashHandler_getPowerMutiplier())
-    {
-        FlashHandler_savePowerMutiplier();
-    }
-    // nhận ngưỡng phát hiện công suất bật/tắt
-    // if(!FlashHandler_getPowerThreshold())
-    // {
-    //     FlashHandler_savePowerThreshold();
-    // }
-    // nhận trạng thái phát hiện ngưỡng công suất
-    // if(!FlashHandler_getStateThreshold())
-    // {
-    //     FlashHandler_saveStateThreshold();
-    // }
-    // nhận công suất tiêu thụ tức thời
-    if(!FlashHandler_getPowerInStore())
-    {
-        FlashHandler_savePowerInStore();
-    }
-    // nhận trạng thái kích hoạt công suất theo giờ
-    // if(!FlashHandler_getInfoPowerDaily())
-    // {
-    //     FlashHandler_saveInfoPowerDaily();
-    // }
-    // nhận dữ liệu công suất theo ngày
-    if(!FlashHandler_getPowerByDay())
-    {
-        FlashHandler_savePowerByDay();
-    }
-    // nhận dữ liệu công suất theo giờ
-    // if(!FlashHandler_getPowerByHour())
-    // {
-    //     FlashHandler_savePowerByHour();
-    // }
 }
 
 /***********************************************/
