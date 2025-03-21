@@ -1,0 +1,72 @@
+/**
+ ******************************************************************************
+ * @file    Global.h
+ * @author  Sharitek Co.,LTD.
+ * @date    January 1, 2023
+ ******************************************************************************/
+
+#ifndef __GLOBAL_H
+#define __GLOBAL_H
+
+/* Includes ------------------------------------------------------------------*/
+#include "sdkconfig.h"
+#include "esp_system.h"
+#include "esp_log.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/event_groups.h"
+#include "freertos/queue.h"
+#include <inttypes.h>
+#include <time.h>
+#include <sys/time.h>
+#include "nvs_flash.h"
+#include "nvs.h"
+#include "esp32c3/rom/rtc.h"
+#include "driver/gpio.h"
+#include "esp_wifi.h"
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "mbedtls/md5.h"
+#include "mbedtls/md.h"
+#include <esp_err.h>
+#include <math.h> 
+#include "esp_bt.h"
+#include "esp_gap_ble_api.h"
+#include "esp_gatts_api.h"
+#include "esp_bt_defs.h"
+#include "esp_bt_main.h"
+#include "esp_gatt_common_api.h"
+#include "esp_netif_sntp.h"
+#include "esp_sntp.h"
+#include "esp_timer.h"
+#include "mqtt_client.h"
+#include "esp_tls.h"
+#include "esp_ota_ops.h"
+#include <sys/param.h>
+#include "esp_http_client.h"
+#include "esp_ota_ops.h"
+#include "cJSON.h"
+
+/* Exported types ------------------------------------------------------------*/
+/* Extern variables ----------------------------------------------------------*/
+/* Exported constants --------------------------------------------------------*/
+/* Exported macro ------------------------------------------------------------*/
+#define DEVICE_NAME "SMART_SOCKET_COOKER"
+#define MODEL_NAME "1_BUTTON_VER_1"
+
+#define COMMON_VER          (3002)
+#define VER_STRING          "3.0.0.2"
+#define FIRM_VER            (2002)
+#define HARD_VER            (1)  
+
+#define MODEL_VER_NUMBER    (1)     
+
+#define DEVICE_PWD          "OXII"
+
+#define PASSWORD_LEN        (20)
+#define PRODUCT_ID_LEN      (30)
+
+#endif /*__GLOBAL_H*/
