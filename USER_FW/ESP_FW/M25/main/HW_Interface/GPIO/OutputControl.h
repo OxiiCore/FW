@@ -26,29 +26,28 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define LED_RED         GPIO_NUM_15
-#define LED_GREEN       GPIO_NUM_14
-#define LED_BLUE        GPIO_NUM_27
-#define LED_SWITCH      GPIO_NUM_4
+#define LED_INDICATE    GPIO_NUM_2
 
-#define RELAY_CTL       GPIO_NUM_12
-#define LOCK_MANUAL     GPIO_NUM_22
-#define RELAY_STATUS    GPIO_NUM_23
+#define AUDIO_EN        GPIO_NUM_27
+
+#define DK_RES          GPIO_NUM_32
+#define DK_MD           GPIO_NUM_33
+
+#define HMI_RES         GPIO_NUM_4
+#define HMI_MD          GPIO_NUM_17
 
 /* Exported functions ------------------------------------------------------- */
 void GPIO_Initialize();
 
 void Out_setLed(gpio_num_t gpio, uint8_t state);
-void Out_setLockManual(uint8_t state);
-void Out_setRelay(gpio_num_t gpio, uint8_t state);
-void Out_setAllLed_RGB(uint8_t state);
-void Out_setLedSwitch(int8_t percent);
-void Out_setLedSwitchFade(int8_t percent, uint32_t time);
+void Out_setLedPercent(uint8_t percent);
 void Out_setLedColor(uint8_t color);
 
 void Out_ledWaitConnect();
 void Out_ledFailConnect();
 void Out_ledAddUser();
 void Out_ledHardReset();
+
+void Restart_Device(bool state);
 
 #endif /*__OUTPUT_CONTROL_H*/

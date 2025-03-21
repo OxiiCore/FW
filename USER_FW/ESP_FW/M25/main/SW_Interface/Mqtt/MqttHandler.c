@@ -393,16 +393,6 @@ void MQTT_PublishLockTouch(uint8_t state)
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
-void MQTT_PublishModeStart(uint8_t state)
-{
-    char pData[50] = "[]";
-    char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}", state);
-
-    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_STATE_MODE, pubTopicName); 
-    MQTT_PublishToDeviceTopic(pubTopicName, pData);
-}
-
 void MQTT_PublishInfoModel(uint8_t model)
 {
     char pData[50] = "[]";

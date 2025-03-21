@@ -55,7 +55,8 @@ void myCronJob_resetSeconds()
 	{
 		mySchedule.myTimeSetting[rst_sch].second = 0;
 	}
-    FlashHandler_saveMyJobsInStore(); 
+    FlashHandler_saveMyJobsInStore();
+    FlashHandler_saveJobCountDownInStore();
     log_warning("Reset Seconds Success");
     myCronJob_logMyJobs();
     myCronJob_logJobCountDown();

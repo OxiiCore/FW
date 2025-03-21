@@ -55,8 +55,9 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuRxOtaRunning = false;
-QueueHandle_t s_uartQueue_rx;
+uint16_t rx_mcu_firm = 0;
 
+QueueHandle_t s_uartQueue_rx;
 
 /*******************************************************************************
  * Prototypes
@@ -64,7 +65,6 @@ QueueHandle_t s_uartQueue_rx;
 void uartRx_HandleMcuReset(uint8_t* data_in);
 void uartRx_handleVersion(uint8_t* data_in);
 void uartRx_handleMcuUpdate(uint8_t* data_in);
-void uartRx_handleHardResetCmd(uint8_t* data_in);
 
 /*******************************************************************************
  * Command
@@ -74,7 +74,6 @@ rx_command_packet_t rx_cmd_user[MAX_NUM_CMD_RX] =
     {"MCU_RESET", uartRx_HandleMcuReset},
     {"MCU_INFO", uartRx_handleVersion},
     {"UP", uartRx_handleMcuUpdate},
-    {"HARD_RESET", uartRx_handleHardResetCmd},
 };
 
 /*******************************************************************************
@@ -151,11 +150,6 @@ void uartRx_handleMcuUpdate(uint8_t* data_in)
         return;
     }
     data = ptok;
-}
-
-void uartRx_handleHardResetCmd(uint8_t* data_in)
-{
-    GatewayConfig_hardResetInit();
 }
 
 void uartRx_HandleMcuReset(uint8_t* data_in)

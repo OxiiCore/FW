@@ -8,6 +8,9 @@
  * Include
  ******************************************************************************/
 #include "OutputControl.h"
+#include "ProtocolHandler.h"
+#include "MqttHandler.h"
+#include "WatchDog.h"
 
 /*******************************************************************************
  * Definitions
@@ -31,8 +34,7 @@
 #define LEDC_DUTY_RESOLUTION    LEDC_TIMER_10_BIT
 #define LEDC_MAX_DUTY    		(1024)
 
-#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<LED_RED) | (1ULL<<LED_GREEN) | (1ULL<<LED_BLUE) | (1ULL<<RELAY_CTL) | (1ULL<<LOCK_MANUAL))
-#define GPIO_INPUT_PIN_SEL  	((1ULL<<RELAY_STATUS))
+#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<AUDIO_EN) | (1ULL<<DK_RES) | (1ULL<<DK_MD) | (1ULL<<HMI_RES) | (1ULL<<HMI_MD))
 
 /*******************************************************************************
  * Variables
@@ -59,7 +61,7 @@ void GPIO_ledChangeInit()
 	GPIO_ledcTimerInit();
 	ledc_channel.channel = (ledc_channel_t)(LEDC_CHANNEL_0);
 	ledc_channel.duty = 0;
-	ledc_channel.gpio_num = LED_SWITCH;
+	ledc_channel.gpio_num = LED_INDICATE;
 	ledc_channel.speed_mode = LEDC_LOW_SPEED_MODE;
 	ledc_channel.hpoint = 0;
 	ledc_channel.timer_sel = LEDC_TIMER_0;
@@ -76,19 +78,13 @@ void GPIO_init()
 	io_conf_out.pull_down_en = GPIO_PULLDOWN_DISABLE;
 	io_conf_out.pull_up_en = GPIO_PULLUP_DISABLE;
 	gpio_config(&io_conf_out);
-
-	gpio_reset_pin(RELAY_STATUS);
-	gpio_set_direction(RELAY_STATUS, GPIO_MODE_INPUT);
 }
 
 void GPIO_Initialize()
 {
-	// GPIO_ledChangeInit();
-	// GPIO_init();
-	// Out_setLockManual(1);
-	// Out_setAllLed_RGB(0);
-	// Out_setLedSwitch(100);
-	// Out_setLedSwitchFade(100, 1000);
+	GPIO_ledChangeInit();
+	GPIO_init();
+	Out_setLedPercent(0);
 	vTaskDelay(100/portTICK_PERIOD_MS);
 }
 
@@ -97,63 +93,27 @@ void GPIO_Initialize()
  ******************************************************************************/
 void Out_setLedChange(uint8_t percent)
 {
-	uint32_t set_duty = LEDC_MAX_DUTY - LEDC_MAX_DUTY*((float)percent/100);
+	uint32_t set_duty = LEDC_MAX_DUTY*((float)percent/100);
 	ledc_set_duty(ledc_channel.speed_mode, ledc_channel.channel, set_duty);
     ledc_update_duty(ledc_channel.speed_mode, ledc_channel.channel);
 }
 
 void Out_setLedChangeFade(uint8_t percent, uint16_t time_ms)
 {
-	uint32_t set_duty = LEDC_MAX_DUTY - LEDC_MAX_DUTY*((float)percent/100);
+	uint32_t set_duty = LEDC_MAX_DUTY*((float)percent/100);
 	ledc_set_fade_with_time(ledc_channel.speed_mode, ledc_channel.channel, set_duty, time_ms);
     ledc_fade_start(ledc_channel.speed_mode, ledc_channel.channel, LEDC_FADE_WAIT_DONE);
 }
 
 void Out_setLed(gpio_num_t gpio, uint8_t state)
 {
-	gpio_set_level(gpio, !state);
+	gpio_set_level(gpio, state);
 }
 
-void Out_setLockManual(uint8_t state)
+void Out_setLedPercent(uint8_t percent)
 {
-	gpio_set_level(LOCK_MANUAL, state);
-	log_warning("Set Lock Manual Touch: %d", state);
-}
-
-void Out_setRelay(gpio_num_t gpio, uint8_t state)
-{
-	uint8_t state_current = gpio_get_level(RELAY_STATUS);
-	// log_warning("RELAY_STATUS: %d", state_current);
-	if (state_current == state) return;
-
-	gpio_set_level(gpio, 1);
-	vTaskDelay(10/portTICK_PERIOD_MS);
-	gpio_set_level(gpio, 0);
-}
-
-void Out_setAllLed_RGB(uint8_t state)
-{
-	Out_setLed(LED_BLUE, state);
-	Out_setLed(LED_GREEN, state);
-	Out_setLed(LED_RED, state);
-}
-
-void Out_setLedSwitch(int8_t percent)
-{
-	if (percent >= 100) percent = 100;
-	else if (percent <= 0) percent = 0;
-	
+	if (percent > 100) percent = 100;
 	Out_setLedChange(percent);
-	log_warning("Set Led Back Light %d Percent", percent);
-}
-
-void Out_setLedSwitchFade(int8_t percent, uint32_t time)
-{
-	if (percent >= 100) percent = 100;
-	else if (percent <= 0) percent = 0;
-	
-	Out_setLedChangeFade(percent, time);
-	log_warning("Set Led Back Light Fade -> %d Percent, Time %lums", percent, time);
 }
 
 void Out_setLedColor(uint8_t color)
@@ -161,40 +121,20 @@ void Out_setLedColor(uint8_t color)
 	switch (color)
 	{
 		case COLOR_NONE:
-			Out_setAllLed_RGB(0);
 			break;
 		case COLOR_BLUE:
-			Out_setLed(LED_BLUE, 1);
-			Out_setLed(LED_GREEN, 0);
-			Out_setLed(LED_RED, 0);
 			break;
 		case COLOR_GREEN:
-			Out_setLed(LED_BLUE, 0);
-			Out_setLed(LED_GREEN, 1);
-			Out_setLed(LED_RED, 0);
 			break;
 		case COLOR_RED:
-			Out_setLed(LED_BLUE, 0);
-			Out_setLed(LED_GREEN, 0);
-			Out_setLed(LED_RED, 1);
 			break;
 		case COLOR_YELLOW:
-			Out_setLed(LED_BLUE, 0);
-			Out_setLed(LED_GREEN, 1);
-			Out_setLed(LED_RED, 1);
 			break;
 		case COLOR_PINK:
-			Out_setLed(LED_BLUE, 1);
-			Out_setLed(LED_GREEN, 0);
-			Out_setLed(LED_RED, 1);
 			break;
 		case COLOR_CYAN:
-			Out_setLed(LED_BLUE, 1);
-			Out_setLed(LED_GREEN, 1);
-			Out_setLed(LED_RED, 0);
 			break;
 		case COLOR_WHITE:
-			Out_setAllLed_RGB(1);
 			break;
 	}
 }
@@ -262,6 +202,70 @@ void Out_ledHardReset()
 			Out_setLedColor(COLOR_NONE);
 			if ((xTaskGetTickCount() - timeChangeHardReset) > 800) timeChangeHardReset = 0;
 		}
+	}
+}
+
+/*******************************************************************************
+ * Process MCU
+ ******************************************************************************/
+void Out_initResetMcuRa()
+{
+	gpio_reset_pin(HMI_RES);
+    gpio_set_direction(HMI_RES, GPIO_MODE_OUTPUT);
+    printf("Output_Control: Init Pin Reset MCU RA\n");
+}
+
+void Out_deinitResetMcuRa()
+{
+    gpio_set_direction(HMI_RES, GPIO_MODE_DISABLE);
+    printf("Output_Control: Deinit Pin Reset MCU RA\n");
+}
+
+void Out_initResetMcuRx()
+{
+	gpio_reset_pin(DK_RES);
+    gpio_set_direction(DK_RES, GPIO_MODE_OUTPUT);
+    printf("Output_Control: Init Pin Reset MCU RX\n");
+}
+
+void Out_deinitResetMcuRx()
+{
+    gpio_set_direction(DK_RES, GPIO_MODE_DISABLE);
+    printf("Output_Control: Deinit Pin Reset MCU RX\n");
+}
+
+void Reset_MCU_RA()
+{
+	Out_initResetMcuRa();
+    gpio_set_level(HMI_RES, 1);
+    vTaskDelay(10/portTICK_PERIOD_MS);
+    gpio_set_level(HMI_RES, 0);
+	vTaskDelay(10/portTICK_PERIOD_MS);
+    gpio_set_level(HMI_RES, 1);
+	Out_deinitResetMcuRa();
+}
+
+void Reset_MCU_RX()
+{
+	Out_initResetMcuRa();
+    gpio_set_level(DK_RES, 1);
+    vTaskDelay(10/portTICK_PERIOD_MS);
+    gpio_set_level(DK_RES, 0);
+	vTaskDelay(10/portTICK_PERIOD_MS);
+    gpio_set_level(DK_RES, 1);
+	Out_deinitResetMcuRa();
+}
+
+void Restart_Device(bool state)
+{
+	if (state == true)
+	{
+		MQTT_PublishData("1", PROPERTY_CODE_DEVICE_RESET);
+		Reset_MCU_RX();
+		vTaskDelay(100/portTICK_PERIOD_MS);
+		Reset_MCU_RA();
+		vTaskDelay(100/portTICK_PERIOD_MS);
+        ESP_resetChip();
 	}
 }
 

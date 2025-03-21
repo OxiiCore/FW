@@ -108,16 +108,18 @@ void FlashHandler_getDataOtaInStore()
 {
     if (FlashHandler_getData(NAME_UPDATE_FIRMWARE, KEY_VERSION_FW_OLD, &versionFwOld_t))
     {
-        log_warning("Old Version ESP: %d", versionFwOld_t.versionEspOld);
+        log_warning("Get Old version firmware success");
+        printf(" Old Version ESP: %d, Old Version RA: %d, Old Version RX: %d\n", versionFwOld_t.old_version_esp, versionFwOld_t.old_version_ra, versionFwOld_t.old_version_rx);
     }
     else 
     {
-        log_error("Get old version firmware: no data");
+        log_error("Get Old version firmware: no data");
     }
 
     if (FlashHandler_getData(NAME_UPDATE_FIRMWARE, KEY_STATE_OTA_ESP, &checkStateOtaEsp))
     {
-        log_warning("State OTA ESP: %d", checkStateOtaEsp);
+        log_warning("Get state version firmware esp success");
+        printf(" State OTA ESP: %d\n", checkStateOtaEsp);
     }
     else 
     {
@@ -126,8 +128,8 @@ void FlashHandler_getDataOtaInStore()
 
     if (FlashHandler_getData(NAME_UPDATE_FIRMWARE, KEY_CF_END_OTA, &confirmEndOta_t))
     {
-        log_warning("State End OTA: %d", confirmEndOta_t.state);
-        log_warning("Data: %s", confirmEndOta_t.dataSend);
+        log_warning("Get state end ota success");
+        printf(" State End OTA: %d\n Info: \"%s\"\n", confirmEndOta_t.state, confirmEndOta_t.dataSend);
     }
     else 
     {
