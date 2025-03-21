@@ -55,8 +55,6 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuRaOtaRunning = false;
-uint16_t ra_mcu_firm = 0;
-
 QueueHandle_t s_uartQueue_ra;
 
 /*******************************************************************************

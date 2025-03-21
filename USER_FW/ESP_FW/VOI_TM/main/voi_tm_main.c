@@ -73,7 +73,7 @@ extern confirmEndOta confirmEndOta_t;
  ******************************************************************************/
 bool needSendInfoMqtt = true;
 bool needUpdateDataActived = true;
-bool needCheckVersionEspOta = true;
+bool needCheckVersionEspOTA = true;
 bool needCheckStateEndOta = true;
 bool getInfoWifiMobileToEsp = false;
 bool serverDisconnected = false;
@@ -120,17 +120,17 @@ void printCommonMode()
 
 void printCommonInfo()
 {
-    log_warning("Device_Name: \"%s\", Model_Number: [%d], Model_Name: \"%s\"\n", DEVICE_NAME, MODEL_VER_NUMBER, MODEL_NAME);
+    log_warning("\n\rDevice_Name: \"%s\", Model_Number: [%d], Model_Name: \"%s\"\n", DEVICE_NAME, MODEL_VER_NUMBER, MODEL_NAME);
     log_warning("Serial_Number: \"%s\", Password: \"%s\", User_ID: [%lu]\n", g_product_Id, g_password, g_user_ID);
     log_warning("Version_String: \"%s\", Common_Ver: [%d], Firmware_Ver: [%d], Hardware_Ver: [%d]\n", VER_STRING, COMMON_VER, FIRM_VER, HARD_VER);
 
     wifi_config_t getDataCfgWifi;
     esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
-    log_warning("Info Wifi:\n\r Wifi_Name: \"%s\", Wifi_Password: \"%s\"\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
+    log_warning("\n\rInfo Wifi:\n\r Wifi_Name: \"%s\", Wifi_Password: \"%s\"\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
 
     nvs_stats_t getNvsStatus;
     nvs_get_stats(NULL, &getNvsStatus);
-    log_warning("Info Partition \"nvs\":\n\r Used_Entries = (%d), Free_Entries = (%d), All_Entries = (%d), Amount_Name_Space = (%d)\n", getNvsStatus.used_entries, getNvsStatus.free_entries, getNvsStatus.total_entries, getNvsStatus.namespace_count);
+    log_warning("\n\rInfo Partition \"nvs\":\n\r Used_Entries = (%d), Free_Entries = (%d), All_Entries = (%d), Amount_Name_Space = (%d)\n", getNvsStatus.used_entries, getNvsStatus.free_entries, getNvsStatus.total_entries, getNvsStatus.namespace_count);
 }
 
 void printDataSwitch()
@@ -322,6 +322,7 @@ static void app_mainTaskCommon(void *arg)
             MQTT_PublishVersion(HARD_VER, COMMON_VER, FIRM_VER);
             MQTT_PublishInfoModel(MODEL_VER_NUMBER);
             Wifi_updateInfoWifi();
+            myCronJob_reportAllJob();
             needSendInfoMqtt = false;
         }
         // sau khi kích hoạt,khi công tắc online sẽ gửi thông tin đã active lên server
@@ -331,10 +332,10 @@ static void app_mainTaskCommon(void *arg)
             needUpdateDataActived = false;
         }
         // sau khi OTA cho esp kết thúc,chạy hàm kiểm tra xem update thành công hay thất bại
-        if (needCheckVersionEspOta && checkStateOtaEsp && g_isMqttConnected)
+        if (needCheckVersionEspOTA && checkStateOtaEsp && g_isMqttConnected)
         {
             checkUpdateVerFwEsp();
-            needCheckVersionEspOta = false;
+            needCheckVersionEspOTA = false;
         }
         // khi OTA xong,sẽ gửi trạng thái kết thúc cho server,nếu nhận đc phản hồi sẽ kết thúc bản tin
         if (needCheckStateEndOta && confirmEndOta_t.state && g_isMqttConnected)
@@ -401,6 +402,7 @@ void app_main()
     Uart_Ra_Initialize();
     Uart_Rx_Initialize();
     Wifi_Initialize();
+    My_CronJob_Initialize();
     MQTT_Initialize();
     Date_Time_Initialize();
     App_Initialize();

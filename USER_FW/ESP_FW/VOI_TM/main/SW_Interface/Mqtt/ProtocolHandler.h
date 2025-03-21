@@ -14,10 +14,7 @@
 /* Exported types ------------------------------------------------------------*/
 typedef struct
 {
-	uint16_t old_version_esp;
-	uint16_t old_version_ra;
-	uint16_t old_version_rx;
-	int8_t caseUpdateFw;
+	uint16_t versionEspOld;
 } versionFwOld;
 
 typedef struct 
@@ -30,6 +27,7 @@ typedef struct
 /* Exported macro ------------------------------------------------------------*/
 #define PROPERTY_CODE_W_SWITCH   		"W_SWITCH"
 #define PROPERTY_CODE_LOCK_TOUCH 		"lock_touch"
+#define PROPERTY_CODE_STATE_MODE 		"STATE_MODE"
 
 #define PROPERTY_CODE_ACTIVE_DEVICE  	"activeUse"
 #define PROPERTY_CODE_UPDATE_FIRMWARE  	"processUpdateFirmware"
@@ -56,10 +54,6 @@ typedef struct
 #define MIN_LEN_COMMON 					9
 #define MAX_LEN_ESP 					10
 #define MIN_LEN_ESP 					8
-#define MAX_LEN_RA 						7
-#define MIN_LEN_RA 						4 
-#define MAX_LEN_RX 						11
-#define MIN_LEN_RX 						5
 
 /* Exported functions ------------------------------------------------------- */
 void sendStatusCronjob(uint8_t valueSend);

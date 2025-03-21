@@ -62,6 +62,7 @@ void MQTT_PublishVersion(uint16_t hardver, uint16_t commonVer, uint16_t firmver)
 void MQTT_PublishRssi(int8_t newRssi);
 void MQTT_PublishSwitchState(uint8_t localId, uint8_t state);
 void MQTT_PublishLockTouch(uint8_t state);
+void MQTT_PublishModeStart(uint8_t state);
 void MQTT_PublishInfoModel(uint8_t model);
 void MQTT_PublishTimeActiveDevice(char* data);
 void MQTT_PublishInfoWifi(char* data);
