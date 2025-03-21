@@ -1,0 +1,1 @@
+- sử dụng thư viện idf 5.2.3 để build chương trình.
