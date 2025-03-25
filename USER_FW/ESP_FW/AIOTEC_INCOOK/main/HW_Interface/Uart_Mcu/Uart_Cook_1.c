@@ -30,8 +30,8 @@
 #define BUF_SIZE_COOK_1      (1050)
 #define RD_BUF_SIZE_COOK_1   (BUF_SIZE_COOK_1)
 
-#define COOK_1_RXD_PIN       (GPIO_NUM_22)
-#define COOK_1_TXD_PIN       (GPIO_NUM_26)
+#define COOK_1_RXD_PIN       (GPIO_NUM_13)
+#define COOK_1_TXD_PIN       (GPIO_NUM_14)
 
 #define MAX_NUM_CMD_COOK_1   (10)
 #define MAX_NUM_STR_COOK_1   (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','

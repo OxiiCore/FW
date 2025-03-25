@@ -160,7 +160,7 @@ void app_processLedIndication()
     }
     else
     {
-        Out_setLedColor((g_isMqttConnected == true) ? COLOR_NONE : COLOR_RED);
+        Out_setLedColor((g_isMqttConnected == true) ? COLOR_BLUE : COLOR_RED);
     }
 }
 
@@ -374,7 +374,7 @@ static void app_subTaskCommon(void *arg)
             }
         }
 
-        // app_processLedIndication();
+        app_processLedIndication();
         vTaskDelay(TIME_DELAY_TASK_SUB/portTICK_PERIOD_MS);
     }
 }

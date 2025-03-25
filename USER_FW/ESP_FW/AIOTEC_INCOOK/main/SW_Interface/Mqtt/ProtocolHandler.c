@@ -411,8 +411,7 @@ void Oxii_processCmd(char *data)
 			{
 				if (cJSON_GetObjectItem(msgObject, "d")->valueint) 
 				{
-					MQTT_PublishData("1", PROPERTY_CODE_DEVICE_RESET);
-					ESP_resetChip();
+					Restart_Device(cJSON_GetObjectItem(msgObject,"d")->valueint);
 				}
 			}
 		}
