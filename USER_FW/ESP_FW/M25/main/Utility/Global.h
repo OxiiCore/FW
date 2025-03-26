@@ -67,7 +67,7 @@ typedef enum
 #define MODEL_NAME          "M25_VER_1"
 
 #define COMMON_VER          (3000)
-#define VER_STRING          "3.0.9.4"
+#define VER_STRING          "3.0.0.0"
 #define FIRM_VER            (2000)
 #define HARD_VER            (1)
 

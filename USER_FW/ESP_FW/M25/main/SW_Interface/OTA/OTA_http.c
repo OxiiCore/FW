@@ -542,7 +542,7 @@ static void otaTask(void *arg)
         }
         else if (otaPhase == PHASE_OTA_MCU_RA)
         {
-            // bldMcuVoice_taskUpdate();
+            // bldMcuRx_taskUpdate();
         }
         else if (otaPhase == PHASE_OTA_MCU_RX) 
         {
