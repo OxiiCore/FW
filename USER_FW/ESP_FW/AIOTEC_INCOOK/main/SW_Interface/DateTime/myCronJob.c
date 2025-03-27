@@ -44,21 +44,21 @@ extern schCountDown_t myJobCountDown;
  ******************************************************************************/
 void My_CronJob_Initialize()
 {
-    FlashHandler_getMyJobsInStore();
+    // FlashHandler_getMyJobsInStore();
     FlashHandler_getJobCountDownInStore();
-    myCronJob_resetSeconds();
+    myCronJob_resetParam();
 }
 
-void myCronJob_resetSeconds()
+void myCronJob_resetParam()
 {
-    for (uint8_t rst_sch = 0; rst_sch < mySchedule.totalJob; rst_sch++)
-	{
-		mySchedule.myTimeSetting[rst_sch].second = 0;
-	}
-    FlashHandler_saveMyJobsInStore(); 
+    // for (uint8_t rst_sch = 0; rst_sch < mySchedule.totalJob; rst_sch++)
+	// {
+	// 	mySchedule.myTimeSetting[rst_sch].second = 0;
+	// }
+    // FlashHandler_saveMyJobsInStore(); 
     FlashHandler_saveJobCountDownInStore();
-    log_warning("Reset Seconds Success");
-    myCronJob_logMyJobs();
+    log_warning("Reset Param Success");
+    // myCronJob_logMyJobs();
     myCronJob_logJobCountDown();
 }
 
@@ -129,28 +129,22 @@ void myCronJob_reportJobCurrent(int job_idx)
     MQTT_PublishDataCommon(bufJob, PRO_CODE_F_JOBCURRENT);
 }
 
-void myCronJob_reportJobCountDownCurrent(int job_idx)
+void myCronJob_reportJobCountDownCurrent(uint8_t countdown_idx)
 {
     char job[200] = "";
-    if (job_idx == -1)
-    {
-        strcpy(job,"{\"d\":{}}");
-    }
-    else 
-    {
-        char buf[100] = "";
-        sprintf(job,"{\"d\":{\"r\":%d,\"v\":[", myJobCountDown.job_countDown[job_idx].state);
-        for (uint8_t cnt_cmd = 0; cnt_cmd < myJobCountDown.job_countDown[job_idx].num_cmd; cnt_cmd++)
-        {
-            sprintf(buf,"{\"lid\":%d,\"d\":%d},", myJobCountDown.job_countDown[job_idx].list_id[cnt_cmd].id, myJobCountDown.job_countDown[job_idx].list_id[cnt_cmd].state);
-            strncat(job, buf, strlen(buf));
-        }
-        job[strlen(job) - 1] = ']'; // replace ',' -> ']'
-
-        sprintf(buf,",\"c\":%lld,\"t\":%ld}}", myJobCountDown.job_countDown[job_idx].time_stamp, myJobCountDown.job_countDown[job_idx].time_set);
-        strncat(job, buf, strlen(buf));
-    }
+    sprintf(job, "{\"d\":{\"r\":0,\"id\":%d,\"v\":%d,\"c\":%lld,\"t\":%ld}}", countdown_idx+1, 
+                                                                            myJobCountDown.job_countDown[countdown_idx].value, 
+                                                                            myJobCountDown.job_countDown[countdown_idx].time_set, 
+                                                                            myJobCountDown.job_countDown[countdown_idx].time_run);
     MQTT_PublishDataCommon(job, PRO_CODE_COUNTDOWN_CURRENT);
+
+    myJobCountDown.job_countDown[countdown_idx].state = 0;
+    myJobCountDown.job_countDown[countdown_idx].value = 0;
+    myJobCountDown.job_countDown[countdown_idx].time_set = 0;
+    myJobCountDown.job_countDown[countdown_idx].time_run = 0;
+    FlashHandler_saveJobCountDownInStore();
+
+    myCronJob_reportAllJobCountDown();
 }
 
 void myCronJob_reportAllJob()
@@ -191,37 +185,30 @@ void myCronJob_reportAllJob()
 
 void myCronJob_reportAllJobCountDown()
 {
-    char *job = (char*)calloc(1600, 1);
-    if (myJobCountDown.total == 0)
-    {
-        strcpy(job,"{\"d\":[]}");
-    }
-    else 
-    {
-        char buf_main[200] = "";
-        char buf_sub[100] = "";
+    char job[250] = "", buf_main[100] = "";
 
-        sprintf(job,"{\"d\":[");
+    sprintf(job, "{\"d\":[");
 
-        for (uint8_t cnt_job = 0; cnt_job < myJobCountDown.total; cnt_job++) 
+    for (uint8_t cnt_job = 0; cnt_job < MAX_SCH_COUNTDOWN; cnt_job++) 
+    {
+        if (myJobCountDown.job_countDown[cnt_job].state == 0) 
         {
-            sprintf(buf_main,"{\"r\":%d,\"v\":[", myJobCountDown.job_countDown[cnt_job].state);
-            for (uint8_t cnt_cmd = 0; cnt_cmd < myJobCountDown.job_countDown[cnt_job].num_cmd; cnt_cmd++)
-            {
-                sprintf(buf_sub,"{\"lid\":%d,\"d\":%d},", myJobCountDown.job_countDown[cnt_job].list_id[cnt_cmd].id, myJobCountDown.job_countDown[cnt_job].list_id[cnt_cmd].state);
-                strncat(buf_main, buf_sub, strlen(buf_sub));
-            }
-            buf_main[strlen(buf_main) - 1] = ']'; // replace ',' -> ']'
-
-            sprintf(buf_sub,",\"c\":%lld,\"t\":%ld},", myJobCountDown.job_countDown[cnt_job].time_stamp, myJobCountDown.job_countDown[cnt_job].time_set);
-            strncat(buf_main, buf_sub, strlen(buf_sub));
-            strncat(job, buf_main, strlen(buf_main));
+            sprintf(buf_main, "{\"r\":0,\"id\":%d,\"v\":0,\"c\":0,\"t\":0},", cnt_job+1);
         }
-        *(job + strlen(job) - 1) = ']'; // replace ',' -> ']'
-        strcat(job, "}");
+        else 
+        {
+            sprintf(buf_main,"{\"r\":1,\"id\":%d,\"v\":%d,\"c\":%lld,\"t\":%ld},", cnt_job+1, 
+                                                                                myJobCountDown.job_countDown[cnt_job].value, 
+                                                                                myJobCountDown.job_countDown[cnt_job].time_set, 
+                                                                                myJobCountDown.job_countDown[cnt_job].time_run);
+        }
+        strncat(job, buf_main, strlen(buf_main));
     }
+
+    job[strlen(job) - 1] = '\0'; //remove ','
+    strcat(job, "]}");
+
     MQTT_PublishDataCommon(job, PRO_CODE_COUNTDOWN_SETTING);
-    free(job);
 }
 
 void myCronJob_logMyJobs()
@@ -250,20 +237,14 @@ void myCronJob_logMyJobs()
 
 void myCronJob_logJobCountDown()
 {
-    printf(" Job Countdown Info: %d Jobs\n", myJobCountDown.total);
-    if (myJobCountDown.total > 0)
+    printf(" Log Job Countdown Info: \n");
+    for (uint8_t i = 0; i < MAX_SCH_COUNTDOWN; i++)
     {
-        for (uint8_t i = 0; i < myJobCountDown.total; i++)
-        {
-            printf("  Job.%d, Run: %d, Timestamp: %lld, Setting: %ld\n", i, myJobCountDown.job_countDown[i].state, 
-                                                                                myJobCountDown.job_countDown[i].time_stamp, 
-                                                                                myJobCountDown.job_countDown[i].time_set);
-            for (uint8_t j = 0; j < myJobCountDown.job_countDown[i].num_cmd; j++)
-            {
-                printf("   [%d] - ID: %d State: %d\n", i, myJobCountDown.job_countDown[i].list_id[j].id, myJobCountDown.job_countDown[i].list_id[j].state);
-            }
-            printf("\n");
-        } 
+        printf("  Id: %d, Value: %d, Run: %d, Time_Set: %lld, Time_Run: %ld\n", i+1, 
+                                                                                myJobCountDown.job_countDown[i].value,
+                                                                                myJobCountDown.job_countDown[i].state, 
+                                                                                myJobCountDown.job_countDown[i].time_set, 
+                                                                                myJobCountDown.job_countDown[i].time_run);
     }
 }
 
@@ -388,102 +369,49 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
 
 bool myCronJob_countDownCallback(cJSON* jobObject)
 {
-    if (cJSON_IsArray(jobObject))
+    if (cJSON_IsObject(jobObject))
     {
         // check format job trước khi ghi dữ liệu
-        uint8_t check_size_job = cJSON_GetArraySize(jobObject);
-        if (check_size_job > MAX_SCHEDULE_SETTING)
+        if (cJSON_HasObjectItem(jobObject, "r") && cJSON_HasObjectItem(jobObject, "id") && cJSON_HasObjectItem(jobObject, "v") && cJSON_HasObjectItem(jobObject, "c") && cJSON_HasObjectItem(jobObject, "t"))
         {
-            log_error("Setting countdown invalid");
-            return false;
-        }
-        
-        for (uint8_t i = 0; i < check_size_job; i++)
-        {
-            cJSON* check_item = cJSON_GetArrayItem(jobObject, i);
-            if (cJSON_HasObjectItem(check_item, "r") && cJSON_HasObjectItem(check_item, "v") && cJSON_HasObjectItem(check_item, "c") && cJSON_HasObjectItem(check_item, "t"))
-            {
-                cJSON* check_item_v = cJSON_GetObjectItem(check_item, "v");
-                if (cJSON_IsArray(check_item_v))
-                {
-                    uint8_t check_size_v = cJSON_GetArraySize(check_item_v);
-                    if (check_size_v > NUM_CMD_ARRAY)
-                    {
-                        log_error("Setting countdown invalid");
-                        return false;
-                    }
-                    else
-                    {
-                        for (uint8_t j = 0; j < check_size_v; j++)
-                        {
-                            cJSON* check_item_data_v = cJSON_GetArrayItem(check_item_v, j);
-                            if (cJSON_HasObjectItem(check_item_data_v, "lid") && cJSON_HasObjectItem(check_item_data_v, "d"))
-                            {
-                                // không xử lý
-                            }
-                            else
-                            {
-                                log_error("Setting countdown invalid");
-                                return false;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    log_error("Setting countdown invalid");
-                    return false;
-                }
-            }
-            else
+            uint8_t id_check = cJSON_GetObjectItem(jobObject, "id")->valueint;
+            uint8_t value_check = cJSON_GetObjectItem(jobObject, "v")->valueint;
+
+            if ((id_check < 1) || (id_check > 2) || (value_check != 0))
             {
                 log_error("Setting countdown invalid");
                 return false;
             }
-        }
-
-        // sau khi check job ok ghi lại dữ liệu
-        uint8_t write_size_job = cJSON_GetArraySize(jobObject);
-        myJobCountDown.total = write_size_job;
-        for (uint8_t k = 0; k < write_size_job; k++)
-        {
-            cJSON* write_item = cJSON_GetArrayItem(jobObject, k);
-            myJobCountDown.job_countDown[k].state = cJSON_GetObjectItem(write_item, "r")->valueint;
-            myJobCountDown.job_countDown[k].time_stamp = cJSON_GetObjectItem(write_item, "c")->valueint;
-            myJobCountDown.job_countDown[k].time_set = cJSON_GetObjectItem(write_item, "t")->valueint;
-
-            cJSON* write_item_v = cJSON_GetObjectItem(write_item, "v");
-            myJobCountDown.job_countDown[k].num_cmd = cJSON_GetArraySize(write_item_v);
-            for (uint8_t t = 0; t < myJobCountDown.job_countDown[k].num_cmd; t++)
+            else
             {
-                cJSON* write_item_data_v = cJSON_GetArrayItem(write_item_v, t);
-                myJobCountDown.job_countDown[k].list_id[t].id = cJSON_GetObjectItem(write_item_data_v, "lid")->valueint;
-                myJobCountDown.job_countDown[k].list_id[t].state = cJSON_GetObjectItem(write_item_data_v, "d")->valueint;
-            }
-        }
-        // xóa những job không cài đặt
-        for (uint8_t x = write_size_job; x < MAX_SCHEDULE_SETTING; x++)
-        {
-            myJobCountDown.job_countDown[x].state = 0;
-            myJobCountDown.job_countDown[x].time_stamp = 0;
-            myJobCountDown.job_countDown[x].time_set = 0;
-            myJobCountDown.job_countDown[x].num_cmd = 0;
-            for (uint8_t y = 0; y < MAX_SCH_IN_ONE_TIME; y++)
-            {
-                myJobCountDown.job_countDown[x].list_id[y].id = 0;
-                myJobCountDown.job_countDown[x].list_id[y].state = 0;
-            }
-        }
+                // sau khi check job ok ghi lại dữ liệu
+                uint8_t state_write = cJSON_GetObjectItem(jobObject, "r")->valueint;
+                uint8_t id_write = cJSON_GetObjectItem(jobObject, "id")->valueint;
+                uint8_t value_write = cJSON_GetObjectItem(jobObject, "v")->valueint;
+                uint64_t time_set_write = cJSON_GetObjectItem(jobObject, "c")->valuedouble;
+                time_t time_run_write = cJSON_GetObjectItem(jobObject, "t")->valueint;
 
-        if (FlashHandler_saveJobCountDownInStore())
-        {
-            myCronJob_logJobCountDown(); 
-            sendStatusCronjobCountDown(1);
-            return true;  
+                myJobCountDown.job_countDown[id_write - 1].state = state_write;
+                myJobCountDown.job_countDown[id_write - 1].value = value_write;
+                myJobCountDown.job_countDown[id_write - 1].time_set = time_set_write;
+                myJobCountDown.job_countDown[id_write - 1].time_run = time_run_write;
+
+                if (FlashHandler_saveJobCountDownInStore())
+                {
+                    myCronJob_logJobCountDown();
+                    sendStatusCronjobCountDown(1);
+                    return true;  
+                }
+                else
+                {
+                    log_error("Job countdown setting save fail");
+                    return false;
+                }
+            }
         }
         else
         {
-            log_error("Job countdown setting save fail");
+            log_error("Setting countdown invalid");
             return false;
         }
     }

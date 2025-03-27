@@ -16,6 +16,7 @@
 #define MIN_CHAR_IN_TIME 		3
 #define MAX_CHAR_IN_TIME 		12
 #define MAX_SCH_IN_ONE_TIME 	2
+#define MAX_SCH_COUNTDOWN 		2
 
 typedef struct 
 {
@@ -52,16 +53,14 @@ typedef struct
 typedef struct
 {
 	uint8_t state;
-	time_t time_stamp;
-	uint32_t time_set;
-	uint8_t num_cmd;
-	listId_t list_id[MAX_SCH_IN_ONE_TIME];
+	uint8_t value;
+	time_t time_set;
+	uint32_t time_run;
 } oneJobCountDown_t;
 
 typedef struct
 {
-	uint8_t total;
-	oneJobCountDown_t job_countDown[MAX_SCHEDULE_SETTING];
+	oneJobCountDown_t job_countDown[MAX_SCH_COUNTDOWN];
 } schCountDown_t;
 
 /* Exported constants --------------------------------------------------------*/

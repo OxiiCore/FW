@@ -18,6 +18,7 @@ typedef enum
     COLOR_BLUE,
     COLOR_RED,
     COLOR_PINK,
+    COLOR_MAX,
 } led_color;
 
 /* Exported constants --------------------------------------------------------*/

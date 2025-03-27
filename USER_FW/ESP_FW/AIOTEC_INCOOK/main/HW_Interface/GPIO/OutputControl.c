@@ -64,7 +64,7 @@ void GPIO_Initialize()
  ******************************************************************************/
 void Out_setLed(gpio_num_t gpio, uint8_t state)
 {
-	gpio_set_level(gpio, !state);
+	gpio_set_level(gpio, state);
 }
 
 void Out_setLedColor(uint8_t color)
@@ -126,10 +126,10 @@ void Out_ledAddUser()
 		Out_setLedColor(change_led);
 		change_led++;
 	}
-	if ((xTaskGetTickCount() - timeCountLedToggle) > 500)
+	if ((xTaskGetTickCount() - timeCountLedToggle) > 1000)
 	{
 		timeCountLedToggle = 0;
-		if (change_led == COLOR_PINK) change_led = 0;
+		if (change_led == COLOR_MAX) change_led = 0;
 	}
 }
 

@@ -19,7 +19,9 @@
 
 /* Exported functions ------------------------------------------------------- */
 void Uart_Cook_1_Initialize();
-void uartCook1_sendCook1State(uint8_t id, uint8_t state, bool ack);
+void uartCook1_sendCook1State(uint8_t state, bool ack);
+void uartCook1_sendLockTouch(bool state);
+void uartCook1_sendGetData();
 
 #endif /*__UART_COOK_1_H*/
 

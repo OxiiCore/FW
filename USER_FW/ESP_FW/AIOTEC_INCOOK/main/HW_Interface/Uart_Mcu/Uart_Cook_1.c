@@ -9,6 +9,7 @@
  ******************************************************************************/
 #include "Uart_Cook_1.h"
 #include "gateway_config.h"
+#include "MqttHandler.h"
 
 /*******************************************************************************
  * Definitions
@@ -55,6 +56,11 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuCook1OtaRunning = false;
+uint8_t g_cook1State = 0;
+uint8_t g_cook1LockState = 0;
+uint16_t cook1_mcu_hard = 0;
+uint16_t cook1_mcu_firm = 0;
+uint16_t cook1_mcu_model = 0;
 QueueHandle_t s_uartQueue_cook1;
 
 /*******************************************************************************
@@ -126,6 +132,10 @@ void uartCook1_handleVersion(uint8_t* data_in)
         md_ver = atoi(p_modelMcu+3);
     }
     printf("Uart_Cook_1: hw_ver %d, fw_ver %d, md_ver %d\n", hw_ver, fw_ver, md_ver);
+    
+    cook1_mcu_hard = hw_ver;
+    cook1_mcu_firm = fw_ver;
+    cook1_mcu_model = md_ver;
 }
 
 void uartCook1_sendGetInfo()
@@ -133,10 +143,24 @@ void uartCook1_sendGetInfo()
 	uartCook1_sendMeassage("[MCU_INFO,1]");
 }
 
-void uartCook1_sendCook1State(uint8_t id, uint8_t state, bool ack)
+void uartCook1_sendCook1State(uint8_t state, bool ack)
 {
     char buf[100];
-    sprintf(buf,"[CP,INCOOK,%d:%d:%d]", id, state, ack);
+    sprintf(buf,"[CP,POWER,%d:%d]", state, ack);
+    uartCook1_sendMeassage(buf);
+}
+
+void uartCook1_sendLockTouch(bool state)
+{
+    char buf[100];
+    sprintf(buf,"[CP,LOCK_TOUCH,%d]", state);
+    uartCook1_sendMeassage(buf);
+}
+
+void uartCook1_sendGetData()
+{
+    char buf[100];
+    sprintf(buf,"[CP,GET_DATA,1]");
     uartCook1_sendMeassage(buf);
 }
 
@@ -157,6 +181,17 @@ void uartCook1_handleMcuUpdate(uint8_t* data_in)
         return;
     }
     data = ptok;
+
+    if (strcmp(property, "POWER") == 0)
+    {
+        g_cook1State = atoi(data);
+        MQTT_PublishInCookState(INCOOK_1, g_cook1State);
+    }
+    else if (strcmp(property, "LOCK_TOUCH") == 0)
+    {
+        g_cook1LockState = atoi(data);
+        MQTT_PublishLockTouch(g_cook1LockState);
+    }
 }
 
 void uartCook1_handleHardResetCmd(uint8_t* data_in)

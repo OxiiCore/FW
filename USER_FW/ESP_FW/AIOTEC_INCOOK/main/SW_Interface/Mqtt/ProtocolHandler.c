@@ -356,13 +356,14 @@ void Oxii_processCmd(char *data)
 			{
 				uint8_t id = atoi(topic_filter[LOCAL_ID]);
 				uint8_t state = cJSON_GetObjectItem(msgObject,"d")->valueint;
+
 				switch (id)
 				{
 					case INCOOK_1:
-						uartCook1_sendCook1State(INCOOK_1, state, true);
+						uartCook1_sendCook1State(state, true);
 						break;
 					case INCOOK_2:
-						uartCook2_sendCook2State(INCOOK_2, state, true);
+						uartCook2_sendCook2State(state, true);
 						break;
 				}
 			}
@@ -371,7 +372,18 @@ void Oxii_processCmd(char *data)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
+				uint8_t id = atoi(topic_filter[LOCAL_ID]);
+				uint8_t state = cJSON_GetObjectItem(msgObject,"d")->valueint;
 
+				switch (id)
+				{
+					case INCOOK_1:
+						uartCook1_sendLockTouch(state);
+						break;
+					case INCOOK_2:
+						uartCook2_sendLockTouch(state);
+						break;
+				}
 			}
 		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_STATE_MODE) == 0)
@@ -381,18 +393,18 @@ void Oxii_processCmd(char *data)
 
 			}
 		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
-		{
-			if (cJSON_HasObjectItem(msgObject, "d"))
-			{
-				cJSON* cronJobList = cJSON_GetObjectItem(msgObject, "d");
-				if (myCronJob_getJobCallback(cronJobList) == true)
-				{
-					myCronJob_reportAllJob();
-				}
-				else sendStatusCronjob(0);
-			}
-		}
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
+		// {
+		// 	if (cJSON_HasObjectItem(msgObject, "d"))
+		// 	{
+		// 		cJSON* cronJobList = cJSON_GetObjectItem(msgObject, "d");
+		// 		if (myCronJob_getJobCallback(cronJobList) == true)
+		// 		{
+		// 			myCronJob_reportAllJob();
+		// 		}
+		// 		else sendStatusCronjob(0);
+		// 	}
+		// }
 		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_COUNTDOWN_SETTING) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))

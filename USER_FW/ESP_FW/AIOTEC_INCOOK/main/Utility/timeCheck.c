@@ -12,6 +12,8 @@
 #include "myCronJob.h"
 #include "MqttHandler.h"
 #include "OutputControl.h"
+#include "Uart_Cook_1.h"
+#include "Uart_Cook_2.h"
 
 /*******************************************************************************
  * Definitions
@@ -36,6 +38,7 @@
  * Extern Variables
  ******************************************************************************/
 extern char g_product_Id[30];
+extern time_t time_now;
 
 /*******************************************************************************
  * Variables
@@ -43,8 +46,8 @@ extern char g_product_Id[30];
 bool begin_active_device = false, end_active_device = false;
 bool reset_schedule = false;
 struct tm timeLocal;
-schedule_t mySchedule;
-schCountDown_t myJobCountDown;
+schedule_t mySchedule = {0};
+schCountDown_t myJobCountDown = {0};
 infoDataActiveDevice_t wait_time_active, time_actived;
 
 /*******************************************************************************
@@ -157,73 +160,99 @@ void activeDevice(void* arg)
  ******************************************************************************/
 void mySheduleExecute(void* arg)
 {
-	for (uint8_t sch_count = 0; sch_count < mySchedule.totalJob; sch_count++)
-	{
-		if (mySchedule.myTimeSetting[sch_count].stateActive == 1)
-		{
-			if ((mySchedule.myTimeSetting[sch_count].hour == timeLocal.tm_hour) && (mySchedule.myTimeSetting[sch_count].minute == timeLocal.tm_min) && (timeLocal.tm_sec < 10))
-			{
-				if (myCronJob_checkSchNoRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
-				{
-					uint8_t temp_mday = atoi(mySchedule.myTimeSetting[sch_count].dayOfMonth);
-					uint8_t temp_month = atoi(mySchedule.myTimeSetting[sch_count].month);
-					if ((temp_mday == timeLocal.tm_mday) && (temp_month == (timeLocal.tm_mon + 1)))
-					{
-						log_warning("Schedule No Repeat");
-						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
-						{
+	/* chạy kiểu cronjob */
+	// for (uint8_t sch_count = 0; sch_count < mySchedule.totalJob; sch_count++)
+	// {
+	// 	if (mySchedule.myTimeSetting[sch_count].stateActive == 1)
+	// 	{
+	// 		if ((mySchedule.myTimeSetting[sch_count].hour == timeLocal.tm_hour) && (mySchedule.myTimeSetting[sch_count].minute == timeLocal.tm_min) && (timeLocal.tm_sec < 10))
+	// 		{
+	// 			if (myCronJob_checkSchNoRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
+	// 			{
+	// 				uint8_t temp_mday = atoi(mySchedule.myTimeSetting[sch_count].dayOfMonth);
+	// 				uint8_t temp_month = atoi(mySchedule.myTimeSetting[sch_count].month);
+	// 				if ((temp_mday == timeLocal.tm_mday) && (temp_month == (timeLocal.tm_mon + 1)))
+	// 				{
+	// 					log_warning("Schedule No Repeat");
+	// 					for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
+	// 					{
 
-						}
-						mySchedule.myTimeSetting[sch_count].stateActive = 0;
-						FlashHandler_saveMyJobsInStore();
-						myCronJob_reportJobCurrent(sch_count);
-					}
-				}
-				else if (myCronJob_checkAlwayRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
-				{
-					if (mySchedule.myTimeSetting[sch_count].second == 0)
-					{
-						log_warning("Schedule Alway Repeat");
-						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
-						{
+	// 					}
+	// 					mySchedule.myTimeSetting[sch_count].stateActive = 0;
+	// 					FlashHandler_saveMyJobsInStore();
+	// 					myCronJob_reportJobCurrent(sch_count);
+	// 				}
+	// 			}
+	// 			else if (myCronJob_checkAlwayRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
+	// 			{
+	// 				if (mySchedule.myTimeSetting[sch_count].second == 0)
+	// 				{
+	// 					log_warning("Schedule Alway Repeat");
+	// 					for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
+	// 					{
 
-						}
-						mySchedule.myTimeSetting[sch_count].second = 1;
-						myCronJob_reportJobCurrent(sch_count);
-					}
-				}
-				else if (myCronJob_checkWeekDayRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
-				{
-					if (mySchedule.myTimeSetting[sch_count].second == 0)
-					{
-						if (myCronJob_findWeekday(mySchedule.myTimeSetting[sch_count].dayOfWeek, timeLocal.tm_wday))
-						{
-							log_warning("Schedule Weekday Repeat");
-							for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
-							{
+	// 					}
+	// 					mySchedule.myTimeSetting[sch_count].second = 1;
+	// 					myCronJob_reportJobCurrent(sch_count);
+	// 				}
+	// 			}
+	// 			else if (myCronJob_checkWeekDayRepeat(mySchedule.myTimeSetting[sch_count].dayOfMonth, mySchedule.myTimeSetting[sch_count].month, mySchedule.myTimeSetting[sch_count].dayOfWeek))
+	// 			{
+	// 				if (mySchedule.myTimeSetting[sch_count].second == 0)
+	// 				{
+	// 					if (myCronJob_findWeekday(mySchedule.myTimeSetting[sch_count].dayOfWeek, timeLocal.tm_wday))
+	// 					{
+	// 						log_warning("Schedule Weekday Repeat");
+	// 						for (uint8_t cnt_cmd = 0; cnt_cmd < mySchedule.myTimeSetting[sch_count].numCommand; cnt_cmd++)
+	// 						{
 								
-							}
-							mySchedule.myTimeSetting[sch_count].second = 1;
-							myCronJob_reportJobCurrent(sch_count);
-						}
+	// 						}
+	// 						mySchedule.myTimeSetting[sch_count].second = 1;
+	// 						myCronJob_reportJobCurrent(sch_count);
+	// 					}
+	// 				}
+	// 			}
+	// 		}
+	// 	}
+	// }
+
+	/* chạy kiểu countdown */
+	for (uint8_t sch_countdown = 0; sch_countdown < MAX_SCH_COUNTDOWN; sch_countdown++)
+	{
+		if (myJobCountDown.job_countDown[sch_countdown].state == 1)
+		{
+			if (time_now >= myJobCountDown.job_countDown[sch_countdown].time_set)
+			{
+				if ((time_now - myJobCountDown.job_countDown[sch_countdown].time_set) >= myJobCountDown.job_countDown[sch_countdown].time_run)
+				{
+					switch (sch_countdown+1)
+					{
+						case INCOOK_1:
+							uartCook1_sendCook1State(myJobCountDown.job_countDown[sch_countdown].value, true);
+							break;
+						case INCOOK_2:
+							uartCook2_sendCook2State(myJobCountDown.job_countDown[sch_countdown].value, true);
+							break;
 					}
+					myCronJob_reportJobCountDownCurrent(sch_countdown);
 				}
 			}
-		}
+		}	
 	}
-	// report daily (23h59 daily)
-	if ((timeLocal.tm_hour == 23) && (timeLocal.tm_min == 59))
-	{
-		if ((timeLocal.tm_sec) < 10 && !reset_schedule)
-		{
-			reset_schedule = true;
-		}
-		else if ((timeLocal.tm_sec) > 10 && reset_schedule) 
-		{
-			reset_schedule = false;
-			myCronJob_resetSeconds();
-		}
-	}
+
+	/* report daily (23h59 daily) */
+	// if ((timeLocal.tm_hour == 23) && (timeLocal.tm_min == 59))
+	// {
+	// 	if ((timeLocal.tm_sec) < 10 && !reset_schedule)
+	// 	{
+	// 		reset_schedule = true;
+	// 	}
+	// 	else if ((timeLocal.tm_sec) > 10 && reset_schedule) 
+	// 	{
+	// 		reset_schedule = false;
+	// 		myCronJob_resetParam();
+	// 	}
+	// }
 }
 
 /*******************************************************************************

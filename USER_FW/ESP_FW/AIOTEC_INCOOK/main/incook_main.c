@@ -65,6 +65,8 @@ extern bool state_bleWifi;
 extern bool check_userId;
 extern char g_new_ssid[32], g_new_pwd[32];
 extern struct tm timeLocal;
+extern uint16_t cook1_mcu_firm;
+extern uint16_t cook2_mcu_firm;
 extern infoFactoryDefault_t infoFactoryDefault;
 extern confirmEndOta confirmEndOta_t;
 
@@ -319,10 +321,11 @@ static void app_mainTaskCommon(void *arg)
         // gửi thông tin lên server bằng mqtt
         if (needSendInfoMqtt && g_isMqttConnected)
         {
-            MQTT_PublishVersion(HARD_VER, COMMON_VER, FIRM_VER);
+            MQTT_PublishVersion(HARD_VER, COMMON_VER, FIRM_VER, cook1_mcu_firm, cook2_mcu_firm);
             MQTT_PublishInfoModel(MODEL_VER_NUMBER);
             Wifi_updateInfoWifi();
-            myCronJob_reportAllJob();
+            // myCronJob_reportAllJob();
+            myCronJob_reportAllJobCountDown();
             needSendInfoMqtt = false;
         }
         // sau khi kích hoạt,khi công tắc online sẽ gửi thông tin đã active lên server
