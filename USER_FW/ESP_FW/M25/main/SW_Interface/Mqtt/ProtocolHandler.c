@@ -626,7 +626,7 @@ bool checkLinkFileOta(char* link, char* mcu_name)
 					log_info("Common verion name: %s", infoVersionCommon);
 					log_info("ESP verion name: %s", infoVersionEsp);
 					log_info("RA verion name: %s", infoVersionRa);
-					log_info("MSP verion name: %s", infoVersionRx);
+					log_info("RX verion name: %s", infoVersionRx);
 
 					findInfoVersion = strtok(infoVersionCommon, "_");
 					if (infoVersionCommon == NULL) {
@@ -686,8 +686,8 @@ bool checkConditionOta()
 	{
 		if ((strcmp(linkFileRa, "none") == 0) && (strcmp(linkFileRx, "none") == 0)) versionFwOld_t.caseUpdateFw = 1; // update mình esp
 		else if ((strcmp(linkFileRa, "none") != 0) && (strcmp(linkFileRx, "none") == 0)) versionFwOld_t.caseUpdateFw = 2; // update esp và ra
-		else if ((strcmp(linkFileRa, "none") == 0) && (strcmp(linkFileRx, "none") != 0)) versionFwOld_t.caseUpdateFw = 3; // update esp và msp
-		else if ((strcmp(linkFileRa, "none") != 0) && (strcmp(linkFileRx, "none") != 0)) versionFwOld_t.caseUpdateFw = 4; // update cả esp,ra,msp
+		else if ((strcmp(linkFileRa, "none") == 0) && (strcmp(linkFileRx, "none") != 0)) versionFwOld_t.caseUpdateFw = 3; // update esp và rx
+		else if ((strcmp(linkFileRa, "none") != 0) && (strcmp(linkFileRx, "none") != 0)) versionFwOld_t.caseUpdateFw = 4; // update cả esp,ra,rx
 		else versionFwOld_t.caseUpdateFw = -1;
 	}
 

@@ -9,6 +9,8 @@
  ******************************************************************************/
 #include "Uart_Mcu_Rx.h"
 #include "gateway_config.h"
+#include "HTG_Utility.h"
+#include "BLD_mcuRx.h"
 
 /*******************************************************************************
  * Definitions
@@ -30,8 +32,8 @@
 #define BUF_SIZE_RX             (1050)
 #define RD_BUF_SIZE_RX          (BUF_SIZE_RX)
 
-#define RX_RXD_PIN              (GPIO_NUM_13)
-#define RX_TXD_PIN              (GPIO_NUM_14)
+#define RX_RXD_PIN              (GPIO_NUM_12)
+#define RX_TXD_PIN              (GPIO_NUM_13)
 
 #define MAX_NUM_CMD_RX          (10)
 #define MAX_NUM_STR_RX          (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
@@ -39,6 +41,9 @@
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
+extern uint16_t rx_mcu_firm;
+extern uint16_t rx_mcu_hard;
+extern uint16_t rx_mcu_model;
 
 /*******************************************************************************
  * Typedef Variables
@@ -55,8 +60,6 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuRxOtaRunning = false;
-uint16_t rx_mcu_firm = 0;
-
 QueueHandle_t s_uartQueue_rx;
 
 /*******************************************************************************
@@ -84,6 +87,14 @@ void uartRx_sendMeassage(char* str)
     if (g_mcuRxOtaRunning) return;
     uart_write_bytes(UART_NUM_RX, (char*)str, strlen(str));
     log_info("send: %s",str);
+}
+
+void uartRx_sendMeassageNow(char* buf)
+{
+    char buffer[120] = "";
+    uint8_t cks = calculateChecksumSendUart((uint8_t*)buf, strlen(buf));
+    sprintf((char*)buffer, "%s%02X", buf, cks);
+    uartRx_sendMeassage(buffer);
 }
 
 void uartRx_handleVersion(uint8_t* data_in)
@@ -126,11 +137,15 @@ void uartRx_handleVersion(uint8_t* data_in)
         md_ver = atoi(p_modelMcu+3);
     }
     printf("Uart_Mcu_Rx: hw_ver %d, fw_ver %d, md_ver %d\n", hw_ver, fw_ver, md_ver);
+
+    rx_mcu_firm = fw_ver;
+    rx_mcu_hard = hw_ver;
+    rx_mcu_model = md_ver;
 }
 
 void uartRx_sendGetInfo()
 {
-	uartRx_sendMeassage("[MCU_INFO,1]");
+	uartRx_sendMeassageNow("[MCU_INFO,0,]");
 }
 
 void uartRx_handleMcuUpdate(uint8_t* data_in)
@@ -235,7 +250,7 @@ static void UartRx_rxTask(void *arg)
 void Uart_Rx_Initialize()
 {
     const uart_config_t uart_config = {
-        .baud_rate = 115200,
+        .baud_rate = 38400,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,

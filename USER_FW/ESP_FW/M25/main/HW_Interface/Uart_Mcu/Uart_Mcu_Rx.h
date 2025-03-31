@@ -19,6 +19,7 @@
  
  /* Exported functions ------------------------------------------------------- */
  void Uart_Rx_Initialize();
+ void uartRx_sendGetInfo();
  
  #endif /*__UART_MCU_RX_H*/
  

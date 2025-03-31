@@ -13,6 +13,7 @@
 #include "WatchDog.h"
 #include "ProtocolHandler.h"
 #include "HTG_Utility.h"
+#include "BLD_mcuRx.h"
 
 /*******************************************************************************
  * Definitions
@@ -546,7 +547,7 @@ static void otaTask(void *arg)
         }
         else if (otaPhase == PHASE_OTA_MCU_RX) 
         {
-            // bldMcu_taskUpdate();
+            bldMcuRx_taskUpdate();
         }
     }
 

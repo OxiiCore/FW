@@ -64,6 +64,8 @@ extern bool checkStateOtaEsp;
 extern bool state_bleWifi;
 extern bool check_userId;
 extern char g_new_ssid[32], g_new_pwd[32];
+extern uint16_t ra_mcu_firm;
+extern uint16_t rx_mcu_firm;
 extern struct tm timeLocal;
 extern infoFactoryDefault_t infoFactoryDefault;
 extern confirmEndOta confirmEndOta_t;
@@ -319,7 +321,7 @@ static void app_mainTaskCommon(void *arg)
         // gửi thông tin lên server bằng mqtt
         if (needSendInfoMqtt && g_isMqttConnected)
         {
-            MQTT_PublishVersion(HARD_VER, COMMON_VER, FIRM_VER);
+            MQTT_PublishVersion(HARD_VER, COMMON_VER, FIRM_VER, ra_mcu_firm, rx_mcu_firm);
             MQTT_PublishInfoModel(MODEL_VER_NUMBER);
             Wifi_updateInfoWifi();
             needSendInfoMqtt = false;

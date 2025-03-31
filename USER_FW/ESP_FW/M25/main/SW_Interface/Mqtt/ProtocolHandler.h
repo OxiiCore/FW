@@ -58,8 +58,8 @@ typedef struct
 #define MIN_LEN_ESP 					8
 #define MAX_LEN_RA 						7
 #define MIN_LEN_RA 						4 
-#define MAX_LEN_RX 						11
-#define MIN_LEN_RX 						5
+#define MAX_LEN_RX 						7
+#define MIN_LEN_RX 						4
 
 /* Exported functions ------------------------------------------------------- */
 void sendStatusCronjob(uint8_t valueSend);

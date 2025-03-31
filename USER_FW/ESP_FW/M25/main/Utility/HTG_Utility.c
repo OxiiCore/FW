@@ -175,4 +175,18 @@ void md5_checksum_finish(char *result)
     printf(" (-_-) --> Oxii_Md5_Check_Sum: \"%s\" --> (^_^) \n", result);
 }
 
+/*******************************************************************************
+ * RX & RA Functions
+ ******************************************************************************/
+uint8_t calculateChecksumSendUart(uint8_t *buf, uint32_t len) 
+{
+	uint8_t chk = 0;
+	uint32_t i = 0;
+	for (i = 0; i < len; i++) 
+    {
+		chk ^= buf[i];
+	}
+	return chk;
+}
+
 /***********************************************/

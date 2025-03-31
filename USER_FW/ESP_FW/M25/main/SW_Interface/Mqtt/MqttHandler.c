@@ -15,6 +15,7 @@
 #include "ProtocolHandler.h"
 #include "OutputControl.h"
 #include "WatchDog.h"
+#include "Uart_Mcu_Rx.h"
 
 /*******************************************************************************
  * Definitions
@@ -200,6 +201,9 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 				s_isFirstConnected = false;
 			}
 
+			uartRx_sendGetInfo();
+			vTaskDelay(10/portTICK_PERIOD_MS);
+
 			MQTT_connectToServerDone();
 			break;
 		}
@@ -351,11 +355,11 @@ int MQTT_PublishToDeviceTopic(char* pubTopicName, char* pubData)
 	return 0;
 }
 
-void MQTT_PublishVersion(uint16_t hardver, uint16_t commonVer, uint16_t firmver)
+void MQTT_PublishVersion(uint16_t hardver, uint16_t commonVer, uint16_t firmver, uint16_t mcuFirmver, uint16_t mcu2Firmver)
 {
-    char pData[150] = "[]";
+    char pData[250] = "[]";
     char pubTopicName[100] = {0};
-    sprintf((char*)pData, "{\"d\":{\"seriNumber\":\"%s\",\"hardwareVerOfFirm\":\"%d\",\"commonVer\":\"%d\",\"firmwareVersion\":\"%d\"}}", g_product_Id, hardver, commonVer, firmver);
+    sprintf((char*)pData, "{\"d\":{\"seriNumber\":\"%s\",\"hardwareVerOfFirm\":\"%d\",\"commonVer\":\"%d\",\"firmwareVersion\":\"%d\",\"mcuFirmVer\":\"%d\",\"mcu2Firmver\":\"%d\"}}", g_product_Id, hardver, commonVer, firmver, mcuFirmver, mcu2Firmver);
 
     pubTopicFromProductId(g_product_Id, "UP", "1", "f_version", pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName, pData);

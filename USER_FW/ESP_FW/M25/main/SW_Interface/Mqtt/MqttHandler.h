@@ -58,7 +58,7 @@ int MQTT_PublishRequestGetCeritificate(char* productId);
 int MQTT_PublishRequestConfirmCeritificate(char* productId);
 void MqttHandle_startCheckNewCerificate();
 
-void MQTT_PublishVersion(uint16_t hardver, uint16_t commonVer, uint16_t firmver);
+void MQTT_PublishVersion(uint16_t hardver, uint16_t commonVer, uint16_t firmver, uint16_t mcuFirmver, uint16_t mcu2Firmver);
 void MQTT_PublishRssi(int8_t newRssi);
 void MQTT_PublishSwitchState(uint8_t localId, uint8_t state);
 void MQTT_PublishLockTouch(uint8_t state);

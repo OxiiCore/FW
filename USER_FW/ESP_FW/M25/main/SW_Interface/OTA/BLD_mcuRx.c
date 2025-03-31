@@ -69,7 +69,7 @@
 #define ARRAY_SIZE_OF(a)    (sizeof(a)/sizeof(a[0]))
 
 #define BUF_SIZE            1024        /* Buffer size */
-#define BAURATE_MAX_BLD     230400      /* Baud rate max of BLD: 115200 */
+#define BAURATE_MAX_BLD     230400      /* Baud rate max of BLD */
 
 /*******************************************************************************
  * Extern Variables
@@ -78,7 +78,6 @@ extern bool checkStateOtaRx;
 extern bool g_mcuRxOtaRunning;
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern uint8_t otaPhase;
-extern const void *map_ptr;
 extern const esp_partition_t *partition;
 extern QueueHandle_t s_uartQueue_rx;
 
@@ -129,7 +128,7 @@ static uint8_t CMD_BitRateAdjustment_2nd[] = {
 };
 
 /* ---- Support Device Inquiry ---- */
-static uint8_t CMD_EnquiryDevice[] = {
+static uint8_t CMD_InquiryDevice[] = {
     0x20
 };
 
@@ -260,11 +259,11 @@ static BOOT_CMD_t BitRateAdjustment_2nd = {
 };
 
 /* ---- Support Device Inquiry ---- */
-static BOOT_CMD_t EnquiryDevice = {
-    ARRAY_SIZE_OF(CMD_EnquiryDevice),
+static BOOT_CMD_t InquiryDevice = {
+    ARRAY_SIZE_OF(CMD_InquiryDevice),
     0x3E + 3,
     0x30,
-    CMD_EnquiryDevice
+    CMD_InquiryDevice
 };
 
 /* ---- Device Selection ---- */
@@ -383,11 +382,11 @@ void bldMcuRx_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model)
 void bldMcuRx_pinInit()
 {
     /* Config for MD_PIN */
-    gpio_pad_select_gpio(RX_MD_PIN);
+    gpio_reset_pin(RX_MD_PIN);
     gpio_set_direction(RX_MD_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(RX_MD_PIN, 1);
     /* Config for RES_PIN */
-    gpio_pad_select_gpio(RX_RES_PIN);
+    gpio_reset_pin(RX_RES_PIN);
     gpio_set_direction(RX_RES_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(RX_RES_PIN, 1);
     log_warning("Pin Init!");
@@ -442,11 +441,11 @@ static uint32_t mdeValue_get()
 {
     uint32_t mdeValue = 0;
     OTA_binDataReadFromPartition(0x3FF80, &mdeValue, 4);
-    log_warning("mdeValue: %08X", mdeValue);
+    // log_warning("mdeValue: %08lX", mdeValue);
     return mdeValue;
 }
 
-static uint8_t CalculateSumData(uint8_t *pData, uint32_t len)
+static uint8_t calculateSumData(uint8_t *pData, uint32_t len)
 {
     uint8_t check_sum;
     uint32_t loop;
@@ -483,8 +482,8 @@ static void *u4memcpy(void *pS1, const void *pS2)
 
 static void transferCommand(BOOT_CMD_t *pCmd)
 {
-    printf(" >> Cmd Header: %02X \n", *pCmd->Command);
-    uint8_t len = uart_write_bytes(UART_NUM_RX, (char*)pCmd->Command, pCmd->TrnSize);
+    if ((*pCmd->Command != 0x59) && (*pCmd->Command != 0x50) && (*pCmd->Command != 0x52)) printf(" >> Cmd Header: %02X \n", *pCmd->Command);
+    uart_write_bytes(UART_NUM_RX, (char*)pCmd->Command, pCmd->TrnSize);
     uart_wait_tx_done(UART_NUM_RX, 10/portTICK_PERIOD_MS);
 }
 
@@ -511,7 +510,7 @@ static uint8_t receiveResponse(BOOT_CMD_t *pCmd)
     BufferIndex = 0;
     ret = OK;
 
-    uint16_t len = 0;
+    size_t len = 0;
     if (OK == ret)
     {
         /* ---- Store The Received Data ---- */
@@ -521,7 +520,7 @@ static uint8_t receiveResponse(BOOT_CMD_t *pCmd)
             vTaskDelay(10/portTICK_PERIOD_MS);
             timeOutCount--;
             if (timeOutCount == 0) {
-                log_error("time out recsize\n");
+                printf("time out recsize\n");
                 break;
             }
         }
@@ -542,7 +541,7 @@ static void bldMcuRx_task(void *prg)
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     bldMcuRx_pinInit();
-    SCI_changeTo(19200, true);
+    SCI_rx_changeTo(19200, true);
 
     while (1)
     {
@@ -550,7 +549,6 @@ static void bldMcuRx_task(void *prg)
         {
             uint8_t cnt = 0;
             uint8_t bit_adjust;
-            uint8_t loop_count = 0;
 
             /* ---- Initialize Transfer Mode, Receive Mode ---- */
             TransferMode = INTERVAL_ON;
@@ -567,7 +565,7 @@ static void bldMcuRx_task(void *prg)
                 for (cnt = 0; cnt < 10; cnt++)
                 {
                     /* ---- 1st ---- */
-                    log_warning("transfer adj bitrate cnt %d", cnt);
+                    printf("transfer adj bitrate cnt %d\n", cnt);
                     transferCommand(&BitRateAdjustment_1st);
                     bit_adjust = receiveResponse(&BitRateAdjustment_1st);
                     if (bit_adjust == OK) break;
@@ -579,384 +577,404 @@ static void bldMcuRx_task(void *prg)
                     bootModeRelease(NG);
 goto ota_done;
                 }
-            
-            } while (NG == bit_adjust);
+            } 
+            while (NG == bit_adjust);
+
+            log_warning("receive 1st ok\n");
 
             /* ---- 2nd ---- */
             TransferMode = INTERVAL_OFF;
             ReceiveMode = ERRLOOP_ON;
             transferCommand(&BitRateAdjustment_2nd);
-            log_warning("transfer 2nd");
+            printf("transfer 2nd\n");
             if (receiveResponse(&BitRateAdjustment_2nd) == NG)
             {
-                bldMcuRx_updateStatusMqtt(BLD_STT_ENTRY_FAIL);
+                log_error("bit adjust 2nd fail\n");
                 bootModeRelease(NG);
 goto ota_done;
             }
-            log_warning("receive 2nd");
+
+            log_warning("receive 2nd ok\n");
         }
 
-        /* ==== Support device inquiry ==== */
+        /* ==== Support Device Inquiry ==== */
         {
-            uint32_t DataIndex;
+            uint32_t dataIndex;
 
-            DataIndex = 4; /* Device code pointer setting of little-endian */
-            TransferCommand(&EnquiryDevice);
-            log_info("Transfer EnquiryDevice");
-            if(ReceiveResponse(&EnquiryDevice) == NG)
+            /* device code pointer setting of little-endian */
+            dataIndex = 4;
+            transferCommand(&InquiryDevice);
+            printf("transfer inquiry device\n");
+            if (receiveResponse(&InquiryDevice) == NG)
             {
-                 bldMcuRx_updateStatusMqtt(BLD_STT_ENTRY_FAIL);
-                 BootModeRelease(NG);
+                log_error("device inquiry fail\n");
+                bootModeRelease(NG);
 goto ota_done;
             }
             
-            log_info("Receive EnquiryDevice");
+            log_warning("receive inquiry device ok\n");
             if (mdeValue_get() != 0xFFFFFFFF)
             {
-                DataIndex = DataIndex + ResponseBuffer[3] + 1; /* Device code pointer setting of big-endian */
+                /* device code pointer setting of big-endian */
+                dataIndex = dataIndex + ResponseBuffer[3] + 1;
             }
-            /* Removal of the device code */
-            U4memcpy((void *)(&DeviceCode), (void *)(&ResponseBuffer[DataIndex]));
+            /* removal of the device code */
+            u4memcpy((void*)(&DeviceCode), (void*)(&ResponseBuffer[dataIndex]));
         }
         
         /* ==== Device Selection ==== */
         {
-            U4memcpy((void *)(&CMD_SelectDevice[2]), (void *)(&DeviceCode));
-            /* ---- 'SUM' data set ---- */
-            CMD_SelectDevice[6] = CalcSumData(&CMD_SelectDevice[0], 6ul);
-            /* ---- Communication of Device Selection ---- */
-            TransferCommand(&SelectDevice);
-            log_info("Transfer SelectDevice");
-            if(ReceiveResponse(&SelectDevice) == NG)
+            u4memcpy((void*)(&CMD_SelectDevice[2]), (void*)(&DeviceCode));
+            /* ---- SUM Data Set ---- */
+            CMD_SelectDevice[6] = calculateSumData(&CMD_SelectDevice[0], 6ul);
+            /* ---- Communication Of Device Selection ---- */
+            transferCommand(&SelectDevice);
+            printf("transfer select device\n");
+            if (receiveResponse(&SelectDevice) == NG)
             {
-                 bldMcuRx_updateStatusMqtt(BLD_STT_INQUIRY_FAIL);
-                 BootModeRelease(NG);
+                log_error("select device fail\n");
+                bootModeRelease(NG);
 goto ota_done;
             }
             
-            log_info("Receive SelectDevice");
+            log_warning("receive select device ok\n");
         }
         
-        /* ==== Block information inquiry ==== */
+        /* ==== Block Information Inquiry ==== */
         {
-            uint32_t DataIndex;
-            uint32_t BlockInfoIndex;
-
-            DataIndex = 4; /* "Information block 1" data pointer setting */
-            TransferCommand(&BlockInfo);
-            log_info("Transfer BlockInfo");
-            if(ReceiveResponse(&BlockInfo) == NG)
+            uint32_t dataIndex;
+            uint32_t blockInfoIndex;
+            
+            /* "information block 1" data pointer setting */
+            dataIndex = 4;
+            transferCommand(&BlockInfo);
+            printf("transfer block info\n");
+            if (receiveResponse(&BlockInfo) == NG)
             {
-                bldMcuRx_updateStatusMqtt(BLD_STT_INQUIRY_FAIL);
-                 BootModeRelease(NG);
+                log_error("block info fail\n");
+                bootModeRelease(NG);
 goto ota_done;
             }
-            log_info("Receive BlockInfo");
-            /* Data retrieval of "block information 1-5" */
-            for (BlockInfoIndex = 0; BlockInfoIndex < 6; BlockInfoIndex++)
+
+            log_warning("receive block info ok\n");
+            /* data retrieval of "block information 1-5" */
+            for (blockInfoIndex = 0; blockInfoIndex < 6; blockInfoIndex++)
             {
-                U4memcpy((void *)(&BlockInfoData[BlockInfoIndex]), (void *)(&ResponseBuffer[DataIndex]));
-                DataIndex += 4ul; /* Data pointer update of "block information n" */
-                log_info("info %d: %x\n",BlockInfoIndex,BlockInfoData[BlockInfoIndex] );
+                u4memcpy((void*)(&BlockInfoData[blockInfoIndex]), (void*)(&ResponseBuffer[dataIndex]));
+                /* data pointer update of "block information n" */
+                dataIndex += 4ul;
+                printf("block info %ld: %08lX\n", blockInfoIndex, BlockInfoData[blockInfoIndex]);
             }
+            printf("\n");
         }
         
-        /* ==== Operating frequency selection ==== */
+        /* ==== Operating Frequency Selection ==== */
         {
             /* ---- 1st ---- */
-            CMD_OperatingFreqSel_1st[9] = CalcSumData(&CMD_OperatingFreqSel_1st[0], 9ul);
-            TransferCommand(&OperatingFreqSel_1st);
-            log_info("Transfer OperatingFreqSel_1st");
-            if(ReceiveResponse(&OperatingFreqSel_1st) == NG)
+            CMD_OperatingFreqSel_1st[9] = calculateSumData(&CMD_OperatingFreqSel_1st[0], 9ul);
+            transferCommand(&OperatingFreqSel_1st);
+            printf("transfer operating freqsel_1st\n");
+            if (receiveResponse(&OperatingFreqSel_1st) == NG)
             {
-                bldMcuRx_updateStatusMqtt(BLD_STT_INQUIRY_FAIL);
-                 BootModeRelease(NG);
+                log_error("operating freqsel_1st fail\n");
+                bootModeRelease(NG);
 goto ota_done;
             }
             
-            log_info("Receive OperatingFreqSel_1st");
-            /* ---- Communication speed change (1Mbps) ---- */
-            SCI_changeTo(BAURATE_MAX_BLD, true);
+            log_warning("receive operating freqsel_1st ok\n");
+            /* ---- Communication Speed Change (1Mbps) ---- */
+            SCI_rx_changeTo(BAURATE_MAX_BLD, true);
             /* ---- 2nd ---- */
-            TransferCommand(&OperatingFreqSel_2nd);
-            log_info("Transfer OperatingFreqSel_2nd");
-            if(ReceiveResponse(&OperatingFreqSel_2nd) == NG)
+            transferCommand(&OperatingFreqSel_2nd);
+            printf("operating freqsel_2nd\n");
+            if (receiveResponse(&OperatingFreqSel_2nd) == NG)
             {
-                bldMcuRx_updateStatusMqtt(BLD_STT_INQUIRY_FAIL);
-                 BootModeRelease(NG);
+                log_error("operating freqsel_2nd fail\n");
+                bootModeRelease(NG);
 goto ota_done;
             }
-            log_info("Receive OperatingFreqSel_2nd");
+
+            log_warning("receive operating freqsel_2nd ok\n");
         }
         
-        /* ==== Program/Erase status transition ==== */
-        ReceiveMode = ERRLOOP_OFF;
-        TransferCommand(&PEstatusTransition);
-        log_info("Transfer PEstatusTransition");
-        if (OK == ReceiveResponse(&PEstatusTransition))
+        /* ==== Program/Erase Status Transition ==== */
         {
-            IDProtectMode = 0;
-            log_info("Receive PEstatusTransition OK");
-        }
-        else
-        {
-            if (ResponseBuffer[0] == RES_ACK_ID)
-            {
-                IDProtectMode = 1;
-                log_info("Receive PEstatusTransition RES_ACK_ID");
-            }
-            else if (ResponseBuffer[0] == RES_ACK_MERSMD)
-            {
-                IDProtectMode = 2;
-                log_info("Receive PEstatusTransition RES_ACK_MERSMD");
-            }
-            else
-            {
-                bldMcuRx_updateStatusMqtt(BLD_STT_ID_FAIL);
-                 BootModeRelease(NG);
-goto ota_done;
-                log_info("Receive PEstatusTransition BootModeRelease");
-            }
-        }
-
-        /* ==== ID code check ==== */
-        if (1 == IDProtectMode)
-        {
-            /* ---- obtain the data to be written to the address FFFFFFAF~FFFFFFA0
-                    of the microcomputer to write the data.                ---- */
-            U4memcpy((void *)(&CMD_IDCodeCheck[2]), (void*)&TARGET_ID1_ADD);
-            U4memcpy((void *)(&CMD_IDCodeCheck[6]), (void*)&TARGET_ID2_ADD);
-            U4memcpy((void *)(&CMD_IDCodeCheck[10]), (void*)&TARGET_ID3_ADD);
-            U4memcpy((void *)(&CMD_IDCodeCheck[14]), (void*)&TARGET_ID4_ADD);
-            /* ---- 'SUM' data set ---- */
-            CMD_IDCodeCheck[18] = CalcSumData(&CMD_IDCodeCheck[0], 18ul);
-            /* ---- Communication of ID code check ---- */
-            TransferCommand(&IDCodeCheck);
-            log_info("Transfer IDCodeCheck");
-            if (OK == ReceiveResponse(&IDCodeCheck))
+            ReceiveMode = ERRLOOP_OFF;
+            transferCommand(&PEstatusTransition);
+            printf("transfer PE status transition\n");
+            if (receiveResponse(&PEstatusTransition) == OK)
             {
                 IDProtectMode = 0;
-                log_info("Receive IDCodeCheck OK");
+                log_warning("receive PE status transition ok\n");
             }
             else
             {
-                if (ResponseBuffer[0] == RES_ACK_MERSMD)
+                if (ResponseBuffer[0] == RES_ACK_ID)
+                {
+                    IDProtectMode = 1;
+                    log_warning("receive PE status transition RES_ACK_ID\n");
+                }
+                else if (ResponseBuffer[0] == RES_ACK_MERSMD)
                 {
                     IDProtectMode = 2;
-                    log_info("Receive IDCodeCheck RES_ACK_MERSMD");
+                    log_warning("receive PE status transition RES_ACK_MERSMD\n");
                 }
                 else
                 {
-                    bldMcuRx_updateStatusMqtt(BLD_STT_ID_FAIL);
-                     BootModeRelease(NG);
+                    log_error("receive PE status transition boot mode release\n");
+                    bootModeRelease(NG);
 goto ota_done;
-                    log_info("Receive IDCodeCheck BootModeRelease");
                 }
             }
         }
-        ReceiveMode = ERRLOOP_ON;
-        
-        /* ==== Erase preparation ==== */
-        TransferCommand(&ErasePreparation);
-        log_info("Transfer ErasePreparation");
-        if(ReceiveResponse(&ErasePreparation) == NG)
-        {
-            bldMcuRx_updateStatusMqtt(BLD_STT_ERASE_FAIL);
-             BootModeRelease(NG);
-goto ota_done;
-        }
-        log_info("Receive ErasePreparation");
 
-        /* ==== Erases all Blocks ==== */
+        /* ==== ID Code Check ==== */
         {
-            uint32_t EraseIndex;
-            uint32_t EraseIndexMax;
-            uint32_t EraseAddress;
-            uint32_t AddrInterval;
-            uint32_t BlockInfoMax;
-            uint32_t BlockInfo;
-
-            EraseIndexMax = 1;
-            if (2 == IDProtectMode)
+            if (IDProtectMode == 1)
             {
-                EraseIndexMax = 2;
+                /* ---- Obtain The Data To Be Written To The Address FFFFFFAF~FFFFFFA0 Of The Microcomputer To Write The Data ---- */
+                u4memcpy((void*)(&CMD_IDCodeCheck[2]), (void*)&TARGET_ID1_ADD);
+                u4memcpy((void*)(&CMD_IDCodeCheck[6]), (void*)&TARGET_ID2_ADD);
+                u4memcpy((void*)(&CMD_IDCodeCheck[10]), (void*)&TARGET_ID3_ADD);
+                u4memcpy((void*)(&CMD_IDCodeCheck[14]), (void*)&TARGET_ID4_ADD);
+                /* ---- SUM Data Set ---- */
+                CMD_IDCodeCheck[18] = calculateSumData(&CMD_IDCodeCheck[0], 18ul);
+                /* ---- Communication Of ID Code Check ---- */
+                transferCommand(&IDCodeCheck);
+                printf("transfer ID code check\n");
+                if (receiveResponse(&IDCodeCheck) == OK)
+                {
+                    IDProtectMode = 0;
+                    log_warning("receive ID code check ok\n");
+                }
+                else
+                {
+                    if (ResponseBuffer[0] == RES_ACK_MERSMD)
+                    {
+                        IDProtectMode = 2;
+                        log_warning("receive ID code check RES_ACK_MERSMD\n");
+                    }
+                    else
+                    {
+                        log_error("receive ID code check boot mode release\n");
+                        bootModeRelease(NG);
+goto ota_done;
+                    }
+                }
+            }
+        }
+
+        /* ==== Erase Preparation ==== */
+        {
+            ReceiveMode = ERRLOOP_ON;
+            transferCommand(&ErasePreparation);
+            printf("transfer erase preparation\n");
+            if (receiveResponse(&ErasePreparation) == NG)
+            {
+                log_error("erase preparation fail\n");
+                bootModeRelease(NG);
+goto ota_done;
             }
 
-            for (EraseIndex = 0ul; EraseIndex < EraseIndexMax; EraseIndex++)
+            log_warning("receive erase preparation ok\n");
+        }
+
+        /* ==== Erases All Blocks ==== */
+        {
+            uint32_t eraseIndex;
+            uint32_t eraseIndexMax;
+            uint32_t eraseAddress;
+            uint32_t addrInterval;
+            uint32_t blockInfoMax;
+            uint32_t blockInfo;
+
+            eraseIndexMax = 1;
+            if (IDProtectMode == 2)
             {
-                if(EraseIndex == 0)
+                eraseIndexMax = 2;
+            }
+
+            for (eraseIndex = 0ul; eraseIndex < eraseIndexMax; eraseIndex++)
+            {
+                if (eraseIndex == 0)
                 {
-                    EraseAddress = 0xFFFF0000; //BlockInfoData[0 + (3 * EraseIndex)];
-                    AddrInterval = BlockInfoData[1 + (3 * EraseIndex)];
-                    BlockInfoMax = 64;//BlockInfoData[2 + (3 * EraseIndex)];
+                    eraseAddress = BlockInfoData[0];
+                    addrInterval = BlockInfoData[1 + (3 * eraseIndex)];
+                    blockInfoMax = BlockInfoData[2];
                 }
                 else 
                 {
-                    EraseAddress = BlockInfoData[0 + (3 * EraseIndex)];
-                    AddrInterval = BlockInfoData[1 + (3 * EraseIndex)];
-                    BlockInfoMax = BlockInfoData[2 + (3 * EraseIndex)];
+                    eraseAddress = BlockInfoData[0 + (3 * eraseIndex)];
+                    addrInterval = BlockInfoData[1 + (3 * eraseIndex)];
+                    blockInfoMax = BlockInfoData[2 + (3 * eraseIndex)];
                 }
                 
-                log_info("erase block index %d,  Start %X, size %d, numBlock %d\n",EraseIndex, EraseAddress, AddrInterval, BlockInfoMax);
-                for (BlockInfo = 0ul; BlockInfo < BlockInfoMax; BlockInfo++)
+                printf("erase block index %ld, start %08lX, size %ld, num block %ld\n", eraseIndex, eraseAddress, addrInterval, blockInfoMax);
+                for (blockInfo = 0ul; blockInfo < blockInfoMax; blockInfo++)
                 {
-                    U4memcpy((void *)(&CMD_BlockErase[2]), (void *)(&EraseAddress));
-                    /* ---- 'SUM' data set ---- */
-                    CMD_BlockErase[6] = CalcSumData(&CMD_BlockErase[0], 6ul);
-                    /* ---- Communication of Erase ---- */
-                    TransferCommand(&BlockErase);
-                    log_info("Transfer BlockErase num %d, add %X",BlockInfoMax-BlockInfo-1, EraseAddress);
-                    
-                    if(ReceiveResponse(&BlockErase) == NG)
+                    u4memcpy((void*)(&CMD_BlockErase[2]), (void*)(&eraseAddress));
+                    /* ---- SUM Data Set ---- */
+                    CMD_BlockErase[6] = calculateSumData(&CMD_BlockErase[0], 6ul);
+                    /* ---- Communication Of Erase ---- */
+                    transferCommand(&BlockErase);
+                    printf("transfer block erase num %ld, add %08lX\n", blockInfoMax-blockInfo-1, eraseAddress);
+                    if (receiveResponse(&BlockErase) == NG)
                     {
-                        bldMcuRx_updateStatusMqtt(BLD_STT_ERASE_FAIL);
-                         BootModeRelease(NG);
+                        log_error("block erase fail\n");
+                        bootModeRelease(NG);
 goto ota_done;
                     }
-                    log_info("Receive BlockErase");
-                    EraseAddress += AddrInterval;
+
+                    // log_warning("receive block erase ok\n");
+                    eraseAddress += addrInterval;
                 }
             }
         }
         
-        /* ==== Erase termination ==== */
-        memset((void *)(&CMD_BlockErase[2]), 0xFF, 4ul);
-        /* ---- 'SUM' data set ---- */
-        CMD_BlockErase[6] = CalcSumData(&CMD_BlockErase[0], 6ul);
-        /* ---- Communication of Erase ---- */
-        TransferCommand(&BlockErase);
-        log_info("Transfer BlockErase 2");
-        if( ReceiveResponse(&BlockErase) == NG)
+        /* ==== Erase Termination ==== */
         {
-            bldMcuRx_updateStatusMqtt(BLD_STT_ERASE_FAIL);
-             BootModeRelease(NG);
-goto ota_done;
-        }
-    
-        log_info("Receive BlockErase 2");
-    
-        
-        /* ==== Boot mode status inquiry ==== */
-        TransferCommand(&BootModeStatusInquiry);
-        log_info("Transfer BootModeStatusInquiry");
-        if(ReceiveResponse(&BootModeStatusInquiry) == NG)
-        {
-            bldMcuRx_updateStatusMqtt(BLD_STT_PROGRAM_FAIL);
-             BootModeRelease(NG);
-goto ota_done;
-        }
-        
-        log_info("Receive BootModeStatusInquiry");
-
-        
-        /* ==== User / data area program preparation ==== */
-        TransferCommand(&ProgramPreparation);
-        log_info("Transfer ProgramPreparation");
-        if(ReceiveResponse(&ProgramPreparation) == NG)
-        {
-            bldMcuRx_updateStatusMqtt(BLD_STT_PROGRAM_FAIL);
-             BootModeRelease(NG);
-goto ota_done;
-        }
-        
-        log_info("Receive ProgramPreparation");
-        
-        /* ==== write the data of 256 bytes(To write the target data) ==== */
-        {
-            uint32_t WriteIndex;
-            uint32_t AddressIndex;
-            uint32_t WriteAddress;
-            log_info("Mapped partition to data memory address %p ", map_ptr);
-            for (WriteIndex = 0; WriteIndex < WRITING_TIME; WriteIndex++)
+            memset((void*)(&CMD_BlockErase[2]), 0xFF, 4ul);
+            /* ---- SUM Data Set ---- */
+            CMD_BlockErase[6] = calculateSumData(&CMD_BlockErase[0], 6ul);
+            /* ---- Communication Of Erase ---- */
+            transferCommand(&BlockErase);
+            printf("transfer erase termination\n");
+            if (receiveResponse(&BlockErase) == NG)
             {
-                AddressIndex = (WriteIndex << 8); /* WriteIndex * 0x100 */
-                /* ---- program destination address setting ---- */
-                WriteAddress = WRITING_HEAD_ADD + AddressIndex;
-                U4memcpy((void *)(&CMD_Program[1]), (void *)(&WriteAddress));
-                /* ---- Sets data to be written ---- */
+                log_error("erase termination fail\n");
+                bootModeRelease(NG);
+goto ota_done;
+            }
+    
+            log_warning("receive erase termination ok\n");
+        }
+        
+        /* ==== Boot Mode Status Inquiry ==== */
+        {
+            transferCommand(&BootModeStatusInquiry);
+            printf("transfer boot mode status inquiry\n");
+            if (receiveResponse(&BootModeStatusInquiry) == NG)
+            {
+                log_error("boot mode status inquiry fail\n");
+                bootModeRelease(NG);
+goto ota_done;
+            }
+            
+            log_warning("receive boot mode status inquiry ok\n");
+        }
+        
+        /* ==== User/Data Area Program Preparation ==== */
+        {
+            transferCommand(&ProgramPreparation);
+            printf("transfer program preparation\n");
+            if (receiveResponse(&ProgramPreparation) == NG)
+            {
+                log_error("program preparation fail\n");
+                bootModeRelease(NG);
+goto ota_done;
+            }
+            
+            log_warning("receive program preparation ok\n");
+        }
+        
+        /* ==== Write The Data Of 256 Bytes (To Write The Target Data) ==== */
+        {
+            uint32_t writeIndex;
+            uint32_t addressIndex;
+            uint32_t writeAddress;
 
-                if(bldRx_binDataReadFromPartition(AddressIndex,&CMD_Program[5],256) == false)
+            for (writeIndex = 0; writeIndex < WRITING_TIME; writeIndex++)
+            {
+                /* writeIndex * 0x100  <=> writeIndex * 256 */
+                addressIndex = (writeIndex << 8);
+                /* ---- Program Destination Address Setting ---- */
+                writeAddress = WRITING_HEAD_ADD + addressIndex;
+                u4memcpy((void*)(&CMD_Program[1]), (void*)(&writeAddress));
+                /* ---- Sets Data To Be Written ---- */
+                if (OTA_binDataReadFromPartition(addressIndex, &CMD_Program[5], 256) == false)
                 {
-                    printf("read fail %X\n", AddressIndex);
-                    log_buf_mcuRsp(&CMD_Program[5],256);
-
+                    log_error("read fail %08lX\n", addressIndex);
+                    log_buf_mcuRsp(&CMD_Program[5], 256);
                 }
-                //memcpy((void *)(&CMD_Program[5]), (void *)(map_ptr + AddressIndex), 256ul);
-                /* ---- 'SUM' data set ---- */
-                CMD_Program[261] = CalcSumData(&CMD_Program[0], 261ul);
-                /* ---- Communication of Program ---- */
-                TransferCommand(&Program);
-                log_info("Transfer Program address %X",WriteAddress);
-                if(ReceiveResponse(&Program) == NG)
+                /* ---- SUM Data Set ---- */
+                CMD_Program[261] = calculateSumData(&CMD_Program[0], 261ul);
+                /* ---- Communication Of Program ---- */
+                transferCommand(&Program);
+                printf("transfer block %ld program address %08lX\n", writeIndex, writeAddress);
+                if (receiveResponse(&Program) == NG)
                 {
-                    bldMcuRx_updateStatusMqtt(BLD_STT_PROGRAM_FAIL);
-                     BootModeRelease(NG);
+                    log_error("block %ld program address %08lX fail\n", writeIndex, writeAddress);
+                    bootModeRelease(NG);
 goto ota_done;
                 }
                 
-                log_info("Receive Program");
-        
+                // log_warning("receive program ok\n");
             }
         }
         
-        /* ==== Program termination ==== */
-        TransferCommand(&ProgramTermination);
-        log_info("Transfer ProgramTermination");
-        if(ReceiveResponse(&ProgramTermination) == NG)
+        /* ==== Program Termination ==== */
         {
-            bldMcuRx_updateStatusMqtt(BLD_STT_PROGRAM_FAIL);
-             BootModeRelease(NG);
+            transferCommand(&ProgramTermination);
+            printf("transfer program termination\n");
+            if (receiveResponse(&ProgramTermination) == NG)
+            {
+                log_error("program termination fail\n");
+                bootModeRelease(NG);
 goto ota_done;
-        }
-       
-        log_info("Receive ProgramTermination");
-
+            }
         
-        /* ==== Memory read ==== */
+            log_warning("receive program termination ok\n");
+        }
+        
+        /* ==== Memory Read ==== */
         {
-            uint32_t ReadIndex;
-            uint32_t AddressIndex;
-            uint32_t ReadAddress;
             char buf_readback[256];
-            for (ReadIndex = 0; ReadIndex < READING_TIME; ReadIndex++)
+            uint32_t readIndex;
+            uint32_t addressIndex;
+            uint32_t readAddress;
+
+            for (readIndex = 0; readIndex < READING_TIME; readIndex++)
             {
-                AddressIndex = (ReadIndex << 8); /* ReadIndex * 0x100 */
-                /* ---- memory-read destination address setting ---- */
-                ReadAddress = READING_HEAD_ADD + AddressIndex;
-                U4memcpy((void *)(&CMD_MemoryRead[3]), (void *)(&ReadAddress));
-                /* ---- 'SUM' data set ---- */
-                CMD_MemoryRead[11] = CalcSumData(&CMD_MemoryRead[0], 11ul);
-                /* ---- Communication of memory-read ---- */
-                TransferCommand(&MemoryRead);
-                log_info("Transfer MemoryRead");
-                if(ReceiveResponse(&MemoryRead) == NG)
+                /* readIndex * 0x100 <=> readIndex * 256 */
+                addressIndex = (readIndex << 8);
+                /* ---- Memory Read Destination Address Setting ---- */
+                readAddress = READING_HEAD_ADD + addressIndex;
+                u4memcpy((void*)(&CMD_MemoryRead[3]), (void*)(&readAddress));
+                /* ---- SUM Data Set ---- */
+                CMD_MemoryRead[11] = calculateSumData(&CMD_MemoryRead[0], 11ul);
+                /* ---- Communication Of Memory Read ---- */
+                transferCommand(&MemoryRead);
+                printf("transfer memory read block %ld\n", readIndex);
+                if (receiveResponse(&MemoryRead) == NG)
                 {
-                    bldMcuRx_updateStatusMqtt(BLD_STT_VERIFY_FAIL);
-                     BootModeRelease(NG);
+                    log_error("memory read fail\n");
+                    bootModeRelease(NG);
 goto ota_done;
                 }
                 
-                log_info("Receive MemoryRead");
-                /* ---- Verify (256byte units) ---- */
-                bldRx_binDataReadFromPartition(AddressIndex,buf_readback,256);
-                if (0 != strncmp((void *)&ResponseBuffer[5], (void *)buf_readback, 256ul))
+                // log_warning("receive memory read ok\n");
+
+                /* ---- Verify (256 Byte Units) ---- */
+                OTA_binDataReadFromPartition(addressIndex, buf_readback, 256);
+                if (strncmp((void*)&ResponseBuffer[5], (void*)buf_readback, 256ul) != 0)
                 {
-                    log_info("cmp fail, BootModeRelease %d",ReadIndex);
+                    log_error("cmp fail, boot mode release %ld\n", readIndex);
                     log_buf_mcuRsp((uint8_t*)&ResponseBuffer[0], 262);
-                    uint8_t cks = CalcSumData(&CMD_MemoryRead[5], 261);
-                     log_info("cks : %02X",cks);
+                    uint8_t cks = calculateSumData(&CMD_MemoryRead[5], 261);
+                    printf("cks : %02X\n", cks);
                     log_buf_mcuRsp((uint8_t*)buf_readback, 256);
-                    bldMcuRx_updateStatusMqtt(BLD_STT_VERIFY_FAIL);
-                    BootModeRelease(NG);
+
+                    log_error("verify memory read fail\n");
+                    bootModeRelease(NG);
 goto ota_done;
                 }
-                // vTaskDelay(10/portTICK_PERIOD_MS);
             }
         }
-        bldMcuRx_updateStatusMqtt(BLD_STT_SUCCESS);
-        BootModeRelease(OK);
+
+        bootModeRelease(OK);
 ota_done:
-        log_info("Done");
+        log_warning("done\n");
+        checkStateOtaRx = false;
         vTaskDelay(100/portTICK_PERIOD_MS);
         vTaskDelete(NULL);  
     }
