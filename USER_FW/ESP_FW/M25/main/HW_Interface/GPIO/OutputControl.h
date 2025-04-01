@@ -26,21 +26,16 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define LED_INDICATE    GPIO_NUM_2
+#define DK_RES          GPIO_NUM_13
+#define DK_MD           GPIO_NUM_18
 
-#define AUDIO_EN        GPIO_NUM_27
-
-#define DK_RES          GPIO_NUM_32
-#define DK_MD           GPIO_NUM_33
-
-#define HMI_RES         GPIO_NUM_4
-#define HMI_MD          GPIO_NUM_17
+#define HMI_RES         GPIO_NUM_27
+#define HMI_MD          GPIO_NUM_14
 
 /* Exported functions ------------------------------------------------------- */
 void GPIO_Initialize();
 
 void Out_setLed(gpio_num_t gpio, uint8_t state);
-void Out_setLedPercent(uint8_t percent);
 void Out_setLedColor(uint8_t color);
 
 void Out_ledWaitConnect();

@@ -7,20 +7,7 @@
 /*******************************************************************************
  * Include
  ******************************************************************************/
-#include "Global.h"
-#include "BLD_mcuTouch.h"
-#include "driver/gpio.h"
-#include "MqttHandler.h"
-#include "HTG_Utility.h"
-#include "esp_partition.h"
-#include "esp_log.h"
-#include <stdio.h>
-#include <string.h>
-#include "FlashHandler.h"
-#include "BLD_mcuVoice.h"
-#include "UartVoice.h"
-#include "UartTouch.h"
-#include "OTA_http.h"
+#include "BLD_mcuRa.h"
 
 /*******************************************************************************
  * Definitions
@@ -28,10 +15,10 @@
 #define TAG "BLD_RA"
 
 #ifndef DISABLE_LOG_ALL
-#define BLD_VOICE_LOG_INFO_ON
+#define UART_MCU_RA_LOG_INFO_ON
 #endif
 
-#ifdef BLD_VOICE_LOG_INFO_ON
+#ifdef UART_MCU_RA_LOG_INFO_ON
 #define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 #define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
@@ -54,7 +41,6 @@ extern bool checkStateOtaRa;
 extern bool g_mcuVoiceOtaRunning;
 extern char g_product_Id[PRODUCT_ID_LEN];
 extern uint8_t otaPhase;
-extern const void *map_ptr;
 extern const esp_partition_t *partition;
 extern QueueHandle_t s_uartQueue_voice;
 

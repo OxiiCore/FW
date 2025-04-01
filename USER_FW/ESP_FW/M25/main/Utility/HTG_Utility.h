@@ -37,5 +37,6 @@ void calculate_md5_checksum_single(uint8_t *data_in, uint32_t data_len);
 void md5_checksum_finish(char *result);
 
 uint8_t calculateChecksumSendUart(uint8_t *buf, uint32_t len);
+bool checkValidFrameGetUart(uint8_t* buf, uint8_t len);
 
 #endif /*__HTG_UTILITY_H*/

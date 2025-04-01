@@ -31,10 +31,7 @@
 #define log_warning(format, ...)
 #endif
 
-#define LEDC_DUTY_RESOLUTION    LEDC_TIMER_10_BIT
-#define LEDC_MAX_DUTY    		(1024)
-
-#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<AUDIO_EN) | (1ULL<<DK_RES) | (1ULL<<DK_MD) | (1ULL<<HMI_RES) | (1ULL<<HMI_MD))
+#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<DK_RES) | (1ULL<<DK_MD) | (1ULL<<HMI_RES) | (1ULL<<HMI_MD))
 
 /*******************************************************************************
  * Variables
@@ -44,31 +41,6 @@ ledc_channel_config_t ledc_channel;
 /*******************************************************************************
  * Initialize GPIO
  ******************************************************************************/
-void GPIO_ledcTimerInit()
-{
-	ledc_timer_config_t ledc_timer = {
-		.speed_mode = LEDC_LOW_SPEED_MODE,
-		.timer_num = LEDC_TIMER_0,
-		.duty_resolution = LEDC_DUTY_RESOLUTION,
-		.freq_hz = 5000,
-		.clk_cfg = LEDC_AUTO_CLK
-	};
-    ESP_ERROR_CHECK(ledc_timer_config(&ledc_timer));
-}
-
-void GPIO_ledChangeInit()
-{
-	GPIO_ledcTimerInit();
-	ledc_channel.channel = (ledc_channel_t)(LEDC_CHANNEL_0);
-	ledc_channel.duty = 0;
-	ledc_channel.gpio_num = LED_INDICATE;
-	ledc_channel.speed_mode = LEDC_LOW_SPEED_MODE;
-	ledc_channel.hpoint = 0;
-	ledc_channel.timer_sel = LEDC_TIMER_0;
-	ESP_ERROR_CHECK(ledc_channel_config(&ledc_channel));
-	ESP_ERROR_CHECK(ledc_fade_func_install(0));
-}
-
 void GPIO_init()
 {
 	gpio_config_t io_conf_out;
@@ -82,38 +54,16 @@ void GPIO_init()
 
 void GPIO_Initialize()
 {
-	GPIO_ledChangeInit();
 	GPIO_init();
-	Out_setLedPercent(0);
-	vTaskDelay(100/portTICK_PERIOD_MS);
+	vTaskDelay(10/portTICK_PERIOD_MS);
 }
 
 /*******************************************************************************
  * Led Functions
  ******************************************************************************/
-void Out_setLedChange(uint8_t percent)
-{
-	uint32_t set_duty = LEDC_MAX_DUTY*((float)percent/100);
-	ledc_set_duty(ledc_channel.speed_mode, ledc_channel.channel, set_duty);
-    ledc_update_duty(ledc_channel.speed_mode, ledc_channel.channel);
-}
-
-void Out_setLedChangeFade(uint8_t percent, uint16_t time_ms)
-{
-	uint32_t set_duty = LEDC_MAX_DUTY*((float)percent/100);
-	ledc_set_fade_with_time(ledc_channel.speed_mode, ledc_channel.channel, set_duty, time_ms);
-    ledc_fade_start(ledc_channel.speed_mode, ledc_channel.channel, LEDC_FADE_WAIT_DONE);
-}
-
 void Out_setLed(gpio_num_t gpio, uint8_t state)
 {
 	gpio_set_level(gpio, state);
-}
-
-void Out_setLedPercent(uint8_t percent)
-{
-	if (percent > 100) percent = 100;
-	Out_setLedChange(percent);
 }
 
 void Out_setLedColor(uint8_t color)

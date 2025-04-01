@@ -29,11 +29,11 @@
 #define log_error(format, ...)
 #endif
 
-#define BUF_SIZE_RX             (1050)
+#define BUF_SIZE_RX             (512)
 #define RD_BUF_SIZE_RX          (BUF_SIZE_RX)
 
-#define RX_RXD_PIN              (GPIO_NUM_12)
-#define RX_TXD_PIN              (GPIO_NUM_13)
+#define RX_RXD_PIN              (GPIO_NUM_23)
+#define RX_TXD_PIN              (GPIO_NUM_22)
 
 #define MAX_NUM_CMD_RX          (10)
 #define MAX_NUM_STR_RX          (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
@@ -145,7 +145,7 @@ void uartRx_handleVersion(uint8_t* data_in)
 
 void uartRx_sendGetInfo()
 {
-	uartRx_sendMeassageNow("[MCU_INFO,0,]");
+	uartRx_sendMeassageNow("[MCU_INFO,1]");
 }
 
 void uartRx_handleMcuUpdate(uint8_t* data_in)
@@ -212,8 +212,8 @@ void uartRx_handleFrameMcuTouch(uint8_t *data_rcv, uint16_t length)
 
 static void UartRx_rxTask(void *arg)
 {
+    uart_event_t event_mcu_rx;
     uint8_t *dtmp = (uint8_t *)malloc(RD_BUF_SIZE_RX);
-    uint16_t dataLen = 0;
 
     while (1)
     {
@@ -222,27 +222,37 @@ static void UartRx_rxTask(void *arg)
             vTaskDelay(100/portTICK_PERIOD_MS);
             continue;
         }
-        int rxBytes_touch = uart_read_bytes(UART_NUM_RX, dtmp + dataLen, 1, 1000/portTICK_PERIOD_MS);
-        if (rxBytes_touch <= 0)
+        if (xQueueReceive(s_uartQueue_rx, (void*)&event_mcu_rx, portMAX_DELAY)) 
         {
-            continue;
-        }
-        dataLen += rxBytes_touch;
-        // printf("%c", dtmp[dataLen - 1]);
-        if (dtmp[dataLen - 1] == '\r' || dtmp[dataLen - 1] == '\n' || dtmp[dataLen - 1] == ']')
-        {
-            if (dataLen > 3)
+            bzero(dtmp, RD_BUF_SIZE_RX);
+            switch (event_mcu_rx.type)
             {
-                dtmp[dataLen] = '\0';
-                log_info("receive %d byte : %s", dataLen, dtmp);
-                if (dtmp[dataLen - 1] == ']')
-                {
-                    uartRx_handleFrameMcuTouch(dtmp, dataLen);
-                }
+                case UART_DATA:
+                    uart_read_bytes(UART_NUM_RX, dtmp, event_mcu_rx.size, portMAX_DELAY);
+                    dtmp[event_mcu_rx.size] = '\0';
+                    if (event_mcu_rx.size < 4) break;
+
+                    log_info("receive %d byte : %s", event_mcu_rx.size, (const char*)dtmp);
+                    if (checkValidFrameGetUart(dtmp, event_mcu_rx.size) == true)
+                    {
+                        uartRx_handleFrameMcuTouch(dtmp, event_mcu_rx.size - 2);
+                    }
+                    break;
+                case UART_FIFO_OVF:
+                    uart_flush_input(UART_NUM_RX);
+                    xQueueReset(s_uartQueue_rx);
+                    break;
+                case UART_BUFFER_FULL:
+                    uart_flush_input(UART_NUM_RX);
+                    xQueueReset(s_uartQueue_rx);
+                    break;
+                default:
+                    log_info("uart event type: %d", event_mcu_rx.type);
+                    break;
             }
-            dataLen = 0;
         }
     }
+
     free(dtmp);
     vTaskDelete(NULL);
 }

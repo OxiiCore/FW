@@ -10,12 +10,13 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "Global.h"
+#include "OutputControl.h"
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define RX_RES_PIN          GPIO_NUM_32
-#define RX_MD_PIN           GPIO_NUM_33
+#define RX_RES_PIN          DK_RES
+#define RX_MD_PIN           DK_MD
 
 /* Exported functions ------------------------------------------------------- */
 void bldMcuRx_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model);

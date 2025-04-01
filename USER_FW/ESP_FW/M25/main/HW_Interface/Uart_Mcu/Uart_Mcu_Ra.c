@@ -27,7 +27,7 @@
 #define log_error(format, ...)
 #endif
 
-#define BUF_SIZE_RA             (1050)
+#define BUF_SIZE_RA             (512)
 #define RD_BUF_SIZE_RA          (BUF_SIZE_RA)
 
 #define RA_RXD_PIN              (GPIO_NUM_19)

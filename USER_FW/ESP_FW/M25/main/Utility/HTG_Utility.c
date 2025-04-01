@@ -178,6 +178,17 @@ void md5_checksum_finish(char *result)
 /*******************************************************************************
  * RX & RA Functions
  ******************************************************************************/
+uint8_t decodeCheckSum(uint8_t high, uint8_t low)
+{
+	if (high > 0x40) high = high - 0x37;
+	else high = high - 0x30;
+
+	if (low > 0x40) low = low - 0x37;
+	else low = low - 0x30;
+
+	return ((high << 4) + low);
+}
+
 uint8_t calculateChecksumSendUart(uint8_t *buf, uint32_t len) 
 {
 	uint8_t chk = 0;
@@ -187,6 +198,14 @@ uint8_t calculateChecksumSendUart(uint8_t *buf, uint32_t len)
 		chk ^= buf[i];
 	}
 	return chk;
+}
+
+bool checkValidFrameGetUart(uint8_t* buf, uint8_t len)
+{
+	uint8_t cks = calculateChecksumSendUart(buf, len - 2);
+	uint8_t cks_rsp = decodeCheckSum(buf[len-2], buf[len-1]);
+	if (cks != cks_rsp) return false;
+	else return true;
 }
 
 /***********************************************/
