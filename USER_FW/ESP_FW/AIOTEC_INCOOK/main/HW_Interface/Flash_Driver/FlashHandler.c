@@ -50,6 +50,7 @@ extern mqtt_certKey_t certKeyMqtt;
 extern mqtt_environment_t envir;
 extern schedule_t mySchedule;
 extern schCountDown_t myJobCountDown;
+extern cookerMode_t myCookMode[MAX_NUM_CMD_ARRAY];
 
 /*******************************************************************************
  * Typedef Variables
@@ -95,6 +96,7 @@ void FlashHandler_resetUserSetting()
     // genaral data
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_SCHEDULE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_COUNTDOWN);
+    FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_COOKER_MODE);
     FlashHandler_eraseData(NAMESPACE_GENARAL, KEY_USER_ID);
 
     printf("\n\nReset User Setting Success\n\n");
@@ -436,6 +438,34 @@ bool FlashHandler_saveJobCountDownInStore()
     else
     {
         log_error("save job countdown false");
+        return false;
+    }
+}
+
+bool FlashHandler_getCookerModeInStore()
+{
+    if (FlashHandler_getData(NAMESPACE_GENARAL, KEY_COOKER_MODE, &myCookMode))
+    {
+        log_info("got cooker mode ok");
+        return true;
+    }
+    else
+    {
+        log_error("get cooker mode fail");
+        return false;
+    }
+}
+
+bool FlashHandler_saveCookerModeInStore()
+{
+    if (FlashHandler_setData(NAMESPACE_GENARAL, KEY_COOKER_MODE, &myCookMode, sizeof(myCookMode)))
+    {
+        log_info("save cooker mode ok");
+        return true;
+    }
+    else
+    {
+        log_error("save cooker mode false");
         return false;
     }
 }

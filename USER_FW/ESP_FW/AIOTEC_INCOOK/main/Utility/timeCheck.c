@@ -9,7 +9,6 @@
  ******************************************************************************/
 #include "timeCheck.h"
 #include "FlashHandler.h"
-#include "myCronJob.h"
 #include "MqttHandler.h"
 #include "OutputControl.h"
 #include "Uart_Cook_1.h"
@@ -45,9 +44,11 @@ extern time_t time_now;
  ******************************************************************************/
 bool begin_active_device = false, end_active_device = false;
 bool reset_schedule = false;
+uint8_t step_cook_mode[MAX_NUM_CMD_ARRAY] = {0};
 struct tm timeLocal;
 schedule_t mySchedule = {0};
 schCountDown_t myJobCountDown = {0};
+cookerMode_t myCookMode[MAX_NUM_CMD_ARRAY] = {0};
 infoDataActiveDevice_t wait_time_active, time_actived;
 
 /*******************************************************************************
@@ -217,7 +218,7 @@ void mySheduleExecute(void* arg)
 	// }
 
 	/* chạy kiểu countdown */
-	for (uint8_t sch_countdown = 0; sch_countdown < MAX_SCH_COUNTDOWN; sch_countdown++)
+	for (uint8_t sch_countdown = 0; sch_countdown < MAX_NUM_CMD_ARRAY; sch_countdown++)
 	{
 		if (myJobCountDown.job_countDown[sch_countdown].state == 1)
 		{
@@ -235,6 +236,47 @@ void mySheduleExecute(void* arg)
 							break;
 					}
 					myCronJob_reportJobCountDownCurrent(sch_countdown);
+				}
+			}
+		}	
+	}
+
+	/* chạy kiểu cooker mode */
+	for (uint8_t sch_cm = 0; sch_cm < MAX_NUM_CMD_ARRAY; sch_cm++)
+	{
+		if (myCookMode[sch_cm].state == 1)
+		{
+			if (time_now >= myCookMode[sch_cm].time_set)
+			{
+				if (step_cook_mode[sch_cm] < myCookMode[sch_cm].num_cmd)
+				{
+					if ((time_now - myCookMode[sch_cm].time_set) >= myCookMode[sch_cm].time_run[step_cook_mode[sch_cm]])
+					{
+						switch (sch_cm+1)
+						{
+							case INCOOK_1:
+								uartCook1_sendCook1State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+								break;
+							case INCOOK_2:
+								uartCook2_sendCook2State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+								break;
+						}
+						step_cook_mode[sch_cm]++;
+					}
+				}
+				else 
+				{
+					switch (sch_cm+1)
+					{
+						case INCOOK_1:
+							uartCook1_sendCook1State(0, true);
+							break;
+						case INCOOK_2:
+							uartCook2_sendCook2State(0, true);
+							break;
+					}
+					myCronJob_reportCookerModeCurrent(sch_cm);
+					step_cook_mode[sch_cm] = 0;
 				}
 			}
 		}	

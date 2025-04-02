@@ -88,6 +88,13 @@ void sendStatusCronjobCountDown(uint8_t valueSend)
 	MQTT_PublishData((char *)data, PRO_CODE_COUNTDOWN);
 }
 
+void sendStatusCronjobCookerMode(uint8_t valueSend)
+{
+	char data[10]= "";
+	sprintf(data, "%d", valueSend);
+	MQTT_PublishData((char *)data, PRO_CODE_COOK_MODE);
+}
+
 /*******************************************************************************
  * Task Process Update Firmware
  ******************************************************************************/
@@ -350,7 +357,7 @@ void Oxii_processCmd(char *data)
 				if (cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
 			}
 		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_W_SWITCH) == 0)
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_STATE_COOKER) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
@@ -386,25 +393,6 @@ void Oxii_processCmd(char *data)
 				}
 			}
 		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_STATE_MODE) == 0)
-		{
-			if (cJSON_HasObjectItem(msgObject, "d"))
-			{
-
-			}
-		}
-		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
-		// {
-		// 	if (cJSON_HasObjectItem(msgObject, "d"))
-		// 	{
-		// 		cJSON* cronJobList = cJSON_GetObjectItem(msgObject, "d");
-		// 		if (myCronJob_getJobCallback(cronJobList) == true)
-		// 		{
-		// 			myCronJob_reportAllJob();
-		// 		}
-		// 		else sendStatusCronjob(0);
-		// 	}
-		// }
 		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_COUNTDOWN_SETTING) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
@@ -415,6 +403,18 @@ void Oxii_processCmd(char *data)
 					myCronJob_reportAllJobCountDown();
 				}
 				else sendStatusCronjobCountDown(0);
+			}
+		}
+		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_COOK_MODE_SETTING) == 0)
+		{
+			if (cJSON_HasObjectItem(msgObject, "d"))
+			{
+				cJSON* jobCookerMode = cJSON_GetObjectItem(msgObject, "d");
+				if (myCronJob_cookerModeCallback(jobCookerMode) == true)
+				{
+					myCronJob_reportAllCookerMode();
+				}
+				else sendStatusCronjobCookerMode(0);
 			}
 		}
 		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_DEVICE_RESET) == 0)

@@ -20,6 +20,7 @@
 #define KEY_ENVIR_MQTT          "mqttEnvir"
 #define KEY_SCHEDULE            "schedule"
 #define KEY_COUNTDOWN           "countDown"
+#define KEY_COOKER_MODE         "cook_mode"
 #define KEY_USER_ID             "userId"
 
 /* Exported functions ------------------------------------------------------- */
@@ -42,5 +43,7 @@ bool FlashHandler_getMyJobsInStore();
 bool FlashHandler_saveMyJobsInStore();
 bool FlashHandler_getJobCountDownInStore();
 bool FlashHandler_saveJobCountDownInStore();
+bool FlashHandler_getCookerModeInStore();
+bool FlashHandler_saveCookerModeInStore();
 
 #endif /*__FLASH_HANDLER_H*/

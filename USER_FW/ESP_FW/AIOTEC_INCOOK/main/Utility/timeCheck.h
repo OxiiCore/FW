@@ -10,13 +10,12 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "Global.h"
+#include "myCronJob.h"
 
 /* Exported types ------------------------------------------------------------*/
 #define MAX_SCHEDULE_SETTING 	10
 #define MIN_CHAR_IN_TIME 		3
 #define MAX_CHAR_IN_TIME 		12
-#define MAX_SCH_IN_ONE_TIME 	2
-#define MAX_SCH_COUNTDOWN 		2
 
 typedef struct 
 {
@@ -41,7 +40,7 @@ typedef struct
 	char dayOfWeek[MAX_CHAR_IN_TIME];
 	uint8_t stateActive;
 	uint8_t numCommand;
-	listId_t myListId[MAX_SCH_IN_ONE_TIME];
+	listId_t myListId[MAX_NUM_CMD_ARRAY];
 } timeSetting_t;
 
 typedef struct 
@@ -60,8 +59,17 @@ typedef struct
 
 typedef struct
 {
-	oneJobCountDown_t job_countDown[MAX_SCH_COUNTDOWN];
+	oneJobCountDown_t job_countDown[MAX_NUM_CMD_ARRAY];
 } schCountDown_t;
+
+typedef struct
+{
+	uint8_t state;
+	uint8_t value[MAX_CMD_COOKER_MODE];
+	uint8_t num_cmd;
+	time_t time_set;
+	uint32_t time_run[MAX_CMD_COOKER_MODE];
+} cookerMode_t;
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/

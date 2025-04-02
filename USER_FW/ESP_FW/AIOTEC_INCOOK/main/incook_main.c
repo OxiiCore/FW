@@ -326,6 +326,7 @@ static void app_mainTaskCommon(void *arg)
             Wifi_updateInfoWifi();
             // myCronJob_reportAllJob();
             myCronJob_reportAllJobCountDown();
+            myCronJob_reportAllCookerMode();
             needSendInfoMqtt = false;
         }
         // sau khi kích hoạt,khi công tắc online sẽ gửi thông tin đã active lên server

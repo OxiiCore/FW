@@ -386,7 +386,7 @@ void MQTT_PublishInCookState(uint8_t id, uint8_t state)
     char pubTopicName[100] = {0};
     sprintf((char*)pData,"{\"d\":%d}", state);
 
-    pubTopicFromProductId(g_product_Id, "UP", localIdStr, (char*)PROPERTY_CODE_W_SWITCH, pubTopicName); 
+    pubTopicFromProductId(g_product_Id, "UP", localIdStr, (char*)PROPERTY_CODE_STATE_COOKER, pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
@@ -397,16 +397,6 @@ void MQTT_PublishLockTouch(uint8_t state)
     sprintf((char*)pData,"{\"d\":%d}", state);
 
     pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_LOCK_TOUCH, pubTopicName); 
-    MQTT_PublishToDeviceTopic(pubTopicName, pData);
-}
-
-void MQTT_PublishModeStart(uint8_t state)
-{
-    char pData[50] = "[]";
-    char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}", state);
-
-    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_STATE_MODE, pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 

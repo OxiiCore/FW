@@ -25,9 +25,8 @@ typedef struct
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define PROPERTY_CODE_W_SWITCH   		"W_SWITCH"
+#define PROPERTY_CODE_STATE_COOKER   	"W_SWITCH"
 #define PROPERTY_CODE_LOCK_TOUCH 		"lock_touch"
-#define PROPERTY_CODE_STATE_MODE 		"STATE_MODE"
 
 #define PROPERTY_CODE_ACTIVE_DEVICE  	"activeUse"
 #define PROPERTY_CODE_UPDATE_FIRMWARE  	"processUpdateFirmware"
@@ -41,9 +40,14 @@ typedef struct
 #define PRO_CODE_F_CRONJOB				"f_cronjob"
 #define PRO_CODE_F_JOBCURRENT			"f_cronjob_current"
 #define PRO_CODE_F_CRONJOB_SETTING		"f_cronjob_setting"
+
 #define PRO_CODE_COUNTDOWN				"job_countDown"
 #define PRO_CODE_COUNTDOWN_CURRENT		"job_countDown_current"
 #define PRO_CODE_COUNTDOWN_SETTING		"job_countDown_setting"
+
+#define PRO_CODE_COOK_MODE				"cook_mode"
+#define PRO_CODE_COOK_MODE_CURRENT		"cook_mode_current"
+#define PRO_CODE_COOK_MODE_SETTING		"cook_mode_setting"
 
 #define NAME_UPDATE_FIRMWARE 			"up_fw_info"
 #define KEY_VERSION_FW_OLD				"ver_fw_old"
@@ -58,6 +62,7 @@ typedef struct
 /* Exported functions ------------------------------------------------------- */
 void sendStatusCronjob(uint8_t valueSend);
 void sendStatusCronjobCountDown(uint8_t valueSend);
+void sendStatusCronjobCookerMode(uint8_t valueSend);
 
 void checkEndOtaFromServer();
 void checkUpdateVerFwEsp();

@@ -12,10 +12,11 @@
 #include "Global.h"
 
 /* Exported types ------------------------------------------------------------*/
-#define MAX_LEN_CHAR_JOB 30
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define NUM_CMD_ARRAY   2
+#define MAX_LEN_CHAR_JOB        30
+#define MAX_CMD_COOKER_MODE     5
+#define MAX_NUM_CMD_ARRAY       2
 
 /* Exported functions ------------------------------------------------------- */ 
 void My_CronJob_Initialize();
@@ -26,11 +27,15 @@ bool myCronJob_checkWeekDayRepeat(char *timeMday, char *timeMonth, char *timeWda
 bool myCronJob_findWeekday(char *timeWday, uint8_t day);
 void myCronJob_reportJobCurrent(int job_idx);
 void myCronJob_reportJobCountDownCurrent(uint8_t countdown_idx);
+void myCronJob_reportCookerModeCurrent(uint8_t cook_mode_idx);
 void myCronJob_reportAllJob();
 void myCronJob_reportAllJobCountDown();
+void myCronJob_reportAllCookerMode();
 void myCronJob_logMyJobs();
 void myCronJob_logJobCountDown();
+void myCronJob_logCookerMode();
 bool myCronJob_getJobCallback(cJSON* jobObject);
 bool myCronJob_countDownCallback(cJSON* jobObject);
+bool myCronJob_cookerModeCallback(cJSON* jobObject);
 
 #endif /*__MY_CRONJOB_H*/

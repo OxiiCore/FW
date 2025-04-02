@@ -35,9 +35,11 @@
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
+extern uint8_t step_cook_mode[MAX_NUM_CMD_ARRAY];
 extern struct tm timeLocal;
 extern schedule_t mySchedule;
 extern schCountDown_t myJobCountDown;
+extern cookerMode_t myCookMode[MAX_NUM_CMD_ARRAY];
 
 /*******************************************************************************
  * Application Funtions
@@ -46,6 +48,7 @@ void My_CronJob_Initialize()
 {
     // FlashHandler_getMyJobsInStore();
     FlashHandler_getJobCountDownInStore();
+    FlashHandler_getCookerModeInStore();
     myCronJob_resetParam();
 }
 
@@ -55,11 +58,14 @@ void myCronJob_resetParam()
 	// {
 	// 	mySchedule.myTimeSetting[rst_sch].second = 0;
 	// }
+
     // FlashHandler_saveMyJobsInStore(); 
     FlashHandler_saveJobCountDownInStore();
+    FlashHandler_saveCookerModeInStore();
     log_warning("Reset Param Success");
     // myCronJob_logMyJobs();
     myCronJob_logJobCountDown();
+    myCronJob_logCookerMode();
 }
 
 bool myCronJob_checkSchNoRepeat(char *timeMday, char *timeMonth, char *timeWday)
@@ -147,6 +153,40 @@ void myCronJob_reportJobCountDownCurrent(uint8_t countdown_idx)
     myCronJob_reportAllJobCountDown();
 }
 
+void myCronJob_reportCookerModeCurrent(uint8_t cook_mode_idx)
+{
+    char job[200] = "", buf_sub[50] = "";
+    sprintf(job, "{\"d\":{\"r\":0,\"id\":%d,\"v\":[", cook_mode_idx+1);
+    for (uint8_t cnt_1 = 0; cnt_1 < myCookMode[cook_mode_idx].num_cmd; cnt_1++)
+    {
+        sprintf(buf_sub, "%d,", myCookMode[cook_mode_idx].value[cnt_1]);
+        strncat(job, buf_sub, strlen(buf_sub));
+    }
+    job[strlen(job) - 1] = ']'; //replace ',' => ']'
+    sprintf(buf_sub, ",\"c\":%lld,\"t\":[", myCookMode[cook_mode_idx].time_set);
+    strncat(job, buf_sub, strlen(buf_sub));
+    for (uint8_t cnt_2 = 0; cnt_2 < myCookMode[cook_mode_idx].num_cmd; cnt_2++)
+    {
+        sprintf(buf_sub, "%ld,", myCookMode[cook_mode_idx].time_run[cnt_2]);
+        strncat(job, buf_sub, strlen(buf_sub));
+    }
+    job[strlen(job) - 1] = ']'; //replace ',' => ']'
+    strcat(job, "}}");
+    MQTT_PublishDataCommon(job, PRO_CODE_COOK_MODE_CURRENT);
+
+    myCookMode[cook_mode_idx].state = 0;
+    myCookMode[cook_mode_idx].num_cmd = 0;
+    myCookMode[cook_mode_idx].time_set = 0;
+    for (uint8_t i = 0; i < MAX_CMD_COOKER_MODE; i++)
+    {
+        myCookMode[cook_mode_idx].value[i] = 0;
+        myCookMode[cook_mode_idx].time_run[i] = 0;
+    }
+    FlashHandler_saveCookerModeInStore();
+
+    myCronJob_reportAllCookerMode();
+}
+
 void myCronJob_reportAllJob()
 {
     char *bufMainJob = (char*)calloc(1500, 1);
@@ -189,7 +229,7 @@ void myCronJob_reportAllJobCountDown()
 
     sprintf(job, "{\"d\":[");
 
-    for (uint8_t cnt_job = 0; cnt_job < MAX_SCH_COUNTDOWN; cnt_job++) 
+    for (uint8_t cnt_job = 0; cnt_job < MAX_NUM_CMD_ARRAY; cnt_job++) 
     {
         if (myJobCountDown.job_countDown[cnt_job].state == 0) 
         {
@@ -197,7 +237,7 @@ void myCronJob_reportAllJobCountDown()
         }
         else 
         {
-            sprintf(buf_main,"{\"r\":1,\"id\":%d,\"v\":%d,\"c\":%lld,\"t\":%ld},", cnt_job+1, 
+            sprintf(buf_main, "{\"r\":1,\"id\":%d,\"v\":%d,\"c\":%lld,\"t\":%ld},", cnt_job+1, 
                                                                                 myJobCountDown.job_countDown[cnt_job].value, 
                                                                                 myJobCountDown.job_countDown[cnt_job].time_set, 
                                                                                 myJobCountDown.job_countDown[cnt_job].time_run);
@@ -209,6 +249,46 @@ void myCronJob_reportAllJobCountDown()
     strcat(job, "]}");
 
     MQTT_PublishDataCommon(job, PRO_CODE_COUNTDOWN_SETTING);
+}
+
+void myCronJob_reportAllCookerMode()
+{
+    char job[250] = "", buf_main[100] = "", buf_sub[50] = "";
+
+    sprintf(job, "{\"d\":[");
+
+    for (uint8_t cnt_job = 0; cnt_job < MAX_NUM_CMD_ARRAY; cnt_job++) 
+    {
+        if (myCookMode[cnt_job].state == 0) 
+        {
+            sprintf(buf_main, "{\"r\":0,\"id\":%d,\"v\":[],\"c\":0,\"t\":[]},", cnt_job+1);
+        }
+        else 
+        {
+            sprintf(buf_main, "{\"r\":1,\"id\":%d,\"v\":[", cnt_job+1);
+            for (uint8_t cnt_1 = 0; cnt_1 < myCookMode[cnt_job].num_cmd; cnt_1++)
+            {
+                sprintf(buf_sub, "%d,", myCookMode[cnt_job].value[cnt_1]);
+                strncat(buf_main, buf_sub, strlen(buf_sub));
+            }
+            buf_main[strlen(buf_main) - 1] = ']'; //replace ',' => ']'
+            sprintf(buf_sub, ",\"c\":%lld,\"t\":[", myCookMode[cnt_job].time_set);
+            strncat(buf_main, buf_sub, strlen(buf_sub));
+            for (uint8_t cnt_2 = 0; cnt_2 < myCookMode[cnt_job].num_cmd; cnt_2++)
+            {
+                sprintf(buf_sub, "%ld,", myCookMode[cnt_job].time_run[cnt_2]);
+                strncat(buf_main, buf_sub, strlen(buf_sub));
+            }
+            buf_main[strlen(buf_main) - 1] = ']'; //replace ',' => ']'
+            strcat(buf_main, "},");
+        }
+        strncat(job, buf_main, strlen(buf_main));
+    }
+
+    job[strlen(job) - 1] = '\0'; //remove ','
+    strcat(job, "]}");
+
+    MQTT_PublishDataCommon(job, PRO_CODE_COOK_MODE_SETTING);
 }
 
 void myCronJob_logMyJobs()
@@ -238,13 +318,26 @@ void myCronJob_logMyJobs()
 void myCronJob_logJobCountDown()
 {
     printf(" Log Job Countdown Info: \n");
-    for (uint8_t i = 0; i < MAX_SCH_COUNTDOWN; i++)
+    for (uint8_t i = 0; i < MAX_NUM_CMD_ARRAY; i++)
     {
         printf("  Id: %d, Value: %d, Run: %d, Time_Set: %lld, Time_Run: %ld\n", i+1, 
                                                                                 myJobCountDown.job_countDown[i].value,
                                                                                 myJobCountDown.job_countDown[i].state, 
                                                                                 myJobCountDown.job_countDown[i].time_set, 
                                                                                 myJobCountDown.job_countDown[i].time_run);
+    }
+}
+
+void myCronJob_logCookerMode()
+{
+    printf(" Log Cooker Mode Info: \n");
+    for (uint8_t i = 0; i < MAX_NUM_CMD_ARRAY; i++)
+    {
+        printf("  Id: %d, Num_Cmd: %d, Run: %d, Time_Set: %lld\n", i+1, myCookMode[i].num_cmd, myCookMode[i].state, myCookMode[i].time_set);
+        for (uint8_t j = 0; j < myCookMode[i].num_cmd; j++)
+        {
+            printf("   Step: %d, Value: %d, Time_Run: %ld\n", j+1, myCookMode[i].value[j], myCookMode[i].time_run[j]);
+        }
     }
 }
 
@@ -273,7 +366,7 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
                     {
                         mySchedule.myTimeSetting[i].stateActive = cJSON_GetObjectItem(item, "e")->valueint;
                         strcpy(job, cJSON_GetObjectItem(item, "j")->valuestring);
-                        if ((strlen(job) > MAX_LEN_CHAR_JOB -1) || (strlen(job) == 0)) 
+                        if ((strlen(job) > MAX_LEN_CHAR_JOB - 1) || (strlen(job) == 0)) 
                         {
                             return false;
                         }
@@ -317,7 +410,7 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
                             return false;
                         }
                         uint8_t numCmd = cJSON_GetArraySize(arrayCmd);
-                        if (numCmd == 0 || numCmd > NUM_CMD_ARRAY)
+                        if (numCmd == 0 || numCmd > MAX_NUM_CMD_ARRAY)
                         {
                             return false;
                         }
@@ -346,7 +439,7 @@ bool myCronJob_getJobCallback(cJSON* jobObject)
                     strcpy(mySchedule.myTimeSetting[j].dayOfMonth, "");
                     strcpy(mySchedule.myTimeSetting[j].month, "");
                     strcpy(mySchedule.myTimeSetting[j].dayOfWeek, "");
-                    for (uint8_t k = 0; k < MAX_SCH_IN_ONE_TIME; k++)
+                    for (uint8_t k = 0; k < MAX_NUM_CMD_ARRAY; k++)
                     {
                         mySchedule.myTimeSetting[j].myListId[k].id = 0;
                         mySchedule.myTimeSetting[j].myListId[k].state = 0;
@@ -391,10 +484,10 @@ bool myCronJob_countDownCallback(cJSON* jobObject)
                 uint64_t time_set_write = cJSON_GetObjectItem(jobObject, "c")->valuedouble;
                 time_t time_run_write = cJSON_GetObjectItem(jobObject, "t")->valueint;
 
-                myJobCountDown.job_countDown[id_write - 1].state = state_write;
-                myJobCountDown.job_countDown[id_write - 1].value = value_write;
-                myJobCountDown.job_countDown[id_write - 1].time_set = time_set_write;
-                myJobCountDown.job_countDown[id_write - 1].time_run = time_run_write;
+                myJobCountDown.job_countDown[id_write-1].state = state_write;
+                myJobCountDown.job_countDown[id_write-1].value = value_write;
+                myJobCountDown.job_countDown[id_write-1].time_set = time_set_write;
+                myJobCountDown.job_countDown[id_write-1].time_run = time_run_write;
 
                 if (FlashHandler_saveJobCountDownInStore())
                 {
@@ -418,6 +511,79 @@ bool myCronJob_countDownCallback(cJSON* jobObject)
     else
     {
         log_error("Setting countdown invalid");
+        return false;
+    }
+
+    return false;
+}
+
+bool myCronJob_cookerModeCallback(cJSON* jobObject)
+{
+    if (cJSON_IsObject(jobObject))
+    {
+        // check format job trước khi ghi dữ liệu
+        if (cJSON_HasObjectItem(jobObject, "r") && cJSON_HasObjectItem(jobObject, "id") && cJSON_HasObjectItem(jobObject, "v") && cJSON_HasObjectItem(jobObject, "c") && cJSON_HasObjectItem(jobObject, "t"))
+        {
+            cJSON* value_obj = cJSON_GetObjectItem(jobObject, "v");
+            cJSON* time_obj = cJSON_GetObjectItem(jobObject, "t");
+
+            if (!cJSON_IsArray(value_obj) || !cJSON_IsArray(time_obj))
+            {
+                log_error("Setting cooker mode invalid");
+                return false;
+            }
+            else 
+            {
+                uint8_t id_check = cJSON_GetObjectItem(jobObject, "id")->valueint;
+                uint8_t value_size = cJSON_GetArraySize(value_obj);
+                uint8_t time_size = cJSON_GetArraySize(time_obj);
+
+                if ((id_check < 1) || (id_check > 2) || (value_size > MAX_CMD_COOKER_MODE) || (time_size > MAX_CMD_COOKER_MODE) || (value_size != time_size) || (value_size == 0) || (time_size == 0))
+                {
+                    log_error("Setting cooker mode invalid");
+                    return false;
+                }
+                else
+                {
+                    // sau khi check job ok ghi lại dữ liệu
+                    uint8_t state_write = cJSON_GetObjectItem(jobObject, "r")->valueint;
+                    uint8_t id_write = cJSON_GetObjectItem(jobObject, "id")->valueint;
+                    uint64_t time_set_write = cJSON_GetObjectItem(jobObject, "c")->valuedouble;
+
+                    myCookMode[id_write-1].num_cmd = value_size;
+                    myCookMode[id_write-1].state = state_write;
+                    myCookMode[id_write-1].time_set = time_set_write;
+
+                    for (uint8_t i = 0; i < myCookMode[id_check-1].num_cmd; i++)
+                    {
+                        myCookMode[id_write-1].value[i] = cJSON_GetArrayItem(value_obj, i)->valueint;
+                        myCookMode[id_write-1].time_run[i] = cJSON_GetArrayItem(time_obj, i)->valueint;
+                    }
+                    
+                    if (FlashHandler_saveCookerModeInStore())
+                    {
+                        myCronJob_logCookerMode();
+                        sendStatusCronjobCookerMode(1);
+                        step_cook_mode[id_write] = 0;
+                        return true;  
+                    }
+                    else
+                    {
+                        log_error("Job cooker mode save fail");
+                        return false;
+                    }
+                }
+            }
+        }
+        else
+        {
+            log_error("Setting cooker mode invalid");
+            return false;
+        }
+    }
+    else
+    {
+        log_error("Setting cooker mode invalid");
         return false;
     }
 
