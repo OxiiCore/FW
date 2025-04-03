@@ -186,8 +186,7 @@ static void app_mainTaskCommon(void *arg)
         if (isHardReset)
         {
             if (timeCountHardReset == 0) timeCountHardReset = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountHardReset) > TIME_OUT_HARD_RESET)
-            {
+            if ((xTaskGetTickCount() - timeCountHardReset) > TIME_OUT_HARD_RESET) {
                 log_warning("Timeout Hard Reset, Restart Switch...\n");
                 ESP_resetChip();
             }
@@ -197,48 +196,39 @@ static void app_mainTaskCommon(void *arg)
         if ((isWifiCofg || infoFactoryDefault.checkFactoryDefault) && !isHardReset)
         {
             // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
-            if (retryConnectWhenHaveNewWifi && check_userId) // check User ID,nếu false thì không cần retry connect
-            {
+            if (retryConnectWhenHaveNewWifi && check_userId) { // check User ID,nếu false thì không cần retry connect
                 if (timeCountRetryConnect == 0) timeCountRetryConnect = xTaskGetTickCount();
-                if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI)
-                {
+                if ((xTaskGetTickCount() - timeCountRetryConnect) > WIFI_RECONNECT_NEW_WIFI) {
                     if (!state_bleWifi) Wifi_retryToConnect(); // khi có kết nối thì không cần retry connect
                     timeCountRetryConnect = xTaskGetTickCount();
                 }
             }
             // khi time out = 0,cho phép chạy scan wifi
-            if (timeOutConfigWifi == 0)
-            {
+            if (timeOutConfigWifi == 0) {
                 Wifi_startConfigMode();
                 g_newInfoWifiPass = false;
                 timeOutConfigWifi = xTaskGetTickCount();
             }
             // khi có list wifi,phát BLE truy cập cả 2 profiles A,B
-            if (g_haveWifiList)
-            {
+            if (g_haveWifiList) {
                 BLE_startConfigMode();
                 g_haveWifiList = false;
             }
             // khi có new wifi call back wifi start connect
-            if (g_haveNewSsid)
-            {
+            if (g_haveNewSsid) {
                 g_haveNewSsid = false;
                 GatewayConfig_haveWifiFromBLE(g_new_ssid, g_new_pwd);
                 retryConnectWhenHaveNewWifi = true;
             }
             // kiểm tra xem mobile có gửi thông tin ssid,password hay không
-            if (getInfoWifiMobileToEsp) 
-            {
+            if (getInfoWifiMobileToEsp) {
                 if (timeOutGetIpWifi == 0) timeOutGetIpWifi = xTaskGetTickCount();
-                if ((xTaskGetTickCount() - timeOutGetIpWifi) > TIME_OUT_GET_DATA_WIFI) 
-                {
+                if ((xTaskGetTickCount() - timeOutGetIpWifi) > TIME_OUT_GET_DATA_WIFI) {
                     Wifi_setStateDefault();
-                    if (infoFactoryDefault.checkFactoryDefault) 
-                    {
+                    if (infoFactoryDefault.checkFactoryDefault) {
+                        log_warning("Set Mode Factory\n");
                         Flash_deleteInfoFactoryDefault();
-                    }
-                    else
-                    {
+                    } else {
                         isWifiCofg = true;
                         Flash_saveConfigWifi();
                         log_warning("Can't Connect To Router, Set Mode Return Config Wifi\n");
@@ -247,12 +237,8 @@ static void app_mainTaskCommon(void *arg)
                     log_warning("Timeout Get IP Router, Restart...\n");
                     ESP_resetChip();
                 }
-            }
-            else if (!infoFactoryDefault.checkFactoryDefault)
-            {
-                if ((xTaskGetTickCount() - timeOutConfigWifi) > TIME_OUT_CONFIG_WIFI)
-                {
-                    isWifiCofg = false;
+            } else if (!infoFactoryDefault.checkFactoryDefault && !serverDisconnected) {
+                if ((xTaskGetTickCount() - timeOutConfigWifi) > TIME_OUT_CONFIG_WIFI) {
                     log_warning("Timeout Config Wifi, Restart...\n");
                     ESP_resetChip();
                 }
@@ -264,12 +250,12 @@ static void app_mainTaskCommon(void *arg)
         {
             // thời điểm mất kết nối với server
             if (timeServerDisconnected == 0) timeServerDisconnected = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeServerDisconnected) > MAX_TIME_NOT_CONNECTED)
-            {
+            if ((xTaskGetTickCount() - timeServerDisconnected) > MAX_TIME_NOT_CONNECTED) {
+                log_warning("Timeout Connect To Server, Set Mode Config Wifi\n");
                 isWifiCofg = true;
                 serverDisconnected = true;
             }
-        }       
+        }
         else
         {
             timeServerDisconnected = 0;
@@ -279,8 +265,7 @@ static void app_mainTaskCommon(void *arg)
         if (time_waitConnect) 
         {
             if (timeCountWaitConnect == 0) timeCountWaitConnect = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeCountWaitConnect) > WIFI_RECONNECT_INTERVAL)
-            {
+            if ((xTaskGetTickCount() - timeCountWaitConnect) > WIFI_RECONNECT_INTERVAL) {
                 log_warning("Timeout Wifi Wait Connect...");
                 Wifi_reConnect();
                 log_warning("Reconnect...");
@@ -292,15 +277,16 @@ static void app_mainTaskCommon(void *arg)
         if (getWifiState() != Wifi_State_Got_IP)
         {
             // thời điểm mất kết nối
-            if (timeWifiDisconnected == 0)
-            {
+            if (timeWifiDisconnected == 0) {
                 timeWifiDisconnected = xTaskGetTickCount();
-            }
-            else if (!isWifiCofg && !infoFactoryDefault.checkFactoryDefault)
-            {
+            } else if (!isWifiCofg && !infoFactoryDefault.checkFactoryDefault) {
                 // sau 1 khoảng thời gian, reconect wifi
-                if ((xTaskGetTickCount() - timeWifiDisconnected) > WIFI_RECONNECT_INTERVAL)
-                {
+                if ((xTaskGetTickCount() - timeWifiDisconnected) > WIFI_RECONNECT_INTERVAL) {
+                    esp_wifi_connect();
+                    timeWifiDisconnected = xTaskGetTickCount();
+                }
+            } else if (serverDisconnected) {
+                if ((xTaskGetTickCount() - timeWifiDisconnected) > WIFI_RECONNECT_TIMEOUT_SERVER) {
                     esp_wifi_connect();
                     timeWifiDisconnected = xTaskGetTickCount();
                 }
@@ -368,10 +354,8 @@ static void app_subTaskCommon(void *arg)
             countTime_1 = 0;
             time(&time_now);
             localtime_r(&time_now, &timeLocal);
-            if (checkRealTimeLocal())
-            {
-                if (cronjobIsStarted == false)
-                {
+            if (checkRealTimeLocal()) {
+                if (cronjobIsStarted == false) {
                     myScheduleStart();
                     cronjobIsStarted = true;
                 }

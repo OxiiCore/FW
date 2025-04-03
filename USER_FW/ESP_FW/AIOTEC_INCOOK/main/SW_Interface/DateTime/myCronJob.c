@@ -564,7 +564,7 @@ bool myCronJob_cookerModeCallback(cJSON* jobObject)
                     {
                         myCronJob_logCookerMode();
                         sendStatusCronjobCookerMode(1);
-                        step_cook_mode[id_write] = 0;
+                        step_cook_mode[id_write-1] = 0;
                         return true;  
                     }
                     else

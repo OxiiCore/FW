@@ -21,8 +21,8 @@ extern bool begin_active_device;
 void ESP_resetChip()
 {
     if (!begin_active_device) Flash_saveWaitTimeActive();
-    printf("Reset Chip After 1s...\n");
-    vTaskDelay(1000/portTICK_PERIOD_MS);
+    printf("Reset Chip After 100ms...\n");
+    vTaskDelay(100/portTICK_PERIOD_MS);
     esp_restart();
 }
 

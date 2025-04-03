@@ -333,7 +333,7 @@ void MQTT_connectToServerDone()
 	printf("mqtt connect done\n");
 	if (serverDisconnected) 
 	{
-		log_info("restart switch when time-out disconnect to server\n");
+		log_info("restart device when time-out disconnect to server\n");
 		ESP_resetChip();
 	}
 }

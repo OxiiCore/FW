@@ -30,12 +30,13 @@ typedef enum
 		1, wifi is not conected 
 		2, In wifi config mode	*/ 
 
-#define WIFI_LIST_MAX_LEN 			500
-#define MAX_TIME_NOT_CONNECTED 		120000
-#define WIFI_RECONNECT_INTERVAL 	20000
-#define WIFI_RECONNECT_NEW_WIFI 	10000
-#define TIME_OUT_CONFIG_WIFI 		120000
-#define TIME_OUT_GET_DATA_WIFI 		30000
+#define WIFI_LIST_MAX_LEN 				500
+#define MAX_TIME_NOT_CONNECTED 			120000
+#define WIFI_RECONNECT_INTERVAL 		20000
+#define WIFI_RECONNECT_TIMEOUT_SERVER 	60000
+#define WIFI_RECONNECT_NEW_WIFI 		10000
+#define TIME_OUT_CONFIG_WIFI 			120000
+#define TIME_OUT_GET_DATA_WIFI 			30000
 
 #define WIFI_HANDLER_IS_CONECTED (xEventGroupGetBits(wifi_event_group) & CONNECTED_BIT)
 #define WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER while((xEventGroupWaitBits(wifi_event_group, CONNECTED_BIT, false, true, portMAX_DELAY) & CONNECTED_BIT) == 0)

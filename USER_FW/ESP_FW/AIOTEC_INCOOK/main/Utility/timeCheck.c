@@ -246,38 +246,59 @@ void mySheduleExecute(void* arg)
 	{
 		if (myCookMode[sch_cm].state == 1)
 		{
-			if (time_now >= myCookMode[sch_cm].time_set)
+			if ((time_now >= myCookMode[sch_cm].time_set) && (step_cook_mode[sch_cm] == 0))
 			{
-				if (step_cook_mode[sch_cm] < myCookMode[sch_cm].num_cmd)
+				switch (sch_cm+1)
 				{
-					if ((time_now - myCookMode[sch_cm].time_set) >= myCookMode[sch_cm].time_run[step_cook_mode[sch_cm]])
-					{
-						switch (sch_cm+1)
-						{
-							case INCOOK_1:
-								uartCook1_sendCook1State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
-								break;
-							case INCOOK_2:
-								uartCook2_sendCook2State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
-								break;
-						}
-						step_cook_mode[sch_cm]++;
-					}
+					case INCOOK_1:
+						uartCook1_sendCook1State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						break;
+					case INCOOK_2:
+						uartCook2_sendCook2State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						break;
 				}
-				else 
+				printf(" Cooker Mode: Id-[%d], Power-[%d], Time_Set-[%lld], Time_Now-[%lld], Interval-[%lld]\n", sch_cm+1, 
+																												myCookMode[sch_cm].value[step_cook_mode[sch_cm]], 
+																												myCookMode[sch_cm].time_set, 
+																												time_now, 
+																												time_now - myCookMode[sch_cm].time_set);
+				step_cook_mode[sch_cm]++;
+			}
+			else if (((time_now - myCookMode[sch_cm].time_set) >= myCookMode[sch_cm].time_run[step_cook_mode[sch_cm]-1]) && (step_cook_mode[sch_cm] < (myCookMode[sch_cm].num_cmd))) 
+			{
+				switch (sch_cm+1)
 				{
-					switch (sch_cm+1)
-					{
-						case INCOOK_1:
-							uartCook1_sendCook1State(0, true);
-							break;
-						case INCOOK_2:
-							uartCook2_sendCook2State(0, true);
-							break;
-					}
-					myCronJob_reportCookerModeCurrent(sch_cm);
-					step_cook_mode[sch_cm] = 0;
+					case INCOOK_1:
+						uartCook1_sendCook1State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						break;
+					case INCOOK_2:
+						uartCook2_sendCook2State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						break;
 				}
+				printf(" Cooker Mode: Id-[%d], Power-[%d], Time_Set-[%lld], Time_Now-[%lld], Interval-[%lld]\n", sch_cm+1, 
+																												myCookMode[sch_cm].value[step_cook_mode[sch_cm]], 
+																												myCookMode[sch_cm].time_set, 
+																												time_now, 
+																												time_now - myCookMode[sch_cm].time_set);
+				step_cook_mode[sch_cm]++;
+			}
+			else if ((time_now - myCookMode[sch_cm].time_set) >= myCookMode[sch_cm].time_run[step_cook_mode[sch_cm]-1])
+			{
+				switch (sch_cm+1)
+				{
+					case INCOOK_1:
+						uartCook1_sendCook1State(0, true);
+						break;
+					case INCOOK_2:
+						uartCook2_sendCook2State(0, true);
+						break;
+				}
+				printf(" Cooker Mode: Id-[%d], Power-[0], Time_Set-[%lld], Time_Now-[%lld], Interval-[%lld]\n", sch_cm+1, 
+																												myCookMode[sch_cm].time_set, 
+																												time_now, 
+																												time_now - myCookMode[sch_cm].time_set);
+				myCronJob_reportCookerModeCurrent(sch_cm);
+				step_cook_mode[sch_cm] = 0;
 			}
 		}	
 	}
