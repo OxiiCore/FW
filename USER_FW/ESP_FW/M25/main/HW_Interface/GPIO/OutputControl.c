@@ -31,7 +31,7 @@
 #define log_warning(format, ...)
 #endif
 
-#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<DK_RES) | (1ULL<<DK_MD) | (1ULL<<HMI_RES) | (1ULL<<HMI_MD))
+#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<LED_INDICATE))
 
 /*******************************************************************************
  * Variables
@@ -162,26 +162,26 @@ void Out_initResetMcuRa()
 {
 	gpio_reset_pin(HMI_RES);
     gpio_set_direction(HMI_RES, GPIO_MODE_OUTPUT);
-    printf("Output_Control: Init Pin Reset MCU RA\n");
+    log_warning("Init Pin Reset MCU RA\n");
 }
 
 void Out_deinitResetMcuRa()
 {
-    gpio_set_direction(HMI_RES, GPIO_MODE_DISABLE);
-    printf("Output_Control: Deinit Pin Reset MCU RA\n");
+	gpio_reset_pin(HMI_RES);
+    log_warning("Deinit Pin Reset MCU RA\n");
 }
 
 void Out_initResetMcuRx()
 {
 	gpio_reset_pin(DK_RES);
     gpio_set_direction(DK_RES, GPIO_MODE_OUTPUT);
-    printf("Output_Control: Init Pin Reset MCU RX\n");
+    log_warning("Init Pin Reset MCU RX\n");
 }
 
 void Out_deinitResetMcuRx()
 {
-    gpio_set_direction(DK_RES, GPIO_MODE_DISABLE);
-    printf("Output_Control: Deinit Pin Reset MCU RX\n");
+	gpio_reset_pin(DK_RES);
+    log_warning("Deinit Pin Reset MCU RX\n");
 }
 
 void Reset_MCU_RA()
@@ -197,13 +197,13 @@ void Reset_MCU_RA()
 
 void Reset_MCU_RX()
 {
-	Out_initResetMcuRa();
+	Out_initResetMcuRx();
     gpio_set_level(DK_RES, 1);
     vTaskDelay(10/portTICK_PERIOD_MS);
     gpio_set_level(DK_RES, 0);
 	vTaskDelay(10/portTICK_PERIOD_MS);
     gpio_set_level(DK_RES, 1);
-	Out_deinitResetMcuRa();
+	Out_deinitResetMcuRx();
 }
 
 void Restart_Device(bool state)

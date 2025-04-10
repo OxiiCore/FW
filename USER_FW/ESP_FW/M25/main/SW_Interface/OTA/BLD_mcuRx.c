@@ -76,8 +76,6 @@
  ******************************************************************************/
 extern bool checkStateOtaRx;
 extern bool g_mcuRxOtaRunning;
-extern char g_product_Id[PRODUCT_ID_LEN];
-extern uint8_t otaPhase;
 extern const esp_partition_t *partition;
 extern QueueHandle_t s_uartQueue_rx;
 
@@ -115,12 +113,7 @@ uint32_t TARGET_ID4_ADD = 0xAB717561;
 /* =============== Command Definition =============== */
 /* ---- Automatic Bit Rate Adjustment ---- */
 static uint8_t CMD_BitRateAdjustment_1st[] = {
-    0x00, 0x45, 0x00, 0x00, 0x00,
-    0x00, 0x45, 0x00, 0x00, 0x00,
-    0x00, 0x65, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00
+    0x00
 };
 
 static uint8_t CMD_BitRateAdjustment_2nd[] = {
@@ -244,7 +237,6 @@ static uint8_t CMD_MemoryRead[] = {
 /* =============== Command Structure =============== */
 /* ---- Automatic Bit Rate Adjustment ---- */
 static BOOT_CMD_t BitRateAdjustment_1st = {
-    // ARRAY_SIZE_OF(CMD_BitRateAdjustment_1st),
     1,
     1,
     0x00,
@@ -381,46 +373,41 @@ void bldMcuRx_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model)
 
 void bldMcuRx_pinInit()
 {
-    /* Config for MD_PIN */
-    gpio_reset_pin(RX_MD_PIN);
-    gpio_set_direction(RX_MD_PIN, GPIO_MODE_OUTPUT);
-    gpio_set_level(RX_MD_PIN, 1);
-    /* Config for RES_PIN */
     gpio_reset_pin(RX_RES_PIN);
     gpio_set_direction(RX_RES_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(RX_RES_PIN, 1);
-    log_warning("Pin Init!");
+
+    gpio_reset_pin(RX_MD_PIN);
+    gpio_set_direction(RX_MD_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(RX_MD_PIN, 1);
 }
 
 void bldMcuRx_pinDeinit()
 {
-    gpio_set_direction(RX_MD_PIN, GPIO_MODE_DISABLE);
-    gpio_set_direction(RX_RES_PIN, GPIO_MODE_DISABLE);
-    log_warning("Pin Deinit!");
+    gpio_reset_pin(RX_RES_PIN);
+    gpio_reset_pin(RX_MD_PIN); 
 }
 
 void bldMcuRx_bootModeEntry()
 {
-    log_warning("Entry Boot Mode");
-    gpio_set_level(RX_MD_PIN, 0);
     gpio_set_level(RX_RES_PIN, 0);
+    gpio_set_level(RX_MD_PIN, 0);
     vTaskDelay(10/portTICK_PERIOD_MS); 
-    gpio_set_level(RX_RES_PIN, 1);              /* RES# = 1 */
+    gpio_set_level(RX_RES_PIN, 1);
     vTaskDelay(10/portTICK_PERIOD_MS);
 }
 
 void bldMcuRx_bootModeRelease()
 {
-    log_warning("Release Boot Mode");
-    gpio_set_level(RX_MD_PIN, 1);               /* MD = high : single chip mode */
-    gpio_set_level(RX_RES_PIN, 0);              /* RES# = 0 */
-    vTaskDelay(10/portTICK_PERIOD_MS);          /* Wait for 10ms over */
-    gpio_set_level(RX_RES_PIN, 1);              /* RES# = 1 */
+    gpio_set_level(RX_MD_PIN, 1);
+    gpio_set_level(RX_RES_PIN, 0);
+    vTaskDelay(10/portTICK_PERIOD_MS);
+    gpio_set_level(RX_RES_PIN, 1); 
 }
 
 static void SCI_rx_changeTo(uint32_t baud, bool isNoQueue)
 {
-    vTaskDelay(52/portTICK_PERIOD_MS);          /* Wait for 52ms over */
+    vTaskDelay(52/portTICK_PERIOD_MS);
     uart_set_baudrate(UART_NUM_RX, baud);
 }
 
@@ -430,7 +417,7 @@ static void bootModeRelease(uint8_t mode)
     uart_flush_input(UART_NUM_RX);
     g_mcuRxOtaRunning = false;
 
-    SCI_rx_changeTo(115200, false);
+    SCI_rx_changeTo(38400, false);
     
     log_warning("Release Boot Mode: %s", mode == OK ? "BLD OK": "BLD_FAIL");
     bldMcuRx_bootModeRelease();
@@ -460,19 +447,11 @@ static uint8_t calculateSumData(uint8_t *pData, uint32_t len)
     return (check_sum);
 }
 
-/*
- * ID               : -
- * Outline          : Copies unsigned long (4 characters) data
- * Header           : None
- * Function Name    : u4memcpy
- * Description      : The copied to the storage area corresponding to the size of the copy destination specified
- * Arguments        : void *pS1, const void *pS2
- * Return Value     : *pS1
- */
 static void *u4memcpy(void *pS1, const void *pS2)
 {
     memcpy(pS1, pS2, 4ul);
-    if (mdeValue_get() == 0xFFFFFFFF)   /* dang default la little endian (copy byte thap cua pS2 thanh byte cao cua pS1) */
+    /* dang default la little endian (copy byte thap cua pS2 thanh byte cao cua pS1) */
+    if (mdeValue_get() == 0xFFFFFFFF) 
     {
         *(uint32_t*)pS1 = REV(*(uint32_t*)pS1);
     }
@@ -506,7 +485,6 @@ static uint8_t receiveResponse(BOOT_CMD_t *pCmd)
     if (pCmd == &BitRateAdjustment_1st) timeOutCount = 10;
     else timeOutCount = 100;
 
-    /* 1s : 10ms * 100time */
     BufferIndex = 0;
     ret = OK;
 
@@ -517,7 +495,7 @@ static uint8_t receiveResponse(BOOT_CMD_t *pCmd)
         while (len < pCmd->RecSize)
         {
             uart_get_buffered_data_len(UART_NUM_RX, &len);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(1/portTICK_PERIOD_MS);
             timeOutCount--;
             if (timeOutCount == 0) {
                 printf("time out recsize\n");
@@ -541,7 +519,7 @@ static void bldMcuRx_task(void *prg)
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     bldMcuRx_pinInit();
-    SCI_rx_changeTo(19200, true);
+    SCI_rx_changeTo(9600, true);
 
     while (1)
     {
@@ -561,16 +539,18 @@ static void bldMcuRx_task(void *prg)
                 log_warning("retry boot mode\n");
                 bldMcuRx_bootModeEntry();
                 uart_flush_input(UART_NUM_RX);
+                vTaskDelay(500/portTICK_PERIOD_MS);
 
-                for (cnt = 0; cnt < 10; cnt++)
+                for (cnt = 0; cnt < 30; cnt++)
                 {
                     /* ---- 1st ---- */
                     printf("transfer adj bitrate cnt %d\n", cnt);
                     transferCommand(&BitRateAdjustment_1st);
+                    vTaskDelay(1/portTICK_PERIOD_MS);
                     bit_adjust = receiveResponse(&BitRateAdjustment_1st);
                     if (bit_adjust == OK) break;
                 }
-                if (cnt >= 9 && bit_adjust == NG)
+                if (cnt >= 29 && bit_adjust == NG)
                 {
                     /* go to fail report */
                     log_error("bit adjust 1st fail\n");
@@ -582,9 +562,10 @@ goto ota_done;
 
             log_warning("receive 1st ok\n");
 
-            /* ---- 2nd ---- */
             TransferMode = INTERVAL_OFF;
             ReceiveMode = ERRLOOP_ON;
+
+            /* ---- 2nd ---- */
             transferCommand(&BitRateAdjustment_2nd);
             printf("transfer 2nd\n");
             if (receiveResponse(&BitRateAdjustment_2nd) == NG)
@@ -900,7 +881,7 @@ goto ota_done;
                 CMD_Program[261] = calculateSumData(&CMD_Program[0], 261ul);
                 /* ---- Communication Of Program ---- */
                 transferCommand(&Program);
-                printf("transfer block %ld program address %08lX\n", writeIndex, writeAddress);
+                if ((writeIndex % 32) == 0) printf("transfer block %ld program address %08lX\n", writeIndex, writeAddress);
                 if (receiveResponse(&Program) == NG)
                 {
                     log_error("block %ld program address %08lX fail\n", writeIndex, writeAddress);
@@ -944,7 +925,7 @@ goto ota_done;
                 CMD_MemoryRead[11] = calculateSumData(&CMD_MemoryRead[0], 11ul);
                 /* ---- Communication Of Memory Read ---- */
                 transferCommand(&MemoryRead);
-                printf("transfer memory read block %ld\n", readIndex);
+                if ((readIndex % 32) == 0) printf("transfer memory read block %ld\n", readIndex);
                 if (receiveResponse(&MemoryRead) == NG)
                 {
                     log_error("memory read fail\n");
@@ -973,7 +954,7 @@ goto ota_done;
 
         bootModeRelease(OK);
 ota_done:
-        log_warning("done\n");
+        log_warning("Done\n");
         checkStateOtaRx = false;
         vTaskDelay(100/portTICK_PERIOD_MS);
         vTaskDelete(NULL);  

@@ -66,9 +66,9 @@ typedef enum
 #define DEVICE_NAME         "AIOTEC_M25"
 #define MODEL_NAME          "M25_VER_1"
 
-#define COMMON_VER          (3090)
-#define VER_STRING          "3.0.9.0"
-#define FIRM_VER            (2090)
+#define COMMON_VER          (3091)
+#define VER_STRING          "3.0.9.1"
+#define FIRM_VER            (2091)
 #define HARD_VER            (1)
 
 #define MODEL_VER_NUMBER    MODEL_M25

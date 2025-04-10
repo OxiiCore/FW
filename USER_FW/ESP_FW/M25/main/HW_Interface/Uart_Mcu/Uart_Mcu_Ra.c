@@ -9,6 +9,8 @@
  ******************************************************************************/
 #include "Uart_Mcu_Ra.h"
 #include "gateway_config.h"
+#include "HTG_Utility.h"
+#include "BLD_mcuRa.h"
 
 /*******************************************************************************
  * Definitions
@@ -30,15 +32,11 @@
 #define BUF_SIZE_RA             (512)
 #define RD_BUF_SIZE_RA          (BUF_SIZE_RA)
 
-#define RA_RXD_PIN              (GPIO_NUM_19)
-#define RA_TXD_PIN              (GPIO_NUM_18)
+#define RA_RXD_PIN              (GPIO_NUM_13)
+#define RA_TXD_PIN              (GPIO_NUM_14)
 
 #define MAX_NUM_CMD_RA          (10)
 #define MAX_NUM_STR_RA          (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
-
-/*******************************************************************************
- * Extern Variables
- ******************************************************************************/
 
 /*******************************************************************************
  * Typedef Variables
@@ -55,8 +53,6 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuRaOtaRunning = false;
-uint16_t ra_mcu_firm = 0;
-
 QueueHandle_t s_uartQueue_ra;
 
 /*******************************************************************************
@@ -128,6 +124,8 @@ void uartRa_handleVersion(uint8_t* data_in)
         md_ver = atoi(p_modelMcu+3);
     }
     printf("Uart_Mcu_Ra: hw_ver %d, fw_ver %d, md_ver %d\n", hw_ver, fw_ver, md_ver);
+
+    bldMcuRa_updateInfoMcu(hw_ver, fw_ver, md_ver);
 }
 
 void uartRa_sendGetInfo()
@@ -137,21 +135,21 @@ void uartRa_sendGetInfo()
 
 void uartRa_handleMcuUpdate(uint8_t* data_in)
 {
-    char* property = NULL;
-    char* data = NULL;
-    char* ptok = strtok((char*)data_in, ",");
+    // char* property = NULL;
+    // char* data = NULL;
+    // char* ptok = strtok((char*)data_in, ",");
 
-    if (ptok == NULL)
-    {
-        return;
-    }
-    property = ptok;
-    ptok = strtok(NULL, ",");
-    if (ptok == NULL)
-    {
-        return;
-    }
-    data = ptok;
+    // if (ptok == NULL)
+    // {
+    //     return;
+    // }
+    // property = ptok;
+    // ptok = strtok(NULL, ",");
+    // if (ptok == NULL)
+    // {
+    //     return;
+    // }
+    // data = ptok;
 }
 
 void uartRa_handleHardResetCmd(uint8_t* data_in)

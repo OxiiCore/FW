@@ -8,6 +8,8 @@
  * Include
  ******************************************************************************/
 #include "BLD_mcuRa.h"
+#include "Uart_Mcu_Ra.h"
+#include "OTA_http.h"
 
 /*******************************************************************************
  * Definitions
@@ -15,10 +17,10 @@
 #define TAG "BLD_RA"
 
 #ifndef DISABLE_LOG_ALL
-#define UART_MCU_RA_LOG_INFO_ON
+#define BLD_MCU_RA_LOG_INFO_ON
 #endif
 
-#ifdef UART_MCU_RA_LOG_INFO_ON
+#ifdef BLD_MCU_RA_LOG_INFO_ON
 #define log_info(format, ...) ESP_LOGI(TAG, format, ##__VA_ARGS__)
 #define log_error(format, ...) ESP_LOGE(TAG, format, ##__VA_ARGS__)
 #define log_warning(format, ...) ESP_LOGW(TAG, format, ##__VA_ARGS__)
@@ -31,29 +33,29 @@
 #define OK (1)
 #define NG (0)
 
-#define NUM_RECORDABLE_AREAS        4               // co the get lai trong resp get signature
-#define FLASH_ADDR_START            0x00000000      // address begin main code memory r7fa6m1ad
+#define NUM_OF_AREA                 4               // Có thể nhận lại trong command signature
+#define FLASH_ADDR_START            0x00000000      // Address begin main code memory R7FA4E10D2
 
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
 extern bool checkStateOtaRa;
-extern bool g_mcuVoiceOtaRunning;
-extern char g_product_Id[PRODUCT_ID_LEN];
-extern uint8_t otaPhase;
+extern bool g_mcuRaOtaRunning;
 extern const esp_partition_t *partition;
-extern QueueHandle_t s_uartQueue_voice;
+extern QueueHandle_t s_uartQueue_ra;
 
 /*******************************************************************************
  * Typedef Variables
  ******************************************************************************/
 typedef struct 
 {
-    uint8_t kindOfArea;
-    uint32_t startAddr;
-    uint32_t endAddr;
-    uint32_t accessUnit;
-    uint32_t writeUnit;
+    uint8_t koa;            /* Kind of the area */
+    uint32_t sad;           /* Start address */
+    uint32_t ead;           /* End address */
+    uint32_t eau;           /* Erase access unit */
+    uint32_t wau;           /* Write access unit */
+    uint32_t rau;           /* Read access unit */
+    uint32_t cau;           /* CRC access unit */
 } areas_info_t;
 
 /*******************************************************************************
@@ -63,7 +65,7 @@ uint16_t ra_mcu_firm = 0;
 uint16_t ra_mcu_hard = 0;
 uint16_t ra_mcu_model = 0;
 
-areas_info_t areasInfo[NUM_RECORDABLE_AREAS];
+areas_info_t area_info[NUM_OF_AREA];
 
 /*******************************************************************************
  * Application Funtions
@@ -77,53 +79,55 @@ void bldMcuRa_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model)
 
 void bldMcuRa_pinInit()
 {
-    gpio_pad_select_gpio(VOICE_MD_PIN);
-    gpio_set_direction(VOICE_MD_PIN, GPIO_MODE_OUTPUT);
-    gpio_set_level(VOICE_MD_PIN, 1);
+    /* Config for MD_PIN */
+    esp_rom_gpio_pad_select_gpio(RA_MD_PIN);
+    gpio_set_direction(RA_MD_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(RA_MD_PIN, 1);
     /* Config for RES_PIN */
-    gpio_pad_select_gpio(VOICE_RES_PIN);
-    gpio_set_direction(VOICE_RES_PIN, GPIO_MODE_OUTPUT);
-    gpio_set_level(VOICE_RES_PIN, 1);
+    esp_rom_gpio_pad_select_gpio(RA_RES_PIN);
+    gpio_set_direction(RA_RES_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(RA_RES_PIN, 1);
     log_warning("Pin Init!");
 }
 
 void bldMcuRa_pinDeinit()
 {
-    gpio_set_direction(VOICE_MD_PIN, GPIO_MODE_DISABLE);
-    gpio_set_direction(VOICE_RES_PIN, GPIO_MODE_DISABLE);
+    /* Deinit for MD_PIN, RES_PIN */
+    gpio_set_direction(RA_MD_PIN, GPIO_MODE_DISABLE);
+    gpio_set_direction(RA_RES_PIN, GPIO_MODE_DISABLE);
     log_warning("Pin Deinit!");
 }
 
 void bldMcuRa_bootModeEntry()
 {
     log_warning("Entry Boot Mode");
-    gpio_set_level(VOICE_MD_PIN, 0);
-    gpio_set_level(VOICE_RES_PIN, 0);
+    gpio_set_level(RA_MD_PIN, 0);
+    gpio_set_level(RA_RES_PIN, 0);
     vTaskDelay(10/portTICK_PERIOD_MS); 
-    gpio_set_level(VOICE_RES_PIN, 1);           /* RES# = 1 */
+    gpio_set_level(RA_RES_PIN, 1);              /* RES# = 1 */
     vTaskDelay(10/portTICK_PERIOD_MS);
 }
 
 void bldMcuRa_bootModeRelease()
 {
     log_warning("Release Boot Mode");
-    gpio_set_level(VOICE_MD_PIN, 1);            /* MD = high : single chip mode */
-    gpio_set_level(VOICE_RES_PIN, 0);           /* RES# = 0 */
+    gpio_set_level(RA_MD_PIN, 1);               /* MD = high : single chip mode */
+    gpio_set_level(RA_RES_PIN, 0);              /* RES# = 0 */
     vTaskDelay(10/portTICK_PERIOD_MS);          /* Wait for 10ms over */
-    gpio_set_level(VOICE_RES_PIN, 1);           /* RES# = 1 */
+    gpio_set_level(RA_RES_PIN, 1);              /* RES# = 1 */
 }
 
 static void SCIVoice_changeTo(uint32_t baud, bool isNoQueue)
 {
     vTaskDelay(52/portTICK_PERIOD_MS);          /* Wait for 52ms over */
-    uart_set_baudrate(UART_NUM_VOICE, baud);
+    uart_set_baudrate(UART_NUM_RA, baud);
 }
 
 static void BootModeRelease(uint8_t mode)
 {
-    xQueueReset(s_uartQueue_voice);
-    uart_flush_input(UART_NUM_VOICE);
-    g_mcuVoiceOtaRunning = false;
+    xQueueReset(s_uartQueue_ra);
+    uart_flush_input(UART_NUM_RA);
+    g_mcuRaOtaRunning = false;
 
     SCIVoice_changeTo(115200, false);
     
@@ -154,9 +158,19 @@ uint8_t bldMcuRa_checksum(uint8_t* buf, uint16_t length)
 
 void bldMcuRa_sendMcuFrame(uint8_t* buf, uint16_t length)
 {
-    uint8_t len = uart_write_bytes(UART_NUM_VOICE, (char *)buf, length);
-    uart_wait_tx_done(UART_NUM_VOICE, 10/portTICK_RATE_MS);
+    uart_write_bytes(UART_NUM_RA, (char *)buf, length);
+    uart_wait_tx_done(UART_NUM_RA, 10/portTICK_PERIOD_MS);
 } 
+
+void bldMcuRa_swapBytes(uint8_t *buf, int start, int step) 
+{
+    for (int i = start; i < start + step; i += 2) 
+    {
+        uint8_t temp = buf[i];
+        buf[i] = buf[i + 1];
+        buf[i + 1] = temp;
+    }
+}
 
 bool bldMcuRa_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut, uint16_t lenExpect)
 {
@@ -165,28 +179,26 @@ bool bldMcuRa_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslO
     ret = true;
     uint16_t len = 0;
 
-    /* ---- Store the received data ---- */
     while (len < lenExpect)
     {
-        uart_get_buffered_data_len(UART_NUM_VOICE, (size_t*)&len);
-        vTaskDelay(3/portTICK_RATE_MS);
+        uart_get_buffered_data_len(UART_NUM_RA, (size_t*)&len);
+        vTaskDelay(3/portTICK_PERIOD_MS);
         timeOutCount--;
 
         if (timeOutCount == 0)
         {
-            len = uart_read_bytes(UART_NUM_VOICE, bufout, bufsize, 0);
+            len = uart_read_bytes(UART_NUM_RA, bufout, bufsize, 0);
             log_buf_mcuRsp(bufout, len);
             log_error("Timeout Recsize: len %d, time %d\n", len, timeOutCount);
             return false;
         }
     }
     
-    len = uart_read_bytes(UART_NUM_VOICE, bufout, bufsize, 0);
+    len = uart_read_bytes(UART_NUM_RA, bufout, bufsize, 0);
     // log_buf_mcuRsp(bufout, len);
 
     if (len != lenExpect) return false;
 
-    //0-sod, 1-lenH, 2- lenL, 3-RSPCOM, 4..., SUM, ETX
     if (bufout[0] != 0x81 || bufout[len - 1] != 0x03) return false;
 
     uint8_t cks = bldMcuRa_checksum(bufout + 1, len - 3);
@@ -208,7 +220,7 @@ bool bldMcuRa_synchonous()
         uint8_t byteRev;
         bldMcuRa_sendMcuFrame(&byteSyn, 1);
 
-        int rxBytes = uart_read_bytes(UART_NUM_VOICE, &byteRev, 1, 100/portTICK_RATE_MS);
+        int rxBytes = uart_read_bytes(UART_NUM_RA, &byteRev, 1, 100/portTICK_PERIOD_MS);
         if (rxBytes < 0) continue;
 
         if (rxBytes == 1)
@@ -218,13 +230,10 @@ bool bldMcuRa_synchonous()
                 byteSyn = 0x55;
                 bldMcuRa_sendMcuFrame(&byteSyn, 1);
 
-                rxBytes = uart_read_bytes(UART_NUM_VOICE, &byteRev, 1, 100/portTICK_RATE_MS);
+                rxBytes = uart_read_bytes(UART_NUM_RA, &byteRev, 1, 100/portTICK_PERIOD_MS);
                 if (rxBytes < 0) return false;
 
-                if (byteRev == 0xC3)
-                {
-                    return true;
-                }
+                if (byteRev == 0xC6) return true;
                 else return false;
             }
         }
@@ -237,9 +246,9 @@ bool bldMcuRa_inquiry()
     uint8_t fr[6] = {0x01, 0x00, 0x01, 0x00, 0xFF, 0x03};
     bldMcuRa_sendMcuFrame((uint8_t*)fr, 6);
     
-    uint8_t buf[7] = {0xFF};
+    uint8_t buf[15] = {0xFF};
     uint16_t lenCore;
-    if (bldMcuRa_receiveOk((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+    if (bldMcuRa_receiveOk((uint8_t*)buf, 15, &lenCore, 15) == false) return false;
 
     if (buf[3] == 0x00 && buf[4] == 0x00) return true;
     else return false;
@@ -255,9 +264,9 @@ bool bldMcuRa_changeBaud(uint32_t baud)
     fr[8] = 0 - bldMcuRa_checksum(&fr[1], 7);
     bldMcuRa_sendMcuFrame((uint8_t*)fr, 10);
 
-    uint8_t buf[7] = {0xFF};
+    uint8_t buf[15] = {0xFF};
     uint16_t lenCore;
-    if (bldMcuRa_receiveOk((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+    if (bldMcuRa_receiveOk((uint8_t*)buf, 15, &lenCore, 15) == false) return false;
 
     if (buf[3] == 0x34 && buf[4] == 0x00) return true;
     else return false;
@@ -268,13 +277,13 @@ bool bldMcuRa_getSignature()
     uint8_t fr[6] = {0x01, 0x00, 0x01, 0x3A, 0xC5, 0x03};
     bldMcuRa_sendMcuFrame((uint8_t*)fr, 6);
 
-    uint8_t buf[18] = {0xFF};
+    uint8_t buf[47] = {0xFF};
     uint16_t lenCore;
-    if (bldMcuRa_receiveOk((uint8_t*)buf, 18, &lenCore, 18) == false) return false;
+    if (bldMcuRa_receiveOk((uint8_t*)buf, 47, &lenCore, 47) == false) return false;
 
     if (buf[3] == 0x3A) 
     {
-        log_buf_mcuRsp(buf, 18);
+        log_buf_mcuRsp(buf, 47);
         return true;
     }
     else return false;
@@ -283,38 +292,42 @@ bool bldMcuRa_getSignature()
 bool bldMcuRa_getAreaInfo()
 {
     uint8_t fr[7] = {0x01, 0x00, 0x02, 0x3B, 0x00, 0xC3, 0x03};
-    uint8_t buf[23] = {0xFF};
+    uint8_t buf[31] = {0xFF};
     uint16_t lenCore;
 
-    for (uint8_t i = 0; i < NUM_RECORDABLE_AREAS; i++)
+    for (uint8_t i = 0; i < NUM_OF_AREA; i++)
     {
         fr[4] = i; fr[5] = 0 - bldMcuRa_checksum(&fr[1], 4);
         bldMcuRa_sendMcuFrame((uint8_t*)fr, 7);
 
-        if (bldMcuRa_receiveOk((uint8_t*)buf, 23, &lenCore, 23) == false) return false;
+        if (bldMcuRa_receiveOk((uint8_t*)buf, 31, &lenCore, 31) == false) return false;
         if (buf[3] != 0x3B) return false;
-        areasInfo[i].kindOfArea = buf[4];
+        area_info[i].koa = buf[4];
 
-        //swap order byte
-        uint8_t tem = 0;
-        tem = buf[5]; buf[5] = buf[8]; buf[8] = tem; tem = buf[6]; buf[6] = buf[7]; buf[7] = tem;
-        tem = buf[9]; buf[9] = buf[12]; buf[12] = tem; tem = buf[10]; buf[10] = buf[11]; buf[11] = tem;
-        tem = buf[13]; buf[13] = buf[16]; buf[16] = tem; tem = buf[14]; buf[14] = buf[15]; buf[15] = tem;
-        tem = buf[17]; buf[17] = buf[20]; buf[20] = tem; tem = buf[18]; buf[18] = buf[19]; buf[19] = tem;
+        bldMcuRa_swapBytes(buf, 5, 4);
+        bldMcuRa_swapBytes(buf, 9, 4);
+        bldMcuRa_swapBytes(buf, 13, 4);
+        bldMcuRa_swapBytes(buf, 17, 4);
+        bldMcuRa_swapBytes(buf, 21, 4);
+        bldMcuRa_swapBytes(buf, 25, 4);
 
-        areasInfo[i].startAddr = *((uint32_t*)&buf[5]);
-        areasInfo[i].endAddr = *((uint32_t*)&buf[9]);
-        areasInfo[i].accessUnit = *((uint32_t*)&buf[13]);
-        areasInfo[i].writeUnit = *((uint32_t*)&buf[17]);
+        area_info[i].sad = *((uint32_t*)&buf[5]);
+        area_info[i].ead = *((uint32_t*)&buf[9]);
+        area_info[i].eau = *((uint32_t*)&buf[13]);
+        area_info[i].wau = *((uint32_t*)&buf[17]);
+        area_info[i].rau = *((uint32_t*)&buf[21]);
+        area_info[i].cau = *((uint32_t*)&buf[25]);
     }
 
-    for (uint8_t i = 0; i < NUM_RECORDABLE_AREAS; i++)
+    for (uint8_t j = 0; j < NUM_OF_AREA; j++)
     {
-        printf("kind: %d, start: %08X, end: %08X, access: %08X, write: %08X\n", areasInfo[i].kindOfArea,
-                                                                                areasInfo[i].startAddr, 
-                                                                                areasInfo[i].endAddr, 
-                                                                                areasInfo[i].accessUnit, 
-                                                                                areasInfo[i].writeUnit);
+        printf(" koa: %d, sad: %08lX, ead: %08lX, eau: %08lX, wau: %08lX, rau: %08lX, cau: %08lX\n", area_info[j].koa, 
+                                                                                                    area_info[j].sad, 
+                                                                                                    area_info[j].ead, 
+                                                                                                    area_info[j].eau, 
+                                                                                                    area_info[j].wau, 
+                                                                                                    area_info[j].rau, 
+                                                                                                    area_info[j].cau);
     }
     return true;
 }
@@ -324,9 +337,9 @@ bool bldMcuRa_eraseCommand()
     uint8_t fr[14] = {0x01, 0x00, 0x09, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xFF, 0xFF, 0xE0, 0x03};
     bldMcuRa_sendMcuFrame((uint8_t*)fr, 14);
 
-    uint8_t buf[7] = {0xFF};
+    uint8_t buf[15] = {0xFF};
     uint16_t lenCore;
-    if (bldMcuRa_receiveOk((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+    if (bldMcuRa_receiveOk((uint8_t*)buf, 15, &lenCore, 15) == false) return false;
 
     if (buf[3] == 0x12 && buf[4] == 0x00) return true;
     else return false;
@@ -337,9 +350,9 @@ bool bldMcuRa_writeCommand()
     uint8_t fr[14] = {0x01, 0x00, 0x09, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xFF, 0xFF, 0xDF, 0x03};
     bldMcuRa_sendMcuFrame((uint8_t*)fr, 14);
 
-    uint8_t buf[7] = {0xFF};
+    uint8_t buf[15] = {0xFF};
     uint16_t lenCore;
-    if (bldMcuRa_receiveOk((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+    if (bldMcuRa_receiveOk((uint8_t*)buf, 15, &lenCore, 15) == false) return false;
 
     if (buf[3] == 0x13 && buf[4] == 0x00) return true;
     else return false;
@@ -353,19 +366,18 @@ bool bldMcuRa_commandSendDataBlock(uint8_t* data, uint16_t len, uint32_t addr)
     fr[0] = 0x81; 
     fr[1] = (len + 1) >> 8;
     fr[2] = (len + 1) & 0xFF;
-    fr[3] = 0x13;       // TX command
+    fr[3] = 0x13;
     memcpy(fr + 4, data, len);
 
     uint8_t cks = 0 - bldMcuRa_checksum(&fr[1], len + 3);
     fr[len + 6 - 2] = cks;
     fr[len + 6 - 1] = 0x03;
     bldMcuRa_sendMcuFrame((uint8_t*)fr, len + 6);
-    // log_buf_mcuRsp(fr, len + 9);
-
     free(fr);
-    uint8_t buf[7];
+
+    uint8_t buf[15] = {0xFF};
     uint16_t lenCore;
-    if (bldMcuRa_receiveOk((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+    if (bldMcuRa_receiveOk((uint8_t*)buf, 15, &lenCore, 15) == false) return false;
 
     if (buf[3] == 0x13 && buf[4] == 0x00) return true;
     else return false;
@@ -373,44 +385,42 @@ bool bldMcuRa_commandSendDataBlock(uint8_t* data, uint16_t len, uint32_t addr)
 
 bool bldMcuRa_commandSendData()
 {
-    uint32_t WriteIndex;
-    uint32_t WriteAddress = 0;      // offset
-    uint8_t bufData[1024];          // trong info areas dang thay MAX = 128 byte
+    uint32_t writeIndex;
+    uint32_t writeAddress = 0;
+    uint8_t bufData[1024] = {0};
 
     if (bldMcuRa_writeCommand() == false)
     {
         return false;
     }
 
-    printf("write command ok, start program...\n");
-    for (uint8_t i = 0; i < NUM_RECORDABLE_AREAS; i++)
+    printf(" write command ok, start program...\n");
+    for (uint8_t i = 0; i < NUM_OF_AREA; i++)
     {
-        if (areasInfo[i].kindOfArea == 0x00)
+        if (area_info[i].koa == 0x00)
         {
-            if (areasInfo[i].writeUnit > 1024) return false;
+            if (area_info[i].wau > 1024) return false;
 
-            uint32_t numOfUnit = areasInfo[i].endAddr - areasInfo[i].startAddr + 1;
-            numOfUnit /= areasInfo[i].writeUnit;
-            printf("num unit idx kind %d: %d\n", i, numOfUnit);
+            uint32_t numOfUnit = area_info[i].ead - area_info[i].sad + 1;
+            numOfUnit /= area_info[i].wau;
+            printf("  num unit idx kind %d: %ld\n", i, numOfUnit);
 
-            for (WriteIndex = 0; WriteIndex < numOfUnit; WriteIndex++)
+            for (writeIndex = 0; writeIndex < numOfUnit; writeIndex++)
             {
-                if (WriteAddress % 10240 == 0)
+                if (writeAddress % 10240 == 0)
                 {
-                    printf("%d.addr: %08X\n", WriteIndex, WriteAddress);
+                    printf("   %ld.addr: %08lX\n", writeIndex, writeAddress);
                 }
-                /* ---- Sets data to be written ---- */
-                if (OTA_binDataReadFromPartition(WriteAddress, bufData, areasInfo[i].writeUnit) == false)
+                if (OTA_binDataReadFromPartition(writeAddress, bufData, area_info[i].wau) == false)
                 {
-                    log_error("read fail %X", WriteAddress);
-                    log_buf_mcuRsp(bufData, areasInfo[i].writeUnit);
+                    log_error("read fail %lX", writeAddress);
+                    log_buf_mcuRsp(bufData, area_info[i].wau);
                 }
-                if (bldMcuRa_commandSendDataBlock(bufData, areasInfo[i].writeUnit, (WriteAddress+ FLASH_ADDR_START)) == false)
+                if (bldMcuRa_commandSendDataBlock(bufData, area_info[i].wau, (writeAddress+ FLASH_ADDR_START)) == false)
                 {
                     return false;
                 }
-                /* ---- program destination address setting ---- */
-                WriteAddress += areasInfo[i].writeUnit;
+                writeAddress += area_info[i].wau;
             }
         }
     }
@@ -421,46 +431,46 @@ bool bldMcuRa_commandSendData()
 bool bldMcuRa_checkData()
 {
     uint8_t fr[14] = {0x01, 0x00, 0x09, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xFF, 0xFF, 0xDD, 0x03};
-    uint8_t fr_ok[7] = {0x81, 0x00, 0x02, 0x15, 0x00, 0xE9, 0x03};
+    uint8_t fr_ok[15] = {0x81, 0x00, 0x0A, 0x15, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE, 0x03};
+
     bldMcuRa_sendMcuFrame((uint8_t*)fr, 14);
 
-    uint32_t WriteIndex;
-    uint32_t AddressIndex = 0;
-    uint32_t WriteAddress = 0;
+    uint32_t writeIndex;
+    uint32_t writeAddress = 0;
     uint32_t numOfUnit = 512;
     uint8_t bufSend[1024] = {0xFF};
     uint8_t buf[1024 + 6] = {0xFF};
 
-    for (WriteIndex = 0; WriteIndex < 512; WriteIndex++)
+    for (writeIndex = 0; writeIndex < numOfUnit; writeIndex++)
     {
         uint16_t lenCore;
-        if (WriteAddress % 10240 == 0)
+        if (writeAddress % 10240 == 0)
         {
-            printf("idx read: %d\n",WriteIndex);
+            printf(" idx read: %ld\n", writeIndex);
         }
         if (bldMcuRa_receiveOk((uint8_t*)buf, 1030, &lenCore, 1030) == false) return false;
 
         if (buf[3] != 0x15) return false;
         if (lenCore == 1025)
         {
-            OTA_binDataReadFromPartition(WriteAddress, bufSend, 1024);
+            OTA_binDataReadFromPartition(writeAddress, bufSend, 1024);
             if (memcmp(&buf[4], bufSend, 1024) != 0) return false;
-            WriteAddress += 1024;
+            writeAddress += 1024;
         }
         else return false;
 
-        if (WriteIndex < 511)
+        if (writeIndex < 511)
         {
-            bldMcuRa_sendMcuFrame((uint8_t*)fr_ok, 7);
+            bldMcuRa_sendMcuFrame((uint8_t*)fr_ok, 15);
         }
     }
     return true;
 }
 
-static void bldMcu_task3(void *prg)
+static void bldMcuRa_task(void *prg)
 {
     vTaskDelay(500/portTICK_PERIOD_MS);
-    g_mcuVoiceOtaRunning = true;
+    g_mcuRaOtaRunning = true;
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     bldMcuRa_pinInit();
@@ -469,7 +479,7 @@ static void bldMcu_task3(void *prg)
     while(1)
     {       
         bldMcuRa_bootModeEntry();
-        uart_flush_input(UART_NUM_VOICE);
+        uart_flush_input(UART_NUM_RA);
         log_warning("Synchonous Prepare...");
         vTaskDelay(100/portTICK_PERIOD_MS);
 
@@ -575,12 +585,12 @@ static void bldMcu_task3(void *prg)
 
 void bldMcuRa_taskUpdate()
 {
-    if (g_mcuVoiceOtaRunning) 
+    if (g_mcuRaOtaRunning) 
     {
-        log_error("Task OTA for mcu voice is running");
+        log_error("Task OTA for mcu ra is running");
         return;
     }
-    xTaskCreatePinnedToCore(bldMcu_task3, "bldMcu_task3", 4*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreate(bldMcuRa_task, "bldMcuRa_task", 4096, NULL, 5, NULL);
 }
 
 /***********************************************/

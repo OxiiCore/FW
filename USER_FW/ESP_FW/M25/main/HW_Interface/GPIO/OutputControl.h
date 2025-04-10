@@ -26,11 +26,13 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define DK_RES          GPIO_NUM_13
-#define DK_MD           GPIO_NUM_18
+#define LED_INDICATE    GPIO_NUM_2
 
-#define HMI_RES         GPIO_NUM_27
-#define HMI_MD          GPIO_NUM_14
+#define DK_RES          GPIO_NUM_21
+#define DK_MD           GPIO_NUM_23
+
+#define HMI_RES         GPIO_NUM_25
+#define HMI_MD          GPIO_NUM_26
 
 /* Exported functions ------------------------------------------------------- */
 void GPIO_Initialize();

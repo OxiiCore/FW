@@ -32,18 +32,11 @@
 #define BUF_SIZE_RX             (512)
 #define RD_BUF_SIZE_RX          (BUF_SIZE_RX)
 
-#define RX_RXD_PIN              (GPIO_NUM_23)
-#define RX_TXD_PIN              (GPIO_NUM_22)
+#define RX_RXD_PIN              (GPIO_NUM_4)
+#define RX_TXD_PIN              (GPIO_NUM_17)
 
 #define MAX_NUM_CMD_RX          (10)
 #define MAX_NUM_STR_RX          (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
-
-/*******************************************************************************
- * Extern Variables
- ******************************************************************************/
-extern uint16_t rx_mcu_firm;
-extern uint16_t rx_mcu_hard;
-extern uint16_t rx_mcu_model;
 
 /*******************************************************************************
  * Typedef Variables
@@ -138,9 +131,7 @@ void uartRx_handleVersion(uint8_t* data_in)
     }
     printf("Uart_Mcu_Rx: hw_ver %d, fw_ver %d, md_ver %d\n", hw_ver, fw_ver, md_ver);
 
-    rx_mcu_firm = fw_ver;
-    rx_mcu_hard = hw_ver;
-    rx_mcu_model = md_ver;
+    bldMcuRx_updateInfoMcu(hw_ver, fw_ver, md_ver);
 }
 
 void uartRx_sendGetInfo()
@@ -150,21 +141,21 @@ void uartRx_sendGetInfo()
 
 void uartRx_handleMcuUpdate(uint8_t* data_in)
 {
-    char* property = NULL;
-    char* data = NULL;
-    char* ptok = strtok((char*)data_in, ",");
+    // char* property = NULL;
+    // char* data = NULL;
+    // char* ptok = strtok((char*)data_in, ",");
 
-    if (ptok == NULL)
-    {
-        return;
-    }
-    property = ptok;
-    ptok = strtok(NULL, ",");
-    if (ptok == NULL)
-    {
-        return;
-    }
-    data = ptok;
+    // if (ptok == NULL)
+    // {
+    //     return;
+    // }
+    // property = ptok;
+    // ptok = strtok(NULL, ",");
+    // if (ptok == NULL)
+    // {
+    //     return;
+    // }
+    // data = ptok;
 }
 
 void uartRx_HandleMcuReset(uint8_t* data_in)
