@@ -40,8 +40,9 @@
 #define log_warning(format, ...)
 #endif
 
-#define EVT_CONTROL_PROPERTY "CP"
-#define EVT_UPDATE_FIRMWARE "UF"
+#define EVT_CONTROL_PROPERTY 	"CP"
+#define EVT_UPDATE_FIRMWARE 	"UF"
+#define EVT_CHECK_CONNECT 		"CC"
 
 /*******************************************************************************
  * Extern Variables
@@ -336,7 +337,7 @@ void Oxii_processCmd(char *data)
 				if (cJSON_GetObjectItem(msgObject, "d")->valueint) end_active_device = true;
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_USER_DATA) == 0)
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_USER_DATA) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
@@ -357,21 +358,66 @@ void Oxii_processCmd(char *data)
 				if (cJSON_GetObjectItem(msgObject,"d")->valueint) GatewayConfig_init();
 			}
 		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_STATE_COOKER) == 0)
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_COOKER_LEVEL) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
-				uint8_t id = atoi(topic_filter[LOCAL_ID]);
-				uint8_t state = cJSON_GetObjectItem(msgObject,"d")->valueint;
-
-				switch (id)
+				cJSON* data_ojb = cJSON_GetObjectItem(msgObject, "d");
+				if (cJSON_HasObjectItem(data_ojb, "id") && cJSON_HasObjectItem(data_ojb, "value"))
 				{
-					case INCOOK_1:
-						uartCook1_sendCook1State(state, true);
-						break;
-					case INCOOK_2:
-						uartCook2_sendCook2State(state, true);
-						break;
+					uint8_t id = cJSON_GetObjectItem(data_ojb, "id")->valueint;
+					int8_t val = cJSON_GetObjectItem(data_ojb, "value")->valueint;
+					switch (id)
+					{
+						case INCOOK_1:
+							uartCook1_sendCook1Level(val, true);
+							break;
+						case INCOOK_2:
+							uartCook2_sendCook2Level(val, true);
+							break;
+					}
+				}
+			}
+		}
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_COOKER_POWER) == 0)
+		{
+			if (cJSON_HasObjectItem(msgObject, "d"))
+			{
+				cJSON* data_ojb = cJSON_GetObjectItem(msgObject, "d");
+				if (cJSON_HasObjectItem(data_ojb, "id") && cJSON_HasObjectItem(data_ojb, "value"))
+				{
+					uint8_t id = cJSON_GetObjectItem(data_ojb, "id")->valueint;
+					uint16_t val = cJSON_GetObjectItem(data_ojb, "value")->valueint;
+					switch (id)
+					{
+						case INCOOK_1:
+							uartCook1_sendCook1Power(val, true);
+							break;
+						case INCOOK_2:
+							uartCook2_sendCook2Power(val, true);
+							break;
+					}
+				}
+			}
+		}
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_COOKER_TEMP) == 0)
+		{
+			if (cJSON_HasObjectItem(msgObject, "d"))
+			{
+				cJSON* data_ojb = cJSON_GetObjectItem(msgObject, "d");
+				if (cJSON_HasObjectItem(data_ojb, "id") && cJSON_HasObjectItem(data_ojb, "value"))
+				{
+					uint8_t id = cJSON_GetObjectItem(data_ojb, "id")->valueint;
+					uint16_t val = cJSON_GetObjectItem(data_ojb, "value")->valueint;
+					switch (id)
+					{
+						case INCOOK_1:
+							uartCook1_sendCook1Temp(val, true);
+							break;
+						case INCOOK_2:
+							uartCook2_sendCook2Temp(val, true);
+							break;
+					}
 				}
 			}
 		}
@@ -379,17 +425,20 @@ void Oxii_processCmd(char *data)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
-				uint8_t id = atoi(topic_filter[LOCAL_ID]);
-				uint8_t state = cJSON_GetObjectItem(msgObject,"d")->valueint;
-
-				switch (id)
+				cJSON* data_ojb = cJSON_GetObjectItem(msgObject, "d");
+				if (cJSON_HasObjectItem(data_ojb, "id") && cJSON_HasObjectItem(data_ojb, "value"))
 				{
-					case INCOOK_1:
-						uartCook1_sendLockTouch(state);
-						break;
-					case INCOOK_2:
-						uartCook2_sendLockTouch(state);
-						break;
+					uint8_t id = cJSON_GetObjectItem(data_ojb, "id")->valueint;
+					bool val = cJSON_GetObjectItem(data_ojb, "value")->valueint;
+					switch (id)
+					{
+						case INCOOK_1:
+							uartCook1_sendLockTouch(val);
+							break;
+						case INCOOK_2:
+							uartCook2_sendLockTouch(val);
+							break;
+					}
 				}
 			}
 		}
@@ -400,7 +449,7 @@ void Oxii_processCmd(char *data)
 				cJSON* jobCountDown = cJSON_GetObjectItem(msgObject, "d");
 				if (myCronJob_countDownCallback(jobCountDown) == true)
 				{
-					myCronJob_reportAllJobCountDown();
+					sendStatusCronjobCountDown(1);
 				}
 				else sendStatusCronjobCountDown(0);
 			}
@@ -417,7 +466,7 @@ void Oxii_processCmd(char *data)
 				else sendStatusCronjobCookerMode(0);
 			}
 		}
-		else if(strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_DEVICE_RESET) == 0)
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_DEVICE_RESET) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
@@ -457,6 +506,11 @@ void Oxii_processCmd(char *data)
 
 		if (checkInfoLinkFileOta()) Proto_progressUpdateFirmware();
 		else reportOtaCheckLinkInvalid();
+	}
+	// event type: check connect (CC)
+	else if ((strcmp(topic_filter[EVENT_TYPE], EVT_CHECK_CONNECT) == 0) && (strcmp(topic_filter[USER_NAME], USER_NAME_MQTT_SMARTHIZ) == 0))
+	{
+		MQTT_PublishCheckAlive();
 	}
 
 deleteMsgObject:

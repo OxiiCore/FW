@@ -8,8 +8,12 @@
  * Include
  ******************************************************************************/
 #include "Uart_Cook_2.h"
+#include "Uart_Cook_1.h"
 #include "gateway_config.h"
 #include "MqttHandler.h"
+#include "FlashHandler.h"
+#include "myCronJob.h"
+#include "timeCheck.h"
 
 /*******************************************************************************
  * Definitions
@@ -40,6 +44,9 @@
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
+extern uint8_t g_cook1LockState;
+extern cook1_state_t g_cook1State;
+extern schCountDown_t myJobCountDown;
 
 /*******************************************************************************
  * Typedef Variables
@@ -56,11 +63,11 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuCook2OtaRunning = false;
-uint8_t g_cook2State = 0;
 uint8_t g_cook2LockState = 0;
 uint16_t cook2_mcu_hard = 0;
 uint16_t cook2_mcu_firm = 0;
 uint16_t cook2_mcu_model = 0;
+cook2_state_t g_cook2State = {0};
 QueueHandle_t s_uartQueue_cook2;
 
 /*******************************************************************************
@@ -70,6 +77,7 @@ void uartCook2_HandleMcuReset(uint8_t* data_in);
 void uartCook2_handleVersion(uint8_t* data_in);
 void uartCook2_handleMcuUpdate(uint8_t* data_in);
 void uartCook2_handleHardResetCmd(uint8_t* data_in);
+void uartCook2_handleError(uint8_t* data_in);
 
 /*******************************************************************************
  * Command
@@ -80,6 +88,7 @@ cook2_command_packet_t cook2_cmd_user[MAX_NUM_CMD_COOK_2] =
     {"MCU_INFO", uartCook2_handleVersion},
     {"UP", uartCook2_handleMcuUpdate},
     {"HARD_RESET", uartCook2_handleHardResetCmd},
+    {"ERROR", uartCook2_handleError},
 };
 
 /*******************************************************************************
@@ -143,10 +152,24 @@ void uartCook2_sendGetInfo()
 	uartCook2_sendMeassage("[MCU_INFO,1]");
 }
 
-void uartCook2_sendCook2State(uint8_t state, bool ack)
+void uartCook2_sendCook2Level(int8_t val, bool ack)
 {
     char buf[100];
-    sprintf(buf,"[CP,POWER,%d:%d]", state, ack);
+    sprintf(buf,"[CP,LEVEL,%d:%d]", val, ack);
+    uartCook2_sendMeassage(buf);
+}
+
+void uartCook2_sendCook2Power(uint16_t val, bool ack)
+{
+    char buf[100];
+    sprintf(buf,"[CP,POWER,%d:%d]", val, ack);
+    uartCook2_sendMeassage(buf);
+}
+
+void uartCook2_sendCook2Temp(uint16_t val, bool ack)
+{
+    char buf[100];
+    sprintf(buf,"[CP,TEMP,%d:%d]", val, ack);
     uartCook2_sendMeassage(buf);
 }
 
@@ -157,10 +180,31 @@ void uartCook2_sendLockTouch(bool state)
     uartCook2_sendMeassage(buf);
 }
 
+void uartCook2_sendCountDown(uint32_t val)
+{
+    char buf[100];
+    sprintf(buf,"[CP,COUNT_DOWN,%lu]", val);
+    uartCook2_sendMeassage(buf);
+}
+
+void uartCook2_resetCountDown(bool state)
+{
+    char buf[100];
+    sprintf(buf,"[CP,RST_COUNT_DOWN,%d]", state);
+    uartCook2_sendMeassage(buf);
+}
+
 void uartCook2_sendGetData()
 {
     char buf[100];
     sprintf(buf,"[CP,GET_DATA,1]");
+    uartCook2_sendMeassage(buf);
+}
+
+void uartCook2_sendGetError()
+{
+    char buf[100];
+    sprintf(buf,"[CP,GET_ERR,1]");
     uartCook2_sendMeassage(buf);
 }
 
@@ -182,15 +226,41 @@ void uartCook2_handleMcuUpdate(uint8_t* data_in)
     }
     data = ptok;
 
-    if (strcmp(property, "POWER") == 0)
+    if (strcmp(property, "LEVEL") == 0)
     {
-        g_cook2State = atoi(data);
-        MQTT_PublishInCookState(INCOOK_2, g_cook2State);
+        g_cook2State.cook2_level = atoi(data);
+        MQTT_PublishInCookLevel(g_cook1State.cook1_level, g_cook2State.cook2_level);
+    }
+    else if (strcmp(property, "POWER") == 0)
+    {
+        g_cook2State.cook2_power = atoi(data);
+        MQTT_PublishInCookPower(g_cook1State.cook1_power, g_cook2State.cook2_power);
+    }
+    else if (strcmp(property, "TEMP") == 0)
+    {
+        g_cook2State.cook2_temp = atoi(data);
+        MQTT_PublishInCookTemp(g_cook1State.cook1_temp, g_cook2State.cook2_temp);
+    }
+    else if (strcmp(property, "COUNT_DOWN") == 0)
+    {
+        myJobCountDown.job_countDown[1].state = 1;
+        myJobCountDown.job_countDown[1].time_run = atoi(data);
+        FlashHandler_saveJobCountDownInStore();
+        myCronJob_logJobCountDown();
+        myCronJob_reportAllJobCountDown();
+    }
+    else if (strcmp(property, "RST_COUNT_DOWN") == 0)
+    {
+        myJobCountDown.job_countDown[1].state = 0;
+        myJobCountDown.job_countDown[1].time_run = 0;
+        FlashHandler_saveJobCountDownInStore();
+        myCronJob_logJobCountDown();
+        myCronJob_reportAllJobCountDown();
     }
     else if (strcmp(property, "LOCK_TOUCH") == 0)
     {
         g_cook2LockState = atoi(data);
-        MQTT_PublishLockTouch(g_cook2LockState);
+        MQTT_PublishStateLockTouch(g_cook1LockState, g_cook2LockState);
     }
 }
 
@@ -202,6 +272,11 @@ void uartCook2_handleHardResetCmd(uint8_t* data_in)
 void uartCook2_HandleMcuReset(uint8_t* data_in)
 {
 	uartCook2_sendGetInfo();
+}
+
+void uartCook2_handleError(uint8_t* data_in)
+{
+
 }
 
 void uartCook2_handleFrameMcuTouch(uint8_t *data_rcv, uint16_t length)

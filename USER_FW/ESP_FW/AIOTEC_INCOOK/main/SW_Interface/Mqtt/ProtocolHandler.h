@@ -25,7 +25,11 @@ typedef struct
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define PROPERTY_CODE_STATE_COOKER   	"W_SWITCH"
+#define PROPERTY_CODE_CHECK_ALIVE		"Check_Alive"
+
+#define PROPERTY_CODE_COOKER_LEVEL   	"cooker_level"
+#define PROPERTY_CODE_COOKER_POWER   	"cooker_power"
+#define PROPERTY_CODE_COOKER_TEMP    	"cooker_temp"
 #define PROPERTY_CODE_LOCK_TOUCH 		"lock_touch"
 
 #define PROPERTY_CODE_ACTIVE_DEVICE  	"activeUse"
@@ -48,6 +52,8 @@ typedef struct
 #define PRO_CODE_COOK_MODE				"cook_mode"
 #define PRO_CODE_COOK_MODE_CURRENT		"cook_mode_current"
 #define PRO_CODE_COOK_MODE_SETTING		"cook_mode_setting"
+
+#define PROPERTY_CODE_ERROR_COOKER 		"error_cooker"
 
 #define NAME_UPDATE_FIRMWARE 			"up_fw_info"
 #define KEY_VERSION_FW_OLD				"ver_fw_old"

@@ -378,33 +378,51 @@ void MQTT_PublishRssi(int8_t newRssi)
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
-void MQTT_PublishInCookState(uint8_t id, uint8_t state)
+void MQTT_PublishInCookLevel(int8_t val_1, int8_t val_2)
 {
-	char localIdStr[10];
-	sprintf(localIdStr, "%d", id);
-    char pData[50] = "[]";
+    char pData[100] = "[]";
     char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}", state);
+    sprintf((char*)pData, "{\"d\":[%d,%d]}", val_1, val_2);
 
-    pubTopicFromProductId(g_product_Id, "UP", localIdStr, (char*)PROPERTY_CODE_STATE_COOKER, pubTopicName); 
+    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_COOKER_LEVEL, pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
-void MQTT_PublishLockTouch(uint8_t state)
+void MQTT_PublishInCookPower(uint16_t val_1, uint16_t val_2)
 {
-    char pData[50] = "[]";
+    char pData[100] = "[]";
     char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}", state);
+    sprintf((char*)pData, "{\"d\":[%d,%d]}", val_1, val_2);
 
-    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_LOCK_TOUCH, pubTopicName); 
+    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_COOKER_POWER, pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
+}
+
+void MQTT_PublishInCookTemp(uint16_t val_1, uint16_t val_2)
+{
+    char pData[100] = "[]";
+    char pubTopicName[100] = {0};
+    sprintf((char*)pData, "{\"d\":[%d,%d]}", val_1, val_2);
+
+    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_COOKER_TEMP, pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName, pData);
+}
+
+void MQTT_PublishStateLockTouch(bool state_1, bool state_2)
+{
+	char pData[100] = "[]";
+	char pubTopicName[100] = {0};
+	sprintf((char*)pData, "{\"d\":[%d,%d]}", state_1, state_2);
+
+	pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_LOCK_TOUCH, pubTopicName); 
+	MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
 void MQTT_PublishInfoModel(uint8_t model)
 {
     char pData[50] = "[]";
     char pubTopicName[100] = {0};
-    sprintf((char*)pData,"{\"d\":%d}", model);
+    sprintf((char*)pData, "{\"d\":%d}", model);
 
     pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_UPDATE_MODEL, pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
@@ -451,6 +469,15 @@ void MQTT_PublishUserData(uint32_t userId, int8_t state)
 
     pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_USER_DATA, pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
+}
+
+void MQTT_PublishCheckAlive()
+{
+    char pData[50] = "{\"d\":1}";
+    char pubTopicName[100] = {0};
+
+    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_CHECK_ALIVE, pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName,pData);
 }
 
 void MQTT_PublishDataCommon(char* data, char* property)

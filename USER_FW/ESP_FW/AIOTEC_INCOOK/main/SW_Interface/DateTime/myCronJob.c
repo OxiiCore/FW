@@ -12,6 +12,8 @@
 #include "timeCheck.h"
 #include "ProtocolHandler.h"
 #include "MqttHandler.h"
+#include "Uart_Cook_1.h"
+#include "Uart_Cook_2.h"
 
 /*******************************************************************************
  * Definitions
@@ -478,28 +480,22 @@ bool myCronJob_countDownCallback(cJSON* jobObject)
             else
             {
                 // sau khi check job ok ghi lại dữ liệu
-                uint8_t state_write = cJSON_GetObjectItem(jobObject, "r")->valueint;
+                uint8_t state_write = cJSON_GetObjectItem(jobObject, "r")->valueint;                
                 uint8_t id_write = cJSON_GetObjectItem(jobObject, "id")->valueint;
-                uint8_t value_write = cJSON_GetObjectItem(jobObject, "v")->valueint;
-                uint64_t time_set_write = cJSON_GetObjectItem(jobObject, "c")->valuedouble;
                 time_t time_run_write = cJSON_GetObjectItem(jobObject, "t")->valueint;
 
-                myJobCountDown.job_countDown[id_write-1].state = state_write;
-                myJobCountDown.job_countDown[id_write-1].value = value_write;
-                myJobCountDown.job_countDown[id_write-1].time_set = time_set_write;
-                myJobCountDown.job_countDown[id_write-1].time_run = time_run_write;
-
-                if (FlashHandler_saveJobCountDownInStore())
+                switch (id_write)
                 {
-                    myCronJob_logJobCountDown();
-                    sendStatusCronjobCountDown(1);
-                    return true;  
+                    case INCOOK_1:
+                        if (state_write) uartCook1_sendCountDown(time_run_write);
+                        else uartCook1_resetCountDown(true);
+                        break;
+                    case INCOOK_2:
+                        if (state_write) uartCook2_sendCountDown(time_run_write);
+                        else uartCook2_resetCountDown(true);
+                        break;
                 }
-                else
-                {
-                    log_error("Job countdown setting save fail");
-                    return false;
-                }
+                return true;
             }
         }
         else
@@ -565,7 +561,16 @@ bool myCronJob_cookerModeCallback(cJSON* jobObject)
                         myCronJob_logCookerMode();
                         sendStatusCronjobCookerMode(1);
                         step_cook_mode[id_write-1] = 0;
-                        return true;  
+                        switch (id_write)
+                        {
+                            case INCOOK_1:
+                                uartCook1_resetCountDown(true);
+                                break;
+                            case INCOOK_2:
+                                uartCook2_resetCountDown(true);
+                                break;
+                        }
+                        return true;
                     }
                     else
                     {

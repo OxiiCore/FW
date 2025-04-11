@@ -218,28 +218,28 @@ void mySheduleExecute(void* arg)
 	// }
 
 	/* chạy kiểu countdown */
-	for (uint8_t sch_countdown = 0; sch_countdown < MAX_NUM_CMD_ARRAY; sch_countdown++)
-	{
-		if (myJobCountDown.job_countDown[sch_countdown].state == 1)
-		{
-			if (time_now >= myJobCountDown.job_countDown[sch_countdown].time_set)
-			{
-				if ((time_now - myJobCountDown.job_countDown[sch_countdown].time_set) >= myJobCountDown.job_countDown[sch_countdown].time_run)
-				{
-					switch (sch_countdown+1)
-					{
-						case INCOOK_1:
-							uartCook1_sendCook1State(myJobCountDown.job_countDown[sch_countdown].value, true);
-							break;
-						case INCOOK_2:
-							uartCook2_sendCook2State(myJobCountDown.job_countDown[sch_countdown].value, true);
-							break;
-					}
-					myCronJob_reportJobCountDownCurrent(sch_countdown);
-				}
-			}
-		}	
-	}
+	// for (uint8_t sch_countdown = 0; sch_countdown < MAX_NUM_CMD_ARRAY; sch_countdown++)
+	// {
+	// 	if (myJobCountDown.job_countDown[sch_countdown].state == 1)
+	// 	{
+	// 		if (time_now >= myJobCountDown.job_countDown[sch_countdown].time_set)
+	// 		{
+	// 			if ((time_now - myJobCountDown.job_countDown[sch_countdown].time_set) >= myJobCountDown.job_countDown[sch_countdown].time_run)
+	// 			{
+	// 				switch (sch_countdown+1)
+	// 				{
+	// 					case INCOOK_1:
+	// 						uartCook1_sendCook1Level(myJobCountDown.job_countDown[sch_countdown].value, true);
+	// 						break;
+	// 					case INCOOK_2:
+	// 						uartCook2_sendCook2Level(myJobCountDown.job_countDown[sch_countdown].value, true);
+	// 						break;
+	// 				}
+	// 				myCronJob_reportJobCountDownCurrent(sch_countdown);
+	// 			}
+	// 		}
+	// 	}	
+	// }
 
 	/* chạy kiểu cooker mode */
 	for (uint8_t sch_cm = 0; sch_cm < MAX_NUM_CMD_ARRAY; sch_cm++)
@@ -251,10 +251,10 @@ void mySheduleExecute(void* arg)
 				switch (sch_cm+1)
 				{
 					case INCOOK_1:
-						uartCook1_sendCook1State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						uartCook1_sendCook1Level(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
 						break;
 					case INCOOK_2:
-						uartCook2_sendCook2State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						uartCook2_sendCook2Level(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
 						break;
 				}
 				printf(" Cooker Mode: Id-[%d], Power-[%d], Time_Set-[%lld], Time_Now-[%lld], Interval-[%lld]\n", sch_cm+1, 
@@ -269,10 +269,10 @@ void mySheduleExecute(void* arg)
 				switch (sch_cm+1)
 				{
 					case INCOOK_1:
-						uartCook1_sendCook1State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						uartCook1_sendCook1Level(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
 						break;
 					case INCOOK_2:
-						uartCook2_sendCook2State(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
+						uartCook2_sendCook2Level(myCookMode[sch_cm].value[step_cook_mode[sch_cm]], true);
 						break;
 				}
 				printf(" Cooker Mode: Id-[%d], Power-[%d], Time_Set-[%lld], Time_Now-[%lld], Interval-[%lld]\n", sch_cm+1, 
@@ -287,10 +287,10 @@ void mySheduleExecute(void* arg)
 				switch (sch_cm+1)
 				{
 					case INCOOK_1:
-						uartCook1_sendCook1State(0, true);
+						uartCook1_sendCook1Level(0, true);
 						break;
 					case INCOOK_2:
-						uartCook2_sendCook2State(0, true);
+						uartCook2_sendCook2Level(0, true);
 						break;
 				}
 				printf(" Cooker Mode: Id-[%d], Power-[0], Time_Set-[%lld], Time_Now-[%lld], Interval-[%lld]\n", sch_cm+1, 
