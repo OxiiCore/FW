@@ -32,8 +32,8 @@
 #define BUF_SIZE_RA             (512)
 #define RD_BUF_SIZE_RA          (BUF_SIZE_RA)
 
-#define RA_RXD_PIN              (GPIO_NUM_13)
-#define RA_TXD_PIN              (GPIO_NUM_14)
+#define RA_RXD_PIN              (GPIO_NUM_32)
+#define RA_TXD_PIN              (GPIO_NUM_33)
 
 #define MAX_NUM_CMD_RA          (10)
 #define MAX_NUM_STR_RA          (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','

@@ -28,11 +28,11 @@ typedef enum
 /* Exported macro ------------------------------------------------------------*/
 #define LED_INDICATE    GPIO_NUM_2
 
-#define DK_RES          GPIO_NUM_21
-#define DK_MD           GPIO_NUM_23
+#define DK_RES          GPIO_NUM_12
+#define DK_MD           GPIO_NUM_13
 
-#define HMI_RES         GPIO_NUM_25
-#define HMI_MD          GPIO_NUM_26
+#define HMI_RES         GPIO_NUM_26
+#define HMI_MD          GPIO_NUM_27
 
 /* Exported functions ------------------------------------------------------- */
 void GPIO_Initialize();
