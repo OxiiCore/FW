@@ -110,7 +110,7 @@ void FlashHandler_getDataOtaInStore()
 {
     if (FlashHandler_getData(NAME_UPDATE_FIRMWARE, KEY_VERSION_FW_OLD, &versionFwOld_t))
     {
-        log_warning("Old Version ESP: %d", versionFwOld_t.versionEspOld);
+        log_warning("Old Version ESP: %d", versionFwOld_t.old_version_esp);
     }
     else 
     {

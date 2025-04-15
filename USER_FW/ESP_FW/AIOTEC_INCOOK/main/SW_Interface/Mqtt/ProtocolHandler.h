@@ -14,7 +14,10 @@
 /* Exported types ------------------------------------------------------------*/
 typedef struct
 {
-	uint16_t versionEspOld;
+	uint16_t old_version_esp;
+	uint16_t old_version_rx1;
+	uint16_t old_version_rx2;
+	int8_t caseUpdateFw;
 } versionFwOld;
 
 typedef struct 
@@ -64,6 +67,8 @@ typedef struct
 #define MIN_LEN_COMMON 					9
 #define MAX_LEN_ESP 					10
 #define MIN_LEN_ESP 					8
+#define MAX_LEN_RX 						7
+#define MIN_LEN_RX 						4
 
 /* Exported functions ------------------------------------------------------- */
 void sendStatusCronjob(uint8_t valueSend);

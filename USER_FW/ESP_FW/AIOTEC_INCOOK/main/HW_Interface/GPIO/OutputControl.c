@@ -163,26 +163,26 @@ void Out_initResetMcuCook1()
 {
 	gpio_reset_pin(RES_COOK1);
     gpio_set_direction(RES_COOK1, GPIO_MODE_OUTPUT);
-    printf("Output_Control: Init Pin Reset MCU RA\n");
+    log_warning("Init Pin Reset MCU RX1\n");
 }
 
 void Out_deinitResetMcuCook1()
 {
-    gpio_set_direction(RES_COOK1, GPIO_MODE_DISABLE);
-    printf("Output_Control: Deinit Pin Reset MCU RA\n");
+	gpio_reset_pin(RES_COOK1);
+    log_warning("Deinit Pin Reset MCU RX1\n");
 }
 
 void Out_initResetMcuCook2()
 {
 	gpio_reset_pin(RES_COOK2);
     gpio_set_direction(RES_COOK2, GPIO_MODE_OUTPUT);
-    printf("Output_Control: Init Pin Reset MCU RX\n");
+    log_warning("Init Pin Reset MCU RX2\n");
 }
 
 void Out_deinitResetMcuCook2()
 {
-    gpio_set_direction(RES_COOK2, GPIO_MODE_DISABLE);
-    printf("Output_Control: Deinit Pin Reset MCU RX\n");
+	gpio_reset_pin(RES_COOK2);
+	log_warning("Deinit Pin Reset MCU RX2\n");
 }
 
 void Reset_Mcu_Cook1()
@@ -198,7 +198,7 @@ void Reset_Mcu_Cook1()
 
 void Reset_Mcu_Cook2()
 {
-	Out_initResetMcuCook1();
+	Out_initResetMcuCook2();
     gpio_set_level(RES_COOK2, 1);
     vTaskDelay(10/portTICK_PERIOD_MS);
     gpio_set_level(RES_COOK2, 0);
@@ -212,9 +212,9 @@ void Restart_Device(bool state)
 	if (state == true)
 	{
 		MQTT_PublishData("1", PROPERTY_CODE_DEVICE_RESET);
-		Reset_Mcu_Cook2();
-		vTaskDelay(100/portTICK_PERIOD_MS);
 		Reset_Mcu_Cook1();
+		vTaskDelay(100/portTICK_PERIOD_MS);
+		Reset_Mcu_Cook2();
 		vTaskDelay(100/portTICK_PERIOD_MS);
         ESP_resetChip();
 	}

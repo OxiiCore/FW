@@ -48,23 +48,29 @@
  * Extern Variables
  ******************************************************************************/
 extern bool begin_active_device, end_active_device;
-extern bool needCheckVersionEspOTA;
+extern bool needCheckVersionEspOta;
 extern bool g_mqttHaveNewCertificate;
 extern char topic_filter[4][30];
 extern char g_product_Id[PRODUCT_ID_LEN];
+extern uint16_t cook1_mcu_firm;
+extern uint16_t cook2_mcu_firm;
 
 /*******************************************************************************
  * Variables
  ******************************************************************************/
 bool s_taskUpdateFirmware = false;
-bool checkStateOtaEsp = false;
-char *linkFileEsp = NULL;
+bool checkStateOtaEsp = false, checkStateOtaRx = false;
+char *linkFileEsp = NULL, *linkFileRx1 = NULL, *linkFileRx2 = NULL;
+char *valueMd5Esp = NULL, *valueMd5Rx1 = NULL, *valueMd5Rx2 = NULL;
 
 uint16_t lenCert = 0;
 uint16_t lenKey = 0;
 
 versionFwOld versionFwOld_t = {
-	.versionEspOld = 0,
+	.old_version_esp = 0,
+	.old_version_rx1 = 0,
+	.old_version_rx2 = 0,
+	.caseUpdateFw = -1,
 };
 confirmEndOta confirmEndOta_t = {
 	.state = false,
@@ -103,21 +109,296 @@ static void task_processUF(void *arg)
 {
 	s_taskUpdateFirmware = true;
 	log_warning("Begin task process update firmware");
+	switch (versionFwOld_t.caseUpdateFw)
+	{
+		case 1: // OTA ESP
+			{
+				log_warning(" --> OTA For ESP");
+				if (OTA_Md5_Checksum_File(linkFileEsp, PHASE_OTA_MCU_ESP) == true)
+				{
+					char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Ok\"}";
+					MQTT_PublishStateUpdateFirmware(data_send);
 
-	log_warning(" --> OTA For ESP");
-	char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Ok\"}";
-	MQTT_PublishStateUpdateFirmware(data_send);
+					needCheckVersionEspOta = false;
+					checkStateOtaEsp = true;
+					Flash_saveStateOtaEsp();
+					
+					OTA_Http_Do_Ota(PHASE_OTA_MCU_ESP);
+					OTA_Program_Esp();
+				}
+				else 
+				{
+					char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Fail\"}";
+					MQTT_PublishStateUpdateFirmware(data_send);
+					reportOtaFailure();
+				}
+			}
+			break;
+		case 2:	// OTA ESP & RX1
+			{
+				uint8_t step_ota = 1;
+				switch (step_ota)
+				{
+					case 1: // OTA For RX1
+						log_warning(" --> OTA For RX1");
+						if (OTA_Md5_Checksum_File(linkFileRx1, PHASE_OTA_MCU_RX1) == true)
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx1_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
 
-	needCheckVersionEspOTA = false;
-	checkStateOtaEsp = true;
-	Flash_saveStateOtaEsp();
+							checkStateOtaRx = true;
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_RX1);
 
-	OTA_http_DoOTA(linkFileEsp, PHASE_OTA_ESP);
+							while (checkStateOtaRx)
+							{
+								log_warning(" --> Updating Firmware Mcu RX1...");
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							vTaskDelay(5000/portTICK_PERIOD_MS); // chờ 5s để quá trình OTA RX1 kết thúc hoàn toàn
 
-	vTaskDelay(2000/portTICK_PERIOD_MS);
-	free(linkFileEsp);
+							if (versionFwOld_t.old_version_rx1 != cook1_mcu_firm)
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx1_Success\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
 
+								versionFwOld_t.old_version_rx1 = cook1_mcu_firm;
+								Flash_saveOldVersionFirmware();
+
+								step_ota = 2;
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							else 
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx1_Fail\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx1 = cook1_mcu_firm;
+								Flash_saveOldVersionFirmware();
+								reportOtaFailure();
+								break;
+							}
+						}
+						else 
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx1_Fail\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+							reportOtaFailure();
+						}
+					case 2: // OTA For ESP
+						log_warning(" --> OTA For ESP");
+						if (OTA_Md5_Checksum_File(linkFileEsp, PHASE_OTA_MCU_ESP) == true)
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+
+							needCheckVersionEspOta = false;
+							checkStateOtaEsp = true;
+							Flash_saveStateOtaEsp();
+							
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_ESP);
+							OTA_Program_Esp();
+						}
+						else 
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Fail\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+							reportOtaFailure();
+						}
+						break;
+				}
+			}
+			break;
+		case 3: // OTA ESP & RX2
+			{
+				uint8_t step_ota = 1;
+				switch (step_ota)
+				{
+					case 1: // OTA For RX2
+						log_warning(" --> OTA For RX2");
+						if (OTA_Md5_Checksum_File(linkFileRx2, PHASE_OTA_MCU_RX2) == true)
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx2_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+
+							checkStateOtaRx = true;
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_RX2);
+
+							while (checkStateOtaRx)
+							{
+								log_warning(" --> Updating Firmware Mcu RX2...");
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							vTaskDelay(5000/portTICK_PERIOD_MS); // chờ 5s để quá trình OTA RX2 kết thúc hoàn toàn
+
+							if (versionFwOld_t.old_version_rx2 != cook2_mcu_firm)
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx2_Success\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx2 = cook2_mcu_firm;
+								Flash_saveOldVersionFirmware();
+
+								step_ota = 2;
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							else 
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx2_Fail\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx2 = cook2_mcu_firm;
+								Flash_saveOldVersionFirmware();
+								reportOtaFailure();
+								break;
+							}
+						}
+						else 
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx2_Fail\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+							reportOtaFailure();
+						}
+					case 2: // OTA For ESP
+						log_warning(" --> OTA For ESP");
+						if (OTA_Md5_Checksum_File(linkFileEsp, PHASE_OTA_MCU_ESP) == true)
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+
+							needCheckVersionEspOta = false;
+							checkStateOtaEsp = true;
+							Flash_saveStateOtaEsp();
+							
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_ESP);
+							OTA_Program_Esp();
+						}
+						else 
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Fail\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+							reportOtaFailure();
+						}
+						break;
+				}
+			}
+			break;
+		case 4:	// OTA ESP & RX1 & RX2
+			{
+				uint8_t step_ota = 1;
+				switch (step_ota)
+				{
+					case 1: // OTA For RX1
+						log_warning(" --> OTA For RX1");
+						if (OTA_Md5_Checksum_File(linkFileRx2, PHASE_OTA_MCU_RX1) == true)
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx1_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+
+							checkStateOtaRx = true;
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_RX1);
+
+							while (checkStateOtaRx)
+							{
+								log_warning(" --> Updating Firmware Mcu RX1...");
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							vTaskDelay(5000/portTICK_PERIOD_MS); // chờ 5s để quá trình OTA RX1 kết thúc hoàn toàn
+
+							if (versionFwOld_t.old_version_rx1 != cook1_mcu_firm)
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx1_Success\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx1 = cook1_mcu_firm;
+								Flash_saveOldVersionFirmware();
+
+								step_ota = 2;
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							else 
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx1_Fail\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx1 = cook1_mcu_firm;
+								Flash_saveOldVersionFirmware();
+								reportOtaFailure();
+								break;
+							}
+						}
+						else 
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx1_Fail\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+							reportOtaFailure();
+						}
+					case 2: // OTA For RX2
+						log_warning(" --> OTA For RX2");
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Rx2_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+
+							checkStateOtaRx = true;
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_RX2);
+
+							while (checkStateOtaRx)
+							{
+								log_warning(" --> Updating Firmware Mcu RX2...");
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							vTaskDelay(5000/portTICK_PERIOD_MS); // chờ 5s để quá trình OTA RX2 kết thúc hoàn toàn
+
+							if (versionFwOld_t.old_version_rx2 != cook2_mcu_firm)
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx2_Success\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx2 = cook2_mcu_firm;
+								Flash_saveOldVersionFirmware();
+
+								step_ota = 3;
+								vTaskDelay(5000/portTICK_PERIOD_MS);
+							}
+							else 
+							{
+								char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Ota_Rx2_Fail\"}";
+								MQTT_PublishStateUpdateFirmware(data_send);
+
+								versionFwOld_t.old_version_rx2 = cook2_mcu_firm;
+								Flash_saveOldVersionFirmware();
+								reportOtaFailure();
+								break;
+							}
+						}
+					case 3: // OTA For ESP
+						log_warning(" --> OTA For ESP");
+						if (OTA_Md5_Checksum_File(linkFileEsp, PHASE_OTA_MCU_ESP) == true)
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Ok\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+
+							needCheckVersionEspOta = false;
+							checkStateOtaEsp = true;
+							Flash_saveStateOtaEsp();
+							
+							OTA_Http_Do_Ota(PHASE_OTA_MCU_ESP);
+							OTA_Program_Esp();
+						}
+						else 
+						{
+							char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data_Esp_Fail\"}";
+							MQTT_PublishStateUpdateFirmware(data_send);
+							reportOtaFailure();
+						}
+						break;
+				}
+			}
+			break;
+	}
+
+	vTaskDelay(1000/portTICK_PERIOD_MS);
 	log_warning("Delete task process update firmware");
+	s_taskUpdateFirmware = false;
     vTaskDelete(NULL);
 }
 
@@ -136,12 +417,14 @@ void Proto_progressUpdateFirmware()
 	char data_send[100] = "{\"Begin\":1,\"End\":0,\"Status\":\"Check_Data\"}";
 	MQTT_PublishStateUpdateFirmware(data_send);
 
-	versionFwOld_t.versionEspOld = FIRM_VER;
+	versionFwOld_t.old_version_esp = FIRM_VER;
+	versionFwOld_t.old_version_rx1 = cook1_mcu_firm;
+	versionFwOld_t.old_version_rx2 = cook2_mcu_firm;
 	Flash_saveOldVersionFirmware();
 
 	BLE_releaseBle();
 
-	xTaskCreate(task_processUF, "task_processUF", 4*1024, NULL, 5, NULL);
+	xTaskCreate(task_processUF, "task_processUF", 10*1024, NULL, 3, NULL);
 }
 
 static void task_checkStateServer(void *arg) 
@@ -172,7 +455,7 @@ void checkEndOtaFromServer()
 
 void checkUpdateVerFwEsp()
 {
-    if (versionFwOld_t.versionEspOld != FIRM_VER)
+    if (versionFwOld_t.old_version_esp != FIRM_VER)
     {
 		char data_send[100] = "{\"Begin\":0,\"End\":1,\"Status\":\"Success\"}";
 	    MQTT_PublishStateUpdateFirmware(data_send);
@@ -181,7 +464,7 @@ void checkUpdateVerFwEsp()
 		strcpy(confirmEndOta_t.dataSend, data_send);
 		Flash_saveStateEndOta();
 
-        versionFwOld_t.versionEspOld = FIRM_VER;
+        versionFwOld_t.old_version_esp = FIRM_VER;
         Flash_saveOldVersionFirmware();
 
 		checkStateOtaEsp = false;
@@ -193,27 +476,27 @@ void checkUpdateVerFwEsp()
 	}
 }
 
-bool checkInfoLinkFileOtaEsp(char* linkEsp)
+bool checkLinkFileOta(char* link, char* mcu_name)
 {
-	char *findStrEsp = NULL, *findInfoVersion = NULL;
-	char *infoMcu = NULL, *infoModel = NULL, *infoVersionCommon = NULL, *infoVersionEsp = NULL;
+	char *findStrMcu = NULL, *findInfoVersion = NULL;
+	char *infoMcu = NULL, *infoModel = NULL, *infoVersionCommon = NULL, *infoVersionEsp = NULL, *infoVersionRx = NULL;
 
-	findStrEsp = strstr(linkEsp, "ESP-");
-	if (findStrEsp == NULL) 
+	findStrMcu = strstr(link, mcu_name);
+	if (findStrMcu == NULL) 
 	{
-		log_error("Link file esp invalid");
+		log_error("Link file %s invalid", mcu_name);
 		return false;
 	}
 	else 
 	{
-		log_info("Name file: %s", findStrEsp);
+		log_info("Name file: %s", findStrMcu);
 		
-		infoMcu = strtok(findStrEsp, "-");
+		infoMcu = strtok(findStrMcu, "-");
 		log_info("MCU name: %s", infoMcu);
 
 		infoModel = strtok(NULL, "-");
 		if (infoModel == NULL) {
-			log_error("Link file esp invalid");
+			log_error("Link file %s invalid", mcu_name);
 			return false;
 		}
 		else {
@@ -222,21 +505,27 @@ bool checkInfoLinkFileOtaEsp(char* linkEsp)
 
 				infoVersionCommon = strtok(NULL, "-");
 				if ((infoVersionCommon == NULL) || (strlen(infoVersionCommon) < MIN_LEN_COMMON) || (strlen(infoVersionCommon) > MAX_LEN_COMMON)) {
-					log_error("Link file esp invalid");
+					log_error("Link file %s invalid", mcu_name);
 					return false;
 				}
 				infoVersionEsp = strtok(NULL, "-");
 				if ((infoVersionEsp == NULL) || (strlen(infoVersionEsp) < MIN_LEN_ESP) || (strlen(infoVersionEsp) > MAX_LEN_ESP)) {
-					log_error("Link file esp invalid");
+					log_error("Link file %s invalid", mcu_name);
+					return false;
+				}
+				infoVersionRx = strtok(NULL, "-");
+				if ((infoVersionRx == NULL) || (strlen(infoVersionRx) < MIN_LEN_RX) || (strlen(infoVersionRx) > MAX_LEN_RX)) {
+					log_error("Link file %s invalid", mcu_name);
 					return false;
 				}
 				else {
 					log_info("Common verion name: %s", infoVersionCommon);
 					log_info("ESP verion name: %s", infoVersionEsp);
+					log_info("RX verion name: %s", infoVersionRx);
 
 					findInfoVersion = strtok(infoVersionCommon, "_");
 					if (infoVersionCommon == NULL) {
-						log_error("Link file esp invalid");
+						log_error("Link file %s invalid", mcu_name);
 						return false;
 					}
 					else {
@@ -245,8 +534,7 @@ bool checkInfoLinkFileOtaEsp(char* linkEsp)
 							
 							findInfoVersion = strtok(NULL, "_");
 							if (findInfoVersion != NULL) {
-								int checkVerCommon_Temp = 0;
-								checkVerCommon_Temp = atoi(findInfoVersion);
+								int checkVerCommon_Temp = atoi(findInfoVersion);
 								if (checkVerCommon_Temp > COMMON_VER) {
 									log_info("Common verion: %d", checkVerCommon_Temp);
 									return true;
@@ -276,21 +564,75 @@ bool checkInfoLinkFileOtaEsp(char* linkEsp)
 	}
 }
 
-bool checkInfoLinkFileOta()
+bool checkConditionOta()
 {
-	char linkFileEsp_t[300];
-	bool checkLinkFileEsp;
+	char linkFileEsp_t[250], linkFileRx1_t[250], linkFileRx2_t[250];
+	bool checkLinkFileEsp = false, checklinkFileRx1 = false, checklinkFileRx2 = false;
 
-	if (strcmp(linkFileEsp, "none") == 0) 
+	if ((linkFileEsp == NULL) || (linkFileRx1 == NULL) || (linkFileRx2 == NULL) || (valueMd5Esp == NULL) || (valueMd5Rx1 == NULL) || (valueMd5Rx2 == NULL)) 
 	{
-		checkLinkFileEsp = false;
+		versionFwOld_t.caseUpdateFw = -1;
+	}
+	else if (strcmp(linkFileEsp, "none") == 0) 
+	{
+		versionFwOld_t.caseUpdateFw = -1; // nếu gửi không có link esp thì không hợp lệ
 	}
 	else 
 	{
-		strcpy(linkFileEsp_t, linkFileEsp);
-		checkLinkFileEsp = checkInfoLinkFileOtaEsp(linkFileEsp_t);
+		if ((strcmp(linkFileRx1, "none") == 0) && (strcmp(linkFileRx2, "none") == 0)) versionFwOld_t.caseUpdateFw = 1; // update mình esp
+		else if ((strcmp(linkFileRx1, "none") != 0) && (strcmp(linkFileRx2, "none") == 0)) versionFwOld_t.caseUpdateFw = 2; // update esp và rx1
+		else if ((strcmp(linkFileRx1, "none") == 0) && (strcmp(linkFileRx2, "none") != 0)) versionFwOld_t.caseUpdateFw = 3; // update esp và rx2
+		else if ((strcmp(linkFileRx1, "none") != 0) && (strcmp(linkFileRx2, "none") != 0)) versionFwOld_t.caseUpdateFw = 4; // update cả esp,rx1,rx2
+		else versionFwOld_t.caseUpdateFw = -1;
 	}
-	return checkLinkFileEsp;
+
+	if (versionFwOld_t.caseUpdateFw == -1) 
+	{
+		log_error("Link file invalid");
+		return false;
+	}
+	else if (versionFwOld_t.caseUpdateFw == 1) 
+	{
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkLinkFileOta(linkFileEsp_t, "ESP-");
+		return checkLinkFileEsp;
+	}
+	else if (versionFwOld_t.caseUpdateFw == 2) 
+	{
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkLinkFileOta(linkFileEsp_t, "ESP-");
+
+		strcpy(linkFileRx1_t, linkFileRx1);
+		checklinkFileRx1 = checkLinkFileOta(linkFileRx1_t, "RX-");
+
+		if (checkLinkFileEsp && checklinkFileRx1) return true;
+		else return false;
+	}
+	else if (versionFwOld_t.caseUpdateFw == 3) 
+	{
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkLinkFileOta(linkFileEsp_t, "ESP-");
+
+		strcpy(linkFileRx2_t, linkFileRx2);
+		checklinkFileRx2 = checkLinkFileOta(linkFileRx2_t, "RX-");
+
+		if (checkLinkFileEsp && checklinkFileRx2) return true;
+		else return false;
+	}
+	else if (versionFwOld_t.caseUpdateFw == 4) 
+	{
+		if ((strcmp(linkFileRx1, linkFileRx2) != 0) || (strcmp(valueMd5Rx1, valueMd5Rx2) != 0)) return false;
+
+		strcpy(linkFileEsp_t, linkFileEsp);
+		checkLinkFileEsp = checkLinkFileOta(linkFileEsp_t, "ESP-");
+
+		strcpy(linkFileRx1_t, linkFileRx1);
+		checklinkFileRx1 = checkLinkFileOta(linkFileRx1_t, "RX-");
+
+		if (checkLinkFileEsp && checklinkFileRx1) return true;
+		else return false;
+	}
+	return false;
 }
 
 void reportOtaCheckLinkInvalid()
@@ -299,6 +641,11 @@ void reportOtaCheckLinkInvalid()
 	MQTT_PublishStateUpdateFirmware(data_send);
 
 	free(linkFileEsp);
+	free(valueMd5Esp);
+	free(linkFileRx1);
+	free(valueMd5Rx1);
+	free(linkFileRx2);
+	free(valueMd5Rx2);
 }
 
 void reportOtaFailure()
@@ -312,7 +659,7 @@ void reportOtaFailure()
 
 	checkStateOtaEsp = false;
 	Flash_saveStateOtaEsp();
-	ESP_resetChip();
+	Restart_Device(true);
 }
 
 /*******************************************************************************
@@ -492,11 +839,32 @@ void Oxii_processCmd(char *data)
 	// event type: update firmware (UF)
 	else if ((strcmp(topic_filter[EVENT_TYPE], EVT_UPDATE_FIRMWARE) == 0) && (strcmp(topic_filter[USER_NAME], USER_NAME_MQTT_SMARTHIZ) == 0))
 	{
-		if (cJSON_HasObjectItem(msgObject, "linkOTAesp"))
+		if (cJSON_HasObjectItem(msgObject, "linkOTAesp") && cJSON_HasObjectItem(msgObject, "linkOTAmcu") && cJSON_HasObjectItem(msgObject, "linkOTAmcu2") && 	\
+			cJSON_HasObjectItem(msgObject, "md5Esp") && cJSON_HasObjectItem(msgObject, "md5Mcu") && cJSON_HasObjectItem(msgObject, "md5Mcu2"))
 		{
 			linkFileEsp = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAesp")->valuestring) + 1);
             strcpy(linkFileEsp, cJSON_GetObjectItem(msgObject, "linkOTAesp")->valuestring);
-			log_info("linkOTAesp: %s", linkFileEsp);
+			log_warning("linkOTAesp: %s", linkFileEsp);
+
+			valueMd5Esp = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "md5Esp")->valuestring) + 1);
+            strcpy(valueMd5Esp, cJSON_GetObjectItem(msgObject, "md5Esp")->valuestring);
+			printf(" --> valueMd5Esp: %s\n", valueMd5Esp);
+
+			linkFileRx1 = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAmcu")->valuestring) + 1);
+            strcpy(linkFileRx1, cJSON_GetObjectItem(msgObject, "linkOTAmcu")->valuestring);
+			log_warning("linkOTAmcu: %s", linkFileRx1);
+
+			valueMd5Rx1 = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "md5Mcu")->valuestring) + 1);
+            strcpy(valueMd5Rx1, cJSON_GetObjectItem(msgObject, "md5Mcu")->valuestring);
+			printf(" --> valueMd5Rx1: %s\n", valueMd5Rx1);
+
+			linkFileRx2 = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "linkOTAmcu2")->valuestring) + 1);
+            strcpy(linkFileRx2, cJSON_GetObjectItem(msgObject, "linkOTAmcu2")->valuestring);
+			log_warning("linkOTAmcu2: %s", linkFileRx2);
+
+			valueMd5Rx2 = (char*) malloc(strlen(cJSON_GetObjectItem(msgObject, "md5Mcu2")->valuestring) + 1);
+            strcpy(valueMd5Rx2, cJSON_GetObjectItem(msgObject, "md5Mcu2")->valuestring);
+			printf(" --> valueMd5Rx2: %s\n", valueMd5Rx2);
         }
 		else 
 		{
@@ -504,7 +872,7 @@ void Oxii_processCmd(char *data)
 			goto deleteMsgObject;
 		}
 
-		if (checkInfoLinkFileOta()) Proto_progressUpdateFirmware();
+		if (checkConditionOta() == true) Proto_progressUpdateFirmware();
 		else reportOtaCheckLinkInvalid();
 	}
 	// event type: check connect (CC)

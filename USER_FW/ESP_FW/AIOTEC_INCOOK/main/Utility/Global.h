@@ -63,14 +63,14 @@ typedef enum
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define DEVICE_NAME         "AIOTEC_INCOOK"
-#define MODEL_NAME          "HALT_BRIDGE_INCOOK_VER_1"
+#define MODEL_NAME          "HALT_BRIDGE_INCOOK_VER_2"
 
 #define COMMON_VER          (3091)
 #define VER_STRING          "3.0.9.1"
 #define FIRM_VER            (2091)
-#define HARD_VER            (1)
+#define HARD_VER            (2)
 
-#define MODEL_VER_NUMBER    (1)
+#define MODEL_VER_NUMBER    (2)
 
 #define DEVICE_PWD          "OXII"
 

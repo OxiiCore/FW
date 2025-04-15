@@ -75,7 +75,7 @@ extern confirmEndOta confirmEndOta_t;
  ******************************************************************************/
 bool needSendInfoMqtt = true;
 bool needUpdateDataActived = true;
-bool needCheckVersionEspOTA = true;
+bool needCheckVersionEspOta = true;
 bool needCheckStateEndOta = true;
 bool getInfoWifiMobileToEsp = false;
 bool serverDisconnected = false;
@@ -322,10 +322,10 @@ static void app_mainTaskCommon(void *arg)
             needUpdateDataActived = false;
         }
         // sau khi OTA cho esp kết thúc,chạy hàm kiểm tra xem update thành công hay thất bại
-        if (needCheckVersionEspOTA && checkStateOtaEsp && g_isMqttConnected)
+        if (needCheckVersionEspOta && checkStateOtaEsp && g_isMqttConnected)
         {
             checkUpdateVerFwEsp();
-            needCheckVersionEspOTA = false;
+            needCheckVersionEspOta = false;
         }
         // khi OTA xong,sẽ gửi trạng thái kết thúc cho server,nếu nhận đc phản hồi sẽ kết thúc bản tin
         if (needCheckStateEndOta && confirmEndOta_t.state && g_isMqttConnected)

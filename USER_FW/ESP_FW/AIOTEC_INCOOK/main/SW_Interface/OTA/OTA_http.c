@@ -11,6 +11,9 @@
 #include "Wifi_Handler.h"
 #include "BLE_handler.h"
 #include "WatchDog.h"
+#include "ProtocolHandler.h"
+#include "HTG_Utility.h"
+#include "BLD_mcuRx.h"
 
 /*******************************************************************************
  * Definitions
@@ -32,12 +35,25 @@
 #endif
 
 /*******************************************************************************
+ * Extern Variables
+ ******************************************************************************/
+// extern bool checkStateOtaRx1;
+// extern bool checkStateOtaRx2;
+// extern bool g_mcuRx1OtaRunning;
+// extern bool g_mcuRx2OtaRunning;
+extern char *valueMd5Esp, *valueMd5Rx1, *valueMd5Rx2;
+
+/*******************************************************************************
  * Variables
  ******************************************************************************/
-bool hasOtaTask = false;
-char s_linkDownLoad[210];
+bool s_hasOtaTask = false;
+bool s_init_ota_esp = false;
+uint8_t otaPhase = PHASE_OTA_NONE;
+uint32_t cntDelay_s = 0;
+uint32_t s_otaMcuOffset = 0;
 esp_ota_handle_t update_handle = 0;
 const esp_partition_t *update_partition = NULL;
+const esp_partition_t *partition = NULL;
 
 /*******************************************************************************
  * Prototypes
@@ -48,7 +64,68 @@ void End_Ota();
 /*******************************************************************************
  * Application Funtions
  ******************************************************************************/
-esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
+bool OTA_binDataReadFromPartition(size_t offset, void* dst, size_t size)
+{
+    uint32_t offset_max = (2656*1024);
+    if ((offset > offset_max) || (((uint32_t)offset + size) > offset_max)) 
+    {
+        log_error("Offset Fail: %d Size %d", offset, size);
+        return false;
+    }
+
+    if (esp_partition_read(partition, offset, dst, size) != ESP_OK) return false;
+    else vTaskDelay(1/portTICK_PERIOD_MS);
+    return true;
+}
+
+bool OTA_binDataWriteToPartition(size_t offset, void* dst, size_t size)
+{
+    uint32_t offset_max = (2656*1024);
+    if ((offset > offset_max) || (((uint32_t)offset + size) > offset_max)) 
+    {
+        log_error("Offset Fail: %d Size %d", offset, size);
+        return false;
+    }
+
+    if (esp_partition_write(partition, offset, dst, size) == ESP_OK) 
+    {
+        vTaskDelay(1/portTICK_PERIOD_MS);
+        return true;
+    }
+    else return false;
+}
+
+bool OTA_createGetPartitionFileDownload(uint8_t phase)
+{
+    esp_err_t err = ESP_OK;
+
+    // Find the partition map in the partition table
+    partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "storage");
+    assert(partition != NULL);
+    
+    printf("Partition Info: %s, %d, %d, %lx, %ld, Enrypted: %d\n", partition->label, partition->type, partition->subtype, partition->address, partition->size, partition->encrypted);
+    printf("Prepare Erase Partiton....\n");
+    
+    printf(" --> time \"begin\" erase partition: %s, %ld\n", partition->label, xTaskGetTickCount());
+    err = esp_partition_erase_range(partition, 0, partition->size);
+
+    if (err == ESP_OK)
+    {
+        log_warning("Erase Phase %d Done!", phase);
+        printf(" --> time \"end\" erase partition: %s, %ld\n", partition->label, xTaskGetTickCount());
+        return true;
+    }
+    else
+    {
+        log_error("Erase Phase %d Err %d", phase, err);
+        printf(" --> time \"end\" erase partition: %s, %ld\n", partition->label, xTaskGetTickCount());
+        return false;
+    }
+
+    return false;
+}
+
+static esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
 {
     switch (evt->event_id) 
     {
@@ -59,32 +136,44 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
             log_warning("HTTP_EVENT_ON_CONNECTED");
             break;
         case HTTP_EVENT_HEADER_SENT:
-            log_info("HTTP_EVENT_HEADER_SENT");
+            // log_info("HTTP_EVENT_HEADER_SENT");
             break;
         case HTTP_EVENT_ON_HEADER:
-            log_info("HTTP_EVENT_ON_HEADER, key=%s, value=%s", evt->header_key, evt->header_value);
+            // log_info("HTTP_EVENT_ON_HEADER, key=%s, value=%s", evt->header_key, evt->header_value);
             break;
         case HTTP_EVENT_ON_DATA:
-            log_info("HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
+            // log_info("HTTP_EVENT_ON_DATA, len=%ld", evt->data_len);
             if (!esp_http_client_is_chunked_response(evt->client)) 
             {
-                printf(" -> esp_ota_write.%d\n", evt->data_len);
-                esp_ota_write(update_handle, (const void *)evt->data, (size_t)evt->data_len);
-                vTaskDelay(2/portTICK_PERIOD_MS);
+                // Write out data
+                // printf("%.*s", evt->data_len, (char*)evt->data);
+                if (otaPhase == PHASE_OTA_MCU_ESP)
+                {
+                    OTA_binDataWriteToPartition(s_otaMcuOffset, (void*)evt->data, (size_t)evt->data_len);
+                    s_otaMcuOffset += evt->data_len;
+                    // printf(" %ld\n", s_otaMcuOffset);
+                }
+                else if ((otaPhase == PHASE_OTA_MCU_RX1) || (otaPhase == PHASE_OTA_MCU_RX2))
+                {
+                    OTA_binDataWriteToPartition(s_otaMcuOffset, (void*)evt->data, (size_t)evt->data_len);
+                    s_otaMcuOffset += evt->data_len;
+                    // printf(" %ld\n", s_otaMcuOffset);
+                }
             }
+
             break;
         case HTTP_EVENT_ON_FINISH:
             log_warning("HTTP_EVENT_ON_FINISH");
             break;
         case HTTP_EVENT_DISCONNECTED:
-            log_error("HTTP_EVENT_DISCONNECTED");
-            int mbedtls_err = 0;
-            esp_err_t err = esp_tls_get_and_clear_last_error(evt->data, &mbedtls_err, NULL);
-            if (err != 0) 
-            {
-                log_info("Last esp error code: 0x%x", err);
-                log_info("Last mbedtls failure: 0x%x", mbedtls_err);
-            }
+            log_warning("HTTP_EVENT_DISCONNECTED");
+            // int mbedtls_err = 0;
+            // esp_err_t err = esp_tls_get_and_clear_last_error(evt->data, &mbedtls_err, NULL);
+            // if (err != 0) 
+            // {
+            //     log_info("Last esp error code: 0x%x", err);
+            //     log_info("Last mbedtls failure: 0x%x", mbedtls_err);
+            // }
             break;
         default:
             break;
@@ -92,12 +181,30 @@ esp_err_t downloadUpdateFile_callback(esp_http_client_event_t *evt)
     return ESP_OK;
 }
 
-bool downloadUpdateFile(char *linkFile)
+bool downloadUpdateFile(char *linkFile, uint8_t phase)
 {
-    if (Init_Ota() == false) return false;
+    if ((phase == PHASE_OTA_MCU_ESP) || (phase == PHASE_OTA_MCU_RX1) || (phase == PHASE_OTA_MCU_RX2))
+    {
+        if (OTA_createGetPartitionFileDownload(phase) == true)
+        {
+            log_warning("create partition for ota success!");
+            s_otaMcuOffset = 0;
+        }
+        else
+        {
+            log_error("create partition for ota failure!");
+            return false;
+        }
+    }
+    else 
+    {
+        log_error("Phase OTA Invalid: %d", phase);
+        return false;
+    }
     
     log_warning("start download file: %s", linkFile);
     bool result = false;
+    otaPhase = phase;
 
     esp_http_client_config_t config = {
         .url = linkFile,
@@ -110,16 +217,26 @@ bool downloadUpdateFile(char *linkFile)
     esp_err_t err = esp_http_client_perform(client);
     if (err == ESP_OK) 
     {
-        log_warning("downloadUpdateFile status = %d, content_length = %lld", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+        uint32_t len_get_client = esp_http_client_get_content_length(client);
+        uint32_t status_get_client = esp_http_client_get_status_code(client);
+
+        log_warning(" -> download_file_status = %ld, content_length = %ld, s_otaMcuOffset = %ld", status_get_client, len_get_client, s_otaMcuOffset);
+        if (status_get_client == 200 || status_get_client == 201)
         {
-            End_Ota();
+            if (phase == PHASE_OTA_MCU_ESP)
+            {
+                if ((len_get_client > (2656*1024)) || (s_otaMcuOffset > (2656*1024))) result = false;
+            }
+            else if ((phase == PHASE_OTA_MCU_RX1) || (phase == PHASE_OTA_MCU_RX2))
+            {
+                if ((len_get_client > (256*1024)) || (s_otaMcuOffset > (256*1024))) result = false;
+            }
             result = true;
         }
     } 
     else 
     {
-        log_error("downloadUpdateFile request failed: %s", esp_err_to_name(err));
+        log_error("download file request failed: %s", esp_err_to_name(err));
     }
     esp_http_client_cleanup(client);
 
@@ -182,68 +299,280 @@ void End_Ota()
     ESP_resetChip();
 }
 
-static void otaTask(void *arg)
+esp_err_t OTA_Esp_Execute(uint8_t *data, uint32_t len, uint32_t info)
 {
-    hasOtaTask = true;
+    printf(" >>> info %ld, len %ld\n", info, len);
+    esp_err_t s_write = esp_ota_write(update_handle, data, len);
+    vTaskDelay(2/portTICK_PERIOD_MS);
+    return s_write;
+}
+
+void OTA_Program_Esp()
+{
+    bool result_final_ota_esp = true;
+    esp_err_t s_write_ota_esp = ESP_OK;
     uint32_t maxTimeOtaForEsp = 0;
 
-    WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
-    BLE_releaseBle();
+    uint8_t block_read_ota_esp[MAX_BLOCK_WRITE_OTA_ESP] = {0};
 
-    if (downloadUpdateFile(s_linkDownLoad))
+    uint32_t temp_1 = (s_otaMcuOffset / MAX_BLOCK_WRITE_OTA_ESP);
+    uint32_t temp_2 = (s_otaMcuOffset % MAX_BLOCK_WRITE_OTA_ESP);
+    
+    printf(" ->> esp_block_info: 1.%ld - 2.%ld - 3.%d\n", temp_1, temp_2, MAX_BLOCK_WRITE_OTA_ESP);
+    log_warning(" --> Updating Firmware Mcu ESP...");
+
+    while (true)
     {
-        log_warning("download file ok");
-        while (true)
+        if (s_init_ota_esp == true) 
         {
-            if (maxTimeOtaForEsp == 0) maxTimeOtaForEsp = xTaskGetTickCount();
-            if (xTaskGetTickCount() - maxTimeOtaForEsp > MAX_TIME_OTA_FOR_ESP) 
+            for (uint32_t read_esp = 0; read_esp < temp_1; read_esp++)
             {
-                log_warning(" --> timeout ota for esp, restart...");
-                ESP_resetChip();
+                OTA_binDataReadFromPartition(read_esp * MAX_BLOCK_WRITE_OTA_ESP, block_read_ota_esp, MAX_BLOCK_WRITE_OTA_ESP);
+                s_write_ota_esp = OTA_Esp_Execute(block_read_ota_esp, MAX_BLOCK_WRITE_OTA_ESP, read_esp);
+
+                if (s_write_ota_esp != ESP_OK) {
+                    log_error("esp_ota_write fail");
+                    result_final_ota_esp = false;
+                    break;
+                }
             }
+
+            if (temp_2 != 0) 
+            {
+                OTA_binDataReadFromPartition(temp_1 * MAX_BLOCK_WRITE_OTA_ESP, block_read_ota_esp, temp_2);
+                s_write_ota_esp = OTA_Esp_Execute(block_read_ota_esp, temp_2, temp_1);
+
+                if (s_write_ota_esp != ESP_OK) {
+                    log_error("esp_ota_write fail");
+                    result_final_ota_esp = false;
+                }
+            }
+
+            if (result_final_ota_esp == true) 
+            {
+                log_warning(" --> end of progress ota for esp <-- ");
+                End_Ota();
+            }
+            else 
+            {
+                log_error(" --> ota for esp failure <-- ");
+                reportOtaFailure();
+            }
+            break;
+        }
+        else 
+        {
             vTaskDelay(100/portTICK_PERIOD_MS);
         }
+        
+        if (maxTimeOtaForEsp == 0) maxTimeOtaForEsp = xTaskGetTickCount();
+        if (xTaskGetTickCount() - maxTimeOtaForEsp > MAX_TIME_OTA_FOR_ESP) 
+        {
+            log_warning(" --> timeout ota for esp, restart...");
+            ESP_resetChip();
+        }
+    }
+}
+
+bool OTA_Md5_Checksum_File(char *linkFile, uint8_t phase)
+{
+    WIFI_HANDLER_WAIT_CONECTED_NOMAL_FOREVER;
+
+    uint32_t size_read_block = 0;
+    if ((phase == PHASE_OTA_MCU_ESP) || (phase == PHASE_OTA_MCU_RX1) || (phase == PHASE_OTA_MCU_RX2))
+    {
+        if (phase == PHASE_OTA_MCU_ESP) size_read_block = (64*1024);
+        else if ((phase == PHASE_OTA_MCU_RX1) || (phase == PHASE_OTA_MCU_RX2)) size_read_block = (32*1024);
+    }
+    log_warning(" ==> Initialize size_read_block: %ld bytes", size_read_block);
+
+    uint8_t *data_read_storage = (uint8_t*) heap_caps_malloc(size_read_block, MALLOC_CAP_SPIRAM);
+    if (data_read_storage == NULL)
+    {
+        log_error("heap_caps_malloc fail");
+        return false;
     }
     else
     {
-        log_error(" --> download file fail");
-        ESP_resetChip();
+        printf(" -> heap_caps_malloc ok: %ld bytes, adr: %p\n", size_read_block, data_read_storage);
+
+        if ((phase == PHASE_OTA_MCU_ESP) || (phase == PHASE_OTA_MCU_RX1) || (phase == PHASE_OTA_MCU_RX2)) {
+
+            if (downloadUpdateFile(linkFile, phase) == true) {
+                log_warning(" --> download file phase %d complete -> len: %ld", phase, s_otaMcuOffset);
+
+                uint32_t temp_a = (s_otaMcuOffset / size_read_block);
+                uint32_t temp_b = (s_otaMcuOffset % size_read_block);
+                printf(" ==> temp_a -> %ld, temp_b -> %ld\n", temp_a, temp_b);
+
+                if ((temp_a == 0) && (temp_b == 0)) {
+
+                    log_error("dowload file invalid");
+                    heap_caps_free(data_read_storage);
+                    return false;
+                }
+                else if ((temp_a == 0) && (temp_b != 0)) {
+
+                    if (OTA_binDataReadFromPartition(0, data_read_storage, temp_b) == true) {
+
+                        char oxii_md5_result[32] = "";
+                        md5_checksum_begin();
+                        calculate_md5_checksum_single(data_read_storage, temp_b);
+                        md5_checksum_finish(oxii_md5_result);
+
+                        if (strncmp(oxii_md5_result, (phase == PHASE_OTA_MCU_ESP) ? valueMd5Esp : ((phase == PHASE_OTA_MCU_RX1) ? valueMd5Rx1 : valueMd5Rx2), 32) == 0) {
+                            printf(" --> md5 check sum file %s duplicate\n", (phase == PHASE_OTA_MCU_ESP) ? "esp" : ((phase == PHASE_OTA_MCU_RX1) ? "rx1" : "rx2"));
+                            heap_caps_free(data_read_storage);
+                            return true;
+                        }
+                        else {
+                            log_error(" --> md5 check sum file %s unduplicate\n", (phase == PHASE_OTA_MCU_ESP) ? "esp" : ((phase == PHASE_OTA_MCU_RX1) ? "rx1" : "rx2"));
+                            heap_caps_free(data_read_storage);
+                            return false;
+                        }
+                    }
+                    else {
+                        log_error("read data from storage fail");
+                        heap_caps_free(data_read_storage);
+                        return false;
+                    }
+                }
+                else if ((temp_a != 0) && (temp_b == 0)) {
+
+                    char oxii_md5_result[32] = "";
+                    md5_checksum_begin();
+                    for (uint8_t read = 0; read < temp_a; read++)
+                    {
+                        if (OTA_binDataReadFromPartition(size_read_block * read, data_read_storage, size_read_block) == true) {
+                            calculate_md5_checksum_single(data_read_storage, size_read_block);
+                        }
+                        else {
+                            log_error("read data from storage fail");
+                            heap_caps_free(data_read_storage);
+                            md5_checksum_finish(oxii_md5_result);
+                            return false;
+                        }
+                    }
+                    md5_checksum_finish(oxii_md5_result);
+
+                    if (strncmp(oxii_md5_result, (phase == PHASE_OTA_MCU_ESP) ? valueMd5Esp : ((phase == PHASE_OTA_MCU_RX1) ? valueMd5Rx1 : valueMd5Rx2), 32) == 0) {
+                        printf(" --> md5 check sum file %s duplicate\n", (phase == PHASE_OTA_MCU_ESP) ? "esp" : ((phase == PHASE_OTA_MCU_RX1) ? "rx1" : "rx2"));
+                        heap_caps_free(data_read_storage);
+                        return true;
+                    }
+                    else {
+                        log_error(" --> md5 check sum file %s unduplicate\n", (phase == PHASE_OTA_MCU_ESP) ? "esp" : ((phase == PHASE_OTA_MCU_RX1) ? "rx1" : "rx2"));
+                        heap_caps_free(data_read_storage);
+                        return false;
+                    }
+                }
+                else if ((temp_a != 0) && (temp_b != 0)) {
+
+                    char oxii_md5_result[32] = "";
+                    md5_checksum_begin();
+                    for (uint8_t read = 0; read < temp_a; read++)
+                    {
+                        if (OTA_binDataReadFromPartition(size_read_block * read, data_read_storage, size_read_block) == true) {
+                            calculate_md5_checksum_single(data_read_storage, size_read_block);
+                        }
+                        else {
+                            log_error("read data from storage fail");
+                            heap_caps_free(data_read_storage);
+                            md5_checksum_finish(oxii_md5_result);
+                            return false;
+                        }
+                    }
+                    if (OTA_binDataReadFromPartition(size_read_block * temp_a, data_read_storage, temp_b) == true) {
+                        calculate_md5_checksum_single(data_read_storage, temp_b);
+                    }
+                    else {
+                        log_error("read data from storage fail");
+                        heap_caps_free(data_read_storage);
+                        md5_checksum_finish(oxii_md5_result);
+                        return false;
+                    }
+                    md5_checksum_finish(oxii_md5_result);
+
+                    if (strncmp(oxii_md5_result, (phase == PHASE_OTA_MCU_ESP) ? valueMd5Esp : ((phase == PHASE_OTA_MCU_RX1) ? valueMd5Rx1 : valueMd5Rx2), 32) == 0) {
+                        printf(" --> md5 check sum file %s duplicate\n", (phase == PHASE_OTA_MCU_ESP) ? "esp" : ((phase == PHASE_OTA_MCU_RX1) ? "rx1" : "rx2"));
+                        heap_caps_free(data_read_storage);
+                        return true;
+                    }
+                    else {
+                        log_error(" --> md5 check sum file %s unduplicate\n", (phase == PHASE_OTA_MCU_ESP) ? "esp" : ((phase == PHASE_OTA_MCU_RX1) ? "rx1" : "rx2"));
+                        heap_caps_free(data_read_storage);
+                        return false;
+                    }
+                }
+            }
+            else {
+                log_error("dowload file fail");
+                heap_caps_free(data_read_storage);
+                return false;
+            }
+        }
+        else {
+            log_error("phase ota invalid");
+            heap_caps_free(data_read_storage);
+            return false;
+        }
+    }
+    return false;
+}
+
+static void otaTask(void *arg)
+{
+    s_hasOtaTask = true;
+
+    if ((otaPhase == PHASE_OTA_MCU_ESP) || (otaPhase == PHASE_OTA_MCU_RX1) || (otaPhase == PHASE_OTA_MCU_RX2))
+    {
+        if (otaPhase == PHASE_OTA_MCU_ESP)
+        {
+            s_init_ota_esp = Init_Ota();
+        }
+        else if ((otaPhase == PHASE_OTA_MCU_RX1) || (otaPhase == PHASE_OTA_MCU_RX2))
+        {
+            bldMcuRx_taskUpdate(otaPhase);
+        }
     }
 
-    vTaskDelay(1000/portTICK_PERIOD_MS);  
-    hasOtaTask = false;
+    vTaskDelay(1000/portTICK_PERIOD_MS);
+    s_hasOtaTask = false;
     vTaskDelete(NULL);
 }
 
-static void OtaHttp_createDoOtaTask()
+static void OTA_createDoOtaTask()
 {
-    if (!hasOtaTask)
+    if (!s_hasOtaTask)
     {
-        xTaskCreate(otaTask, "otaTask", 4*1024, NULL, 5, NULL);
+        xTaskCreate(otaTask, "otaTask", 10*1024, NULL, 3, NULL);
+    }
+    else
+    {
+        log_error("s_hasOtaTask is running");
     }
 }
 
-void OTA_http_DoOTA(char *linkFile, uint8_t phase)
+void OTA_Http_Do_Ota(uint8_t phase)
 {
-    if (hasOtaTask) 
+    if (s_hasOtaTask) 
     {
         log_error("Task OTA is running");
         return;
     }
 
-    log_info("Do OTA link: %s", linkFile);
-    if (phase == PHASE_OTA_ESP)
+    if ((phase == PHASE_OTA_MCU_ESP) || (phase == PHASE_OTA_MCU_RX1) || (phase == PHASE_OTA_MCU_RX2))
     {
-        s_linkDownLoad[0] = '\0';
-	    strcpy(s_linkDownLoad, linkFile); 
+        otaPhase = phase;
+        log_warning("OTA for phase: %d", otaPhase);
     }
     else
     {
-        log_error("Phase OTA invalid");
+        log_error("Phase OTA Invalid: %d", otaPhase);
         return;
     }
     
-    OtaHttp_createDoOtaTask();
+    OTA_createDoOtaTask();
 }
 
 /***********************************************/

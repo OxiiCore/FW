@@ -10,6 +10,7 @@ idf_component_register(SRCS     "incook_main.c"
 								SW_Interface/DateTime/myCronJob.c 
                                 SW_Interface/Mqtt/MqttHandler.c 
 								SW_Interface/Mqtt/ProtocolHandler.c 
+								SW_Interface/OTA/BLD_mcuRx.c 
 								SW_Interface/OTA/HttpHandler.c 
 								SW_Interface/OTA/OTA_http.c 
 								SW_Interface/Wifi_Config/gateway_config.c  
