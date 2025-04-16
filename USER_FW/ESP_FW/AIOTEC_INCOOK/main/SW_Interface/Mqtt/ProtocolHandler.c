@@ -573,17 +573,20 @@ bool checkConditionOta()
 	{
 		versionFwOld_t.caseUpdateFw = -1;
 	}
-	else if (strcmp(linkFileEsp, "none") == 0) 
+	else if ((strcmp(linkFileEsp, "none") == 0) || (strcmp(valueMd5Esp, "none") == 0))
 	{
 		versionFwOld_t.caseUpdateFw = -1; // nếu gửi không có link esp thì không hợp lệ
 	}
 	else 
 	{
-		if ((strcmp(linkFileRx1, "none") == 0) && (strcmp(linkFileRx2, "none") == 0)) versionFwOld_t.caseUpdateFw = 1; // update mình esp
-		else if ((strcmp(linkFileRx1, "none") != 0) && (strcmp(linkFileRx2, "none") == 0)) versionFwOld_t.caseUpdateFw = 2; // update esp và rx1
-		else if ((strcmp(linkFileRx1, "none") == 0) && (strcmp(linkFileRx2, "none") != 0)) versionFwOld_t.caseUpdateFw = 3; // update esp và rx2
-		else if ((strcmp(linkFileRx1, "none") != 0) && (strcmp(linkFileRx2, "none") != 0)) versionFwOld_t.caseUpdateFw = 4; // update cả esp,rx1,rx2
-		else versionFwOld_t.caseUpdateFw = -1;
+		// if ((strcmp(linkFileRx1, "none") == 0) && (strcmp(linkFileRx2, "none") == 0)) versionFwOld_t.caseUpdateFw = 1; // update mình esp
+		// else if ((strcmp(linkFileRx1, "none") != 0) && (strcmp(linkFileRx2, "none") == 0)) versionFwOld_t.caseUpdateFw = 2; // update esp và rx1
+		// else if ((strcmp(linkFileRx1, "none") == 0) && (strcmp(linkFileRx2, "none") != 0)) versionFwOld_t.caseUpdateFw = 3; // update esp và rx2
+		// else if ((strcmp(linkFileRx1, "none") != 0) && (strcmp(linkFileRx2, "none") != 0)) versionFwOld_t.caseUpdateFw = 4; // update cả esp,rx1,rx2
+		// else versionFwOld_t.caseUpdateFw = -1;
+
+		if ((strcmp(linkFileRx1, "none") != 0) || (strcmp(linkFileRx2, "none") != 0) || (strcmp(valueMd5Rx1, "none") != 0) || (strcmp(valueMd5Rx2, "none") != 0)) versionFwOld_t.caseUpdateFw = -1;
+		else versionFwOld_t.caseUpdateFw = 1;
 	}
 
 	if (versionFwOld_t.caseUpdateFw == -1) 
