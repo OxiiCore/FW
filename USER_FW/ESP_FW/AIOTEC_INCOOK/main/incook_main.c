@@ -175,6 +175,7 @@ static void app_mainTaskCommon(void *arg)
     uint32_t timeOutConfigWifi = 0;
     uint32_t timeOutGetIpWifi = 0;
     uint32_t timeWifiDisconnected = 0;
+    uint32_t countTimeWifiDisconnected = 0;
     uint32_t timeCountRetryConnect = 0;
     uint32_t timeCountWaitConnect = 0;
     uint32_t timeCountHardReset = 0;
@@ -289,12 +290,18 @@ static void app_mainTaskCommon(void *arg)
                 if ((xTaskGetTickCount() - timeWifiDisconnected) > WIFI_RECONNECT_TIMEOUT_SERVER) {
                     esp_wifi_connect();
                     timeWifiDisconnected = xTaskGetTickCount();
+                    countTimeWifiDisconnected++;
+                    if (countTimeWifiDisconnected >= 60) {
+                        log_warning("Timeout Disconnect Over Time, Restart...\n");
+                        ESP_resetChip();
+                    }
                 }
             }
         }       
         else
         {
             timeWifiDisconnected = 0;
+            countTimeWifiDisconnected = 0;
         }
 
         // khi ở mode factory, sau khi thêm thiết bị thành công, set trạng thái mặc định

@@ -45,6 +45,7 @@
  * Extern Variables
  ******************************************************************************/
 extern uint8_t g_cook2LockState;
+extern uint16_t g_cook2Error;
 extern cook2_state_t g_cook2State;
 extern schCountDown_t myJobCountDown;
 
@@ -64,6 +65,7 @@ typedef struct
  ******************************************************************************/
 bool g_mcuCook1OtaRunning = false;
 uint8_t g_cook1LockState = 0;
+uint16_t g_cook1Error = 0;
 uint16_t cook1_mcu_hard = 0;
 uint16_t cook1_mcu_firm = 0;
 uint16_t cook1_mcu_model = 0;
@@ -276,7 +278,8 @@ void uartCook1_HandleMcuReset(uint8_t* data_in)
 
 void uartCook1_handleError(uint8_t* data_in)
 {
-
+    g_cook1Error = atoi((char*)data_in);
+    MQTT_PublishInCookError(g_cook1Error, g_cook2Error);
 }
 
 void uartCook1_handleFrameMcuTouch(uint8_t *data_rcv, uint16_t length)

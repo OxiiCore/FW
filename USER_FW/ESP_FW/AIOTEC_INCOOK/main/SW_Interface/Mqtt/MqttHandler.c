@@ -206,6 +206,10 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 			vTaskDelay(10/portTICK_PERIOD_MS);
 			uartCook2_sendGetData();
 			vTaskDelay(10/portTICK_PERIOD_MS);
+			uartCook1_sendGetError();
+			vTaskDelay(10/portTICK_PERIOD_MS);
+			uartCook2_sendGetError();
+			vTaskDelay(10/portTICK_PERIOD_MS);
 
 			MQTT_connectToServerDone();
 			break;
@@ -297,6 +301,7 @@ void MQTT_Initialize()
 		.credentials.client_id = g_product_Id,
 		.credentials.authentication.certificate = (const char *)(certKeyMqtt.cert),
 		.credentials.authentication.key = (const char *)(certKeyMqtt.key),
+		.session.keepalive = 60,
     };
 	g_mqttCientHandle = esp_mqtt_client_init(&mqtt_cfg);
 	esp_mqtt_client_register_event(g_mqttCientHandle, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
@@ -469,6 +474,16 @@ void MQTT_PublishUserData(uint32_t userId, int8_t state)
 
     pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_USER_DATA, pubTopicName);
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
+}
+
+void MQTT_PublishInCookError(uint16_t err1, uint16_t err2)
+{
+	char pData[100] = "[]";
+	char pubTopicName[100] = {0};
+	sprintf((char*)pData, "{\"d\":[%d,%d]}", err1, err2);
+
+	pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_ERROR_COOKER, pubTopicName);
+	MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
 void MQTT_PublishCheckAlive()
