@@ -14,6 +14,7 @@
 #include "ProtocolHandler.h"
 #include "HTG_Utility.h"
 #include "BLD_mcuRx.h"
+#include "BLD_mcuRa.h"
 
 /*******************************************************************************
  * Definitions
@@ -543,7 +544,7 @@ static void otaTask(void *arg)
         }
         else if (otaPhase == PHASE_OTA_MCU_RA)
         {
-            // bldMcuRx_taskUpdate();
+            bldMcuRa_taskUpdate();
         }
         else if (otaPhase == PHASE_OTA_MCU_RX) 
         {

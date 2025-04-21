@@ -20,5 +20,10 @@
 
 /* Exported functions ------------------------------------------------------- */
 void bldMcuRa_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model);
+void bldMcuRa_pinInit();
+void bldMcuRa_pinDeinit();
+void bldMcuRa_bootModeEntry();
+void bldMcuRa_bootModeRelease();
+void bldMcuRa_taskUpdate();
 
 #endif /*__BLD_MCU_RA_H*/

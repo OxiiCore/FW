@@ -79,47 +79,41 @@ void bldMcuRa_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model)
 
 void bldMcuRa_pinInit()
 {
-    /* Config for MD_PIN */
-    esp_rom_gpio_pad_select_gpio(RA_MD_PIN);
-    gpio_set_direction(RA_MD_PIN, GPIO_MODE_OUTPUT);
-    gpio_set_level(RA_MD_PIN, 1);
-    /* Config for RES_PIN */
-    esp_rom_gpio_pad_select_gpio(RA_RES_PIN);
+    gpio_reset_pin(RA_RES_PIN);
     gpio_set_direction(RA_RES_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(RA_RES_PIN, 1);
-    log_warning("Pin Init!");
+
+    gpio_reset_pin(RA_MD_PIN);
+    gpio_set_direction(RA_MD_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(RA_MD_PIN, 1);
 }
 
 void bldMcuRa_pinDeinit()
 {
-    /* Deinit for MD_PIN, RES_PIN */
-    gpio_set_direction(RA_MD_PIN, GPIO_MODE_DISABLE);
-    gpio_set_direction(RA_RES_PIN, GPIO_MODE_DISABLE);
-    log_warning("Pin Deinit!");
+    gpio_reset_pin(RA_RES_PIN);
+    gpio_reset_pin(RA_MD_PIN);
 }
 
 void bldMcuRa_bootModeEntry()
 {
-    log_warning("Entry Boot Mode");
     gpio_set_level(RA_MD_PIN, 0);
     gpio_set_level(RA_RES_PIN, 0);
     vTaskDelay(10/portTICK_PERIOD_MS); 
-    gpio_set_level(RA_RES_PIN, 1);              /* RES# = 1 */
+    gpio_set_level(RA_RES_PIN, 1);
     vTaskDelay(10/portTICK_PERIOD_MS);
 }
 
 void bldMcuRa_bootModeRelease()
 {
-    log_warning("Release Boot Mode");
-    gpio_set_level(RA_MD_PIN, 1);               /* MD = high : single chip mode */
-    gpio_set_level(RA_RES_PIN, 0);              /* RES# = 0 */
-    vTaskDelay(10/portTICK_PERIOD_MS);          /* Wait for 10ms over */
-    gpio_set_level(RA_RES_PIN, 1);              /* RES# = 1 */
+    gpio_set_level(RA_MD_PIN, 1);
+    gpio_set_level(RA_RES_PIN, 0);
+    vTaskDelay(10/portTICK_PERIOD_MS);
+    gpio_set_level(RA_RES_PIN, 1); 
 }
 
 static void SCIVoice_changeTo(uint32_t baud, bool isNoQueue)
 {
-    vTaskDelay(52/portTICK_PERIOD_MS);          /* Wait for 52ms over */
+    vTaskDelay(52/portTICK_PERIOD_MS);
     uart_set_baudrate(UART_NUM_RA, baud);
 }
 
