@@ -1,13 +1,13 @@
 #ifndef __oxii_wifi_manager_H
 #define __oxii_wifi_manager_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include <stdbool.h>
 #include "esp_err.h"
 #include "esp_wifi.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Exported macro ------------------------------------------------------------*/
 #define OXII_WIFI_SSID_LIST_SEPARATOR    0x06
@@ -44,65 +44,7 @@ void oxii_wifi_manager_scan(void);
  * @param[out] actual_size Con trỏ để lưu kích thước thực tế của danh sách
  * @return esp_err_t ESP_OK nếu lấy danh sách thành công, ngược lại trả về mã lỗi
  */
-esp_err_t oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size);
-
-/**
- * @brief Kết nối đến mạng WiFi
- * 
- * @details Hàm này thực hiện kết nối đến mạng WiFi được chỉ định với SSID và mật khẩu tương ứng.
- * Quá trình kết nối có thể mất vài giây để hoàn thành.
- * Hàm sẽ tự động xử lý việc xác thực và thiết lập kết nối.
- * 
- * @param[in] ssid Tên mạng WiFi (SSID)
- * @param[in] password Mật khẩu của mạng WiFi
- * @return esp_err_t ESP_OK nếu kết nối thành công, ngược lại trả về mã lỗi
- */
-esp_err_t oxii_wifi_manager_connect(const char *ssid, const char *password);
-
-/**
- * @brief Ngắt kết nối khỏi mạng WiFi hiện tại
- * 
- * @details Hàm này thực hiện ngắt kết nối khỏi mạng WiFi đang kết nối.
- * Sau khi ngắt kết nối, thiết bị sẽ không còn kết nối đến mạng WiFi nào.
- * Hàm sẽ giải phóng các tài nguyên liên quan đến kết nối WiFi.
- * 
- * @return esp_err_t ESP_OK nếu ngắt kết nối thành công, ngược lại trả về mã lỗi
- */
-esp_err_t oxii_wifi_manager_disconnect(void);
-
-/**
- * @brief Kiểm tra trạng thái kết nối WiFi
- * 
- * @details Hàm này kiểm tra xem thiết bị có đang kết nối đến mạng WiFi hay không.
- * Có thể sử dụng hàm này để xác nhận trạng thái kết nối trước khi thực hiện các thao tác khác.
- * Hàm trả về trạng thái kết nối hiện tại của thiết bị.
- * 
- * @return true nếu đang kết nối, false nếu chưa kết nối
- */
-bool oxii_wifi_manager_is_connected(void);
-
-/**
- * @brief Lấy cường độ tín hiệu WiFi
- * 
- * @details Hàm này trả về cường độ tín hiệu (RSSI) của mạng WiFi đang kết nối.
- * Giá trị RSSI càng cao (gần 0) thì tín hiệu càng mạnh.
- * Giá trị RSSI thường nằm trong khoảng từ -100 đến 0 dBm.
- * 
- * @return int8_t Cường độ tín hiệu theo đơn vị dBm
- */
-int8_t oxii_wifi_manager_get_rssi(void);
-
-/**
- * @brief Lấy địa chỉ IP của kết nối WiFi
- * 
- * @details Hàm này lấy địa chỉ IP của thiết bị khi đã kết nối thành công đến mạng WiFi.
- * Địa chỉ IP được cấp phát bởi DHCP server của mạng WiFi.
- * Hàm chỉ trả về địa chỉ IP khi thiết bị đã kết nối thành công.
- * 
- * @param[out] ip_addr Con trỏ để lưu địa chỉ IP
- * @return esp_err_t ESP_OK nếu lấy địa chỉ IP thành công, ngược lại trả về mã lỗi
- */
-esp_err_t oxii_wifi_manager_get_ip(esp_ip4_addr_t *ip_addr);
+void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size);
 
 #ifdef __cplusplus
 }

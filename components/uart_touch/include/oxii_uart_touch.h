@@ -42,6 +42,7 @@ oxii_touch_command_t oxii_uart_touch_get_action();
 
 void oxii_uart_touch_set_switch_state(uint8_t switch_id, uint8_t switch_state);
 void oxii_uart_touch_lock(bool is_lock);
+void oxii_uart_reset_msp430(void);
 void oxii_uart_touch_blink_back_light(bool is_blink);
 
 #ifdef __cplusplus

@@ -84,6 +84,15 @@ void oxii_uart_touch_lock(bool is_lock)
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
+void oxii_uart_reset_msp430(void)
+{
+    char command[32] = "[RQS_RESET,1]";
+
+    // Send the command over UART
+    uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
+}
+
+
 /**
  * @brief UART event handling task
  * 
@@ -183,11 +192,11 @@ void oxii_uart_touch_init()
     BaseType_t task_created = xTaskCreatePinnedToCore(
         oxii_uart_touch_event_task,    // Task function
         "oxii_uart_touch_event_task",  // Task name
-        4096,                         // Stack size
-        NULL,                         // Task parameters
-        5,                            // Task priority (higher than default)
-        NULL,                         // Task handle
-        1                             // Run on core 1
+        4096,                          // Stack size
+        NULL,                          // Task parameters
+        5,                             // Task priority (higher than default)
+        NULL,                          // Task handle
+        1                              // Run on core 1
     );
 
     ESP_ERROR_CHECK(task_created != pdPASS ? ESP_ERR_NO_MEM : ESP_OK);

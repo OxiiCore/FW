@@ -22,17 +22,28 @@
 
 // Command use to communicate with mobile app
 // The first character of the command is '_'
-#define OXII_BLE_CMD_CFG_WIFI_PRE       "UWF:" // "_UWF:{ssid}0x06{pwd}"
-#define OXII_BLE_CMD_CFG_GATEWAY_PRE    "SGW:" 
-#define OXII_BLE_CMD_CFG_USER_ID_PRE    "AID:"
-#define OXII_BLE_CMD_CFG_END_PRE        "END:"
-#define OXII_BLE_CMD_CFG_HARD_RESET_PRE "RST:"
+#define OXII_BLE_CMD_CFG_WIFI_PRE                 "UWF" // "_UWF:{ssid}0x06{pwd}"
+#define OXII_BLE_CMD_CFG_GATEWAY_PRE              "SGW" 
+#define OXII_BLE_CMD_CFG_USER_ID_PRE              "AID"
+#define OXII_BLE_CMD_CFG_END_PRE                  "END"
+#define OXII_BLE_CMD_CFG_HARD_RESET_PRE           "RST"
+
+#define OXII_BLE_RESPONSE_WIFI_OK                 "Wifi_OK"
+#define OXII_BLE_RESPONSE_WIFI_FALSE              "Wifi_FALSE"
+#define OXII_BLE_RESPONSE_RESET_OK                "Reset_OK"
+#define OXII_BLE_RESPONSE_RESET_FALSE             "Reset_FALSE"
+#define OXII_BLE_RESPONSE_USER_OK                 "User_OK"
+#define OXII_BLE_RESPONSE_USER_EXIST              "User_EXIST"
+#define OXII_BLE_RESPONSE_USER_FALSE              "User_FALSE"
+#define OXII_BLE_RESPONSE_GATEWAY_OK              "Gateway_OK"
+#define OXII_BLE_RESPONSE_GATEWAY_FALSE           "Gateway_FALSE"
 
 /**
  * @brief Enum defining the possible commands for the BLE characteristic
  */
 typedef enum {
     OXII_BLE_CMD_UNKNOWN = 0,
+    OXII_BLE_CMD_NOT_ENOUGH_DATA,
     OXII_BLE_CMD_SET_WIFI,
     OXII_BLE_CMD_SET_GATEWAY,
     OXII_BLE_CMD_SET_USER_ID,   

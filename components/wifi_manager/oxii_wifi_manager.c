@@ -122,18 +122,20 @@ void oxii_wifi_manager_scan(void)
     ESP_ERROR_CHECK(esp_wifi_scan_start(&scan_config, false)); // false = asynchronous
 }
 
-esp_err_t oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)
+void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)
 {
     if (ssid_list_out == NULL || actual_size == NULL) {
-        return ESP_ERR_INVALID_ARG;
+        return;
     }
 
     // Copy the SSID list to the provided buffer
     memcpy(ssid_list_out, ssid_list, ssid_list_len);
     *actual_size = ssid_list_len;
 
-    return ESP_OK;
+    return;
 }
+
+
 
 // Function to process scan results
 static void oxii_wifi_station_process_scan_results(void) {
@@ -162,11 +164,11 @@ static void oxii_wifi_station_process_scan_results(void) {
     ESP_ERROR_CHECK(esp_wifi_scan_get_ap_records(&ap_count, ap_list));
     
     // Print discovered networks and build SSID list
-    ESP_LOGW(TAG, "%-32s | %-17s | %-4s | %-12s | %s\n", "SSID", "MAC", "CHAN", "RSSI", "AUTH");
-    ESP_LOGW(TAG, "\r\n");
+    printf("%-32s | %-17s | %-4s | %-12s | %s\n", "SSID", "MAC", "CHAN", "RSSI", "AUTH");
+    printf("----------------------------------------------------------------------\r\n");
     
     for (int i = 0; i < ap_count; i++) {
-        ESP_LOGW(TAG, "%-32s | %02x:%02x:%02x:%02x:%02x:%02x | %-4d | %-12d | %s\n",
+        printf("%-32s | %02x:%02x:%02x:%02x:%02x:%02x | %-4d | %-12d | %s\n",
                ap_list[i].ssid,
                ap_list[i].bssid[0], ap_list[i].bssid[1], ap_list[i].bssid[2],
                ap_list[i].bssid[3], ap_list[i].bssid[4], ap_list[i].bssid[5],
@@ -174,14 +176,17 @@ static void oxii_wifi_station_process_scan_results(void) {
                ap_list[i].rssi,
                oxii_wifi_station_get_auth_mode_name(ap_list[i].authmode));
         
-        // Add SSID to list if there's enough space
-        uint16_t ssid_len = strlen((char *)ap_list[i].ssid);
-        if (ssid_list_len + ssid_len + 1 < OXII_WIFI_SSID_LIST_MAX_SIZE) {
-            if (ssid_list_len > 0) {
-                ssid_list[ssid_list_len++] = OXII_WIFI_SSID_LIST_SEPARATOR;
+        // Chỉ thêm SSID vào danh sách nếu authmode không phải UNKNOWN
+        if (ap_list[i].authmode != WIFI_AUTH_MAX) {
+            // Add SSID to list if there's enough space
+            uint16_t ssid_len = strlen((char *)ap_list[i].ssid);
+            if (ssid_list_len + ssid_len + 1 < OXII_WIFI_SSID_LIST_MAX_SIZE) {
+                if (ssid_list_len > 0) {
+                    ssid_list[ssid_list_len++] = OXII_WIFI_SSID_LIST_SEPARATOR;
+                }
+                strcpy(&ssid_list[ssid_list_len], (const char *)ap_list[i].ssid);
+                ssid_list_len += ssid_len;
             }
-            strcpy(&ssid_list[ssid_list_len], (const char *)ap_list[i].ssid);
-            ssid_list_len += ssid_len;
         }
     }
     

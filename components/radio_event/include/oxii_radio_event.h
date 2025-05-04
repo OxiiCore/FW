@@ -16,6 +16,9 @@ void oxii_radio_event_init(void);
 // Hủy event group
 void oxii_radio_event_deinit(void);
 
+// Lấy giá trị của các bit được chỉ định trong event group
+EventBits_t oxii_radio_event_get_bits(EventBits_t ux_bits_to_get);
+
 // Lấy handle của event group
 EventGroupHandle_t oxii_radio_event_get_handle(void);
 

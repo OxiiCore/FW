@@ -1,1 +1,0 @@
-# oxii_esp32_ble_mesh_touch_voice_idf_5_4_fw
