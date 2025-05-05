@@ -15,7 +15,7 @@
 static const char *TAG = "OXII_WIFI_STATION";
 
 // Static buffer to store SSID list
-static char ssid_list[OXII_WIFI_SSID_LIST_MAX_SIZE] = {0};
+static char ssid_list[OXII_RADIO_BUFFER_MAX_SIZE] = {0};
 static uint16_t ssid_list_len = 0;
 
 static void oxii_wifi_station_process_scan_results(void);
@@ -28,13 +28,16 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
     if (event_base == WIFI_EVENT) {
         switch (event_id) {
             case WIFI_EVENT_STA_START:
+                ESP_LOGW(TAG, "WiFi started");
                 //esp_wifi_connect();
                 break;
             case WIFI_EVENT_STA_CONNECTED:
+                ESP_LOGW(TAG, "WiFi connected");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_CONNECTED_BIT);
                 break;
             case WIFI_EVENT_STA_DISCONNECTED:
+                ESP_LOGW(TAG, "WiFi disconnected");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
                 //esp_wifi_connect();
@@ -51,10 +54,12 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT) {
         switch (event_id) {
             case IP_EVENT_STA_GOT_IP:
+                ESP_LOGW(TAG, "WiFi got IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
                 break;
             case IP_EVENT_STA_LOST_IP:
+                ESP_LOGW(TAG, "WiFi lost IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_LOST_IP_BIT);
                 break;
@@ -104,8 +109,6 @@ void oxii_wifi_manager_init(void)
                                             NULL));
     // Start WiFi
     ESP_ERROR_CHECK(esp_wifi_start());
-
-    ESP_LOGW(TAG, "WiFi station initialized successfully");
 }
 
 void oxii_wifi_manager_scan(void)
@@ -131,16 +134,12 @@ void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)
     // Copy the SSID list to the provided buffer
     memcpy(ssid_list_out, ssid_list, ssid_list_len);
     *actual_size = ssid_list_len;
-
-    return;
 }
-
-
 
 // Function to process scan results
 static void oxii_wifi_station_process_scan_results(void) {
     uint16_t ap_count = 0;
-    wifi_ap_record_t *ap_list = NULL;
+    wifi_ap_record_t ap_list[15];  // Giới hạn tối đa 15 AP
     
     // Reset SSID list
     memset(ssid_list, 0, sizeof(ssid_list));
@@ -154,11 +153,8 @@ static void oxii_wifi_station_process_scan_results(void) {
         return;
     }
     
-    // Allocate memory for AP list
-    ap_list = (wifi_ap_record_t *)malloc(sizeof(wifi_ap_record_t) * ap_count);
-    if (ap_list == NULL) {
-        ESP_LOGE(TAG, "Failed to allocate memory for AP list");
-        return;
+    if (ap_count > 15) {
+        ap_count = 15;  // Giới hạn số lượng AP nếu vượt quá
     }
     
     ESP_ERROR_CHECK(esp_wifi_scan_get_ap_records(&ap_count, ap_list));
@@ -180,9 +176,9 @@ static void oxii_wifi_station_process_scan_results(void) {
         if (ap_list[i].authmode != WIFI_AUTH_MAX) {
             // Add SSID to list if there's enough space
             uint16_t ssid_len = strlen((char *)ap_list[i].ssid);
-            if (ssid_list_len + ssid_len + 1 < OXII_WIFI_SSID_LIST_MAX_SIZE) {
+            if (ssid_list_len + ssid_len + 1 < OXII_RADIO_BUFFER_MAX_SIZE) {
                 if (ssid_list_len > 0) {
-                    ssid_list[ssid_list_len++] = OXII_WIFI_SSID_LIST_SEPARATOR;
+                    ssid_list[ssid_list_len++] = OXII_RADIO_BUFFER_SEPARATOR_CHAR;
                 }
                 strcpy(&ssid_list[ssid_list_len], (const char *)ap_list[i].ssid);
                 ssid_list_len += ssid_len;
@@ -191,7 +187,6 @@ static void oxii_wifi_station_process_scan_results(void) {
     }
     
     ESP_LOGW(TAG, "SSID list: %s", ssid_list);
-    free(ap_list);
 }
 
 // Helper function to get authentication mode name
@@ -206,16 +201,3 @@ static const char* oxii_wifi_station_get_auth_mode_name(wifi_auth_mode_t auth_mo
         default: return "UNKNOWN";
     }
 }
-
-// Example function to wait for WiFi connection and IP
-// bool oxii_wifi_station_wait_for_connection(TickType_t xTicksToWait) {
-//     EventBits_t uxBits = xEventGroupWaitBits(
-//         oxii_radio_event_get_handle(),                    // Event group handle
-//         WIFI_EVENT_CONNECTED_BIT | WIFI_EVENT_GOT_IP_BIT,  // Bits to wait for
-//         pdTRUE,                                     // Clear bits before returning
-//         pdFALSE,                                    // Wait for any bit
-//         xTicksToWait                                // Timeout
-//     );
-    
-//     return (uxBits & (WIFI_EVENT_CONNECTED_BIT | WIFI_EVENT_GOT_IP_BIT)) != 0;
-// }

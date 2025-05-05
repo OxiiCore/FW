@@ -1,5 +1,4 @@
-#ifndef OXII_UART_TOUCH_H
-#define OXII_UART_TOUCH_H
+#pragma once
 
 /* Includes ------------------------------------------------------------------*/
 #include "driver/gpio.h"
@@ -48,5 +47,3 @@ void oxii_uart_touch_blink_back_light(bool is_blink);
 #ifdef __cplusplus
 }
 #endif
-
-#endif // OXII_UART_TOUCH_H 

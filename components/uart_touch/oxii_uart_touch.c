@@ -7,7 +7,7 @@
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
-#define OXII_UART_TOUCH_BUF_SIZE    256    /**< Size of UART buffer in bytes */
+#define OXII_UART_TOUCH_BUF_SIZE    128    /**< Size of UART buffer in bytes */
 #define OXII_UART_TOUCH_QUEUE_LEN   10      /**< Length of UART event queue */
 #define OXII_UART_TOUCH_TIMEOUT_MS  100     /**< Timeout for UART operations in milliseconds */
 
@@ -282,8 +282,7 @@ void oxii_process_uart_data(const char* data, int length)
                 int cmd_length = end - current + 1;
                 
                 // Create a buffer for this single command
-                char* cmd_buffer = (char*)malloc(cmd_length + 1);
-                ESP_ERROR_CHECK(cmd_buffer == NULL ? ESP_ERR_NO_MEM : ESP_OK);
+                char cmd_buffer[OXII_UART_TOUCH_BUF_SIZE];
                 
                 strncpy(cmd_buffer, current, cmd_length);
                 cmd_buffer[cmd_length] = '\0';
@@ -295,8 +294,6 @@ void oxii_process_uart_data(const char* data, int length)
                 } else {
                     ESP_LOGE(TAG, "Failed to parse command: %s", cmd_buffer);
                 }
-                
-                free(cmd_buffer);
                 
                 // Move to the next command
                 current = end + 1;

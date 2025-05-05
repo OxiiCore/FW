@@ -1,5 +1,4 @@
-#ifndef OXII_BLE_MANAGER_H
-#define OXII_BLE_MANAGER_H
+#pragma once
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,5 +16,3 @@ void oxii_ble_manager_update_chars_value(char *ssid, uint16_t actual_size);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* OXII_BLE_MANAGER_H */

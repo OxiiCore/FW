@@ -81,9 +81,9 @@ static void oxii_ble_profile_config_response(uint16_t char_handle, char *respons
 /* Private variables ---------------------------------------------------------*/
 static char ble_data[100] = {'\0'};
 static gatts_profile_inst_t gl_profile_tab[OXII_BLE_GATT_PROFILE_NUM];
-static uint8_t ssid_list[500] = {0};
-static esp_attr_value_t ssid_list_char_val = {.attr_max_len = 500,
-                                              .attr_len = 500,
+static uint8_t ssid_list[OXII_RADIO_BUFFER_MAX_SIZE] = {0};
+static esp_attr_value_t ssid_list_char_val = {.attr_max_len = OXII_RADIO_BUFFER_MAX_SIZE,
+                                              .attr_len = OXII_RADIO_BUFFER_MAX_SIZE,
                                               .attr_value = ssid_list};
 
 static void oxii_ble_gatt_config_callback(esp_gatts_cb_event_t event, 
@@ -407,12 +407,12 @@ static oxii_ble_cmd_t oxii_ble_data_parse(char* data, char* value1, char* value2
     strncpy(cmd, data + 1, cmd_len);
 
     // Find first separator (0x06)
-    char* sep1 = strchr(colon + 1, 0x06);
+    char* sep1 = strchr(colon + 1, OXII_RADIO_BUFFER_SEPARATOR_CHAR);
     if (!sep1) {
         // No separator found, treat everything after colon as value1
         // Check if last byte is 0x04
         size_t data_len = strlen(colon + 1);
-        if (data_len < 1 || colon[data_len] != 0x04) {
+        if (data_len < 1 || colon[data_len] != OXII_RADIO_BUFFER_END_CHAR) {
             return OXII_BLE_CMD_UNKNOWN;
         }
         
@@ -426,7 +426,7 @@ static oxii_ble_cmd_t oxii_ble_data_parse(char* data, char* value1, char* value2
         value1[value1_len] = '\0';
 
         // Find second separator (0x04)
-        char* sep2 = strchr(sep1 + 1, 0x04);
+        char* sep2 = strchr(sep1 + 1, OXII_RADIO_BUFFER_END_CHAR);
         if (!sep2) {
             return OXII_BLE_CMD_UNKNOWN;
         }

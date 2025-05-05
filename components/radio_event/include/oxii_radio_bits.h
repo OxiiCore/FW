@@ -1,12 +1,15 @@
-#ifndef OXII_RADIO_BITS_H
-#define OXII_RADIO_BITS_H
+#pragma once
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/event_groups.h"
+#include "esp_bit_defs.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+// Macro sử dụng chung giữa BLE và WiFi
+#define OXII_RADIO_BUFFER_SEPARATOR_CHAR      0x06
+#define OXII_RADIO_BUFFER_END_CHAR            0x04
+#define OXII_RADIO_BUFFER_MAX_SIZE            300
 
 // Event bits cho BLE (8 bits 0 - 7)
 #define OXII_RADIO_EVT_BLE_CONNECTED_BIT      BIT0
@@ -28,5 +31,3 @@ extern "C" {
 #ifdef __cplusplus
 }
 #endif
-
-#endif // OXII_RADIO_BITS_H 

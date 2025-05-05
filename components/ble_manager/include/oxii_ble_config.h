@@ -1,6 +1,8 @@
-#ifndef OXII_BLE_CONFIG_H
-#define OXII_BLE_CONFIG_H
+#pragma once
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Exported macro ------------------------------------------------------------*/
 #define OXII_BLE_GATT_PROFILE_NUM       2
@@ -52,4 +54,6 @@ typedef enum {
 } oxii_ble_cmd_t;
 
 
-#endif /* OXII_BLE_CONFIG_H */
+#ifdef __cplusplus
+}
+#endif

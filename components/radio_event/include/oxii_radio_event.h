@@ -1,5 +1,4 @@
-#ifndef OXII_RADIO_EVENT_GROUP_H
-#define OXII_RADIO_EVENT_GROUP_H
+#pragma once
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
@@ -37,5 +36,3 @@ EventBits_t oxii_radio_event_wait_bits(EventBits_t ux_bits_to_wait_for,
 #ifdef __cplusplus
 }
 #endif
-
-#endif // OXII_RADIO_EVENT_GROUP_H 

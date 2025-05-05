@@ -1,5 +1,4 @@
-#ifndef __oxii_wifi_manager_H
-#define __oxii_wifi_manager_H
+#pragma once
 
 #include <stdbool.h>
 #include "esp_err.h"
@@ -10,8 +9,6 @@ extern "C" {
 #endif
 
 /* Exported macro ------------------------------------------------------------*/
-#define OXII_WIFI_SSID_LIST_SEPARATOR    0x06
-#define OXII_WIFI_SSID_LIST_MAX_SIZE     500
 
 /* Exported functions prototypes ---------------------------------------------*/
 /**
@@ -36,7 +33,7 @@ void oxii_wifi_manager_scan(void);
 /**
  * @brief Lấy danh sách các mạng WiFi đã quét
  * 
- * @details Hàm này trả về danh sách các SSID đã quét được, được phân cách bởi ký tự OXII_WIFI_SSID_LIST_SEPARATOR.
+ * @details Hàm này trả về danh sách các SSID đã quét được, được phân cách bởi ký tự OXII_WIFI_SSID_LIST_.
  * Danh sách này được cập nhật sau mỗi lần gọi hàm oxii_wifi_manager_scan().
  * Kích thước tối đa của danh sách được định nghĩa bởi OXII_WIFI_SSID_LIST_MAX_SIZE.
  * 
@@ -50,4 +47,3 @@ void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)
 }
 #endif
 
-#endif /* OXII_WIFI_MANAGER_H */

@@ -4,9 +4,7 @@
  * @author  OXII Co.,LTD.
  * @date    January 1, 2023
  ******************************************************************************/
-
-#ifndef OXII_LED_H
-#define OXII_LED_H
+#pragma once
 
 /* Includes ------------------------------------------------------------------*/
 #include "driver/gpio.h"
@@ -48,5 +46,3 @@ void oxii_led_switch_set_percent(uint8_t percent);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* __OXII_LED_RGB_H */

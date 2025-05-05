@@ -7,8 +7,7 @@
  * @brief   Module RTC Time: dùng để xử lý thời gian thực, mọi xử lý về đo đạc
  *          thời gian đều sử dụng module này.
  ******************************************************************************/
-#ifndef __RTC_TIME_H
-#define __RTC_TIME_H
+#pragma once
 
 #ifdef __cplusplus
 extern "C" {
@@ -56,5 +55,3 @@ bool date_time_register_callback(void (*callback)(date_time_t *date_time));
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* __RTC_TIME_H */ 
