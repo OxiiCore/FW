@@ -25,6 +25,17 @@ oxii_device_info_t oxii_database_read_device_info(void)
     return device_info;
 }
 
+uint16_t oxii_database_read_user_id(void)
+{
+    uint16_t user_id = 0;
+
+    oxii_database_read(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_USER_ID, &user_id);
+
+    ESP_LOGW(TAG, "User ID: %d", user_id);
+    
+    return user_id;
+}
+
 void oxii_database_read(const char* name_space, const char* key, void* data)
 {
     nvs_handle_t nvs_handle;

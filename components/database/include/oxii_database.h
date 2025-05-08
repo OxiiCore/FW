@@ -10,6 +10,7 @@ extern "C" {
 /* Name space and key name to set/get data from NVS --------------------------- */
 #define OXII_DATABASE_NAME_SPACE_GENERAL  "DEVICE_GENARAL"
 #define OXII_DATABASE_KEY_DEVICE_INFO     "InfoIdPassword"   // serial number, password
+#define OXII_DATABASE_KEY_USER_ID         "userId"           // user id
 
 /* Type define ---------------------------------------------------------------- */
 typedef struct {
@@ -38,6 +39,7 @@ void oxii_database_init(void);
 void oxii_database_read(const char* name_space, const char* key, void* data);
 
 oxii_device_info_t oxii_database_read_device_info(void);
+uint16_t oxii_database_read_user_id(void);
 
 #ifdef __cplusplus
 }

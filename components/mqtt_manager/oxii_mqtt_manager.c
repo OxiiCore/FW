@@ -1,8 +1,6 @@
 #include <string.h>
 #include "esp_log.h"
-#include "esp_crt_bundle.h"
 #include "mqtt_client.h"
-
 
 #include "oxii_mqtt_manager.h"
 #include "oxii_mqtt_config.h"
@@ -13,6 +11,9 @@ extern const uint8_t certificate_cert_pem_start[]   asm("_binary_certificate_pem
 extern const uint8_t certificate_cert_pem_end[]     asm("_binary_certificate_pem_crt_end");
 extern const uint8_t private_key_pem_start[]        asm("_binary_private_pem_key_start");
 extern const uint8_t private_key_pem_end[]          asm("_binary_private_pem_key_end");
+extern const uint8_t mqtt_eclipse_org_pem_start[]   asm("_binary_mqtt_eclipse_org_pem_start");
+extern const uint8_t mqtt_eclipse_org_pem_end[]     asm("_binary_mqtt_eclipse_org_pem_end");
+
 
 static char mqtt_client_id[32];
 static esp_mqtt_client_handle_t mqtt_client = NULL;
@@ -23,12 +24,17 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
     //esp_mqtt_client_handle_t client = event->client;
 
     switch (event->event_id) {
-        case MQTT_EVENT_CONNECTED:
+        case MQTT_EVENT_CONNECTED: {
             ESP_LOGW(TAG, "MQTT_EVENT_CONNECTED");
-            //esp_mqtt_client_subscribe(client, "esp32/sub", 0);
+            char sub_topic[60] = {'\0'};
+            sprintf(sub_topic, "d/%s/s/smarthiz/#", mqtt_client_id);
+            ESP_LOGW(TAG, "Topic: %s", sub_topic);
+            esp_mqtt_client_subscribe(mqtt_client, sub_topic, 0);
             //esp_mqtt_client_publish(client, "esp32/pub", "Hello from ESP32", 0, 0, 0);
             break;
-            
+
+        }
+         
         case MQTT_EVENT_DISCONNECTED:
             ESP_LOGW(TAG, "MQTT_EVENT_DISCONNECTED");
             break;
@@ -63,9 +69,7 @@ void oxii_mqtt_manager_init(char *client_id)
                 .uri = "mqtts://" AWS_IOT_ENDPOINT,
                 .port = AWS_IOT_PORT
             },
-            .verification = {
-                .crt_bundle_attach = esp_crt_bundle_attach
-            }
+            .verification.certificate = (const char *)mqtt_eclipse_org_pem_start,
         },
         .credentials = {
             .client_id = mqtt_client_id,

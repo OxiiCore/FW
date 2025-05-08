@@ -29,7 +29,7 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
         switch (event_id) {
             case WIFI_EVENT_STA_START:
                 ESP_LOGW(TAG, "WiFi started");
-                //esp_wifi_connect();
+                esp_wifi_connect();
                 break;
             case WIFI_EVENT_STA_CONNECTED:
                 ESP_LOGW(TAG, "WiFi connected");
@@ -40,7 +40,7 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                 ESP_LOGW(TAG, "WiFi disconnected");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
-                //esp_wifi_connect();
+                esp_wifi_connect();
                 break;
             case WIFI_EVENT_SCAN_DONE:
                 ESP_LOGW(TAG, "WiFi scan completed");
@@ -139,7 +139,7 @@ void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)
 // Function to process scan results
 static void oxii_wifi_station_process_scan_results(void) {
     uint16_t ap_count = 0;
-    wifi_ap_record_t ap_list[15];  // Giới hạn tối đa 15 AP
+    wifi_ap_record_t *ap_list = NULL;  // Giới hạn tối đa 15 AP
     
     // Reset SSID list
     memset(ssid_list, 0, sizeof(ssid_list));
@@ -156,12 +156,17 @@ static void oxii_wifi_station_process_scan_results(void) {
     if (ap_count > 15) {
         ap_count = 15;  // Giới hạn số lượng AP nếu vượt quá
     }
-    
+    // Allocate memory for AP list
+    ap_list = (wifi_ap_record_t *)malloc(sizeof(wifi_ap_record_t) * ap_count);
+    if (ap_list == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate memory for AP list");
+        return;
+    }
     ESP_ERROR_CHECK(esp_wifi_scan_get_ap_records(&ap_count, ap_list));
     
     // Print discovered networks and build SSID list
     printf("%-32s | %-17s | %-4s | %-12s | %s\n", "SSID", "MAC", "CHAN", "RSSI", "AUTH");
-    printf("----------------------------------------------------------------------\r\n");
+    printf("---------------------------------------------------------------------------------\r\n");
     
     for (int i = 0; i < ap_count; i++) {
         printf("%-32s | %02x:%02x:%02x:%02x:%02x:%02x | %-4d | %-12d | %s\n",
@@ -185,7 +190,7 @@ static void oxii_wifi_station_process_scan_results(void) {
             }
         }
     }
-    
+    free(ap_list);
     ESP_LOGW(TAG, "SSID list: %s", ssid_list);
 }
 

@@ -11,7 +11,8 @@ extern "C" {
 /* Exported functions --------------------------------------------------------*/
 void oxii_ble_manager_init(char *serial_number);
 
-void oxii_ble_manager_update_chars_value(char *ssid, uint16_t actual_size);
+
+void oxii_ble_manager_update_wifi_list(char *ssid, uint16_t actual_size);
 
 #ifdef __cplusplus
 }
