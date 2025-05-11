@@ -12,7 +12,7 @@
 
 
 /* Private variables ---------------------------------------------------------*/
-static const char *TAG = "OXII_GATT_CONTROL";
+// static const char *TAG = "OXII_GATT_CONTROL";
 
 static esp_event_loop_handle_t event_loop;
 

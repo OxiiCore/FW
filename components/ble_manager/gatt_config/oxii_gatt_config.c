@@ -19,7 +19,8 @@ static esp_event_loop_handle_t event_loop;
 ESP_EVENT_DEFINE_BASE(OXII_GATT_CFG_CMD_EVENTS);
 
 static gatts_profile_inst_t config_gatt_profile;
-static char ble_gatt_data[60] = {'\0'};
+static char gatt_buffer[60] = {'\0'};
+static uint8_t gatt_buffer_idx = 0;
 static uint8_t ssid_list[300];
 static esp_attr_value_t ssid_list_char_val = {.attr_max_len = 300,
                                               .attr_len = 300,
@@ -38,7 +39,7 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
 {
     switch (event) {
         case ESP_GATTS_REG_EVT:     // Khi đăng ký gatt profile thành công, sẽ đi cấu hình service
-            ESP_LOGW(TAG, "ESP_GATTS_REG_EVT, gatts_if %d\n", gatts_if);
+            ESP_LOGI(TAG, "ESP_GATTS_REG_EVT, gatts_if %d\n", gatts_if);
             config_gatt_profile.gatts_if = gatts_if;
             config_gatt_profile.service_id.is_primary = true;
             config_gatt_profile.service_id.id.inst_id = 0x00;
@@ -49,7 +50,7 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_CREATE_EVT: // Khi tạo service thành công, sẽ đi cấu hình characteristic
-            ESP_LOGW(TAG, "CREATE_SERVICE_EVT, status %d, service_handle %d\n", 
+            ESP_LOGI(TAG, "CREATE_SERVICE_EVT, status %d, service_handle %d\n", 
                      param->create.status, param->create.service_handle);
             config_gatt_profile.service_handle = param->create.service_handle;
             
@@ -67,7 +68,7 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_ADD_CHAR_EVT:    // Khi thêm characteristic thành công, mới được start service và cấu hình quảng bá
-            ESP_LOGW(TAG, "ESP_GATTS_ADD_CHAR_EVT\n");
+            ESP_LOGI(TAG, "ESP_GATTS_ADD_CHAR_EVT\n");
             if (param->add_char.char_uuid.uuid.uuid16 == OXII_BLE_GATT_CHAR_UUID_WIFI_SSID_LIST) {
                 // Store characteristic handle for SSID list (chars[0])
                 config_gatt_profile.chars[0].char_handle = param->add_char.attr_handle;
@@ -98,32 +99,32 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_READ_EVT:
-            ESP_LOGW(TAG, "ESP_GATTS_READ_EVT\n");
+            ESP_LOGI(TAG, "ESP_GATTS_READ_EVT\n");
             break;
 
         case ESP_GATTS_WRITE_EVT:
-            ESP_LOGW(TAG, "ESP_GATTS_WRITE_EVT\n");
+            ESP_LOGI(TAG, "ESP_GATTS_WRITE_EVT\n");
             if (param->write.handle == config_gatt_profile.chars[1].char_handle) {
-                ESP_LOGW(TAG, "Writing: value len %d, value %s\n", param->write.len, (char*)param->write.value);
+                ESP_LOGI(TAG, "Writing: value len %d, value %s\n", param->write.len, (char*)param->write.value);
                 // Kiểm tra dữ liệu gửi đến đã kết thúc hay chưa, ký tự kết thúc là 0x04
                 // -> True, đi xử lý data
                 // -> False, ghép vào ble_data
                 // Ghép data vào ble_data
-                char tmp[32] = {'\0'};
-                
-                memcpy(tmp, (char*)param->write.value, param->write.len);
-                strncpy(ble_gatt_data, tmp, param->write.len);
+                for (int i = 0; i < param->write.len; i++) {
+                    gatt_buffer[gatt_buffer_idx++] = param->write.value[i];
+                }
+
                 if (param->write.value[param->write.len - 1] == 0x04) {
-                    printf("bat dau xu ly data: %s\n", ble_gatt_data);
                     oxii_gatt_config_evt_data_t event_data = {0};
-                    oxii_ble_data_parse(ble_gatt_data, &event_data);
-                    memset(ble_gatt_data, '\0', sizeof(ble_gatt_data));
+                    oxii_ble_data_parse(gatt_buffer, &event_data);
+                    memset(gatt_buffer, '\0', sizeof(gatt_buffer));
+                    gatt_buffer_idx = 0;
                 }
             }
             break;
 
         case ESP_GATTS_CONNECT_EVT: // Khi client (mobile app) kết nối với device
-            ESP_LOGW(TAG, "ESP_GATTS_CONNECT_EVT: conn_id %d,remote %02x:%02x:%02x:%02x:%02x:%02x\n",
+            ESP_LOGI(TAG, "ESP_GATTS_CONNECT_EVT: conn_id %d,remote %02x:%02x:%02x:%02x:%02x:%02x\n",
                     param->connect.conn_id,
                     param->connect.remote_bda[0], 
                     param->connect.remote_bda[1], 
@@ -232,8 +233,6 @@ static void oxii_ble_data_parse(char *data, oxii_gatt_config_evt_data_t *evt_dat
         strncpy(evt_data->data2, sep1 + 1, value2_len);
         evt_data->data2[value2_len] = '\0';
     }
-
-    printf("cmd: %s, value1: %s, value2: %s\n", cmd, evt_data->data1, evt_data->data2);
 
     // Determine command type
     if (strcmp(cmd, OXII_BLE_CMD_CFG_WIFI_PRE) == 0) {

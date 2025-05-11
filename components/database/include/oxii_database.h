@@ -1,45 +1,81 @@
 #pragma once
 
 #include <stdint.h>
-#include <stdbool.h>
+#include "esp_err.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Name space and key name to set/get data from NVS --------------------------- */
-#define OXII_DATABASE_NAME_SPACE_GENERAL  "DEVICE_GENARAL"
-#define OXII_DATABASE_KEY_DEVICE_INFO     "InfoIdPassword"   // serial number, password
-#define OXII_DATABASE_KEY_USER_ID         "userId"           // user id
+#define OXII_DATABASE_NAME_SPACE_GENERAL    "DEVICE_GENARAL"
+
+#define OXII_DATABASE_KEY_DEVICE_INFO       "InfoIdPassword"    // serial number, password, FW_VERSION
+#define OXII_DATABASE_KEY_USER_ID           "USER_ID"           // 16-bit
+#define OXII_DATABASE_KEY_HARD_RST          "HARD_RST"          // hard reset: 0 -> false, 1 -> true
+
+#define OXII_DATABASE_NAME_SPACE_ONBOARD    "ONBOARD"
+#define OXII_DATABASE_KEY_ONBOARD_PROCESS   "ONBOARD_PROCESS"   // 16-bit
+#define OXII_DATABASE_KEY_ONBOARD_MESH_ROLE "MESH_ROLE"          // 16-bit (None, Gateway, Sub-gateway, Node)
 
 /* Type define ---------------------------------------------------------------- */
 typedef struct {
-    char serial_number[32];
-    char password[32];
+    char serial_number[20];
+    char password[20];
+    char fw_version[10];
 } oxii_device_info_t;
 
-/**
- * @brief Khởi tạo hệ thống database sử dụng NVS (Non-Volatile Storage)
- * 
- * Hàm này sẽ khởi tạo NVS flash và chuẩn bị cho việc lưu trữ dữ liệu.
- * Cần được gọi một lần duy nhất khi khởi động hệ thống.
- */
+/* Hard reset -------------------------------------------------------------- */
+typedef enum {
+    OXII_HARD_RST_NONE = 0,
+    OXII_HARD_RST_ACTIVE,
+} oxii_hard_rst_t;
+
+/* Onboarding process ------------------------------------------------------------- */
+typedef enum {
+    OXII_ONBOARD_PROCESS_NONE = 0,       // Chưa onboard thiết bị
+    OXII_ONBOARD_PROCESS_PROVISIONING,   // Đang cấu hình mạng mesh
+    OXII_ONBOARD_PROCESS_CFG_MESH_DONE,  // Đã cấu hình mạng mesh xong
+} oxii_onboard_process_t;
+
+/* BLE mesh role ------------------------------------------------------------- */
+typedef enum {
+    OXII_BLE_MESH_ROLE_NONE = 0,
+    OXII_BLE_MESH_ROLE_GATEWAY,
+    OXII_BLE_MESH_ROLE_SUB_GATEWAY,
+    OXII_BLE_MESH_ROLE_NODE,
+} oxii_ble_mesh_role_t;
+
 void oxii_database_init(void);
 
-/**
- * @brief Đọc dữ liệu từ database theo namespace và key
- * 
- * Hàm này sẽ đọc dữ liệu từ NVS flash dựa trên namespace và key được cung cấp.
- * Dữ liệu sẽ được đọc vào buffer được cung cấp.
- * 
- * @param name_space Tên namespace trong NVS flash để đọc dữ liệu
- * @param key Khóa để xác định dữ liệu cần đọc trong namespace
- * @param data Buffer để lưu dữ liệu đọc được
- */
-void oxii_database_read(const char* name_space, const char* key, void* data);
-
 oxii_device_info_t oxii_database_read_device_info(void);
-uint16_t oxii_database_read_user_id(void);
+void               oxii_database_write_device_info(oxii_device_info_t device_info);
+
+uint16_t    oxii_database_read_user_id(void);
+void        oxii_database_write_user_id(uint16_t user_id);
+
+uint16_t    oxii_database_read_is_hard_rst(void);
+void        oxii_database_write_is_hard_rst(uint16_t is_hard_rst);
+
+uint16_t    oxii_database_read_onboard_process(void);
+void        oxii_database_write_onboard_process(uint16_t onboard_process);
+
+// uint16_t    oxii_database_read_ble_cfg_mesh(void);
+// void        oxii_database_write_ble_cfg_mesh(uint16_t is_cfg_mesh);
+
+uint16_t    oxii_database_read_mesh_role(void);
+void        oxii_database_write_mesh_role(uint16_t mesh_role);
+
+
+
+
+
+
+
+
+
+
+
 
 #ifdef __cplusplus
 }

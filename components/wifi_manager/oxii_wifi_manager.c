@@ -28,22 +28,22 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
     if (event_base == WIFI_EVENT) {
         switch (event_id) {
             case WIFI_EVENT_STA_START:
-                ESP_LOGW(TAG, "WiFi started");
-                esp_wifi_connect();
+                ESP_LOGI(TAG, "WiFi started");
+                //esp_wifi_connect();
                 break;
             case WIFI_EVENT_STA_CONNECTED:
-                ESP_LOGW(TAG, "WiFi connected");
+                ESP_LOGI(TAG, "WiFi connected");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_CONNECTED_BIT);
                 break;
             case WIFI_EVENT_STA_DISCONNECTED:
-                ESP_LOGW(TAG, "WiFi disconnected");
+                ESP_LOGI(TAG, "WiFi disconnected");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
-                esp_wifi_connect();
+                //esp_wifi_connect();
                 break;
             case WIFI_EVENT_SCAN_DONE:
-                ESP_LOGW(TAG, "WiFi scan completed");
+                ESP_LOGI(TAG, "WiFi scan completed");
                 oxii_wifi_station_process_scan_results();
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_SCAN_DONE_BIT);
@@ -54,12 +54,12 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT) {
         switch (event_id) {
             case IP_EVENT_STA_GOT_IP:
-                ESP_LOGW(TAG, "WiFi got IP");
+                ESP_LOGI(TAG, "WiFi got IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
                 break;
             case IP_EVENT_STA_LOST_IP:
-                ESP_LOGW(TAG, "WiFi lost IP");
+                ESP_LOGI(TAG, "WiFi lost IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_LOST_IP_BIT);
                 break;
@@ -73,9 +73,6 @@ void oxii_wifi_manager_init(void)
 {
     // Initialize TCP/IP network interface
     ESP_ERROR_CHECK(esp_netif_init());
-    
-    // Create default event loop
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
     
     // Create default WiFi station netif
     esp_netif_t* sta_netif = esp_netif_create_default_wifi_sta();
@@ -94,7 +91,7 @@ void oxii_wifi_manager_init(void)
     // Get and log MAC address
     uint8_t mac[6];
     ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_STA, mac));
-    ESP_LOGW(TAG, "WiFi MAC address: %02x:%02x:%02x:%02x:%02x:%02x", 
+    ESP_LOGI(TAG, "WiFi MAC address: %02x:%02x:%02x:%02x:%02x:%02x", 
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
     // Set WiFi mode to station
@@ -121,7 +118,7 @@ void oxii_wifi_manager_scan(void)
     
     xEventGroupClearBits(oxii_radio_event_get_handle(),
                         OXII_RADIO_EVT_WIFI_SCAN_DONE_BIT);
-    ESP_LOGW(TAG, "Starting WiFi scan...");
+    ESP_LOGI(TAG, "Starting WiFi scan...");
     ESP_ERROR_CHECK(esp_wifi_scan_start(&scan_config, false)); // false = asynchronous
 }
 
@@ -147,7 +144,7 @@ static void oxii_wifi_station_process_scan_results(void) {
     
     // Get number of detected APs
     ESP_ERROR_CHECK(esp_wifi_scan_get_ap_num(&ap_count));
-    ESP_LOGW(TAG, "Found %d WiFi networks", ap_count);
+    ESP_LOGI(TAG, "Found %d WiFi networks", ap_count);
     
     if (ap_count == 0) {
         return;
@@ -191,7 +188,7 @@ static void oxii_wifi_station_process_scan_results(void) {
         }
     }
     free(ap_list);
-    ESP_LOGW(TAG, "SSID list: %s", ssid_list);
+    ESP_LOGI(TAG, "SSID list: %s", ssid_list);
 }
 
 // Helper function to get authentication mode name

@@ -1,6 +1,7 @@
 idf_component_register(SRCS "app_main.c"
                     INCLUDE_DIRS "."
                     REQUIRES 
+                        esp_system
                         uart_touch 
                         database 
                         radio_event 
@@ -9,4 +10,5 @@ idf_component_register(SRCS "app_main.c"
                         oxii_led
                         ble_manager
                         mqtt_manager
+                        ble_mesh_manager
                     )

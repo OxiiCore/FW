@@ -1,4 +1,5 @@
 #include <string.h>
+#include <stdlib.h>
 
 #include "esp_wifi.h"
 #include "esp_bt.h"
@@ -7,13 +8,14 @@
 #include "esp_bt_defs.h"
 #include "esp_bt_main.h"
 #include "esp_gatt_common_api.h"
+#include "esp_gatt_defs.h"
 #include "esp_log.h"
 
 #include "oxii_ble_config.h"
 #include "oxii_ble_manager.h"
 #include "oxii_radio_event.h"
 #include "oxii_gatt_config.h"
-// #include "oxii_gatt_control.h"
+#include "oxii_database.h"
 
 static const char *TAG = "OXII_BLE";
 
@@ -60,7 +62,6 @@ static esp_gatt_if_t gatt_if_config;     // GATT interface for CONFIG profile: c
 static esp_event_loop_handle_t shared_loop = NULL;
 
 
-
 static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param)
 {
     /* If event is register event, store the gatts_if for each profile */
@@ -75,15 +76,16 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
 
     // Khi start service thành công, mới được cấu hình quảng bá
     if (event == ESP_GATTS_START_EVT) {
-        ESP_LOGW(TAG, "ESP_GATTS_START_EVT");
+        ESP_LOGI(TAG, "ESP_GATTS_START_EVT");
         esp_ble_gap_config_adv_data(&config_adv_data);
     } else if (event == ESP_GATTS_DISCONNECT_EVT) {
-        ESP_LOGW(TAG, "ESP_GATTS_DISCONNECT_EVT");
+        ESP_LOGI(TAG, "ESP_GATTS_DISCONNECT_EVT");
         // Chế độ quảng bá tự tắt, cần quảng bá lại nếu chưa kết nối wifi
         if (!oxii_radio_event_get_bits(OXII_RADIO_EVT_WIFI_CONNECTED_BIT)) {
-            ESP_LOGW(TAG, "Start advertising for mobile app can connect again!");
+            ESP_LOGI(TAG, "Start advertising for mobile app can connect again!");
             esp_ble_gap_start_advertising(&ble_adv_params);
         }
+        //esp_ble_gap_start_advertising(&ble_adv_params);
     } else {
         // Các event còn lại gọi callback cho mỗi profile
         if (gatts_if == gatt_if_config) {
@@ -102,23 +104,23 @@ static void oxii_ble_gap_event_handler(esp_gap_ble_cb_event_t event,
 {
     switch (event) {
         case ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT:
-            ESP_LOGW(TAG, "Start advertising for mobile app can connect");
+            ESP_LOGI(TAG, "Start advertising for mobile app can connect");
             if (param->adv_data_cmpl.status == ESP_BT_STATUS_SUCCESS) {
                 esp_ble_gap_start_advertising(&ble_adv_params);
             }
             break;
 
         case ESP_GAP_BLE_SCAN_RSP_DATA_SET_COMPLETE_EVT:
-            ESP_LOGW(TAG, "Scan response data set complete");
+            ESP_LOGI(TAG, "Scan response data set complete");
             break;
 
         case ESP_GAP_BLE_ADV_START_COMPLETE_EVT:
             // Advertising start complete
-            ESP_LOGW(TAG, "Advertising start complete");
+            ESP_LOGI(TAG, "Advertising start complete");
             break;
 
         case ESP_GAP_BLE_ADV_STOP_COMPLETE_EVT:
-            ESP_LOGW(TAG, "Advertising stop complete");
+            ESP_LOGI(TAG, "Advertising stop complete");
             break;
 
         default:
@@ -132,7 +134,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
 
     switch (event_id) {
         case OXII_GATT_CFG_CMD_EVT_SET_WIFI:
-            ESP_LOGW(TAG, "OXII_GATT_CFG_CMD_EVT_SET_WIFI: %s - %s", evt_data->data1, evt_data->data2);
+            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_WIFI: %s - %s", evt_data->data1, evt_data->data2);
             wifi_config_t *wifi_config = (wifi_config_t *)malloc(sizeof(wifi_config_t));
             if (wifi_config == NULL) {
                 ESP_LOGE(TAG, "Memory allocation failed for wifi_config_t");
@@ -142,17 +144,19 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             strncpy((char *)wifi_config->sta.ssid, evt_data->data1, sizeof(evt_data->data1));
             strncpy((char *)wifi_config->sta.password, evt_data->data2, sizeof(evt_data->data2));
 
-            oxii_radio_event_clear_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
+            oxii_radio_event_clear_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT | OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
             esp_wifi_set_config(WIFI_IF_STA, wifi_config);
             esp_wifi_connect();
 
-            EventBits_t ip_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT, 
+            EventBits_t ip_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT | OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT, 
                                                             pdFALSE,
-                                                            pdTRUE,
+                                                            pdFALSE,
                                                             pdMS_TO_TICKS(5000));
             if (ip_bit & OXII_RADIO_EVT_WIFI_GOT_IP_BIT) {
+                printf("WIFI connected\n");
                 oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_WIFI_OK);
-            } else {
+            } else if (ip_bit & OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT) {
+                printf("WIFI disconnected\n");
                 oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_WIFI_FALSE);
             }
 
@@ -160,12 +164,22 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             break;
 
         case OXII_GATT_CFG_CMD_EVT_SET_GATEWAY:
-            ESP_LOGW(TAG, "OXII_GATT_CFG_CMD_EVT_SET_GATEWAY: %s", evt_data->data1);
+            // 1,0 -> Gateway - Sẽ kết nối wifi để lên server
+            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_GATEWAY: %s", evt_data->data1);
+            //oxii_database_write_ble_info(1);
+            oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_GATEWAY_OK);
             break;
 
         case OXII_GATT_CFG_CMD_EVT_SET_USER_ID:
-            ESP_LOGW(TAG, "OXII_GATT_CFG_CMD_EVT_SET_USER_ID: %s", evt_data->data1);
+            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_USER_ID: %s", evt_data->data1);
+            oxii_database_write_user_id(atoi(evt_data->data1));
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_USER_OK);
+            break;
+
+        case OXII_GATT_CFG_CMD_EVT_SET_END:
+            // Kết thúc cấu hình -> ESP32 sẽ reset để cho tiến trình mới chạy
+            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_END");
+            esp_restart();
             break;
             
         default:
@@ -202,7 +216,6 @@ void oxii_ble_manager_init(char *serial_number)
 
     // Register CONTROL GATT profile
     //ESP_ERROR_CHECK(esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL));
-
 
     // Tạo loop để quản lý sự kiện từ các profile: CONFIG và CONTROL
     esp_event_loop_args_t loop_args = {

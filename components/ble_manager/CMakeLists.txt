@@ -12,4 +12,5 @@ idf_component_register(
         esp_wifi
         freertos
         radio_event
+        database
 )
