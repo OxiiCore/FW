@@ -1,11 +1,13 @@
-#ifndef OXII_BLE_MESH_MANAGER_H
-#define OXII_BLE_MESH_MANAGER_H
+#pragma once
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "esp_err.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-void oxii_ble_mesh_init(char *device_name);
-esp_err_t oxii_ble_mesh_deinit(void);
+void oxii_ble_mesh_init(char *device_name, bool is_provisioning);
 
-#endif /* OXII_BLE_MESH_MANAGER_H */ 
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */

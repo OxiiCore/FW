@@ -1,32 +1,46 @@
 #pragma once
 
-#include <stdbool.h>
-#include "esp_err.h"
+#include "esp_bit_defs.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#define OXII_MQTT_TOPIC_SWITCH              "W_SWITCH"       // Write switch: off/on
+#define OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH   "lock_touch"     // Lock touch
+#define OXII_MQTT_TOPIC_SWITCH_RESTORE_MODE "STATE_MODE"     // 0: always off, 1: always on, 2: restore previous state
+
+// Event bits cho MQTT broker status (8 bits 0 - 7)
+#define OXII_MQTT_EVT_CONNECTED_BIT        BIT0
+
+// Event bits cho MQTT broker command (8 bits 8 - 16)
+#define OXII_MQTT_EVT_W_SWITCH_ON_BIT      BIT8
+#define OXII_MQTT_EVT_W_SWITCH_OFF_BIT     BIT9
+
+
+// AWS MQTT Configuration
+#define AWS_IOT_ENDPOINT "a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com"
+#define AWS_IOT_PORT 8883
 
 /**
  * @brief Khởi tạo oxii mqtt manager
  */
 void oxii_mqtt_manager_init(char *client_id);
 
-/**
- * @brief Deinit oxii mqtt manager
- * 
- * @return esp_err_t 
- */
-esp_err_t oxii_mqtt_manager_deinit(void);
+// Đẩy trạng thái của Switch
+void oxii_mqtt_publish_switch_status(uint8_t status);
 
-/**
- * @brief Gửi dữ liệu lên AWS IoT
- * 
- * @param data Dữ liệu cần gửi
- * @param len Độ dài dữ liệu
- * @return esp_err_t 
- */
-esp_err_t oxii_mqtt_manager_publish(const char* data, int len);
+// Lấy giá trị của các bit được chỉ định trong event group
+EventBits_t oxii_mqtt_event_get_bits(EventBits_t bits_to_get);
+
+// Đặt bit trong event group
+void oxii_mqtt_event_set_bits(EventBits_t bits_to_set);
+
+// Xóa bit trong event group
+void oxii_mqtt_event_clear_bits(EventBits_t bits_to_clear);
+
+// Lấy handle của event group
+EventGroupHandle_t oxii_mqtt_event_get_handle(void);
 
 #ifdef __cplusplus
 }

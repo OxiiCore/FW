@@ -35,9 +35,10 @@ typedef struct {
 } oxii_touch_command_t;
 
 /* Exported functions ------------------------------------------------------- */
-void oxii_uart_touch_init();
+void oxii_uart_touch_init(void);
 
-oxii_touch_command_t oxii_uart_touch_get_action();
+oxii_touch_command_t oxii_uart_touch_get_command(void);
+bool oxii_uart_touch_is_new_command(void);
 
 void oxii_uart_touch_set_switch_state(uint8_t switch_id, uint8_t switch_state);
 void oxii_uart_touch_lock(bool is_lock);

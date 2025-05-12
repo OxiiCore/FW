@@ -77,9 +77,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
                 config_gatt_profile.chars[1].char_uuid.len = ESP_UUID_LEN_16;
                 config_gatt_profile.chars[1].char_uuid.uuid.uuid16 = OXII_BLE_GATT_CHAR_UUID_CMD;
                 
-                // Because characteristic is write only, so we need to set auto response
-                esp_attr_control_t cmd_attr_control;
-                cmd_attr_control.auto_rsp = ESP_GATT_AUTO_RSP;
                 uint8_t cmd_str[50] = "no data";
                 esp_attr_value_t cmd_char_val = {
                     .attr_max_len = 50,
@@ -90,9 +87,8 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
                                        &config_gatt_profile.chars[1].char_uuid,
                                        ESP_GATT_PERM_READ | ESP_GATT_PERM_WRITE,
                                        ESP_GATT_CHAR_PROP_BIT_READ | ESP_GATT_CHAR_PROP_BIT_WRITE_NR | ESP_GATT_CHAR_PROP_BIT_NOTIFY,
-                                       &cmd_char_val, &cmd_attr_control);
+                                       &cmd_char_val, NULL);
             } else if (param->add_char.char_uuid.uuid.uuid16 == OXII_BLE_GATT_CHAR_UUID_CMD) {
-                // Store characteristic handle for SSID length (chars[1])
                 config_gatt_profile.chars[1].char_handle = param->add_char.attr_handle;
                 esp_ble_gatts_start_service(config_gatt_profile.service_handle);
             }
@@ -243,6 +239,9 @@ static void oxii_ble_data_parse(char *data, oxii_gatt_config_evt_data_t *evt_dat
                        evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
     } else if (strcmp(cmd, OXII_BLE_CMD_CFG_USER_ID_PRE) == 0) {
         esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_SET_USER_ID,
+                       evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
+    } else if (strcmp(cmd, OXII_BLE_CMD_CFG_HARD_RESET_PRE) == 0) {
+        esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_RESET_DONE,
                        evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
     }
 }

@@ -29,7 +29,8 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
         switch (event_id) {
             case WIFI_EVENT_STA_START:
                 ESP_LOGI(TAG, "WiFi started");
-                //esp_wifi_connect();
+                xEventGroupSetBits(oxii_radio_event_get_handle(),
+                            OXII_RADIO_EVT_WIFI_STARTED_BIT);
                 break;
             case WIFI_EVENT_STA_CONNECTED:
                 ESP_LOGI(TAG, "WiFi connected");
@@ -136,7 +137,7 @@ void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)
 // Function to process scan results
 static void oxii_wifi_station_process_scan_results(void) {
     uint16_t ap_count = 0;
-    wifi_ap_record_t *ap_list = NULL;  // Giới hạn tối đa 15 AP
+    wifi_ap_record_t *ap_list = NULL;
     
     // Reset SSID list
     memset(ssid_list, 0, sizeof(ssid_list));
@@ -144,13 +145,10 @@ static void oxii_wifi_station_process_scan_results(void) {
     
     // Get number of detected APs
     ESP_ERROR_CHECK(esp_wifi_scan_get_ap_num(&ap_count));
-    ESP_LOGI(TAG, "Found %d WiFi networks", ap_count);
     
     if (ap_count == 0) {
         return;
-    }
-    
-    if (ap_count > 15) {
+    } else if (ap_count > 15) {
         ap_count = 15;  // Giới hạn số lượng AP nếu vượt quá
     }
     // Allocate memory for AP list
@@ -166,16 +164,15 @@ static void oxii_wifi_station_process_scan_results(void) {
     printf("---------------------------------------------------------------------------------\r\n");
     
     for (int i = 0; i < ap_count; i++) {
-        printf("%-32s | %02x:%02x:%02x:%02x:%02x:%02x | %-4d | %-12d | %s\n",
-               ap_list[i].ssid,
-               ap_list[i].bssid[0], ap_list[i].bssid[1], ap_list[i].bssid[2],
-               ap_list[i].bssid[3], ap_list[i].bssid[4], ap_list[i].bssid[5],
-               ap_list[i].primary,
-               ap_list[i].rssi,
-               oxii_wifi_station_get_auth_mode_name(ap_list[i].authmode));
-        
-        // Chỉ thêm SSID vào danh sách nếu authmode không phải UNKNOWN
-        if (ap_list[i].authmode != WIFI_AUTH_MAX) {
+        if (strlen((const char *)ap_list[i].ssid) > 0) {
+            printf("%-32s | %02x:%02x:%02x:%02x:%02x:%02x | %-4d | %-12d | %s\n",
+                ap_list[i].ssid,
+                ap_list[i].bssid[0], ap_list[i].bssid[1], ap_list[i].bssid[2],
+                ap_list[i].bssid[3], ap_list[i].bssid[4], ap_list[i].bssid[5],
+                ap_list[i].primary,
+                ap_list[i].rssi,
+                oxii_wifi_station_get_auth_mode_name(ap_list[i].authmode));
+
             // Add SSID to list if there's enough space
             uint16_t ssid_len = strlen((char *)ap_list[i].ssid);
             if (ssid_list_len + ssid_len + 1 < OXII_RADIO_BUFFER_MAX_SIZE) {
@@ -188,7 +185,6 @@ static void oxii_wifi_station_process_scan_results(void) {
         }
     }
     free(ap_list);
-    ESP_LOGI(TAG, "SSID list: %s", ssid_list);
 }
 
 // Helper function to get authentication mode name

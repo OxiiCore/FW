@@ -23,6 +23,7 @@ extern "C" {
 #define OXII_RADIO_EVT_WIFI_GOT_IP_BIT        BIT10
 #define OXII_RADIO_EVT_WIFI_LOST_IP_BIT       BIT11
 #define OXII_RADIO_EVT_WIFI_SCAN_DONE_BIT     BIT12
+#define OXII_RADIO_EVT_WIFI_STARTED_BIT       BIT13
 
 // Event bits cho giao tiếp giữa BLE và WiFi (8 bits 16 - 23)
 #define OXII_RADIO_EVT_BLE_WIFI_SYNC_BIT            BIT16

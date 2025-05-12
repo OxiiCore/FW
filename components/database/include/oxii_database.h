@@ -29,6 +29,7 @@ typedef struct {
 typedef enum {
     OXII_HARD_RST_NONE = 0,
     OXII_HARD_RST_ACTIVE,
+    OXII_HARD_RST_DONE,
 } oxii_hard_rst_t;
 
 /* Onboarding process ------------------------------------------------------------- */
@@ -47,24 +48,22 @@ typedef enum {
 } oxii_ble_mesh_role_t;
 
 void oxii_database_init(void);
+void oxii_database_reset_default(void);
 
 oxii_device_info_t oxii_database_read_device_info(void);
 void               oxii_database_write_device_info(oxii_device_info_t device_info);
 
-uint16_t    oxii_database_read_user_id(void);
-void        oxii_database_write_user_id(uint16_t user_id);
+uint16_t oxii_database_read_user_id(void);
+void     oxii_database_write_user_id(uint16_t user_id);
 
-uint16_t    oxii_database_read_is_hard_rst(void);
-void        oxii_database_write_is_hard_rst(uint16_t is_hard_rst);
+oxii_hard_rst_t oxii_database_read_is_hard_rst(void);
+void            oxii_database_write_is_hard_rst(oxii_hard_rst_t is_hard_rst);
 
-uint16_t    oxii_database_read_onboard_process(void);
-void        oxii_database_write_onboard_process(uint16_t onboard_process);
+oxii_onboard_process_t oxii_database_read_onboard_process(void);
+void                   oxii_database_write_onboard_process(oxii_onboard_process_t process);
 
-// uint16_t    oxii_database_read_ble_cfg_mesh(void);
-// void        oxii_database_write_ble_cfg_mesh(uint16_t is_cfg_mesh);
-
-uint16_t    oxii_database_read_mesh_role(void);
-void        oxii_database_write_mesh_role(uint16_t mesh_role);
+oxii_ble_mesh_role_t oxii_database_read_mesh_role(void);
+void                 oxii_database_write_mesh_role(oxii_ble_mesh_role_t mesh_role);
 
 
 

@@ -91,11 +91,7 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
         if (gatts_if == gatt_if_config) {
             // Gọi callback cho profile cấu hình
             oxii_gatt_config_callback(event, gatts_if, param);
-        } 
-        // else if (gatts_if == gatt_if_control) {
-        //     // Gọi callback cho profile điều khiển
-        //     oxii_gatt_control_callback(event, gatts_if, param);
-        // }
+        }
     }
 }
 
@@ -144,18 +140,18 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             strncpy((char *)wifi_config->sta.ssid, evt_data->data1, sizeof(evt_data->data1));
             strncpy((char *)wifi_config->sta.password, evt_data->data2, sizeof(evt_data->data2));
 
-            oxii_radio_event_clear_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT | OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
+            oxii_radio_event_clear_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
             esp_wifi_set_config(WIFI_IF_STA, wifi_config);
             esp_wifi_connect();
 
-            EventBits_t ip_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT | OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT, 
+            EventBits_t ip_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT, 
                                                             pdFALSE,
-                                                            pdFALSE,
+                                                            pdTRUE,
                                                             pdMS_TO_TICKS(5000));
             if (ip_bit & OXII_RADIO_EVT_WIFI_GOT_IP_BIT) {
                 printf("WIFI connected\n");
                 oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_WIFI_OK);
-            } else if (ip_bit & OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT) {
+            } else {
                 printf("WIFI disconnected\n");
                 oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_WIFI_FALSE);
             }
@@ -165,20 +161,30 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
 
         case OXII_GATT_CFG_CMD_EVT_SET_GATEWAY:
             // 1,0 -> Gateway - Sẽ kết nối wifi để lên server
-            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_GATEWAY: %s", evt_data->data1);
-            //oxii_database_write_ble_info(1);
+            ESP_LOGI(TAG, "Cấu hình BLE mesh role: %s", evt_data->data1);
+            char* token;
+            token = strtok(evt_data->data1, ",");
+            int role = atoi(token);     // 1 -> gateway; 2 -> sub-gateway, 3 -> node
+            oxii_database_write_mesh_role((role > 2) ? OXII_BLE_MESH_ROLE_NODE : role);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_GATEWAY_OK);
             break;
 
         case OXII_GATT_CFG_CMD_EVT_SET_USER_ID:
-            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_USER_ID: %s", evt_data->data1);
+            ESP_LOGI(TAG, "Lưu giá trị user ID: %s", evt_data->data1);
             oxii_database_write_user_id(atoi(evt_data->data1));
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_USER_OK);
             break;
 
         case OXII_GATT_CFG_CMD_EVT_SET_END:
             // Kết thúc cấu hình -> ESP32 sẽ reset để cho tiến trình mới chạy
-            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_END");
+            ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
+            oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_PROVISIONING);
+            esp_restart();
+            break;
+
+        case OXII_GATT_CFG_CMD_EVT_RESET_DONE:
+            ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
+            oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
             esp_restart();
             break;
             
