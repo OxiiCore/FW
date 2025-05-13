@@ -43,10 +43,9 @@ void app_main(void)
     oxii_database_init();
 
     device_info = oxii_database_read_device_info();
-    ESP_LOGW(TAG, "[%s] - [%s] - [%s]", 
-                            device_info.serial_number,
-                            device_info.password, 
-                            device_info.fw_version);
+    ESP_LOGW(TAG, "[%s] - [%s] - [%s]", device_info.serial_number,
+                                        device_info.password, 
+                                        device_info.fw_version);
     if (strcmp(device_info.fw_version, FW_VERSION_STRING) != 0) {
         ESP_LOGW(TAG, "Cập nhập số hiệu FW [%s] -> [%s]", 
                             device_info.fw_version,
