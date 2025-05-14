@@ -10,6 +10,8 @@ extern "C" {
 #define OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH   "lock_touch"     // Lock touch
 #define OXII_MQTT_TOPIC_SWITCH_RESTORE_MODE "STATE_MODE"     // 0: always off, 1: always on, 2: restore previous state
 
+#define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
+
 // Event bits cho MQTT broker status (8 bits 0 - 7)
 #define OXII_MQTT_EVT_CONNECTED_BIT        BIT0
 
@@ -29,6 +31,9 @@ void oxii_mqtt_manager_init(char *client_id);
 
 // Đẩy trạng thái của Switch
 void oxii_mqtt_publish_switch_status(uint8_t status);
+
+// Kích hoạt bảo hành
+void oxii_mqtt_publish_active_warranty(uint32_t mins);
 
 // Lấy giá trị của các bit được chỉ định trong event group
 EventBits_t oxii_mqtt_event_get_bits(EventBits_t bits_to_get);

@@ -12,7 +12,8 @@ extern "C" {
 
 #define OXII_DATABASE_KEY_DEVICE_INFO       "InfoIdPassword"    // serial number, password, FW_VERSION
 #define OXII_DATABASE_KEY_USER_ID           "USER_ID"           // 16-bit
-#define OXII_DATABASE_KEY_HARD_RST          "HARD_RST"          // hard reset: 0 -> false, 1 -> true
+#define OXII_DATABASE_KEY_HARD_RST          "HARD_RST"          // hard reset
+#define OXII_DATABASE_KEY_TIME_ACTIVE       "TIME_ACT"          // Chứa thời gian đã hoạt động của thiết bị
 
 #define OXII_DATABASE_NAME_SPACE_ONBOARD    "ONBOARD"
 #define OXII_DATABASE_KEY_ONBOARD_PROCESS   "ONBOARD_PROCESS"   // 16-bit
@@ -60,6 +61,14 @@ typedef struct  {
     uint16_t g_addr;            /* Địa chỉ của gateway */
 } oxii_mesh_node_prov_t;      
 
+// Thời gian đã hoạt động của thiết bị
+// Hoạt động liên tục 48h -> kích hoạt bảo hành
+// Oboard xong mới bắt đầu tính, đơn vị là phút
+typedef struct {
+    uint16_t time_to_active;        // Thời gian liên tục kích hoạt bảo hành
+    uint32_t time_operation;        // Thời gian hoạt động
+} oxii_time_op_t;
+
 void oxii_database_init(void);
 void oxii_database_reset_default(void);
 
@@ -68,6 +77,9 @@ void               oxii_database_write_device_info(oxii_device_info_t device_inf
 
 oxii_mesh_node_prov_t oxii_database_read_mesh_node_prov(void);
 void                  oxii_database_write_mesh_node_prov(oxii_mesh_node_prov_t node_prov);
+
+oxii_time_op_t oxii_database_read_time_operation(void);
+void           oxii_database_write_time_operation(oxii_time_op_t time_op);
 
 
 uint16_t oxii_database_read_user_id(void);

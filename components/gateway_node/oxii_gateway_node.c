@@ -11,11 +11,13 @@
 #include "oxii_led.h"
 #include "oxii_mqtt_manager.h"
 #include "oxii_ble_mesh_manager.h"
+#include "oxii_rtc_time.h"
 
 static const char *TAG = "GATEWAY_NODE";
 
 static void oxii_gateway_node_mqtt_check(void);
-
+static void operation_timer_callback(TimerHandle_t x_timer);
+TimerHandle_t operation_timer = NULL;
 
 // Xử lý ở Core 1, phụ trách:
 //  - Truyền nhận UART
@@ -42,6 +44,15 @@ void oxii_gateway_node_task(void *args)
             oxii_mqtt_manager_init(device_info->serial_number);
         }
     }
+
+    operation_timer = xTimerCreate(
+        "Time operation timer",                 
+        pdMS_TO_TICKS(5 * 60 * 1000),        // Period (5p)
+        pdTRUE,                 
+        (void *)2,               
+        operation_timer_callback
+    );
+    xTimerStart(operation_timer, pdMS_TO_TICKS(100));
 
     while (1)
     {
@@ -79,5 +90,19 @@ static void oxii_gateway_node_mqtt_check(void)
         oxii_mqtt_event_clear_bits(OXII_MQTT_EVT_W_SWITCH_OFF_BIT);
         oxii_uart_touch_set_switch_state(1, 0);
         oxii_mqtt_publish_switch_status(0);
+    }
+}
+
+
+// Callback function cho auto-reload timer
+static void operation_timer_callback(TimerHandle_t x_timer)
+{
+    static uint32_t count = 0;
+    
+    count++;
+
+    // Sau 48h liên tục kích hoạt bảo hành
+    if (count >= 576) {
+        ESP_LOGI(TAG, "Kích hoạt bảo hành thiết bị");
     }
 }

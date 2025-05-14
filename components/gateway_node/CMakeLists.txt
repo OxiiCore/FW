@@ -1,7 +1,7 @@
 idf_component_register(
     SRCS "oxii_gateway_node.c"
     INCLUDE_DIRS "include"
-    REQUIRES 
+    REQUIRES
         mqtt_manager 
         ble_mesh_manager 
         wifi_manager 

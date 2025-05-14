@@ -48,6 +48,17 @@ void oxii_database_write_mesh_node_prov(oxii_mesh_node_prov_t node_prov)
     oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_MESH_NODE_PROV, &node_prov, sizeof(node_prov));
 }
 
+oxii_time_op_t oxii_database_read_time_operation(void)
+{
+    oxii_time_op_t info = {0};
+
+    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_TIME_ACTIVE, &info);
+    return info;
+}
+void oxii_database_write_time_operation(oxii_time_op_t time_op)
+{
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_TIME_ACTIVE, &time_op, sizeof(time_op));
+}
 
 /* User ID ----------------------------------------------------------------- */
 uint16_t oxii_database_read_user_id(void)

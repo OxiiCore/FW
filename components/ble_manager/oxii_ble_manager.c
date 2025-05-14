@@ -90,29 +90,10 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
 static void oxii_ble_gap_event_handler(esp_gap_ble_cb_event_t event, 
                                        esp_ble_gap_cb_param_t *param)
 {
-    switch (event) {
-        case ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT:
-            ESP_LOGI(TAG, "Start advertising for mobile app can connect");
-            if (param->adv_data_cmpl.status == ESP_BT_STATUS_SUCCESS) {
-                esp_ble_gap_start_advertising(&ble_adv_params);
-            }
-            break;
-
-        case ESP_GAP_BLE_SCAN_RSP_DATA_SET_COMPLETE_EVT:
-            ESP_LOGI(TAG, "Scan response data set complete");
-            break;
-
-        case ESP_GAP_BLE_ADV_START_COMPLETE_EVT:
-            ESP_LOGI(TAG, "Advertising start complete");
-            break;
-
-        case ESP_GAP_BLE_ADV_STOP_COMPLETE_EVT:
-            ESP_LOGI(TAG, "Advertising stop complete");
-            break;
-
-        default:
-            break;
-    }
+    if (event == ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT &&
+        param->adv_data_cmpl.status == ESP_BT_STATUS_SUCCESS) {
+            esp_ble_gap_start_advertising(&ble_adv_params);
+        }
 }
 
 void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int32_t event_id, void* event_data)
@@ -178,7 +159,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
             oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_RESET_OK);
-            vTaskDelay(100 / portTICK_PERIOD_MS);
+            vTaskDelay(10 / portTICK_PERIOD_MS);
             esp_restart();
             break;
             

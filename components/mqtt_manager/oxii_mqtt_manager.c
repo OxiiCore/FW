@@ -24,11 +24,15 @@ typedef struct {
     char func_name[32];     // Function Name
 } oxii_mqtt_topic_info_t;
 
-static char mqtt_client_id[20];
+static char device_serial[20];
 static esp_mqtt_client_handle_t mqtt_client = NULL;
 
 int oxii_mqtt_get_cp_topic_len(const char *topic, size_t topic_len, oxii_mqtt_topic_info_t *info);
 int oxii_mqtt_json_d_field(const char *data, size_t len);
+static void oxii_mqtt_create_publish_topic(char* serial,
+                                            uint8_t mqtt_id,
+                                            char* topic, 
+                                            char* topic_string);
 
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data)
 {
@@ -38,7 +42,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
         case MQTT_EVENT_CONNECTED: 
             ESP_LOGW(TAG, "MQTT_EVENT_CONNECTED");
             char sub_topic[50] = {0};
-            sprintf(sub_topic, "d/%s/s/smarthiz/#", mqtt_client_id);
+            sprintf(sub_topic, "d/%s/s/smarthiz/#", device_serial);
             esp_mqtt_client_subscribe(mqtt_client, sub_topic, 0);
             oxii_mqtt_event_set_bits(OXII_MQTT_EVT_CONNECTED_BIT);
             break;
@@ -83,9 +87,29 @@ void oxii_mqtt_publish_switch_status(uint8_t status)
     char topic[60] = {0};
     char data[12] = {0};
 
-    sprintf(topic, "d/%s/p/UP/1/%s/smarthiz", mqtt_client_id, OXII_MQTT_TOPIC_SWITCH);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH, topic);
     sprintf(data, "{\"d\":%d}", status);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
+void oxii_mqtt_publish_active_warranty(uint32_t mins)
+{
+    char topic[60] = {0};
+    char data[50] = {0};
+    uint16_t m = mins % 60;
+    uint32_t h = mins / 60;
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH, topic);
+    sprintf(data,"{\"time\":\"%ld:%02d:00\",\"confirm\":\"%d\"}", h, m, 1);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
+static void oxii_mqtt_create_publish_topic(char* serial,
+                                            uint8_t mqtt_id,
+                                            char* topic, 
+                                            char* topic_string)
+{
+	sprintf(topic_string,"d/%s/p/UP/%d/%s/smarthiz", serial, mqtt_id, topic);
 }
 
 void oxii_mqtt_manager_init(char *client_id)
@@ -93,7 +117,7 @@ void oxii_mqtt_manager_init(char *client_id)
     mqtt_event_group = xEventGroupCreate();
     mqtt_event_semaphore = xSemaphoreCreateMutex();
 
-    strcpy(mqtt_client_id, client_id);
+    strcpy(device_serial, client_id);
 
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker = {
@@ -106,7 +130,7 @@ void oxii_mqtt_manager_init(char *client_id)
             }
         },
         .credentials = {
-            .client_id = mqtt_client_id,
+            .client_id = device_serial,
             .authentication = {
                 .certificate = (const char *)certificate_cert_pem_start,
                 .key = (const char *)private_key_pem_start,
