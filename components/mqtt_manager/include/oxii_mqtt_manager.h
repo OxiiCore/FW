@@ -12,6 +12,8 @@ extern "C" {
 
 #define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
 
+#define OXII_MQTT_TOPIC_CRONJOB_SETTING 	"f_cronjob_setting" 
+
 // Event bits cho MQTT broker status (8 bits 0 - 7)
 #define OXII_MQTT_EVT_CONNECTED_BIT        BIT0
 

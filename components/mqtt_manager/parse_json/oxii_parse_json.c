@@ -1,11 +1,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdbool.h>
 #include "cJSON.h"
-#include "mqtt_parse_data.h"
+#include "esp_log.h"
 
-bool mqtt_parse_cronjob_data(const char *json_string, oxii_cronjob_t *data)
+#include "oxii_parse_json.h"
+
+static const char *TAG = "Parse Json";
+
+bool oxii_parse_json_cron_job(const char *json_string, oxii_cron_job_t *data)
 {
     if (json_string == NULL || data == NULL) {
         return false;
@@ -84,7 +87,7 @@ bool mqtt_parse_cronjob_data(const char *json_string, oxii_cronjob_t *data)
     return true;
 }
 
-void mqtt_print_cronjob_data(oxii_cronjob_t *data)
+void oxii_print_cron_job_data(oxii_cron_job_t *data)
 {
     if (data == NULL) {
         return;
@@ -102,4 +105,94 @@ void mqtt_print_cronjob_data(oxii_cronjob_t *data)
         printf("%d ", data->schedule.week_days[i]);
     }
     printf("\n");
+}
+
+
+int oxii_parse_json_switch_data(const char *data, size_t len)
+{
+    int status = -1;
+
+    if (!data || len == 0) {
+        ESP_LOGW(TAG, "Dữ liệu JSON rỗng");
+        return status;
+    }
+
+    char json_str[128] = {0};  // Buffer tạm có '\0'
+    size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
+    memcpy(json_str, data, copy_len);
+    json_str[copy_len] = '\0';
+
+    cJSON *root = cJSON_Parse(json_str);
+    if (!root) {
+        ESP_LOGE(TAG, "❌ JSON parse failed");
+        return status;
+    }
+
+    cJSON *d_value = cJSON_GetObjectItem(root, "d");
+    if (cJSON_IsNumber(d_value)) {
+        status = d_value->valueint;
+    } else {
+        ESP_LOGW(TAG, "⚠️ Không có 'd' hoặc không phải số");
+    }
+
+    cJSON_Delete(root);
+    return status;
+}
+
+int oxii_parse_json_string_to_child_topic(const char *topic,
+                                            size_t topic_len,
+                                            oxii_mqtt_topic_info_t *info)
+{
+    if (!topic || !info || topic_len == 0) return -1;
+
+    memset(info, 0, sizeof(oxii_mqtt_topic_info_t));
+
+    int part_index = 0;
+    size_t start = 0;
+
+    for (size_t i = 0; i <= topic_len; ++i) {
+        if (i == topic_len || topic[i] == '/') {
+            size_t len = i - start;
+
+            const char *segment = &topic[start];
+
+            switch (part_index) {
+                case 1: // device_id
+                    if (len < sizeof(info->device_id)) {
+                        memcpy(info->device_id, segment, len);
+                        info->device_id[len] = '\0';
+                    }
+                    break;
+                case 4: // phải là "CP"
+                    if (!(len == 2 && segment[0] == 'C' && segment[1] == 'P')) {
+                        return -2; // Không phải CP, bỏ qua
+                    }
+                    break;
+                case 5: // cp_id
+                    if (len < sizeof(info->cp_id)) {
+                        memcpy(info->cp_id, segment, len);
+                        info->cp_id[len] = '\0';
+                    }
+                    break;
+                case 6: // func_name
+                    if (len < sizeof(info->func_name)) {
+                        memcpy(info->func_name, segment, len);
+                        info->func_name[len] = '\0';
+                    }
+                    break;
+                default:
+                    break;
+            }
+
+            part_index++;
+            start = i + 1;
+        }
+    }
+
+    // Kiểm tra các phần bắt buộc đã được gán
+    if (info->device_id[0] == '\0' || info->cp_id[0] == '\0' || info->func_name[0] == '\0') {
+        return -3; // Thiếu phần cần thiết
+    }
+
+    return 0;
 }

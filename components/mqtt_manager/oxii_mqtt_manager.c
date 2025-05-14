@@ -4,6 +4,7 @@
 #include "cJSON.h"
 
 #include "oxii_mqtt_manager.h"
+#include "oxii_parse_json.h"
 
 static const char *TAG = "OXII_MQTT_MANAGER";
 
@@ -17,12 +18,6 @@ extern const uint8_t mqtt_eclipse_org_pem_end[]     asm("_binary_mqtt_eclipse_or
 // Định nghĩa event group handle và semaphore
 static EventGroupHandle_t mqtt_event_group = NULL;
 static SemaphoreHandle_t mqtt_event_semaphore = NULL;
-
-typedef struct {
-    char device_id[20];     // Serial number
-    char cp_id[5];          // index
-    char func_name[32];     // Function Name
-} oxii_mqtt_topic_info_t;
 
 static char device_serial[20];
 static esp_mqtt_client_handle_t mqtt_client = NULL;
@@ -63,15 +58,22 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             printf("DATA=%.*s\r\n", event->data_len, event->data);
 
             oxii_mqtt_topic_info_t topic_info = {0};
-            if (oxii_mqtt_get_cp_topic_len(event->topic, (size_t)event->topic_len, &topic_info) == 0) {
+            if (oxii_parse_json_string_to_child_topic(event->topic, 
+                                                      (size_t)event->topic_len,
+                                                      &topic_info) == 0) {
                 ESP_LOGW(TAG, "ID: %s; Func: %s", topic_info.device_id, topic_info.func_name);                
                 if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH) == 0) {
-                    int d = oxii_mqtt_json_d_field(event->data, (size_t)event->data_len);
+                    int d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
                     if (d < - 1) {
                         break;
                     }
                     oxii_mqtt_event_set_bits( (d == 0) ?
                         OXII_MQTT_EVT_W_SWITCH_OFF_BIT : OXII_MQTT_EVT_W_SWITCH_ON_BIT);
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_CRONJOB_SETTING) == 0) {
+                    oxii_cron_job_t cron_job = {0};
+                    if (oxii_parse_json_cron_job(event->data, &cron_job)) {
+                        oxii_print_cron_job_data(&cron_job);
+                    }
                 }
             }
             break;
@@ -191,90 +193,6 @@ EventGroupHandle_t oxii_mqtt_event_get_handle(void)
 }
 
 
-int oxii_mqtt_get_cp_topic_len(const char *topic, size_t topic_len, oxii_mqtt_topic_info_t *info)
-{
-    if (!topic || !info || topic_len == 0) return -1;
-
-    memset(info, 0, sizeof(oxii_mqtt_topic_info_t));
-
-    int part_index = 0;
-    size_t start = 0;
-
-    for (size_t i = 0; i <= topic_len; ++i) {
-        if (i == topic_len || topic[i] == '/') {
-            size_t len = i - start;
-
-            const char *segment = &topic[start];
-
-            switch (part_index) {
-                case 1: // device_id
-                    if (len < sizeof(info->device_id)) {
-                        memcpy(info->device_id, segment, len);
-                        info->device_id[len] = '\0';
-                    }
-                    break;
-                case 4: // phải là "CP"
-                    if (!(len == 2 && segment[0] == 'C' && segment[1] == 'P')) {
-                        return -2; // Không phải CP, bỏ qua
-                    }
-                    break;
-                case 5: // cp_id
-                    if (len < sizeof(info->cp_id)) {
-                        memcpy(info->cp_id, segment, len);
-                        info->cp_id[len] = '\0';
-                    }
-                    break;
-                case 6: // func_name
-                    if (len < sizeof(info->func_name)) {
-                        memcpy(info->func_name, segment, len);
-                        info->func_name[len] = '\0';
-                    }
-                    break;
-                default:
-                    break;
-            }
-
-            part_index++;
-            start = i + 1;
-        }
-    }
-
-    // Kiểm tra các phần bắt buộc đã được gán
-    if (info->device_id[0] == '\0' || info->cp_id[0] == '\0' || info->func_name[0] == '\0') {
-        return -3; // Thiếu phần cần thiết
-    }
-
-    return 0;
-}
 
 
-int oxii_mqtt_json_d_field(const char *data, size_t len)
-{
-    int status = -1;
 
-    if (!data || len == 0) {
-        ESP_LOGW(TAG, "Dữ liệu JSON rỗng");
-        return status;
-    }
-
-    char json_str[128] = {0};  // Buffer tạm có '\0'
-    size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
-    memcpy(json_str, data, copy_len);
-    json_str[copy_len] = '\0';
-
-    cJSON *root = cJSON_Parse(json_str);
-    if (!root) {
-        ESP_LOGE(TAG, "❌ JSON parse failed");
-        return status;
-    }
-
-    cJSON *d_value = cJSON_GetObjectItem(root, "d");
-    if (cJSON_IsNumber(d_value)) {
-        status = d_value->valueint;
-    } else {
-        ESP_LOGW(TAG, "⚠️ Không có 'd' hoặc không phải số");
-    }
-
-    cJSON_Delete(root);
-    return status;
-}

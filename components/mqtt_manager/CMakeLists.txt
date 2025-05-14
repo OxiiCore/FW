@@ -1,5 +1,13 @@
 idf_component_register(
-    SRCS "mqtt_parse_data.c" "oxii_mqtt_manager.c"
-    INCLUDE_DIRS "include"
-    REQUIRES esp_common mqtt mbedtls json
+    SRCS 
+        "oxii_mqtt_manager.c"
+        "parse_json/oxii_parse_json.c"
+    INCLUDE_DIRS 
+        "include"
+        "parse_json"
+    REQUIRES
+        log
+        mqtt
+        mbedtls 
+        json
 ) 
