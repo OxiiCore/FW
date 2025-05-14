@@ -24,7 +24,7 @@ static void oxii_gateway_node_mqtt_check(void);
 void oxii_gateway_node_task(void *args)
 {
     oxii_touch_command_t touch_cmd = {0};
-    oxii_device_info_t device_info = oxii_database_read_device_info();
+    oxii_device_info_t *device_info = (oxii_device_info_t*)args;
 
     // Chỉ có gateway mới được kết nối wifi và MQTT
     oxii_wifi_manager_init();
@@ -39,7 +39,7 @@ void oxii_gateway_node_task(void *args)
                                                 pdTRUE,
                                                 pdMS_TO_TICKS(6000));
         if (ux_bit & OXII_RADIO_EVT_WIFI_GOT_IP_BIT) {
-            oxii_mqtt_manager_init(device_info.serial_number);
+            oxii_mqtt_manager_init(device_info->serial_number);
         }
     }
 
@@ -48,17 +48,21 @@ void oxii_gateway_node_task(void *args)
         if (oxii_uart_touch_is_new_command()) {
             touch_cmd = oxii_uart_touch_get_command();
             if (touch_cmd.action == OXII_TOUCH_ACTION_SWITCH) {
-                if (oxii_mqtt_event_get_bits(OXII_MQTT_EVT_W_SWITCH_ON_BIT)) {
+                if (oxii_mqtt_event_get_bits(OXII_MQTT_EVT_CONNECTED_BIT)) {
                     oxii_mqtt_publish_switch_status(touch_cmd.switch_state);
                 }
             } else if (touch_cmd.action == OXII_TOUCH_ACTION_HARD_RESET) {
-                ESP_LOGW(TAG, "Yêu cầu hard reset");
+                ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
+                // Xóa thông tin ble mesh nếu đã provisioned
+                esp_err_t err = oxii_ble_mesh_node_local_reset();
+                ESP_LOGW(TAG, "Xóa thông tin mạng mesh: %s", esp_err_to_name(err));
+                oxii_database_reset_default();
                 oxii_database_write_is_hard_rst(OXII_HARD_RST_ACTIVE);
                 esp_restart();
             }
         }
 
-        if (oxii_mqtt_event_get_bits(OXII_MQTT_EVT_W_SWITCH_ON_BIT)) {
+        if (oxii_mqtt_event_get_bits(OXII_MQTT_EVT_CONNECTED_BIT)) {
             oxii_gateway_node_mqtt_check();
         }
         vTaskDelay(100 / portTICK_PERIOD_MS);

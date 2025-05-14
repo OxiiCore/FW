@@ -19,14 +19,14 @@
 
 static const char *TAG = "OXII_BLE";
 
-static uint8_t config_srvc_uuid128[32] = {
+static uint8_t config_srvc_uuid128[16] = {
     /* LSB <--------------------------------------------------------------------------------> MSB */
     //first uuid, 16bit, [12],[13] is the value
-    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAB, 0x12, 0x00, 0x00,
-    //second uuid, 32bit, [12], [13], [14], [15] is the value
-    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAC, 0x12, 0x00, 0x00
+    0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAB, 0x12, 0x00, 0x00
+    
 };
-
+//second uuid, 32bit, [12], [13], [14], [15] is the value
+    // 0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00, 0xAC, 0x12, 0x00, 0x00
 static esp_ble_adv_data_t config_adv_data = {
     .set_scan_rsp = false,
     .include_name = true,
@@ -38,7 +38,7 @@ static esp_ble_adv_data_t config_adv_data = {
     .p_manufacturer_data = NULL,
     .service_data_len = 0,
     .p_service_data = NULL,
-    .service_uuid_len = 32,
+    .service_uuid_len = 16,
     .p_service_uuid = config_srvc_uuid128,
     .flag = (ESP_BLE_ADV_FLAG_GEN_DISC | ESP_BLE_ADV_FLAG_BREDR_NOT_SPT),
 };
@@ -68,24 +68,16 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
     if ((event == ESP_GATTS_REG_EVT) && (param->reg.status == ESP_GATT_OK)) {
         if (param->reg.app_id == OXII_BLE_GATT_PROFILE_CONFIG) {
             gatt_if_config = gatts_if;
-        } 
-        // else if (param->reg.app_id == OXII_BLE_GATT_PROFILE_CONTROL) {
-        //     gatt_if_control = gatts_if;
-        // }
+        }
     }
 
     // Khi start service thành công, mới được cấu hình quảng bá
     if (event == ESP_GATTS_START_EVT) {
-        ESP_LOGI(TAG, "ESP_GATTS_START_EVT");
+        ESP_LOGI(TAG, "Phát gói tin quảng bá!");
         esp_ble_gap_config_adv_data(&config_adv_data);
     } else if (event == ESP_GATTS_DISCONNECT_EVT) {
-        ESP_LOGI(TAG, "ESP_GATTS_DISCONNECT_EVT");
-        // Chế độ quảng bá tự tắt, cần quảng bá lại nếu chưa kết nối wifi
-        if (!oxii_radio_event_get_bits(OXII_RADIO_EVT_WIFI_CONNECTED_BIT)) {
-            ESP_LOGI(TAG, "Start advertising for mobile app can connect again!");
-            esp_ble_gap_start_advertising(&ble_adv_params);
-        }
-        //esp_ble_gap_start_advertising(&ble_adv_params);
+        ESP_LOGI(TAG, "Start advertising for mobile app can connect again!");
+        esp_ble_gap_start_advertising(&ble_adv_params);
     } else {
         // Các event còn lại gọi callback cho mỗi profile
         if (gatts_if == gatt_if_config) {
@@ -111,7 +103,6 @@ static void oxii_ble_gap_event_handler(esp_gap_ble_cb_event_t event,
             break;
 
         case ESP_GAP_BLE_ADV_START_COMPLETE_EVT:
-            // Advertising start complete
             ESP_LOGI(TAG, "Advertising start complete");
             break;
 
@@ -185,6 +176,9 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
         case OXII_GATT_CFG_CMD_EVT_RESET_DONE:
             ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
+            oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
+            oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_RESET_OK);
+            vTaskDelay(100 / portTICK_PERIOD_MS);
             esp_restart();
             break;
             
@@ -214,7 +208,12 @@ void oxii_ble_manager_init(char *serial_number)
 
     // Set GAP device name
     char gap_name[32] = {'\0'};
-    sprintf(gap_name, "%s%s", OXII_BLE_GAP_NAME_PREFIX, serial_number);
+    if (oxii_database_read_is_hard_rst() == OXII_HARD_RST_ACTIVE) {
+        sprintf(gap_name, "%s%s-RS", OXII_BLE_GAP_NAME_PREFIX, serial_number);
+    } else {
+        sprintf(gap_name, "%s%s", OXII_BLE_GAP_NAME_PREFIX, serial_number);
+    }
+    
     ESP_ERROR_CHECK(esp_ble_gap_set_device_name(gap_name));
 
     // Register CONFIG WIFI GATT profile - First
@@ -228,7 +227,7 @@ void oxii_ble_manager_init(char *serial_number)
         .queue_size = 10,
         .task_name = "ble_event_loop",
         .task_priority = uxTaskPriorityGet(NULL),
-        .task_stack_size = 4096,
+        .task_stack_size = 4*1024,
         .task_core_id = 0
     };
 
@@ -237,11 +236,6 @@ void oxii_ble_manager_init(char *serial_number)
                                                     ESP_EVENT_ANY_ID,
                                                     oxii_gatt_event_loop_handler, NULL));
     oxii_gatt_config_init(shared_loop);
-    
-    // ESP_ERROR_CHECK(esp_event_handler_register_with(shared_loop, OXII_GATT_CONTROL_CMD_EVENTS,
-    //                                                 ESP_EVENT_ANY_ID,
-    //                                                 oxii_gatt_event_loop_handler, NULL));
-    // oxii_gatt_control_init(shared_loop);
 }
 
 void oxii_ble_manager_update_wifi_list(char *ssid, uint16_t actual_size)

@@ -40,7 +40,7 @@ extern "C" {
 #define OXII_BLE_CMD_CFG_GATEWAY_PRE              "SGW" // _SGW:1,0♦
 #define OXII_BLE_CMD_CFG_USER_ID_PRE              "AID"
 #define OXII_BLE_CMD_CFG_END_PRE                  "END"
-#define OXII_BLE_CMD_CFG_HARD_RESET_PRE           "RST"
+#define OXII_BLE_CMD_CFG_CONFIRM_RST_PRE          "RST" // mobile xóa thiết bị trên back-end
 
 #define OXII_BLE_CMD_RESP_WIFI_OK                 "Wifi_OK"
 #define OXII_BLE_CMD_RESP_WIFI_FALSE              "Wifi_FALSE"
@@ -63,7 +63,6 @@ typedef enum {
     OXII_GATT_CFG_CMD_EVT_SET_USER_ID,   
     OXII_GATT_CFG_CMD_EVT_SET_END,
     OXII_GATT_CFG_CMD_EVT_RESET_DONE,
-    OXII_GATT_CFG_CMD_EVT_HARD_RESET,
 } oxii_gatt_config_cmd_evt_t;
 
 typedef struct {

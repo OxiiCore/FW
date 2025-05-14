@@ -149,6 +149,7 @@ static void oxii_uart_touch_event_task(void *arg)
                     break;
             }
         }
+        vTaskDelay(100 / portTICK_PERIOD_MS);
     }
     
     free(rx_data);

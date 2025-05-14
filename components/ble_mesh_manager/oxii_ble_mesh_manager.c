@@ -1,10 +1,8 @@
 #include "oxii_ble_mesh_manager.h"
-#include "esp_log.h"
-#include "string.h"
+#include <string.h>
 #include "esp_bt.h"
 #include "esp_bt_main.h"
 #include "esp_bt_device.h"
-#include "esp_timer.h"
 
 #include "esp_ble_mesh_defs.h"
 #include "esp_ble_mesh_common_api.h"
@@ -14,11 +12,13 @@
 #include "esp_ble_mesh_generic_model_api.h"
 #include "esp_ble_mesh_local_data_operation_api.h"
 
+#include "oxii_database.h"
+
 static const char *TAG = "BLE_MESH_MANAGER";
 
-#define CID_SMARTHIZ  0x6789
+#define CID_SMARTHIZ  0xFFFF
 
-static uint8_t dev_uuid[16] = { 0xdd, 0xdd };
+static uint8_t dev_uuid[16];
 
 // Giả sử AppKey được bạn định nghĩa cứng ở đây
 static const uint8_t app_key[16] = {
@@ -29,7 +29,7 @@ static const uint8_t app_key[16] = {
 static esp_ble_mesh_cfg_srv_t config_server = {
     /* 3 transmissions with 20ms interval */
     .net_transmit = ESP_BLE_MESH_TRANSMIT(2, 20),
-    .relay = ESP_BLE_MESH_RELAY_DISABLED,
+    .relay = ESP_BLE_MESH_RELAY_ENABLED,
     .relay_retransmit = ESP_BLE_MESH_TRANSMIT(2, 20),
     .beacon = ESP_BLE_MESH_BEACON_ENABLED,
 #if defined(CONFIG_BLE_MESH_GATT_PROXY_SERVER)
@@ -58,13 +58,13 @@ static esp_ble_mesh_model_t root_models[] = {
 };
 
 
-static esp_ble_mesh_model_t extend_model_0[] = {
+static esp_ble_mesh_model_t extend_models[] = {
     ESP_BLE_MESH_MODEL_GEN_LEVEL_CLI(&level_cli_pub_oxii, &level_client_oxii),
 };
 
 static esp_ble_mesh_elem_t elements[] = {
     ESP_BLE_MESH_ELEMENT(0, root_models, ESP_BLE_MESH_MODEL_NONE),
-    ESP_BLE_MESH_ELEMENT(0, extend_model_0, ESP_BLE_MESH_MODEL_NONE),
+    ESP_BLE_MESH_ELEMENT(0, extend_models, ESP_BLE_MESH_MODEL_NONE),
 };
 
 static esp_ble_mesh_comp_t composition = {
@@ -80,9 +80,9 @@ static esp_ble_mesh_prov_t provision = {
     .output_actions = 0,
 };
 
-static uint16_t node_addr = 0;
-static uint16_t net_idx = 0;
-static uint16_t app_idx = 0x0000; // Giả sử AppKey index = 0
+static uint8_t model_idx_to_bind;
+static oxii_onboard_process_t onboard;
+static oxii_mesh_node_prov_t node_prov;
 
 void oxii_ble_mesh_config_client_cb(esp_ble_mesh_cfg_client_cb_event_t event,
                       esp_ble_mesh_cfg_client_cb_param_t *param)
@@ -104,60 +104,80 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                                           esp_ble_mesh_prov_cb_param_t *param)
 {
     ESP_LOGW(TAG, "oxii_ble_mesh_provisioning_cb: Event: %d", event);
-
-    if (event == ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT) {
-        ESP_LOGI(TAG, "Provision xong! Address: 0x%04x, net_idx: 0x%04x",
+    switch (event)
+    {
+        case ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT:
+            ESP_LOGI(TAG, "Provision xong! Address: 0x%04x, net_idx: 0x%04x",
                  param->node_prov_complete.addr, param->node_prov_complete.net_idx);
 
-        ESP_LOGW(TAG, "Bước 1: tiến hành add App Key");
+            // Các thông số đều được restore lại ở lần khởi động tiếp theo
+            // 1. Net key và net index
+            // 2. App key và app index
+            // 3. Primary address - được gọi là node address
+            // 4. Tất cả model đã bind
+            if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
+                break;
+            }
+            
+            node_prov.addr = param->node_prov_complete.addr;
+            node_prov.net_idx = param->node_prov_complete.net_idx;
+            memcpy(node_prov.net_key, param->node_prov_complete.net_key, 16);
+            model_idx_to_bind = 0;
+            // 1. Thêm AppKey cục bộ
+            // Hàm này sẽ thêm AppKey vào danh sách AppKey của node và liên kết nó với NetKey đã nhận.
+            memcpy(node_prov.app_key, app_key, 16);
+            esp_ble_mesh_node_add_local_app_key(app_key, node_prov.net_idx, node_prov.app_idx);
+            break;
 
-        node_addr = param->node_prov_complete.addr;
-        net_idx = param->node_prov_complete.net_idx;
+        case ESP_BLE_MESH_NODE_ADD_LOCAL_APP_KEY_COMP_EVT: // Khi chạy API esp_ble_mesh_node_add_local_app_key
+            if (param->node_add_app_key_comp.err_code) {
+                ESP_LOGE(TAG, "Không thể thêm AppKey cục bộ");
+                break;
+            }
+            ESP_LOGW(TAG, "Thêm AppKey cục bộ thành công -> bind appkey vào root_model");
+            // 2. Bind AppKey vào Model
+            // Bạn cần lặp qua các model bạn muốn bind hoặc bind cụ thể.
+            // Ví dụ: Bind vào Generic OnOff Server model trên element chính.
+            // Địa chỉ element chính thường là địa chỉ unicast của node.
+            if (model_idx_to_bind == 0) {
+                esp_ble_mesh_node_bind_app_key_to_local_model(node_prov.addr,
+                                                            CID_SMARTHIZ,
+                                                            ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_SRV,
+                                                            node_prov.app_idx);
+            }
+            break;
 
-        // printf("Net Key:");
-        // for (size_t i = 0; i < 16; i++)
-        // {
-        //     printf(" 0x%02x", param->node_prov_complete.net_key[i]);
-        // }
-        // printf("\r\n");
-        // esp_ble_mesh_provisioner_add_local_net_key(param->node_prov_complete.net_key, net_idx);
-        // esp_ble_mesh_provisioner_add_local_app_key(app_key, net_idx, 0);
-        
-        esp_err_t err;
+        case ESP_BLE_MESH_NODE_BIND_APP_KEY_TO_MODEL_COMP_EVT: // Khi bind app key vào model thành công
+            if (model_idx_to_bind == 0) {
+                esp_ble_mesh_node_bind_app_key_to_local_model(node_prov.addr + 1,
+                                                            CID_SMARTHIZ,
+                                                            ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_CLI,
+                                                            node_prov.app_idx);
+                model_idx_to_bind++;
+                ESP_LOGW(TAG, "Thêm AppKey cục bộ thành công -> bind appkey vào extend_model");
+            } else if (model_idx_to_bind == 1) {
+                // -> Hiện tại đã hoàn thành bind model -> Restart nếu quá trình onboard chưa done
+                if (onboard != OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
+                    onboard = OXII_ONBOARD_PROCESS_CFG_MESH_DONE;
+                    oxii_database_write_onboard_process(onboard);
+                    // -> Restart để chạy đúng ROLE
+                    esp_restart();
+                }
+            }
+            break;
 
-        // 1. Thêm AppKey cục bộ
-        // Hàm này sẽ thêm AppKey vào danh sách AppKey của node và liên kết nó với NetKey đã nhận.
-        err = esp_ble_mesh_node_add_local_app_key(app_key, param->node_prov_complete.net_idx, app_idx);
-        if (err != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to add local AppKey, err %d", err);
-            return;
-        }
-        ESP_LOGI(TAG, "Successfully added local AppKey, net_idx 0x%04x, app_idx 0x%04x",
-                 param->node_prov_complete.net_idx, app_idx);
-
-        // 2. Bind AppKey vào Model
-        // Bạn cần lặp qua các model bạn muốn bind hoặc bind cụ thể.
-        // Ví dụ: Bind vào Generic OnOff Server model trên element chính.
-        // Địa chỉ element chính thường là địa chỉ unicast của node.
-        uint16_t element_addr = param->node_prov_complete.addr;
-        uint16_t model_id_generic_onoff_srv = ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_SRV; // Ví dụ
-        err = esp_ble_mesh_node_bind_app_key_to_local_model(element_addr,
-                                                    0xFFFF, // Sử dụng 0xFFFF cho model của SIG
-                                                    model_id_generic_onoff_srv,
-                                                    app_idx);
-        if (err != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to bind AppKey to Generic OnOff Server model, err %d", err);
-            // Cân nhắc xử lý lỗi thêm, ví dụ: thử lại hoặc báo lỗi
-        } else {
-            ESP_LOGI(TAG, "Successfully bound AppKey 0x%04x to Generic OnOff Server model (0x%04X) on element 0x%04x",
-                     app_idx, model_id_generic_onoff_srv, element_addr);
-        }
+        default:
+            break;
     }
 }
 
-void oxii_ble_mesh_init(char *device_name, bool is_provisioning)
+void oxii_ble_mesh_init(char *device_name)
 {
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
+
+    // Gọi từ đầu vì khi mesh_init sẽ gọi callback oxii_ble_mesh_provisioning_cb
+    // ngay lặp tức nếu đã provisioned
+    onboard = oxii_database_read_onboard_process();
 
     ESP_ERROR_CHECK(esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT));
     ESP_ERROR_CHECK(esp_bt_controller_init(&bt_cfg));
@@ -165,15 +185,33 @@ void oxii_ble_mesh_init(char *device_name, bool is_provisioning)
     ESP_ERROR_CHECK(esp_bluedroid_init());
     ESP_ERROR_CHECK(esp_bluedroid_enable());
 
+    memcpy(dev_uuid + 2, esp_bt_dev_get_address(), BD_ADDR_LEN);
+
     esp_ble_mesh_register_prov_callback(oxii_ble_mesh_provisioning_cb);
     esp_ble_mesh_register_config_client_callback(oxii_ble_mesh_config_client_cb);
 
     ESP_ERROR_CHECK(esp_ble_mesh_init(&provision, &composition));
 
-    char name[30] = "";
-    sprintf(name, "SMT-%s-M2", device_name);
-    esp_ble_mesh_set_unprovisioned_device_name(name);
-    if (is_provisioning) {
-        ESP_ERROR_CHECK(esp_ble_mesh_node_prov_enable((esp_ble_mesh_prov_bearer_t)(ESP_BLE_MESH_PROV_ADV | ESP_BLE_MESH_PROV_GATT)));
+    if (onboard == OXII_ONBOARD_PROCESS_PROVISIONING) {
+        char name[30] = "";
+        sprintf(name, "SMT-%s-M2", device_name);
+        ESP_LOGW(TAG, "%s chưa được cấp phát, khởi tạo provisioning...", name);
+        esp_ble_mesh_set_unprovisioned_device_name(name);
+        esp_ble_mesh_node_prov_enable((esp_ble_mesh_prov_bearer_t)
+                                (ESP_BLE_MESH_PROV_ADV | ESP_BLE_MESH_PROV_GATT));
+    } else if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
+        ESP_LOGW(TAG, "Thiết bị ĐÃ được cấp phát, tự động thêm các thông số");
     }
+}
+
+esp_err_t oxii_ble_mesh_node_local_reset(void)
+{
+    esp_err_t err = ESP_FAIL;
+
+    if (esp_ble_mesh_node_is_provisioned()) {
+        // Muốn reset node local phải gọi sau khi mesh_init mới có hiệu lực
+        err = esp_ble_mesh_node_local_reset();
+    }
+
+    return err;
 }

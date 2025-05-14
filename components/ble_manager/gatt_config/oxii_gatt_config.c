@@ -120,14 +120,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_CONNECT_EVT: // Khi client (mobile app) kết nối với device
-            ESP_LOGI(TAG, "ESP_GATTS_CONNECT_EVT: conn_id %d,remote %02x:%02x:%02x:%02x:%02x:%02x\n",
-                    param->connect.conn_id,
-                    param->connect.remote_bda[0], 
-                    param->connect.remote_bda[1], 
-                    param->connect.remote_bda[2],
-                    param->connect.remote_bda[3], 
-                    param->connect.remote_bda[4], 
-                    param->connect.remote_bda[5]);
             // Cập nhật thông số kết nối
             //esp_ble_conn_update_params_t conn_params;
             //memcpy(conn_params.bda, param->connect.remote_bda, sizeof(esp_bd_addr_t));
@@ -194,8 +186,8 @@ static void oxii_ble_data_parse(char *data, oxii_gatt_config_evt_data_t *evt_dat
         esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_SET_END,
                           evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
         return;
-    } else if (strcmp(cmd, OXII_BLE_CMD_CFG_HARD_RESET_PRE) == 0) {
-        esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_HARD_RESET,
+    } else if (strcmp(cmd, OXII_BLE_CMD_CFG_CONFIRM_RST_PRE) == 0) {
+        esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_RESET_DONE,
                           evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
         return;
     }
@@ -239,9 +231,6 @@ static void oxii_ble_data_parse(char *data, oxii_gatt_config_evt_data_t *evt_dat
                        evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
     } else if (strcmp(cmd, OXII_BLE_CMD_CFG_USER_ID_PRE) == 0) {
         esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_SET_USER_ID,
-                       evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
-    } else if (strcmp(cmd, OXII_BLE_CMD_CFG_HARD_RESET_PRE) == 0) {
-        esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_RESET_DONE,
                        evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
     }
 }

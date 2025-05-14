@@ -35,6 +35,20 @@ void oxii_database_write_device_info(oxii_device_info_t device_info)
     oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_DEVICE_INFO, &device_info, sizeof(device_info));
 }
 
+/* Mesh node prov info ----------------------------------------------------- */
+oxii_mesh_node_prov_t oxii_database_read_mesh_node_prov(void)
+{
+    oxii_mesh_node_prov_t info = {0};
+
+    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_MESH_NODE_PROV, &info);
+    return info;
+}
+void oxii_database_write_mesh_node_prov(oxii_mesh_node_prov_t node_prov)
+{
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_MESH_NODE_PROV, &node_prov, sizeof(node_prov));
+}
+
+
 /* User ID ----------------------------------------------------------------- */
 uint16_t oxii_database_read_user_id(void)
 {

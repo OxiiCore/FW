@@ -16,7 +16,10 @@ extern "C" {
 
 #define OXII_DATABASE_NAME_SPACE_ONBOARD    "ONBOARD"
 #define OXII_DATABASE_KEY_ONBOARD_PROCESS   "ONBOARD_PROCESS"   // 16-bit
-#define OXII_DATABASE_KEY_ONBOARD_MESH_ROLE "MESH_ROLE"          // 16-bit (None, Gateway, Sub-gateway, Node)
+#define OXII_DATABASE_KEY_ONBOARD_MESH_ROLE "MESH_ROLE"         // 16-bit (None, Gateway, Sub-gateway, Node)
+
+#define OXII_DATABASE_KEY_MESH_NODE_PROV    "NODE_PROV"         
+
 
 /* Type define ---------------------------------------------------------------- */
 typedef struct {
@@ -28,8 +31,7 @@ typedef struct {
 /* Hard reset -------------------------------------------------------------- */
 typedef enum {
     OXII_HARD_RST_NONE = 0,
-    OXII_HARD_RST_ACTIVE,
-    OXII_HARD_RST_DONE,
+    OXII_HARD_RST_ACTIVE
 } oxii_hard_rst_t;
 
 /* Onboarding process ------------------------------------------------------------- */
@@ -47,11 +49,26 @@ typedef enum {
     OXII_BLE_MESH_ROLE_NODE,
 } oxii_ble_mesh_role_t;
 
+// Lưu các thông tin đã được provision để khi khởi động lại
+// tự động Add app key và bind model
+typedef struct  {
+    uint16_t net_idx;           /* NetKey Index */
+    uint8_t  net_key[16];       /* NetKey */
+    uint16_t app_idx;           /* AppKey Index */
+    uint8_t  app_key[16];       /* AppKey */
+    uint16_t addr;              /* Địa chỉ của root mode; địa chỉ của cli = addr + 1 */
+    uint16_t g_addr;            /* Địa chỉ của gateway */
+} oxii_mesh_node_prov_t;      
+
 void oxii_database_init(void);
 void oxii_database_reset_default(void);
 
 oxii_device_info_t oxii_database_read_device_info(void);
 void               oxii_database_write_device_info(oxii_device_info_t device_info);
+
+oxii_mesh_node_prov_t oxii_database_read_mesh_node_prov(void);
+void                  oxii_database_write_mesh_node_prov(oxii_mesh_node_prov_t node_prov);
+
 
 uint16_t oxii_database_read_user_id(void);
 void     oxii_database_write_user_id(uint16_t user_id);
@@ -64,16 +81,6 @@ void                   oxii_database_write_onboard_process(oxii_onboard_process_
 
 oxii_ble_mesh_role_t oxii_database_read_mesh_role(void);
 void                 oxii_database_write_mesh_role(oxii_ble_mesh_role_t mesh_role);
-
-
-
-
-
-
-
-
-
-
 
 
 #ifdef __cplusplus
