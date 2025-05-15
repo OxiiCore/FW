@@ -12,7 +12,8 @@ extern "C" {
 
 #define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
 
-#define OXII_MQTT_TOPIC_CRONJOB_SETTING 	"f_cronjob_setting" 
+#define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
+#define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
 
 // Event bits cho MQTT broker status (8 bits 0 - 7)
 #define OXII_MQTT_EVT_CONNECTED_BIT        BIT0
@@ -36,6 +37,9 @@ void oxii_mqtt_publish_switch_status(uint8_t status);
 
 // Kích hoạt bảo hành
 void oxii_mqtt_publish_active_warranty(uint32_t mins);
+
+// Xác nhận lập lịch thành công
+void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status);
 
 // Lấy giá trị của các bit được chỉ định trong event group
 EventBits_t oxii_mqtt_event_get_bits(EventBits_t bits_to_get);

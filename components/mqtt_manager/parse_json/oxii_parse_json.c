@@ -8,9 +8,9 @@
 
 static const char *TAG = "Parse Json";
 
-bool oxii_parse_json_cron_job(const char *json_string, oxii_cron_job_t *data)
+bool oxii_parse_json_cron_job(const char *json_string, struct cron_job_list *list, oxii_cron_job_t *new_job)
 {
-    if (json_string == NULL || data == NULL) {
+    if (json_string == NULL || list == NULL) {
         return false;
     }
 
@@ -30,19 +30,30 @@ bool oxii_parse_json_cron_job(const char *json_string, oxii_cron_job_t *data)
     // Parse index 'i'
     cJSON *i = cJSON_GetObjectItem(d, "i");
     if (cJSON_IsNumber(i)) {
-        data->index = i->valueint;
+        new_job->index = i->valueint;
     }
 
     // Parse action 'a'
     cJSON *a = cJSON_GetObjectItem(d, "a");
     if (cJSON_IsNumber(a)) {
-        data->action = a->valueint;
+        new_job->action = a->valueint;
     }
 
     // Parse button 'b'
     cJSON *b = cJSON_GetObjectItem(d, "b");
     if (cJSON_IsNumber(b)) {
-        data->button = b->valueint;
+        uint8_t button_value = (uint8_t)(b->valueint & 0xFF);  // Chỉ lấy 8 bit cuối
+        
+        // Lấy 4 bit MSB cho enable các button
+        uint8_t enables = (button_value >> 4) & 0x0F;
+        // Lấy 4 bit LSB cho trạng thái các button
+        uint8_t states = button_value & 0x0F;
+        
+        // Phân tích từng bit cho mỗi button
+        for (int i = 0; i < MAX_BUTTONS; i++) {
+            new_job->buttons[i].enable = (enables >> i) & 0x01;
+            new_job->buttons[i].state = (states >> i) & 0x01;
+        }
     }
 
     // Parse schedule 's'
@@ -51,24 +62,23 @@ bool oxii_parse_json_cron_job(const char *json_string, oxii_cron_job_t *data)
         // Parse enable flag 'e'
         cJSON *e = cJSON_GetObjectItem(s, "e");
         if (cJSON_IsNumber(e)) {
-            data->schedule.enable = e->valueint;
+            new_job->schedule.enable = e->valueint;
         }
 
-        // Parse schedule array 'j' containing [month, day, hour, minute]
+        // Parse schedule array 'j' containing [day, month, hour, minute]
         cJSON *j = cJSON_GetObjectItem(s, "j");
         if (cJSON_IsArray(j) && cJSON_GetArraySize(j) >= 4) {
-            data->schedule.month = cJSON_GetArrayItem(j, 0)->valueint;
-            data->schedule.day = cJSON_GetArrayItem(j, 1)->valueint;
-            data->schedule.hour = cJSON_GetArrayItem(j, 2)->valueint;
-            data->schedule.minute = cJSON_GetArrayItem(j, 3)->valueint;
+            new_job->schedule.day = cJSON_GetArrayItem(j, 0)->valueint;
+            new_job->schedule.month = cJSON_GetArrayItem(j, 1)->valueint;
+            new_job->schedule.hour = cJSON_GetArrayItem(j, 2)->valueint;
+            new_job->schedule.minute = cJSON_GetArrayItem(j, 3)->valueint;
         }
 
         // Parse week array 'w' containing days of week (0: Sunday, 1: Monday, ...)
         cJSON *w = cJSON_GetObjectItem(s, "w");
+        // Đặt tất cả các ngày trong tuần thành 0 (không hoạt động)
+        memset(new_job->schedule.week_days, 0, sizeof(new_job->schedule.week_days));
         if (cJSON_IsArray(w)) {
-            // Đặt tất cả các ngày trong tuần thành 0 (không hoạt động)
-            memset(data->schedule.week_days, 0, sizeof(data->schedule.week_days));
-            
             // Đặt các ngày được chỉ định trong mảng thành 1 (hoạt động)
             int array_size = cJSON_GetArraySize(w);
             for (int i = 0; i < array_size; i++) {
@@ -76,12 +86,15 @@ bool oxii_parse_json_cron_job(const char *json_string, oxii_cron_job_t *data)
                 if (cJSON_IsNumber(item)) {
                     int day_index = item->valueint;
                     if (day_index >= 0 && day_index < 7) {
-                        data->schedule.week_days[day_index] = 1;
+                        new_job->schedule.week_days[day_index] = 1;
                     }
                 }
             }
         }
     }
+
+    // Thêm hoặc cập nhật job vào danh sách
+    oxii_cron_job_add(list, new_job);
 
     cJSON_Delete(json);
     return true;
@@ -95,7 +108,11 @@ void oxii_print_cron_job_data(oxii_cron_job_t *data)
 
     printf("Index: %d\n", data->index);
     printf("Action: %d\n", data->action);
-    printf("Button: %d\n", data->button);
+    printf("Buttons:\n");
+    for (int i = 0; i < MAX_BUTTONS; i++) {
+        printf("  Button %d: Enable=%d, State=%d\n", 
+               i + 1, data->buttons[i].enable, data->buttons[i].state);
+    }
     printf("Schedule:\n");
     printf("  Enable: %d\n", data->schedule.enable);
     printf("  Time: Month=%d, Day=%d, Hour=%d, Minute=%d\n",

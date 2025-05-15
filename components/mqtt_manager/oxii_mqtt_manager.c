@@ -22,8 +22,9 @@ static SemaphoreHandle_t mqtt_event_semaphore = NULL;
 static char device_serial[20];
 static esp_mqtt_client_handle_t mqtt_client = NULL;
 
-int oxii_mqtt_get_cp_topic_len(const char *topic, size_t topic_len, oxii_mqtt_topic_info_t *info);
-int oxii_mqtt_json_d_field(const char *data, size_t len);
+// 1. Khởi tạo danh sách cron job
+struct cron_job_list cron_job_list;
+
 static void oxii_mqtt_create_publish_topic(char* serial,
                                             uint8_t mqtt_id,
                                             char* topic, 
@@ -69,10 +70,13 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     }
                     oxii_mqtt_event_set_bits( (d == 0) ?
                         OXII_MQTT_EVT_W_SWITCH_OFF_BIT : OXII_MQTT_EVT_W_SWITCH_ON_BIT);
-                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_CRONJOB_SETTING) == 0) {
-                    oxii_cron_job_t cron_job = {0};
-                    if (oxii_parse_json_cron_job(event->data, &cron_job)) {
-                        oxii_print_cron_job_data(&cron_job);
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CRONJOB_SET) == 0) {
+                    oxii_cron_job_t new_job = {0}; 
+                    if (oxii_parse_json_cron_job(event->data, &cron_job_list, &new_job)) {
+                        oxii_cron_job_print_list(&cron_job_list);
+                        oxii_mqtt_publish_confirm_cronjob(new_job.action, new_job.index, 1);
+                    } else {
+                        oxii_mqtt_publish_confirm_cronjob(new_job.action, new_job.index, 0);
                     }
                 }
             }
@@ -106,6 +110,16 @@ void oxii_mqtt_publish_active_warranty(uint32_t mins)
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
 
+void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status)
+{
+    char topic[60] = {0};
+    char data[60] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CRONJOB_SET, topic);
+    sprintf(data, "{\"d\":{\"action\":%d,\"index\":%d,\"status\":%d}}", act, idx, status);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
 static void oxii_mqtt_create_publish_topic(char* serial,
                                             uint8_t mqtt_id,
                                             char* topic, 
@@ -120,6 +134,7 @@ void oxii_mqtt_manager_init(char *client_id)
     mqtt_event_semaphore = xSemaphoreCreateMutex();
 
     strcpy(device_serial, client_id);
+    oxii_cron_job_list_init(&cron_job_list);
 
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker = {
