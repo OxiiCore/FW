@@ -96,7 +96,7 @@ void oxii_uart_touch_blink_back_light(bool is_blink)
 
 void oxii_uart_touch_lock(bool is_lock)
 {
-    // Format: [CP,W_SWITCH,value1:value2:0]
+    // Format: [CP,W_SWITCH,value1]
     char command[32];
 
     snprintf(command, sizeof(command), "[CP,%s,%d]", OXII_TAG_SWITCH_LOCK_TOUCH, is_lock);

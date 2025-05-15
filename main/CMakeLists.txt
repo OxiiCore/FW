@@ -1,6 +1,7 @@
 idf_component_register(SRCS "app_main.c"
                     INCLUDE_DIRS "."
-                    REQUIRES 
+                    REQUIRES
+                        oxii_common
                         esp_system
                         uart_touch 
                         database 

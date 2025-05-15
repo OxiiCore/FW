@@ -14,9 +14,8 @@
 /* Private variables ---------------------------------------------------------*/
 static const char *TAG = "OXII_GATT_CONFIG";
 
-static esp_event_loop_handle_t event_loop;
-
 ESP_EVENT_DEFINE_BASE(OXII_GATT_CFG_CMD_EVENTS);
+static esp_event_loop_handle_t event_loop;
 
 static gatts_profile_inst_t config_gatt_profile;
 static char gatt_buffer[60] = {'\0'};

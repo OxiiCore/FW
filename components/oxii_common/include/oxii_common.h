@@ -14,3 +14,5 @@
 // Tạo chuỗi phiên bản "MAJOR.MINOR.PATCH"
 #define FW_VERSION_STRING STR(FW_VERSION_MAJOR) "." STR(FW_VERSION_MINOR) "." STR(FW_VERSION_PATCH)
 
+// Lấy kích thước của 1 mảng
+#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))

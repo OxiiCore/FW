@@ -11,12 +11,14 @@
 
 #include "oxii_wifi_manager.h"
 #include "oxii_radio_event.h"
+#include "oxii_common.h"
 
 static const char *TAG = "OXII_WIFI_STATION";
 
 // Static buffer to store SSID list
-static char ssid_list[OXII_RADIO_BUFFER_MAX_SIZE] = {0};
-static uint16_t ssid_list_len = 0;
+static char ssid_list[OXII_RADIO_BUFFER_MAX_SIZE];
+static uint16_t ssid_list_len;
+static char device_ip[20];
 
 static void oxii_wifi_station_process_scan_results(void);
 static const char* oxii_wifi_station_get_auth_mode_name(wifi_auth_mode_t auth_mode);
@@ -41,7 +43,6 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                 ESP_LOGI(TAG, "WiFi disconnected");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
-                //esp_wifi_connect();
                 break;
             case WIFI_EVENT_SCAN_DONE:
                 ESP_LOGI(TAG, "WiFi scan completed");
@@ -58,12 +59,17 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                 ESP_LOGI(TAG, "WiFi got IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
+                ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
+                memset(device_ip, 0, ARRAY_SIZE(device_ip));
+                sprintf(device_ip, IPSTR, IP2STR(&event->ip_info.ip));
                 break;
+
             case IP_EVENT_STA_LOST_IP:
                 ESP_LOGI(TAG, "WiFi lost IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_LOST_IP_BIT);
                 break;
+
             default:
                 break;
         }
@@ -88,12 +94,6 @@ void oxii_wifi_manager_init(void)
 
     // Set WiFi storage to flash
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_FLASH));
-
-    // Get and log MAC address
-    uint8_t mac[6];
-    ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_STA, mac));
-    ESP_LOGI(TAG, "WiFi MAC address: %02x:%02x:%02x:%02x:%02x:%02x", 
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
     // Set WiFi mode to station
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
@@ -121,6 +121,26 @@ void oxii_wifi_manager_scan(void)
                         OXII_RADIO_EVT_WIFI_SCAN_DONE_BIT);
     ESP_LOGI(TAG, "Starting WiFi scan...");
     ESP_ERROR_CHECK(esp_wifi_scan_start(&scan_config, false)); // false = asynchronous
+}
+
+// Lấy thông tin kết nối với Access Point: tên, ip, mac, rssi
+oxii_wifi_ap_info_t oxii_wifi_manager_get_info_ap(void)
+{
+    oxii_wifi_ap_info_t ap_info = {0};
+    wifi_ap_record_t ap_record;
+
+    if (esp_wifi_sta_get_ap_info(&ap_record) == ESP_OK) {
+        ap_info.rssi = ap_record.rssi;
+        memcpy(ap_info.ssid, ap_record.ssid, ARRAY_SIZE(ap_info.ssid));
+    }
+    // Get and log MAC address
+    uint8_t mac[6];
+    esp_wifi_get_mac(WIFI_IF_STA, mac);
+    sprintf(ap_info.mac, "%02x:%02x:%02x:%02x:%02x:%02x", 
+            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    memcpy(ap_info.ip, device_ip, ARRAY_SIZE(ap_info.ip));
+
+    return ap_info;
 }
 
 void oxii_wifi_manager_get_ssid_list(char *ssid_list_out, uint16_t *actual_size)

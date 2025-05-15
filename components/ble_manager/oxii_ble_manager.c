@@ -59,7 +59,6 @@ esp_ble_adv_params_t ble_adv_params = {
 /* Private variables ---------------------------------------------------------*/
 static esp_gatt_if_t gatt_if_config;     // GATT interface for CONFIG profile: config wifi, ID gateway...
 //static esp_gatt_if_t gatt_if_control;    // GATT interface for CONTROL profile: control button, led...
-static esp_event_loop_handle_t shared_loop = NULL;
 
 
 static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param)
@@ -211,7 +210,8 @@ void oxii_ble_manager_init(char *serial_number)
         .task_stack_size = 4*1024,
         .task_core_id = 0
     };
-
+    
+    esp_event_loop_handle_t shared_loop = NULL;
     ESP_ERROR_CHECK(esp_event_loop_create(&loop_args, &shared_loop));
     ESP_ERROR_CHECK(esp_event_handler_register_with(shared_loop, OXII_GATT_CFG_CMD_EVENTS,
                                                     ESP_EVENT_ANY_ID,

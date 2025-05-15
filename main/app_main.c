@@ -20,7 +20,8 @@
 #include "oxii_mqtt_manager.h"
 #include "oxii_ble_mesh_manager.h"
 #include "oxii_gateway_node.h"
-#include "oxii_version.h"
+#include "oxii_common.h"
+
 /* Private variables ---------------------------------------------------------*/
 static const char *TAG = "APP_MAIN";
 static oxii_device_info_t d_info;

@@ -15,15 +15,15 @@ extern const uint8_t private_key_pem_end[]          asm("_binary_private_pem_key
 extern const uint8_t mqtt_eclipse_org_pem_start[]   asm("_binary_mqtt_eclipse_org_pem_start");
 extern const uint8_t mqtt_eclipse_org_pem_end[]     asm("_binary_mqtt_eclipse_org_pem_end");
 
-// Định nghĩa event group handle và semaphore
-static EventGroupHandle_t mqtt_event_group = NULL;
-static SemaphoreHandle_t mqtt_event_semaphore = NULL;
-
 static char device_serial[20];
 static esp_mqtt_client_handle_t mqtt_client = NULL;
 
-// 1. Khởi tạo danh sách cron job
+// Khởi tạo danh sách cron job
 struct cron_job_list cron_job_list;
+
+// Dùng để bắn event cho loop khác
+ESP_EVENT_DEFINE_BASE(OXII_MQTT_EVENTS);
+static esp_event_loop_handle_t mqtt_event_loop;
 
 static void oxii_mqtt_create_publish_topic(char* serial,
                                             uint8_t mqtt_id,
@@ -40,12 +40,14 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             char sub_topic[50] = {0};
             sprintf(sub_topic, "d/%s/s/smarthiz/#", device_serial);
             esp_mqtt_client_subscribe(mqtt_client, sub_topic, 0);
-            oxii_mqtt_event_set_bits(OXII_MQTT_EVT_CONNECTED_BIT);
+            esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_CONNECTED,
+                                NULL, 0, portMAX_DELAY);
             break;
          
         case MQTT_EVENT_DISCONNECTED:
             ESP_LOGW(TAG, "MQTT_EVENT_DISCONNECTED");
-            oxii_mqtt_event_clear_bits(OXII_MQTT_EVT_CONNECTED_BIT);
+            esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_DISCONNECTED,
+                                NULL, 0, portMAX_DELAY);
             break;
 
         case MQTT_EVENT_SUBSCRIBED:
@@ -64,12 +66,19 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                                                       &topic_info) == 0) {
                 ESP_LOGW(TAG, "ID: %s; Func: %s", topic_info.device_id, topic_info.func_name);                
                 if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH) == 0) {
-                    int d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
+                    int8_t d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
                     if (d < - 1) {
                         break;
                     }
-                    oxii_mqtt_event_set_bits( (d == 0) ?
-                        OXII_MQTT_EVT_W_SWITCH_OFF_BIT : OXII_MQTT_EVT_W_SWITCH_ON_BIT);
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_CONTROL,
+                                        &d, sizeof(d), portMAX_DELAY);
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH) == 0) {
+                    int8_t d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
+                    if (d < - 1) {
+                        break;
+                    }
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_TOUCH,
+                                        &d, sizeof(d), portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CRONJOB_SET) == 0) {
                     oxii_cron_job_t new_job = {0}; 
                     if (oxii_parse_json_cron_job(event->data, &cron_job_list, &new_job)) {
@@ -94,6 +103,16 @@ void oxii_mqtt_publish_switch_status(uint8_t status)
     char data[12] = {0};
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH, topic);
+    sprintf(data, "{\"d\":%d}", status);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
+void oxii_mqtt_publish_switch_lock(uint8_t status)
+{
+    char topic[60] = {0};
+    char data[12] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH, topic);
     sprintf(data, "{\"d\":%d}", status);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
@@ -128,13 +147,11 @@ static void oxii_mqtt_create_publish_topic(char* serial,
 	sprintf(topic_string,"d/%s/p/UP/%d/%s/smarthiz", serial, mqtt_id, topic);
 }
 
-void oxii_mqtt_manager_init(char *client_id)
+void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop)
 {
-    mqtt_event_group = xEventGroupCreate();
-    mqtt_event_semaphore = xSemaphoreCreateMutex();
-
     strcpy(device_serial, client_id);
     oxii_cron_job_list_init(&cron_job_list);
+    mqtt_event_loop = evt_loop;
 
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker = {
@@ -167,44 +184,6 @@ void oxii_mqtt_manager_init(char *client_id)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to start MQTT client");
     }
-}
-
-EventBits_t oxii_mqtt_event_get_bits(EventBits_t bits_to_get)
-{
-    EventBits_t bits = 0;
-    if (mqtt_event_semaphore != NULL && mqtt_event_group != NULL) {
-        if (xSemaphoreTake(mqtt_event_semaphore, portMAX_DELAY) == pdTRUE) {
-            bits = xEventGroupGetBits(mqtt_event_group) & bits_to_get;
-            xSemaphoreGive(mqtt_event_semaphore);
-        }
-    }
-    
-    return bits;
-} 
-
-void oxii_mqtt_event_set_bits(EventBits_t bits_to_set) 
-{
-    if (mqtt_event_semaphore != NULL && mqtt_event_group != NULL) {
-        if (xSemaphoreTake(mqtt_event_semaphore, portMAX_DELAY) == pdTRUE) {
-            xEventGroupSetBits(mqtt_event_group, bits_to_set);
-            xSemaphoreGive(mqtt_event_semaphore);
-        }
-    }
-}
-
-void oxii_mqtt_event_clear_bits(EventBits_t bits_to_clear)
-{
-    if (mqtt_event_semaphore != NULL && mqtt_event_group != NULL) {
-        if (xSemaphoreTake(mqtt_event_semaphore, portMAX_DELAY) == pdTRUE) {
-            xEventGroupClearBits(mqtt_event_group, bits_to_clear);
-            xSemaphoreGive(mqtt_event_semaphore);
-        }
-    }
-}
-
-EventGroupHandle_t oxii_mqtt_event_get_handle(void) 
-{
-    return mqtt_event_group;
 }
 
 

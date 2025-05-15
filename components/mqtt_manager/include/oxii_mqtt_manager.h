@@ -22,36 +22,41 @@ extern "C" {
 #define OXII_MQTT_EVT_W_SWITCH_ON_BIT      BIT8
 #define OXII_MQTT_EVT_W_SWITCH_OFF_BIT     BIT9
 
+#define OXII_MQTT_EVT_W_SWITCH_LOCK_BIT    BIT10
+#define OXII_MQTT_EVT_W_SWITCH_UNLOCK_BIT  BIT11
 
 // AWS MQTT Configuration
 #define AWS_IOT_ENDPOINT "a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com"
 #define AWS_IOT_PORT 8883
 
+
+ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
+typedef enum {
+    OXII_MQTT_EVT_UNKNOWN = 0,
+    OXII_MQTT_EVT_CONNECTED,
+    OXII_MQTT_EVT_DISCONNECTED,
+    OXII_MQTT_EVT_SWITCH_CONTROL,
+    OXII_MQTT_EVT_SWITCH_TOUCH,   
+    OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
+    OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
+} oxii_mqtt_events_t;
+
 /**
  * @brief Khởi tạo oxii mqtt manager
  */
-void oxii_mqtt_manager_init(char *client_id);
+void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop);
 
 // Đẩy trạng thái của Switch
 void oxii_mqtt_publish_switch_status(uint8_t status);
+
+// Đẩy trạng thái khóa/mở cảm ứng
+void oxii_mqtt_publish_switch_lock(uint8_t status);
 
 // Kích hoạt bảo hành
 void oxii_mqtt_publish_active_warranty(uint32_t mins);
 
 // Xác nhận lập lịch thành công
 void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status);
-
-// Lấy giá trị của các bit được chỉ định trong event group
-EventBits_t oxii_mqtt_event_get_bits(EventBits_t bits_to_get);
-
-// Đặt bit trong event group
-void oxii_mqtt_event_set_bits(EventBits_t bits_to_set);
-
-// Xóa bit trong event group
-void oxii_mqtt_event_clear_bits(EventBits_t bits_to_clear);
-
-// Lấy handle của event group
-EventGroupHandle_t oxii_mqtt_event_get_handle(void);
 
 #ifdef __cplusplus
 }
