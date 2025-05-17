@@ -13,4 +13,5 @@ idf_component_register(SRCS "app_main.c"
                         mqtt_manager
                         ble_mesh_manager
                         gateway_node
+                        relay_node
                     )

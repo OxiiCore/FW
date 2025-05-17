@@ -1,6 +1,7 @@
 #pragma once
 
 #include "esp_bit_defs.h"
+#include <time.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -9,21 +10,19 @@ extern "C" {
 #define OXII_MQTT_TOPIC_SWITCH              "W_SWITCH"       // Write switch: off/on
 #define OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH   "lock_touch"     // Lock touch
 #define OXII_MQTT_TOPIC_SWITCH_RESTORE_MODE "STATE_MODE"     // 0: always off, 1: always on, 2: restore previous state
-
+#define OXII_MQTT_TOPIC_WIFI_INFO           "wifi_info"     
+#define OXII_MQTT_TOPIC_RSSI                "rssi"
 #define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
+#define OXII_MQTT_TOPIC_DEVICE_INFO         "f_version"
+
 
 #define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
 #define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
 
-// Event bits cho MQTT broker status (8 bits 0 - 7)
-#define OXII_MQTT_EVT_CONNECTED_BIT        BIT0
+// Topic đẩy thông tin của Mesh Gateway lên
+#define OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE   "bleMeshGateway"
+#define OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO "bleMeshListNode"
 
-// Event bits cho MQTT broker command (8 bits 8 - 16)
-#define OXII_MQTT_EVT_W_SWITCH_ON_BIT      BIT8
-#define OXII_MQTT_EVT_W_SWITCH_OFF_BIT     BIT9
-
-#define OXII_MQTT_EVT_W_SWITCH_LOCK_BIT    BIT10
-#define OXII_MQTT_EVT_W_SWITCH_UNLOCK_BIT  BIT11
 
 // AWS MQTT Configuration
 #define AWS_IOT_ENDPOINT "a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com"
@@ -58,6 +57,24 @@ void oxii_mqtt_publish_active_warranty(uint32_t mins);
 // Xác nhận lập lịch thành công
 void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status);
 
+// Đẩy thông tin về Access Point
+void oxii_mqtt_publish_ap_info(char *ssid, char *mac, char *ip);
+
+// Đẩy thông tin về RSSI
+void oxii_mqtt_publish_rssi(int8_t value);
+
+// Đẩy thông tin về Device Information
+void oxii_mqtt_publish_device_info(char *sn, char *hw_version, 
+                                    char *common_version, char *fw_version, 
+                                    char *mcu_version, char *mcu2_version);
+
+// Xác nhận vai trò của Node trong mạng Mesh
+void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t addr, uint8_t role);
+
+// Đẩy danh sách node mà gateway quản lý (gồm cả gateway)
+//[{"addr":[100,101],"ttl":[5,4],"rssi":[-50,-60],"state":[0,1]}] 
+void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t time_stamp, 
+                                         uint8_t num_of_node, char *list_node);
 #ifdef __cplusplus
 }
 #endif

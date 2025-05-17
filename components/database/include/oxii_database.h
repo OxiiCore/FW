@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "esp_err.h"
 
 #ifdef __cplusplus
@@ -10,10 +11,13 @@ extern "C" {
 /* Name space and key name to set/get data from NVS --------------------------- */
 #define OXII_DATABASE_NAME_SPACE_GENERAL    "DEVICE_GENARAL"
 
-#define OXII_DATABASE_KEY_DEVICE_INFO       "InfoIdPassword"    // serial number, password, FW_VERSION
+#define OXII_DATABASE_KEY_OLD_DEVICE_INFO   "InfoIdPassword"    // lấy theo kiểu cũ, để đẩy vào kiểu mới
+#define OXII_DATABASE_KEY_NEW_DEVICE_INFO   "DEVICE_INFO"
+
 #define OXII_DATABASE_KEY_USER_ID           "USER_ID"           // 16-bit
 #define OXII_DATABASE_KEY_HARD_RST          "HARD_RST"          // hard reset
 #define OXII_DATABASE_KEY_TIME_ACTIVE       "TIME_ACT"          // Chứa thời gian đã hoạt động của thiết bị
+#define OXII_DATABASE_KEY_WARRANTY_ACTIVE   "WARRANTY"          // Chứa trạng thái bảo hành
 
 #define OXII_DATABASE_NAME_SPACE_ONBOARD    "ONBOARD"
 #define OXII_DATABASE_KEY_ONBOARD_PROCESS   "ONBOARD_PROCESS"   // 16-bit
@@ -25,9 +29,18 @@ extern "C" {
 /* Type define ---------------------------------------------------------------- */
 typedef struct {
     char serial_number[20];
-    char password[20];
-    char fw_version[10];
+    char password[10];
+    char hw_version[5];
+    char common_version[5];
+    char fw_version[5];
+    char mcu_version[5];
+    char mcu2_version[5];
 } oxii_device_info_t;
+
+typedef struct {
+    char serial_number[30];
+    char password[30];
+} oxii_device_info_old;
 
 /* Hard reset -------------------------------------------------------------- */
 typedef enum {
@@ -72,6 +85,8 @@ typedef struct {
 void oxii_database_init(void);
 void oxii_database_reset_default(void);
 
+oxii_device_info_old oxii_database_read_device_info_old(void);
+
 oxii_device_info_t oxii_database_read_device_info(void);
 void               oxii_database_write_device_info(oxii_device_info_t device_info);
 
@@ -94,6 +109,10 @@ void                   oxii_database_write_onboard_process(oxii_onboard_process_
 oxii_ble_mesh_role_t oxii_database_read_mesh_role(void);
 void                 oxii_database_write_mesh_role(oxii_ble_mesh_role_t mesh_role);
 
+bool oxii_database_read_warranty_active(void);
+void oxii_database_write_warranty_active(bool warranty_active);
+
+void oxii_database_erase_mesh_core(void);
 
 #ifdef __cplusplus
 }

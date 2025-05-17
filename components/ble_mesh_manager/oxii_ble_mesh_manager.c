@@ -12,8 +12,6 @@
 #include "esp_ble_mesh_generic_model_api.h"
 #include "esp_ble_mesh_local_data_operation_api.h"
 
-#include "oxii_database.h"
-
 static const char *TAG = "BLE_MESH_MANAGER";
 
 #define CID_SMARTHIZ  0xFFFF
@@ -160,6 +158,9 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                 if (onboard != OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
                     onboard = OXII_ONBOARD_PROCESS_CFG_MESH_DONE;
                     oxii_database_write_onboard_process(onboard);
+                    // Lưu lại thông tin để đẩy lên BE, xác nhận đây là Gateway
+                    oxii_database_write_mesh_node_prov(node_prov);
+                    vTaskDelay(200 / portTICK_PERIOD_MS);
                     // -> Restart để chạy đúng ROLE
                     esp_restart();
                 }
@@ -196,6 +197,7 @@ void oxii_ble_mesh_init(char *device_name)
         char name[30] = "";
         sprintf(name, "SMT-%s-M2", device_name);
         ESP_LOGW(TAG, "%s chưa được cấp phát, khởi tạo provisioning...", name);
+        node_prov = oxii_database_read_mesh_node_prov();
         esp_ble_mesh_set_unprovisioned_device_name(name);
         esp_ble_mesh_node_prov_enable((esp_ble_mesh_prov_bearer_t)
                                 (ESP_BLE_MESH_PROV_ADV | ESP_BLE_MESH_PROV_GATT));
@@ -204,14 +206,53 @@ void oxii_ble_mesh_init(char *device_name)
     }
 }
 
-esp_err_t oxii_ble_mesh_node_local_reset(void)
-{
-    esp_err_t err = ESP_FAIL;
 
-    if (esp_ble_mesh_node_is_provisioned()) {
-        // Muốn reset node local phải gọi sau khi mesh_init mới có hiệu lực
-        err = esp_ble_mesh_node_local_reset();
+char* oxii_ble_node_info_to_json_string(oxii_ble_node_info_t* nodes, size_t num_nodes)
+{
+    if (nodes == NULL || num_nodes == 0) {
+        return strdup("[]");
     }
 
-    return err;
+    // Tính toán kích thước cần thiết cho chuỗi JSON
+    size_t buffer_size = 1024; // Kích thước ban đầu
+    char* json_str = malloc(buffer_size);
+    if (json_str == NULL) {
+        return NULL;
+    }
+
+    // Bắt đầu chuỗi JSON
+    int offset = 0;
+    offset += snprintf(json_str + offset, buffer_size - offset, "[{\"addr\":[");
+    
+    // Thêm danh sách addr
+    for (size_t i = 0; i < num_nodes; i++) {
+        offset += snprintf(json_str + offset, buffer_size - offset, "%d%s", 
+                         nodes[i].addr, (i < num_nodes - 1) ? "," : "");
+    }
+    
+    // Thêm danh sách ttl
+    offset += snprintf(json_str + offset, buffer_size - offset, "],\"ttl\":[");
+    for (size_t i = 0; i < num_nodes; i++) {
+        offset += snprintf(json_str + offset, buffer_size - offset, "%d%s", 
+                         nodes[i].ttl, (i < num_nodes - 1) ? "," : "");
+    }
+    
+    // Thêm danh sách rssi
+    offset += snprintf(json_str + offset, buffer_size - offset, "],\"rssi\":[");
+    for (size_t i = 0; i < num_nodes; i++) {
+        offset += snprintf(json_str + offset, buffer_size - offset, "%d%s", 
+                         nodes[i].rssi, (i < num_nodes - 1) ? "," : "");
+    }
+    
+    // Thêm danh sách role
+    offset += snprintf(json_str + offset, buffer_size - offset, "],\"state\":[");
+    for (size_t i = 0; i < num_nodes; i++) {
+        offset += snprintf(json_str + offset, buffer_size - offset, "%d%s", 
+                         nodes[i].role, (i < num_nodes - 1) ? "," : "");
+    }
+    
+    // Kết thúc chuỗi JSON
+    offset += snprintf(json_str + offset, buffer_size - offset, "]}]");
+    
+    return json_str;
 }

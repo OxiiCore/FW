@@ -20,12 +20,13 @@
 #include "oxii_mqtt_manager.h"
 #include "oxii_ble_mesh_manager.h"
 #include "oxii_gateway_node.h"
+#include "oxii_relay_node.h"
 #include "oxii_common.h"
 
 /* Private variables ---------------------------------------------------------*/
 static const char *TAG = "APP_MAIN";
 static oxii_device_info_t d_info;
-// {"MCT2a09ef", "OXII", FW_VERSION_STRING};
+// {"MCT2a09ef", "OXII", VERSION_STRING};
 
 /* Private functions ---------------------------------------------------------*/
 static void oxii_onboard_process(void);
@@ -37,41 +38,60 @@ void app_main(void)
     oxii_database_init();
 
     d_info = oxii_database_read_device_info();
-    ESP_LOGW(TAG, "[%s] - [%s] - [%s]", d_info.serial_number, d_info.password, d_info.fw_version);
-    if (strcmp(d_info.fw_version, FW_VERSION_STRING) != 0) {
-        ESP_LOGW(TAG, "Cập nhập số hiệu FW [%s] -> [%s]", 
-                            d_info.fw_version,
-                            FW_VERSION_STRING);
-        memset(d_info.fw_version, 0, sizeof(d_info.fw_version));
-        memcpy(d_info.fw_version, FW_VERSION_STRING, sizeof(FW_VERSION_STRING));
+    if (strlen(d_info.serial_number) < 3) {
+        oxii_device_info_old old = oxii_database_read_device_info_old();
+        //oxii_device_info_old old = {"MCT2a09ef", "OXII"};
+
+        ESP_LOGW(TAG, "Cập nhập thông tin từ phiên bản cũ sang phiên bản mới");
+        ESP_LOGW(TAG, "Serial number: %s - %s", old.serial_number, old.password);
+
+        memset(&d_info, 0, sizeof(oxii_device_info_t));
+        memcpy(d_info.serial_number, old.serial_number, ARRAY_SIZE(d_info.serial_number));
+        memcpy(d_info.password, old.password, ARRAY_SIZE(d_info.password));
+        memcpy(d_info.hw_version, HW_VERSION, ARRAY_SIZE(d_info.hw_version));
+        memcpy(d_info.common_version, COMMON_VERSION, ARRAY_SIZE(d_info.common_version)) ;
+        memcpy(d_info.fw_version, FW_VERSION, ARRAY_SIZE(d_info.fw_version));
+        memcpy(d_info.mcu_version, MCU_FW_VERSION, ARRAY_SIZE(d_info.mcu_version));
+        memcpy(d_info.mcu2_version, MCU2_FW_VERSION, ARRAY_SIZE(d_info.mcu2_version));
+
         oxii_database_write_device_info(d_info);
     }
+    ESP_LOGW(TAG, "Thiết bị: %s", d_info.serial_number);
 
 #if (RESTART_ONBOARD)
     oxii_database_reset_default();
     oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
+    oxii_database_erase_mesh_core();
 #endif
+
+    // Đọc các trạng thái đã lưu trong database
+    oxii_onboard_process_t onboard_process = oxii_database_read_onboard_process();
+    oxii_ble_mesh_role_t role = oxii_database_read_mesh_role();
 
     // Khởi tạo các peripheral ngoại vi
     oxii_led_init();
     oxii_uart_touch_init();
-    oxii_rtc_time_init();
+    oxii_rtc_time_init(role == OXII_BLE_MESH_ROLE_GATEWAY);
     oxii_radio_event_init();
     esp_event_loop_create_default();    // Tạo event_loop mặc định, chỉ được gọi 1 lần
-
-    // Kiểm tra trạng thái onboard và khởi tạo
-    oxii_onboard_process_t onboard_process = oxii_database_read_onboard_process();
+    
     if (onboard_process == OXII_ONBOARD_PROCESS_NONE) {
         ESP_LOGW(TAG, "Bắt đầu onboarding...");
         oxii_onboard_process();
     } else {
         ESP_LOGW(TAG, "Đang cấu hình mạng mesh...");
         oxii_ble_mesh_init(d_info.serial_number);
-        oxii_ble_mesh_role_t node_role = oxii_database_read_mesh_role();
-        if (node_role == OXII_BLE_MESH_ROLE_GATEWAY) {
-            ESP_LOGW(TAG, "Khởi tạo WIFI cho Role Gateway...");
-            xTaskCreatePinnedToCore(oxii_gateway_node_task, 
-                                    "oxii_gateway_node_task", 
+        if (role == OXII_BLE_MESH_ROLE_GATEWAY) {
+            if (onboard_process == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
+                ESP_LOGW(TAG, "Khởi tạo WIFI cho Role Gateway...");
+                xTaskCreatePinnedToCore(oxii_gateway_node_task, 
+                                        "oxii_gateway_node_task", 
+                                        1024*5, &d_info, 5, NULL, 1);
+            }
+        } else {
+            ESP_LOGW(TAG, "Thiết bị được chỉ định là Relay Node...");
+            xTaskCreatePinnedToCore(oxii_relay_node_task, 
+                                    "oxii_relay_node_task", 
                                     1024*3, &d_info, 5, NULL, 1);
         }
     }

@@ -98,7 +98,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_WRITE_EVT:
-            ESP_LOGI(TAG, "ESP_GATTS_WRITE_EVT\n");
             if (param->write.handle == config_gatt_profile.chars[1].char_handle) {
                 ESP_LOGI(TAG, "Writing: value len %d, value %s\n", param->write.len, (char*)param->write.value);
                 // Kiểm tra dữ liệu gửi đến đã kết thúc hay chưa, ký tự kết thúc là 0x04

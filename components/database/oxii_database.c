@@ -12,6 +12,8 @@ static void oxii_database_write_u16(const char* name_space, const char* key, uin
 
 void oxii_database_init(void)
 {
+    //nvs_flash_erase();
+
     // Initialize NVS
     ESP_ERROR_CHECK(nvs_flash_init());
 }
@@ -27,12 +29,19 @@ oxii_device_info_t oxii_database_read_device_info(void)
 {
     oxii_device_info_t info = {0};
 
-    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_DEVICE_INFO, &info);
+    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_NEW_DEVICE_INFO, &info);
     return info;
 }
 void oxii_database_write_device_info(oxii_device_info_t device_info)
 {
-    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_DEVICE_INFO, &device_info, sizeof(device_info));
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_NEW_DEVICE_INFO, &device_info, sizeof(device_info));
+}
+oxii_device_info_old oxii_database_read_device_info_old(void)
+{
+    oxii_device_info_old info = {0};
+
+    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_OLD_DEVICE_INFO, &info);
+    return info;
 }
 
 /* Mesh node prov info ----------------------------------------------------- */
@@ -58,6 +67,19 @@ oxii_time_op_t oxii_database_read_time_operation(void)
 void oxii_database_write_time_operation(oxii_time_op_t time_op)
 {
     oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_TIME_ACTIVE, &time_op, sizeof(time_op));
+}
+
+/* Warranty active ------------------------------------------------------------- */
+bool oxii_database_read_warranty_active(void)
+{
+    uint16_t warranty_active = 0;
+
+    oxii_database_read_u16(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_WARRANTY_ACTIVE, &warranty_active);
+    return (bool)warranty_active;
+}
+void oxii_database_write_warranty_active(bool warranty_active)
+{
+    oxii_database_write_u16(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_WARRANTY_ACTIVE, (uint16_t)warranty_active);
 }
 
 /* User ID ----------------------------------------------------------------- */
@@ -160,6 +182,27 @@ void oxii_database_write_blob(const char* name_space, const char* key, void* dat
 
     ESP_ERROR_CHECK(nvs_open(name_space, NVS_READWRITE, &nvs_handle));
     nvs_set_blob(nvs_handle, key, data_store, data_size);
+    nvs_commit(nvs_handle);
+
+    // Close
+    nvs_close(nvs_handle);
+}
+
+
+void oxii_database_erase_mesh_core(void)
+{
+    nvs_handle nvs_handle;
+    esp_err_t err;
+
+    ESP_ERROR_CHECK(nvs_open("mesh_core", NVS_READWRITE, &nvs_handle));
+    
+    err = nvs_erase_all(nvs_handle);
+    if (err != ESP_OK) {
+        printf("Error (%s) erasing NVS namespace!\n", esp_err_to_name(err));
+    } else {
+        printf("Đã xóa NVS namespace mesh_core thành công\n");
+    }
+
     nvs_commit(nvs_handle);
 
     // Close

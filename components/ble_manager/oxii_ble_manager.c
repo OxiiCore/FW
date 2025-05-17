@@ -133,10 +133,16 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
         case OXII_GATT_CFG_CMD_EVT_SET_GATEWAY:
             // 1,0 -> Gateway - Sẽ kết nối wifi để lên server
             ESP_LOGI(TAG, "Cấu hình BLE mesh role: %s", evt_data->data1);
-            char* token;
-            token = strtok(evt_data->data1, ",");
-            int role = atoi(token);     // 1 -> gateway; 2 -> sub-gateway, 3 -> node
-            oxii_database_write_mesh_role((role > 2) ? OXII_BLE_MESH_ROLE_NODE : role);
+            int role_id;
+            int unicast;
+            sscanf(evt_data->data1, "%d,%d", &role_id, &unicast);
+            if (role_id != 1) {
+                // Giá trị unicast của Gateway
+                oxii_mesh_node_prov_t node_prov = {0};
+                node_prov.g_addr = unicast;
+                oxii_database_write_mesh_node_prov(node_prov);
+            }
+            oxii_database_write_mesh_role(role_id);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_GATEWAY_OK);
             break;
 
@@ -150,6 +156,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             // Kết thúc cấu hình -> ESP32 sẽ reset để cho tiến trình mới chạy
             ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_PROVISIONING);
+            vTaskDelay(100 / portTICK_PERIOD_MS);
             esp_restart();
             break;
 
@@ -158,7 +165,8 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
             oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_RESET_OK);
-            vTaskDelay(10 / portTICK_PERIOD_MS);
+            oxii_database_erase_mesh_core();
+            vTaskDelay(100 / portTICK_PERIOD_MS);
             esp_restart();
             break;
             

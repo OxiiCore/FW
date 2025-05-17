@@ -107,6 +107,41 @@ void oxii_mqtt_publish_switch_status(uint8_t status)
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
 
+void oxii_mqtt_publish_ap_info(char *ssid, char *mac, char *ip)
+{
+    char topic[60] = {0};
+    char data[100] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_WIFI_INFO, topic);
+    sprintf(data, "{\"d\":{\"SSID\":\"%s\",\"MAC\":\"%s\",\"IP\":\"%s\"}}",
+                    ssid, mac, ip);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
+void oxii_mqtt_publish_device_info(char *sn, char *hw_version, 
+                                    char *common_version, char *fw_version, 
+                                    char *mcu_version, char *mcu2_version)
+{
+    char topic[60] = {0};
+    char data[150] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_DEVICE_INFO, topic);
+    sprintf(data, "{\"d\":{\"seriNumber\":\"%s\",\"hardwareVerOfFirm\":\"%s\",\"commonVer\""
+                  ":\"%s\",\"firmwareVersion\":\"%s\",\"mcuFirmVer\":\"%s\","
+                   "\"mcu2Firmver\":\"%s\"}}", sn, hw_version, common_version, fw_version, mcu_version, mcu2_version);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
+void oxii_mqtt_publish_rssi(int8_t value)
+{
+    char topic[60] = {0};
+    char data[20] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_RSSI, topic);
+    sprintf(data, "{\"d\":%d}", value);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
 void oxii_mqtt_publish_switch_lock(uint8_t status)
 {
     char topic[60] = {0};
@@ -138,6 +173,46 @@ void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status)
     sprintf(data, "{\"d\":{\"action\":%d,\"index\":%d,\"status\":%d}}", act, idx, status);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
+
+// void oxii_mqtt_publish_role_mesh_info(char *net_key, char *app_key, uint16_t addr_gateway, uint16_t role)
+// {
+//     char topic[60] = {0};
+//     char data[250] = {0};
+
+//     sprintf(data,"{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"adr_gateway\":%d,\"state_gateway\":%d}}", 
+//                 net_key, app_key, role == 1 ? 0 : addr_gateway, role == 1 ? 1 : 0);
+//     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_GATEWAY_INFO, topic);
+//     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+// }
+
+// [ danh sách địa chỉ unicast các node của mạng], [ danh sách TTL], [danh sách RSSI], [danh sách role]
+// [gateway,,] [....], [....], "state": [1-gateway, 2-sub, 3-node]
+void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t time_stamp, 
+                                         uint8_t num_of_node, char *list_node)
+{
+    char data[500] = {0};
+    char topic[60] = {0};
+
+    sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"time\":%lld,\"total\":%d,\"info\":%s}}",
+                    net_key, app_key, time_stamp, num_of_node, list_node);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO, topic);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    //ESP_LOGW("Đẩy danh sách Mesh Node", "%s", data);
+}
+
+void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t addr, uint8_t role)
+{
+    char data[150] = {0};
+    char topic[60] = {0};
+
+    sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"adr_gateway\":%d,\"state_gateway\":%d}}",
+                    net_key, app_key, addr, role);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE, topic);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    ESP_LOGW("Xác nhận Role của Node", "%s", data);
+}
+
+
 
 static void oxii_mqtt_create_publish_topic(char* serial,
                                             uint8_t mqtt_id,

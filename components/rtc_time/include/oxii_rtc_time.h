@@ -15,6 +15,7 @@ extern "C" {
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <time.h>
 
 typedef struct {
     uint16_t year;
@@ -28,9 +29,11 @@ typedef struct {
 /**
  * @brief Khởi tạo module rtc_time
  */
-void oxii_rtc_time_init(void);
+void oxii_rtc_time_init(bool is_init_sntp);
 
 void oxii_rtc_time_get_current(void);
+
+bool oxii_rtc_time_get_timestamp(time_t *now);
 
 #ifdef __cplusplus
 }

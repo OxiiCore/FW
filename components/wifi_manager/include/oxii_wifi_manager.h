@@ -11,7 +11,7 @@ extern "C" {
 /* Exported macro ------------------------------------------------------------*/
 typedef struct {
     char ssid[32];
-    char mac[20];
+    char mac[18];
     char ip[20];
     int8_t  rssi; 
 } oxii_wifi_ap_info_t;
