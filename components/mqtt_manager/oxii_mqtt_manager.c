@@ -59,11 +59,15 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
         case MQTT_EVENT_DATA:
             printf("TOPIC=%.*s\r\n", event->topic_len, event->topic);
             printf("DATA=%.*s\r\n", event->data_len, event->data);
-
+            
             oxii_mqtt_topic_info_t topic_info = {0};
-            if (oxii_parse_json_string_to_child_topic(event->topic, 
+            int ret = oxii_parse_json_string_to_child_topic(event->topic, 
                                                       (size_t)event->topic_len,
-                                                      &topic_info) == 0) {
+                                                      &topic_info);
+            if (ret == 1) {
+                // Check ailve
+                oxii_mqtt_publish_confirm_alive();
+            } else if (ret == 0) {
                 ESP_LOGW(TAG, "ID: %s; Func: %s", topic_info.device_id, topic_info.func_name);                
                 if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH) == 0) {
                     int8_t d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
@@ -87,6 +91,9 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     } else {
                         oxii_mqtt_publish_confirm_cronjob(new_job.action, new_job.index, 0);
                     }
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO) == 0) {
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_GET_LIST_NODE,
+                                        NULL, 0, portMAX_DELAY);
                 }
             }
             break;
@@ -97,12 +104,12 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
     }
 }
 
-void oxii_mqtt_publish_switch_status(uint8_t status)
+void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
 {
     char topic[60] = {0};
     char data[12] = {0};
 
-    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH, topic);
+    oxii_mqtt_create_publish_topic(device_serial, id, OXII_MQTT_TOPIC_SWITCH, topic);
     sprintf(data, "{\"d\":%d}", status);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
@@ -142,6 +149,15 @@ void oxii_mqtt_publish_rssi(int8_t value)
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
 
+void oxii_mqtt_publish_confirm_alive(void)
+{
+    char topic[60] = {0};
+    char data[20] = "{\"d\":1}";
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_CHECK_ALIVE, topic);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
+
 void oxii_mqtt_publish_switch_lock(uint8_t status)
 {
     char topic[60] = {0};
@@ -174,17 +190,6 @@ void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status)
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
 
-// void oxii_mqtt_publish_role_mesh_info(char *net_key, char *app_key, uint16_t addr_gateway, uint16_t role)
-// {
-//     char topic[60] = {0};
-//     char data[250] = {0};
-
-//     sprintf(data,"{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"adr_gateway\":%d,\"state_gateway\":%d}}", 
-//                 net_key, app_key, role == 1 ? 0 : addr_gateway, role == 1 ? 1 : 0);
-//     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_GATEWAY_INFO, topic);
-//     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
-// }
-
 // [ danh sách địa chỉ unicast các node của mạng], [ danh sách TTL], [danh sách RSSI], [danh sách role]
 // [gateway,,] [....], [....], "state": [1-gateway, 2-sub, 3-node]
 void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t time_stamp, 
@@ -197,7 +202,20 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
                     net_key, app_key, time_stamp, num_of_node, list_node);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO, topic);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
-    //ESP_LOGW("Đẩy danh sách Mesh Node", "%s", data);
+}
+
+void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
+                                    int32_t value, uint16_t addr)
+{
+    char data[150] = {0};
+    char topic[60] = {0};
+
+    sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"tid\":%d,\"val\":%ld,\"node\":%d}}",
+                    net_key, app_key, tid, value, addr);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL_TID, topic);
+    printf(data);
+    printf("\r\n");
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
 
 void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t addr, uint8_t role)
@@ -209,10 +227,18 @@ void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t 
                     net_key, app_key, addr, role);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE, topic);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
-    ESP_LOGW("Xác nhận Role của Node", "%s", data);
 }
 
+void oxii_mqtt_publish_mesh_confirm_provision_state(char *net_key, char *app_key, bool state)
+{
+    char data[150] = {0};
+    char topic[60] = {0};
 
+    sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"provisioning\":%d}}",
+                    net_key, app_key, state);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONFIRM_PROV, topic);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
 
 static void oxii_mqtt_create_publish_topic(char* serial,
                                             uint8_t mqtt_id,

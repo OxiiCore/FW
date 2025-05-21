@@ -1,5 +1,5 @@
 idf_component_register(
     SRCS "oxii_uart_touch.c"
     INCLUDE_DIRS "include"
-    REQUIRES esp_driver_gpio esp_driver_uart freertos
+    REQUIRES esp_driver_gpio esp_driver_uart
 ) 

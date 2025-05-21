@@ -11,7 +11,6 @@
 
 #include "oxii_wifi_manager.h"
 #include "oxii_radio_event.h"
-#include "oxii_common.h"
 
 static const char *TAG = "OXII_WIFI_STATION";
 
@@ -60,7 +59,7 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
                 ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
-                memset(device_ip, 0, ARRAY_SIZE(device_ip));
+                memset(device_ip, 0, sizeof(device_ip));
                 sprintf(device_ip, IPSTR, IP2STR(&event->ip_info.ip));
                 break;
 
@@ -131,14 +130,14 @@ oxii_wifi_ap_info_t oxii_wifi_manager_get_info_ap(void)
 
     if (esp_wifi_sta_get_ap_info(&ap_record) == ESP_OK) {
         ap_info.rssi = ap_record.rssi;
-        memcpy(ap_info.ssid, ap_record.ssid, ARRAY_SIZE(ap_info.ssid));
+        memcpy(ap_info.ssid, ap_record.ssid, sizeof(ap_info.ssid));
     }
     // Get and log MAC address
     uint8_t mac[6];
     esp_wifi_get_mac(WIFI_IF_STA, mac);
     sprintf(ap_info.mac, "%02x:%02x:%02x:%02x:%02x:%02x", 
             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    memcpy(ap_info.ip, device_ip, ARRAY_SIZE(ap_info.ip));
+    memcpy(ap_info.ip, device_ip, sizeof(ap_info.ip));
 
     return ap_info;
 }

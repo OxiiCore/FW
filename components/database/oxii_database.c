@@ -19,9 +19,13 @@ void oxii_database_init(void)
 }
 void oxii_database_reset_default(void)
 {
+    oxii_mesh_node_prov_t node_prov = {0};
+    oxii_database_node_of_gateway_t list = {0};
+    
     oxii_database_write_user_id(0);
-    oxii_database_write_mesh_role(OXII_BLE_MESH_ROLE_NONE);
     oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
+    oxii_database_write_mesh_node_prov(node_prov);
+    oxii_database_write_mesh_node_list(list);
 }
 
 /* Device info ------------------------------------------------------------- */
@@ -82,6 +86,17 @@ void oxii_database_write_warranty_active(bool warranty_active)
     oxii_database_write_u16(OXII_DATABASE_NAME_SPACE_GENERAL, OXII_DATABASE_KEY_WARRANTY_ACTIVE, (uint16_t)warranty_active);
 }
 
+void oxii_database_write_mesh_node_list(oxii_database_node_of_gateway_t list)
+{
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_LIST_MESH_NODE, &list, sizeof(list));
+}
+oxii_database_node_of_gateway_t oxii_database_read_mesh_node_list(void)
+{
+    oxii_database_node_of_gateway_t list = {0};
+
+    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_LIST_MESH_NODE, &list);
+    return list;
+}
 /* User ID ----------------------------------------------------------------- */
 uint16_t oxii_database_read_user_id(void)
 {
@@ -121,20 +136,6 @@ oxii_onboard_process_t oxii_database_read_onboard_process(void)
 void oxii_database_write_onboard_process(oxii_onboard_process_t process)   
 {
     oxii_database_write_u16(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_ONBOARD_PROCESS, (uint16_t)process);
-}
-
-/* Mesh role --------------------------------------------------------------- */
-oxii_ble_mesh_role_t oxii_database_read_mesh_role(void)
-{
-    uint16_t mesh_role = 0;
-
-    oxii_database_read_u16(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_ONBOARD_MESH_ROLE, &mesh_role);
-
-    return (oxii_ble_mesh_role_t)mesh_role;
-}
-void oxii_database_write_mesh_role(oxii_ble_mesh_role_t mesh_role)
-{
-    oxii_database_write_u16(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_ONBOARD_MESH_ROLE, (uint16_t)mesh_role);
 }
 
 static esp_err_t oxii_database_read_u16(const char* name_space, const char* key, uint16_t* data)
@@ -192,19 +193,10 @@ void oxii_database_write_blob(const char* name_space, const char* key, void* dat
 void oxii_database_erase_mesh_core(void)
 {
     nvs_handle nvs_handle;
-    esp_err_t err;
 
     ESP_ERROR_CHECK(nvs_open("mesh_core", NVS_READWRITE, &nvs_handle));
     
-    err = nvs_erase_all(nvs_handle);
-    if (err != ESP_OK) {
-        printf("Error (%s) erasing NVS namespace!\n", esp_err_to_name(err));
-    } else {
-        printf("Đã xóa NVS namespace mesh_core thành công\n");
-    }
-
+    nvs_erase_all(nvs_handle);
     nvs_commit(nvs_handle);
-
-    // Close
     nvs_close(nvs_handle);
 }

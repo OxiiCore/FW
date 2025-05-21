@@ -9,13 +9,16 @@
  ******************************************************************************/
 #pragma once
 
+#include <stdint.h>
+#include <stdbool.h>
+#include <time.h>
+#include "freertos/event_groups.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <stdint.h>
-#include <stdbool.h>
-#include <time.h>
+#define OXII_RTC_SYNC_SNTP_DONE    BIT0
 
 typedef struct {
     uint16_t year;
@@ -29,11 +32,15 @@ typedef struct {
 /**
  * @brief Khởi tạo module rtc_time
  */
-void oxii_rtc_time_init(bool is_init_sntp);
-
+void oxii_rtc_time_init(void);
+void oxii_rtc_time_sntp_init(void);
 void oxii_rtc_time_get_current(void);
 
 bool oxii_rtc_time_get_timestamp(time_t *now);
+
+// Chờ đồng bộ thời gian với SNTP
+// Tối đa 8 giây
+bool oxii_rtc_time_wait_to_sync_sntp(void);
 
 #ifdef __cplusplus
 }

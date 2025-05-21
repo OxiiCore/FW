@@ -8,7 +8,6 @@ idf_component_register(
     REQUIRES
         bt
         esp_wifi
-        freertos
         radio_event
         database
 )

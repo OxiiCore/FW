@@ -15,6 +15,7 @@ extern "C" {
 #define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
 #define OXII_MQTT_TOPIC_DEVICE_INFO         "f_version"
 
+#define OXII_MQTT_TOPIC_CHECK_ALIVE         "Check_Alive"
 
 #define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
 #define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
@@ -22,9 +23,11 @@ extern "C" {
 // Topic đẩy thông tin của Mesh Gateway lên
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE   "bleMeshGateway"
 #define OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO "bleMeshListNode"
-
+#define OXII_MQTT_TOPIC_MESH_CONTROL_TID    "bleMeshControl"     // Gửi lệnh TID lên server
+#define OXII_MQTT_TOPIC_MESH_CONFIRM_PROV   "provisioning_mesh"
 
 // AWS MQTT Configuration
+// Đây là END-POINT của STG, bản PRODUCT sẽ khác
 #define AWS_IOT_ENDPOINT "a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com"
 #define AWS_IOT_PORT 8883
 
@@ -38,6 +41,7 @@ typedef enum {
     OXII_MQTT_EVT_SWITCH_TOUCH,   
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
+    OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
 } oxii_mqtt_events_t;
 
 /**
@@ -46,7 +50,7 @@ typedef enum {
 void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop);
 
 // Đẩy trạng thái của Switch
-void oxii_mqtt_publish_switch_status(uint8_t status);
+void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status);
 
 // Đẩy trạng thái khóa/mở cảm ứng
 void oxii_mqtt_publish_switch_lock(uint8_t status);
@@ -67,14 +71,22 @@ void oxii_mqtt_publish_rssi(int8_t value);
 void oxii_mqtt_publish_device_info(char *sn, char *hw_version, 
                                     char *common_version, char *fw_version, 
                                     char *mcu_version, char *mcu2_version);
+// Xác nhận thiết bị đang hoạt động
+void oxii_mqtt_publish_confirm_alive(void);
 
 // Xác nhận vai trò của Node trong mạng Mesh
 void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t addr, uint8_t role);
+
+// Xác nhận mạng mesh đã được cấp phát thành công
+void oxii_mqtt_publish_mesh_confirm_provision_state(char *net_key, char *app_key, bool state);
 
 // Đẩy danh sách node mà gateway quản lý (gồm cả gateway)
 //[{"addr":[100,101],"ttl":[5,4],"rssi":[-50,-60],"state":[0,1]}] 
 void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t time_stamp, 
                                          uint8_t num_of_node, char *list_node);
+
+void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
+                                    int32_t value, uint16_t addr);
 #ifdef __cplusplus
 }
 #endif

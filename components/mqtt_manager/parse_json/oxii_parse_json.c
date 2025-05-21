@@ -180,8 +180,14 @@ int oxii_parse_json_string_to_child_topic(const char *topic,
                         info->device_id[len] = '\0';
                     }
                     break;
-                case 4: // phải là "CP"
-                    if (!(len == 2 && segment[0] == 'C' && segment[1] == 'P')) {
+                case 4: // phải là "CP" hoặc "CC"
+                    if (len != 2) {
+                        return -2; // Độ dài không hợp lệ
+                    }
+                    if (segment[0] == 'C' && segment[1] == 'C') {
+                        return 1; // Return ngay nếu là CC
+                    }
+                    if (!(segment[0] == 'C' && segment[1] == 'P')) {
                         return -2; // Không phải CP, bỏ qua
                     }
                     break;

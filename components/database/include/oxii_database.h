@@ -23,8 +23,17 @@ extern "C" {
 #define OXII_DATABASE_KEY_ONBOARD_PROCESS   "ONBOARD_PROCESS"   // 16-bit
 #define OXII_DATABASE_KEY_ONBOARD_MESH_ROLE "MESH_ROLE"         // 16-bit (None, Gateway, Sub-gateway, Node)
 
-#define OXII_DATABASE_KEY_MESH_NODE_PROV    "NODE_PROV"         
+#define OXII_DATABASE_KEY_MESH_NODE_PROV    "NODE_PROV"         // Thông tin provisioning của Node    
+#define OXII_DATABASE_KEY_LIST_MESH_NODE    "MESH_NODE"         // Thông tin danh sách node con của Gateway
 
+// Chứa danh sách các node
+// Chỉ có Gateway mới truy xuất
+typedef struct {
+    uint8_t num_of_node;     // Số lượng node
+    uint8_t role[20];
+    uint16_t addr[20];          // Địa chỉ Unicast
+} oxii_database_node_of_gateway_t;
+      
 
 /* Type define ---------------------------------------------------------------- */
 typedef struct {
@@ -70,8 +79,9 @@ typedef struct  {
     uint8_t  net_key[16];       /* NetKey */
     uint16_t app_idx;           /* AppKey Index */
     uint8_t  app_key[16];       /* AppKey */
-    uint16_t addr;              /* Địa chỉ của root mode; địa chỉ của cli = addr + 1 */
+    uint16_t addr;              /* Địa chỉ thiết bị */
     uint16_t g_addr;            /* Địa chỉ của gateway */
+    oxii_ble_mesh_role_t role;  /* Vai trò của thiết bị */
 } oxii_mesh_node_prov_t;      
 
 // Thời gian đã hoạt động của thiết bị
@@ -96,7 +106,6 @@ void                  oxii_database_write_mesh_node_prov(oxii_mesh_node_prov_t n
 oxii_time_op_t oxii_database_read_time_operation(void);
 void           oxii_database_write_time_operation(oxii_time_op_t time_op);
 
-
 uint16_t oxii_database_read_user_id(void);
 void     oxii_database_write_user_id(uint16_t user_id);
 
@@ -106,8 +115,9 @@ void            oxii_database_write_is_hard_rst(oxii_hard_rst_t is_hard_rst);
 oxii_onboard_process_t oxii_database_read_onboard_process(void);
 void                   oxii_database_write_onboard_process(oxii_onboard_process_t process);
 
-oxii_ble_mesh_role_t oxii_database_read_mesh_role(void);
-void                 oxii_database_write_mesh_role(oxii_ble_mesh_role_t mesh_role);
+
+void oxii_database_write_mesh_node_list(oxii_database_node_of_gateway_t list);
+oxii_database_node_of_gateway_t oxii_database_read_mesh_node_list(void);
 
 bool oxii_database_read_warranty_active(void);
 void oxii_database_write_warranty_active(bool warranty_active);

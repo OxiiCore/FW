@@ -111,19 +111,10 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             strncpy((char *)wifi_config->sta.ssid, evt_data->data1, sizeof(evt_data->data1));
             strncpy((char *)wifi_config->sta.password, evt_data->data2, sizeof(evt_data->data2));
 
-            oxii_radio_event_clear_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
-            esp_wifi_set_config(WIFI_IF_STA, wifi_config);
-            esp_wifi_connect();
-
-            EventBits_t ip_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT, 
-                                                            pdFALSE,
-                                                            pdTRUE,
-                                                            pdMS_TO_TICKS(5000));
-            if (ip_bit & OXII_RADIO_EVT_WIFI_GOT_IP_BIT) {
-                printf("WIFI connected\n");
+            esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, wifi_config);
+            if (err == ESP_OK) {
                 oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_WIFI_OK);
             } else {
-                printf("WIFI disconnected\n");
                 oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_WIFI_FALSE);
             }
 
@@ -136,13 +127,13 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             int role_id;
             int unicast;
             sscanf(evt_data->data1, "%d,%d", &role_id, &unicast);
-            if (role_id != 1) {
+            oxii_mesh_node_prov_t node_prov = {0};
+            node_prov.role = role_id;
+            if (role_id != OXII_BLE_MESH_ROLE_GATEWAY) {
                 // Giá trị unicast của Gateway
-                oxii_mesh_node_prov_t node_prov = {0};
                 node_prov.g_addr = unicast;
-                oxii_database_write_mesh_node_prov(node_prov);
             }
-            oxii_database_write_mesh_role(role_id);
+            oxii_database_write_mesh_node_prov(node_prov);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_GATEWAY_OK);
             break;
 

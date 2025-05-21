@@ -11,7 +11,7 @@ extern "C" {
 //  - Truyền nhận UART
 //  - Điều khiển LED
 //  - Giao tiếp MQTT (Chỉ có gateway node)
-void oxii_gateway_node_task(void *args);
+void oxii_app_node_task(void *args);
 
 #ifdef __cplusplus
 }
