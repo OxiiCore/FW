@@ -13,6 +13,7 @@
 
 static const char *TAG = "RTC_TIME";
 static EventGroupHandle_t rtc_evt_group;
+static bool is_init_sntp;
 
 static void time_sync_notification_cb(struct timeval *tv)
 {
@@ -34,16 +35,22 @@ void oxii_rtc_time_sntp_init(void)
     esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("vn.pool.ntp.org");
     config.sync_cb = time_sync_notification_cb; // only if we need the notification function
     esp_netif_sntp_init(&config);
+    is_init_sntp = true;
 }
 
 bool oxii_rtc_time_wait_to_sync_sntp(void)
 {
+    // Không khởi tạo sntp
+    if (!is_init_sntp) {
+        return true;
+    }
+    
     EventBits_t sync = xEventGroupWaitBits(
                     rtc_evt_group,
                     OXII_RTC_SYNC_SNTP_DONE,  // chờ nhiều bit
                     pdFALSE,        // không xóa bit sau khi nhận
-                    pdTRUE,         // chờ TẤT CẢ bit (nếu false thì chỉ cần 1 cái là được)
-                    (8000 / portTICK_PERIOD_MS)   // timeout (vô hạn)
+                    pdTRUE,         // chờ TẤT CẢ bit 
+                    (5000 / portTICK_PERIOD_MS)   // timeout (vô hạn)
                 );
     if (sync & OXII_RTC_SYNC_SNTP_DONE) {
         return true;
@@ -66,14 +73,16 @@ void oxii_rtc_time_get_current(void)
 
 bool oxii_rtc_time_get_timestamp(time_t *now)
 {
-    for (size_t i = 0; i < 10; i++)
-    {
-        if (esp_sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED) {
-            vTaskDelay(300 / portTICK_PERIOD_MS);
-        } else {
-            time(now); // Lấy timestamp Unix
-            return true;
-        }
+    if (oxii_rtc_time_wait_to_sync_sntp()) {
+        time(now); // Lấy timestamp Unix
+        return true;
     }
     return false;
+}
+
+void oxii_rtc_time_set_timestamp(time_t now)
+{
+    struct timeval tv = { .tv_sec = now, .tv_usec = 0};
+
+    settimeofday(&tv, NULL);
 }

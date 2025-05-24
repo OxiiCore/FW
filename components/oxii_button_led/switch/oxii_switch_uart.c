@@ -2,7 +2,7 @@
 
 #include "esp_log.h"
 #include "driver/uart.h"
-#include "oxii_uart_touch.h"
+#include "oxii_switch_uart.h"
 
 /*******************************************************************************
  * Definitions
@@ -10,8 +10,6 @@
 #define OXII_UART_TOUCH_BUF_SIZE    128    /**< Size of UART buffer in bytes */
 #define OXII_UART_TOUCH_QUEUE_LEN   10     /**< Length of UART event queue */
 #define OXII_UART_TOUCH_TIMEOUT_MS  100    /**< Timeout for UART operations in milliseconds */
-
-#define OXII_TOUCH_EVENT_BIT        0x01   /**< Event bit for new touch command */
 
 static const char *TAG = "OXII_UART_TOUCH";
 
@@ -28,15 +26,10 @@ typedef struct {
 /*******************************************************************************
  * Variables
  ******************************************************************************/
-static oxii_touch_command_t touch_command = {
-    .action = OXII_TOUCH_ACTION_NONE,
-    .switch_id = 0,
-    .switch_state = 0,
-};
+static oxii_button_command_t touch_command = {0};
 
 static QueueHandle_t touch_queue; /**< UART event queue handle */
 static SemaphoreHandle_t touch_semaphore = NULL; 
-static EventGroupHandle_t touch_event_group = NULL; /**< Event group for touch notifications */
 
 
 /*******************************************************************************
@@ -50,29 +43,20 @@ void oxii_process_uart_data(const char* data, int length);
 /*******************************************************************************
  * Application Functions
  ******************************************************************************/
-oxii_touch_command_t oxii_uart_touch_get_command(void)
-{    
+oxii_button_command_t oxii_switch_uart_get_command(void)
+{   
+    oxii_button_command_t ret = {0};
+
     if (xSemaphoreTake(touch_semaphore, portMAX_DELAY) == pdTRUE) {
-        xEventGroupClearBits(touch_event_group, OXII_TOUCH_EVENT_BIT);
+        ret = touch_command;
+        touch_command.action = OXII_BUTTON_ACTION_NONE;
         xSemaphoreGive(touch_semaphore);
+        return ret;
     }
-    return touch_command;
+    return ret;
 }
 
-bool oxii_uart_touch_is_new_command(void)
-{
-    EventBits_t bits = 0;
-    if (xSemaphoreTake(touch_semaphore, portMAX_DELAY) == pdTRUE) {
-        bits = xEventGroupGetBits(touch_event_group) & OXII_TOUCH_EVENT_BIT;
-        xSemaphoreGive(touch_semaphore);
-    }
-    if (bits == OXII_TOUCH_EVENT_BIT) {
-        return true;
-    }
-    return false;
-}
-
-void oxii_uart_touch_set_switch_state(uint8_t switch_id, uint8_t switch_state)
+void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state)
 {
     // Format: [CP,W_SWITCH,value1:value2:0]
     char command[32];
@@ -83,7 +67,7 @@ void oxii_uart_touch_set_switch_state(uint8_t switch_id, uint8_t switch_state)
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
-void oxii_uart_touch_blink_back_light(bool is_blink)
+void oxii_switch_uart_blink_back_light(bool is_blink)
 {
     // Format: [CP,W_SWITCH,value1:value2:0]
     char command[32];
@@ -94,7 +78,7 @@ void oxii_uart_touch_blink_back_light(bool is_blink)
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
-void oxii_uart_touch_lock(bool is_lock)
+void oxii_switch_uart_lock(bool is_lock)
 {
     // Format: [CP,W_SWITCH,value1]
     char command[32];
@@ -105,7 +89,7 @@ void oxii_uart_touch_lock(bool is_lock)
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
-void oxii_uart_reset_msp430(void)
+void oxii_switch_uart_reset_msp430(void)
 {
     char command[32] = "[RQS_RESET,1]";
 
@@ -113,7 +97,7 @@ void oxii_uart_reset_msp430(void)
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
-static void oxii_uart_touch_event_task(void *arg)
+static void oxii_switch_uart_event_task(void *arg)
 {
     uart_event_t event;
     uint8_t *rx_data = (uint8_t *) malloc(OXII_UART_TOUCH_BUF_SIZE);
@@ -171,7 +155,7 @@ static void oxii_uart_touch_event_task(void *arg)
  * 
  * @return void
  */
-void oxii_uart_touch_init(void)
+void oxii_switch_uart_init(void)
 {
     const uart_config_t uart_config_touch = {
         .baud_rate = OXII_UART_TOUCH_BAUDRATE,
@@ -185,41 +169,34 @@ void oxii_uart_touch_init(void)
 
     // Create semaphore for protecting touch command access
     touch_semaphore = xSemaphoreCreateMutex();
-    ESP_ERROR_CHECK(touch_semaphore == NULL ? ESP_ERR_NO_MEM : ESP_OK);
-
-    // Create event group for touch notifications
-    touch_event_group = xEventGroupCreate();
-    ESP_ERROR_CHECK(touch_event_group == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
     // Install UART driver
-    ESP_ERROR_CHECK(uart_driver_install(OXII_UART_TOUCH_PORT, 
-                                      OXII_UART_TOUCH_BUF_SIZE * 2,
-                                      OXII_UART_TOUCH_BUF_SIZE * 2,
-                                      OXII_UART_TOUCH_QUEUE_LEN,
-                                      &touch_queue, 0));
+    uart_driver_install(OXII_UART_TOUCH_PORT, 
+                        OXII_UART_TOUCH_BUF_SIZE * 2,
+                        OXII_UART_TOUCH_BUF_SIZE * 2,
+                        OXII_UART_TOUCH_QUEUE_LEN,
+                        &touch_queue, 0);
     
     // Configure UART parameters
-    ESP_ERROR_CHECK(uart_param_config(OXII_UART_TOUCH_PORT, &uart_config_touch));
+    uart_param_config(OXII_UART_TOUCH_PORT, &uart_config_touch);
     
     // Set UART pins
-    ESP_ERROR_CHECK(uart_set_pin(OXII_UART_TOUCH_PORT, 
-                               OXII_UART_TOUCH_TXD_PIN,
-                               OXII_UART_TOUCH_RXD_PIN,
-                               UART_PIN_NO_CHANGE,
-                               UART_PIN_NO_CHANGE));
+    uart_set_pin(OXII_UART_TOUCH_PORT, 
+                 OXII_UART_TOUCH_TXD_PIN,
+                 OXII_UART_TOUCH_RXD_PIN,
+                 UART_PIN_NO_CHANGE,
+                 UART_PIN_NO_CHANGE);
 
     // Create UART event handling task
-    BaseType_t task_created = xTaskCreatePinnedToCore(
-        oxii_uart_touch_event_task,    // Task function
-        "oxii_uart_touch_event_task",  // Task name
+    xTaskCreatePinnedToCore(
+        oxii_switch_uart_event_task,    // Task function
+        "oxii_switch_uart_event_task",  // Task name
         4096,                          // Stack size
         NULL,                          // Task parameters
         5,                             // Task priority (higher than default)
         NULL,                          // Task handle
         1                              // Run on core 1
     );
-
-    ESP_ERROR_CHECK(task_created != pdPASS ? ESP_ERR_NO_MEM : ESP_OK);
 }
 
 
@@ -279,14 +256,12 @@ void oxii_process_touch_command(const oxii_touch_data_t* cmd)
         if (strcmp(cmd->action, "UP") == 0) {
             if (strcmp(cmd->device, "W_SWITCH") == 0) {
                 // Handle W_SWITCH UP command
-                touch_command.action = OXII_TOUCH_ACTION_SWITCH;
-                touch_command.switch_id = cmd->value1;
-                touch_command.switch_state = cmd->value2;
-                xEventGroupSetBits(touch_event_group, OXII_TOUCH_EVENT_BIT);
+                touch_command.action = OXII_BUTTON_ACTION_SWITCH;
+                touch_command.button_id = cmd->value1;
+                touch_command.button_state = cmd->value2;
             }
         } else if (strcmp(cmd->action, "HARD_RESET") == 0) {
-            touch_command.action = OXII_TOUCH_ACTION_HARD_RESET;
-            xEventGroupSetBits(touch_event_group, OXII_TOUCH_EVENT_BIT);
+            touch_command.action = OXII_BUTTON_ACTION_HARD_RESET;
         }
         xSemaphoreGive(touch_semaphore);
     }

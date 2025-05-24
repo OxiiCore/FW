@@ -180,10 +180,10 @@ void oxii_ble_manager_init(char *serial_number)
     ESP_ERROR_CHECK(esp_bluedroid_enable());
 
     // Register GAP and GATT callbacks
-    ESP_ERROR_CHECK(esp_ble_gatts_register_callback(oxii_ble_gatts_event_handler));
-    ESP_ERROR_CHECK(esp_ble_gap_register_callback(oxii_ble_gap_event_handler));
+    esp_ble_gatts_register_callback(oxii_ble_gatts_event_handler);
+    esp_ble_gap_register_callback(oxii_ble_gap_event_handler);
     
-    ESP_ERROR_CHECK(esp_ble_gatt_set_local_mtu(OXII_BLE_GATT_MAX_MTU_SIZE));
+    esp_ble_gatt_set_local_mtu(OXII_BLE_GATT_MAX_MTU_SIZE);
 
     // Set GAP device name
     char gap_name[32] = {'\0'};
@@ -193,10 +193,10 @@ void oxii_ble_manager_init(char *serial_number)
         sprintf(gap_name, "%s%s", OXII_BLE_GAP_NAME_PREFIX, serial_number);
     }
     
-    ESP_ERROR_CHECK(esp_ble_gap_set_device_name(gap_name));
+    esp_ble_gap_set_device_name(gap_name);
 
     // Register CONFIG WIFI GATT profile - First
-    ESP_ERROR_CHECK(esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONFIG));
+    esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONFIG);
 
     // Register CONTROL GATT profile
     //ESP_ERROR_CHECK(esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL));

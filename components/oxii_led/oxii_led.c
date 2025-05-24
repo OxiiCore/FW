@@ -11,6 +11,7 @@
  ******************************************************************************/
 #include "oxii_led.h"
 #include "driver/ledc.h"
+#include "freertos/FreeRTOS.h"
 
 /*******************************************************************************
  * Definitions
@@ -119,17 +120,14 @@ void oxii_led_switch_set_percent(uint8_t percent)
 static void oxii_led_rgb_init_gpio()
 {
     gpio_config_t io_conf;
-	//disable interrupt
+
 	io_conf.intr_type = GPIO_INTR_DISABLE;
-	//set as output mode
+
 	io_conf.mode = GPIO_MODE_OUTPUT;
-	//bit mask of the pins that you want to set
 	io_conf.pin_bit_mask = OXII_LED_OUTPUT_PIN_SEL;
-	//disable pull-down mode
 	io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
-	//disable pull-up mode
 	io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
-	//configure GPIO with the given settings
+
 	gpio_config(&io_conf);
 }
 
@@ -159,4 +157,67 @@ static void oxii_led_init_timer()
     };
     // Set configuration of timer0 for high speed channels
     ledc_timer_config(&timer_conf);
+}
+
+void oxii_led_rainbow_breath(void *args)
+{
+    const uint8_t rainbow_colors[][3] = {
+        {1, 0, 0},    // Đỏ
+        {1, 1, 0},    // Vàng
+        {0, 1, 0},    // Lục
+        {0, 1, 1},    // Cyan
+        {0, 0, 1},    // Lam
+        {1, 0, 1},    // Tím
+        {1, 1, 1}     // Trắng
+    };
+    
+    const int num_colors = sizeof(rainbow_colors) / sizeof(rainbow_colors[0]);
+    const int fade_steps = 50;
+    
+    while(1) {
+        for (int color_idx = 0; color_idx < num_colors; color_idx++) {
+            // Fade in
+            for (int step = 0; step < fade_steps; step++) {
+                float brightness = (float)step / fade_steps;
+                
+                if (brightness > 0.5) {
+                    gpio_set_level(OXII_LED_RGB_RED_PIN, rainbow_colors[color_idx][0] ? 0 : 1);
+                    gpio_set_level(OXII_LED_RGB_GREEN_PIN, rainbow_colors[color_idx][1] ? 0 : 1);
+                    gpio_set_level(OXII_LED_RGB_BLUE_PIN, rainbow_colors[color_idx][2] ? 0 : 1);
+                } else {
+                    gpio_set_level(OXII_LED_RGB_RED_PIN, 1);
+                    gpio_set_level(OXII_LED_RGB_GREEN_PIN, 1);
+                    gpio_set_level(OXII_LED_RGB_BLUE_PIN, 1);
+                }
+                
+                vTaskDelay(pdMS_TO_TICKS(20));
+            }
+            
+            // Giữ màu một lúc
+            vTaskDelay(pdMS_TO_TICKS(500));
+            
+            // Fade out
+            for (int step = fade_steps; step >= 0; step--) {
+                float brightness = (float)step / fade_steps;
+                
+                if (brightness > 0.5) {
+                    gpio_set_level(OXII_LED_RGB_RED_PIN, rainbow_colors[color_idx][0] ? 0 : 1);
+                    gpio_set_level(OXII_LED_RGB_GREEN_PIN, rainbow_colors[color_idx][1] ? 0 : 1);
+                    gpio_set_level(OXII_LED_RGB_BLUE_PIN, rainbow_colors[color_idx][2] ? 0 : 1);
+                } else {
+                    gpio_set_level(OXII_LED_RGB_RED_PIN, 1);
+                    gpio_set_level(OXII_LED_RGB_GREEN_PIN, 1);
+                    gpio_set_level(OXII_LED_RGB_BLUE_PIN, 1);
+                }
+                
+                vTaskDelay(pdMS_TO_TICKS(20));
+            }
+            
+            // Tắt LED trước khi chuyển màu
+            gpio_set_level(OXII_LED_RGB_RED_PIN, 1);
+            gpio_set_level(OXII_LED_RGB_GREEN_PIN, 1);
+            gpio_set_level(OXII_LED_RGB_BLUE_PIN, 1);
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+    }
 }

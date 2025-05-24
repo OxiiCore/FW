@@ -15,12 +15,14 @@
 #include "oxii_wifi_manager.h"
 #include "oxii_ble_manager.h"
 #include "oxii_rtc_time.h"
-#include "oxii_uart_touch.h"
-#include "oxii_led.h"
+#include "oxii_common.h"
 #include "oxii_mqtt_manager.h"
 #include "oxii_ble_mesh_manager.h"
 #include "oxii_app_node.h"
-#include "version.h"
+#include "oxii_app_gateway.h"
+#include "oxii_version.h"
+#include "oxii_button_led.h"
+
 
 /* Private variables ---------------------------------------------------------*/
 static const char *TAG = "APP_MAIN";
@@ -43,6 +45,9 @@ void app_main(void)
     }
     ESP_LOGW(TAG, "Thiết bị: %s", d_info.serial_number);
 
+
+// oxii_database_node_of_gateway_t list = {0};
+// oxii_database_write_mesh_node_list(list);
 #if (RESTART_ONBOARD)
     oxii_database_reset_default();
     oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
@@ -53,8 +58,7 @@ void app_main(void)
     oxii_onboard_process_t onboard_process = oxii_database_read_onboard_process();
 
     // Khởi tạo các peripheral ngoại vi
-    oxii_led_init();
-    oxii_uart_touch_init();
+    oxii_button_led_init();
     oxii_rtc_time_init();
     oxii_radio_event_init();
     esp_event_loop_create_default();    // Tạo event_loop mặc định, chỉ được gọi 1 lần
@@ -65,9 +69,16 @@ void app_main(void)
     } else {
         oxii_ble_mesh_init(d_info.serial_number, onboard_process);
         if (onboard_process == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
-            xTaskCreatePinnedToCore(oxii_app_node_task, 
-                                    "oxii_app_node_task", 
-                                    1024*5, &d_info, 5, NULL, 1);
+            oxii_mesh_node_prov_t node_prov = oxii_database_read_mesh_node_prov();
+            if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
+                xTaskCreatePinnedToCore(oxii_app_gateway_task, 
+                                        "oxii_app_gateway_task", 
+                                        1024*6, &d_info, 5, NULL, 1);
+            } else {
+                xTaskCreatePinnedToCore(oxii_app_node_task, 
+                                        "oxii_app_node_task", 
+                                        1024*5, &d_info, 5, NULL, 1);
+            }
         }
     }
 }
@@ -93,8 +104,8 @@ static void oxii_onboard_process(void)
 
 static void update_device_info(void)
 {
-    oxii_device_info_old old = oxii_database_read_device_info_old();
-    //oxii_device_info_old old = {"MCT2a09ef", "OXII"};
+    //oxii_device_info_old old = oxii_database_read_device_info_old();
+    oxii_device_info_old old = {"MOCbf53c8", "OXII"};
 
     ESP_LOGW(TAG, "Cập nhập thông tin từ phiên bản cũ sang phiên bản mới");
     ESP_LOGW(TAG, "Serial number: %s - %s", old.serial_number, old.password);
@@ -102,11 +113,9 @@ static void update_device_info(void)
     memset(&d_info, 0, sizeof(oxii_device_info_t));
     memcpy(d_info.serial_number, old.serial_number, ARRAY_SIZE(d_info.serial_number));
     memcpy(d_info.password, old.password, ARRAY_SIZE(d_info.password));
-    memcpy(d_info.hw_version, HW_VERSION, ARRAY_SIZE(d_info.hw_version));
-    memcpy(d_info.common_version, COMMON_VERSION, ARRAY_SIZE(d_info.common_version)) ;
-    memcpy(d_info.fw_version, FW_VERSION, ARRAY_SIZE(d_info.fw_version));
-    memcpy(d_info.mcu_version, MCU_FW_VERSION, ARRAY_SIZE(d_info.mcu_version));
-    memcpy(d_info.mcu2_version, MCU2_FW_VERSION, ARRAY_SIZE(d_info.mcu2_version));
+
+    d_info.hw_version = HW_VERSION;
+    d_info.common_version = COMMON_VERSION;
 
     oxii_database_write_device_info(d_info);
 }

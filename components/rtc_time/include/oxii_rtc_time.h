@@ -37,6 +37,7 @@ void oxii_rtc_time_sntp_init(void);
 void oxii_rtc_time_get_current(void);
 
 bool oxii_rtc_time_get_timestamp(time_t *now);
+void oxii_rtc_time_set_timestamp(time_t now);
 
 // Chờ đồng bộ thời gian với SNTP
 // Tối đa 8 giây
