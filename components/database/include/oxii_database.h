@@ -31,7 +31,7 @@ extern "C" {
 typedef struct {
     uint8_t num_of_node;     // Số lượng node
     uint8_t role[20];
-    uint16_t addr[20];          // Địa chỉ Unicast
+    uint16_t addr[20];           // Địa chỉ Unicast
 } oxii_database_node_of_gateway_t;
       
 
@@ -39,11 +39,8 @@ typedef struct {
 typedef struct {
     char serial_number[20];
     char password[10];
-    char hw_version[5];
-    char common_version[5];
-    char fw_version[5];
-    char mcu_version[5];
-    char mcu2_version[5];
+    uint16_t hw_version;
+    uint16_t common_version;
 } oxii_device_info_t;
 
 typedef struct {

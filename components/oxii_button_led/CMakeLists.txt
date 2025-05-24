@@ -1,0 +1,15 @@
+idf_component_register(
+    SRCS 
+        "oxii_button_led.c"
+        "switch/oxii_switch_uart.c"
+        "socket/oxii_socket_gpio.c"
+    INCLUDE_DIRS 
+        "include"
+        "switch"
+        "socket"
+    REQUIRES 
+        esp_driver_gpio 
+        freertos
+        esp_driver_uart
+        oxii_version
+)

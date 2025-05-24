@@ -39,6 +39,7 @@ typedef enum
 void oxii_led_init();
 void oxii_led_rgb_set_color(oxii_led_rgb_color_t color);
 void oxii_led_switch_set_percent(uint8_t percent);
+void oxii_led_rainbow_breath(void *args);
 
 /* Callback functions ------------------------------------------------------- */
 

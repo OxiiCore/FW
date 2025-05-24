@@ -10,125 +10,97 @@ extern "C" {
 /* Company ID */
 #define CID_SMARTHIZ                0x2310
 
+/* NetKey and AppKey index */
+#define OXII_BLE_MESH_KEY_INDEX_PRIMARY     0
+#define OXII_BLE_MESH_KEY_INDEX_SECONDARY   1
+
 /* OXII MESH Model IDs */
 #define OXII_MESH_MODEL_ID_SERVER   0x0100
 #define OXII_MESH_MODEL_ID_CLIENT   0x0101
 
-#define OXII_MESH_SEND_TTL          2
+#define OXII_MESH_SEND_TTL          3
 #define OXII_MESH_MAX_MSG_SIZE      50
 
-#define OXII_MESH_GATEWAY_G_ADDR(g_addr)   ((0xC000) + (g_addr))
+#define OXII_MESH_GATEWAY_G_ADDR   0xC000
+
 // OXII MESH Model Opcodes
 // Op code chia thành 2 mã chính:
 // Op code Raw data -> những data không được nén, sử dụng ngay
 // Op code Pack data -> data đã được nén, cần giải mã
-// Định dạng của Raw data: [TID][data], tùy theo TID mà parse data theo cách nào
-#define OXII_MESH_MODEL_OP_RAW_SET           ESP_BLE_MESH_MODEL_OP_3(0x00, CID_SMARTHIZ)
-#define OXII_MESH_MODEL_OP_RAW_SET_UNACK     ESP_BLE_MESH_MODEL_OP_3(0x01, CID_SMARTHIZ)
-#define OXII_MESH_MODEL_OP_RAW_GET           ESP_BLE_MESH_MODEL_OP_3(0x02, CID_SMARTHIZ)
+#define OXII_MESH_MODEL_OP_DATA_RAW          ESP_BLE_MESH_MODEL_OP_3(0x00, CID_SMARTHIZ)
+#define OXII_MESH_MODEL_OP_DATA_MPACK        ESP_BLE_MESH_MODEL_OP_3(0x01, CID_SMARTHIZ)
 
-#define OXII_MESH_MODEL_OP_MPACK_SET         ESP_BLE_MESH_MODEL_OP_3(0x03, CID_SMARTHIZ)
-#define OXII_MESH_MODEL_OP_MPACK_SET_UNACK   ESP_BLE_MESH_MODEL_OP_3(0x04, CID_SMARTHIZ)
-#define OXII_MESH_MODEL_OP_MPACK_GET         ESP_BLE_MESH_MODEL_OP_3(0x05, CID_SMARTHIZ)
+#define OXII_MESH_MODEL_OP_STATUS            ESP_BLE_MESH_MODEL_OP_3(0x02, CID_SMARTHIZ)
 
-#define OXII_MESH_MODEL_OP_STATUS            ESP_BLE_MESH_MODEL_OP_3(0x06, CID_SMARTHIZ)
+// [TID (1B) | FLAG (1B) | data....]
+// Lưu ý quan trọng: TID và FLAG không được nén, vẫn giữ nguyên, chỉ có data mới được nén và giải nén.
+// 
+/* Không sử dụng mã 0x00 và 0xFF cho TID, chia namespace để định nghĩa
+*   Bắt đầu     Phân nhóm          Dải               Ý nghĩa
+*     0x01     Device Control   0x01-0x3F      Bật, tắt, lock, unlock......
+*     0x40     Sensor Data      0x40-0x5F      Gửi trạng thái từ cảm biến...
+*     0x60     Configuration    0x60-0x7F      Lập lịch, ánh xạ nút, cấu hình thời gian..
+*     0x80     System Command   0x80-0xFE      Reboot, đồng bộ thời gian, check alive, version...
+*------------------------------------------------------------------------------------------------
+* FLAG: 0bAAAABBBB
+* Cờ định nghĩa những giá trị đặc biệt, 4 byte MSB chỉ định version của định dạng data này, 
+* 4 byte LSB sẽ sử dụng làm cờ gói tín. Hiện tại chỉ có giá trị:
+    0x00 UNACK : gói tin không yêu địa chỉ đích cầu trả về cho địa chỉ nguồn
+    0x01 ACK : yêu cầu địa chỉ đích trả về cho địa chỉ nguồn
+*/
+#define OXII_MESH_FLAG_UNACK    0x00
+#define OXII_MESH_FLAG_ACK      0x01
 
-// CP: là command control, được gửi tới node đích để thực hiện lệnh
-// UP: là command cập nhập, gửi tới node đích để báo trạng thái
-typedef enum
-{
-    MESH_BTN_ACT_UPDATE = 0,
-    MESH_BTN_ACT_CONTROL,
-} oxii_mesh_btn_action_t;
+// 🟢 Device Control TIDs (0x01 - 0x3F)
+typedef enum {
+    TID_ONOFF_SET        = 0x00, // Cài đặt đèn - switch - ổ cắm
+    TID_ONOFF_GET        = 0x01, // Lấy trạng thái
+    TID_ONOFF_ON_ALL     = 0x02,    // Bật tất cả
+    TID_ONOFF_OFF_ALL    = 0x03,    // Tắt tất cả
+    TID_LOCK_SET         = 0x04, // Khóa cảm ứng
+    TID_LOCK_GET         = 0x05, // Lấy trạng thái cảm ứng
+    
+    TID_CONTROL_MAX      = 0x3F,
+} oxii_tid_control_t;
 
 
-typedef enum
-{
-    TID_NONE,                                           /*!< Command don't use */
-    TID_CP_BT_ID1 = 1,                                  /*!< Control turn on/off button 1 */
-    TID_CP_BT_ID2 = 2,                                  /*!< Control turn on/off button 2 */
-    TID_CP_BT_ID3 = 3,                                  /*!< Control turn on/off button 3 */
-    TID_CP_BT_ID4 = 4,                                  /*!< Control turn on/off button 4 */
-    TID_UP_BT_ID1,                                      /*!< Update state button 1 */
-    TID_UP_BT_ID2,                                      /*!< Update state button 2 */
-    TID_UP_BT_ID3,                                      /*!< Update state button 3 */
-    TID_UP_BT_ID4,                                      /*!< Update state button 4 */
-    TID_CP_BT_TURN_ON_OFF_ALL = 9,                      /*!< Control turn on/off all button */
-    TID_CP_CHECK_ALIVE = 10,                            /*!< Control check node alive */
-    TID_UP_CHECK_ALIVE,                                 /*!< Update check node alive */
-    TID_CP_BT_TOUCH = 12,                               /*!< Control button touch */
-    TID_UP_BT_TOUCH,                                    /*!< Update button touch * */
-    TID_CP_SET_GATEWAY = 14,                            /*!< Reserves */
-    TID_UP_SET_GATEWAY,                                 /*!< Reserves */
-    TID_CP_LOCK_TOUCH = 16,                             /*!< Control lock/unlock touch */
-    TID_UP_LOCK_TOUCH,                                  /*!< Update lock/unlock touch */
-    TID_CP_STATE_MODE = 18,                             /*!< Control set state mode: recover state, alway on, alway off */
-    TID_UP_STATE_MODE,                                  /*!< Update state mode: recover state, alway on, alway off */
-    TID_CP_RESET_DEVICE = 20,                           /*!< Control reset device */
-    TID_UP_RESET_DEVICE,                                /*!< Reserves */
-    TID_CP_BT_SUM = 22,                                 /*!< Control turn on/off button sumary */
-    TID_UP_BT_SUM,                                      /*!< Update state on/off button sumary */
-    TID_CP_WIFI_REPEATER = 24,                          /*!< Reserves */
-    TID_UP_WIFI_REPEATER,                               /*!< Reserves */
-    TID_CP_SMART_REPEATER = 26,                         /*!< Reserves */
-    TID_UP_SMART_REPEATER,                              /*!< Reserves */
-    TID_CP_REMOVE_USER = 28,                            /*!< Control remove user account */
-    TID_UP_REMOVE_USER,                                 /*!< Reserves */
-    TID_CP_F_ICON_ENABLE = 30,                          /*!< Reserves */
-    TID_UP_F_ICON_ENABLE,                               /*!< Reserves */
-    TID_CP_WIFI_WAKE_UP = 32,                           /*!< Control wifi wake up */
-    TID_UP_WIFI_WAKE_UP,                                /*!< Reserves */
-    TID_CP_ACTIVE_DEVICE = 34,                          /*!< Control set active device */
-    TID_UP_ACTIVE_DEVICE,                               /*!< Update state active device */
-    TID_CP_POWER_SWITCH = 36,                           /*!< Reserves */
-    TID_UP_POWER_SWITCH,                                /*!< Reserves */
-    TID_CP_SET_DAILY = 38,                              /*!< Reserves */
-    TID_UP_SET_DAILY,                                   /*!< Reserves */
-    TID_CP_GET_POWER_SWITCH = 40,                       /*!< Reserves */
-    TID_UP_GET_POWER_SWITCH,                            /*!< Reserves */
-    TID_CP_IR_SEND_NON_AC = 42,                         /*!< Control set ir non-ac */
-    TID_UP_IR_SEND_NON_AC,                              /*!< Update state ir non-ac */
-    TID_CP_IR_SEND_AC = 44,                             /*!< Control set ir ac */
-    TID_UP_IR_SEND_AC,                                  /*!< Update state ir ac */
-    TID_CP_IR_LOCAL_SETTING = 46,                       /*!< Reserves */
-    TID_UP_IR_LOCAL_SETTING,                            /*!< Reserves */
-    TID_CP_SET_THRESHOLD = 48,                          /*!< Reserves */
-    TID_UP_SET_THRESHOLD,                               /*!< Reserves */
-    TID_CP_INFO_THRESHOLD = 50,                         /*!< Reserves */
-    TID_UP_INFO_THRESHOLD,                              /*!< Reserves */
-    TID_CP_SET_MODE_MESH = 52,                          /*!< Reserves */
-    TID_UP_SET_MODE_MESH,                               /*!< Reserves */
-    TID_CP_SET_PROXY = 54,                              /*!< Reserves */
-    TID_UP_STATE_PROXY,                                 /*!< Update state proxy ble mesh */
-    TID_CP_ALL_STATE_1W = 56,                           /*!< Reserves */
-    TID_UP_ALL_STATE_1W,                                /*!< Update all state switch one wire */
-    TID_CP_SET_SCHEDULE = 58,                           /*!< Reserves */
-    TID_UP_SET_SCHEDULE,                                /*!< Reserves */
-    TID_CP_CONFIG_WIFI = 60,                            /*!< Control set config wifi */
-    TID_UP_CONFIG_WIFI,                                 /*!< Update state config wifi */
-    TID_CP_F_VOICE_SETTING = 62,                        /*!< Control set voice setting */
-    TID_UP_F_VOICE_SETTING,                             /*!< Update state voice setting */
-    TID_CP_CONTROL_LABEL = 64,                          /*!< Control set label setting */
-    TID_UP_CONTROL_LABEL,                               /*!< Reserves */
-    TID_CP_CONFIG_GROUP = 66,                           /*!< Control set config group */
-    TID_UP_CONFIG_GROUP,                                /*!< Update state config group */
-    TID_CP_CONTROL_GROUP = 68,                          /*!< Control set state group */
-    TID_UP_CONTROL_GROUP,                               /*!< Reserves */
-    TID_CP_CONFIG_CONNECT_MULTI = 70,                   /*!< Control set config connect multi */
-    TID_UP_CONFIG_CONNECT_MULTI,                        /*!< Update state config connect multi */
-    TID_CP_CONTROL_CONNECT_MULTI = 72,                  /*!< Control set connect multi */
-    TID_UP_CONTROL_CONNECT_MULTI,                       /*!< Reserves */
-    TID_CP_CONFIG_SCHEDULE = 74,                        /*!< Control set config schedule mesh */
-    TID_UP_CONFIG_SCHEDULE,                             /*!< Update state config schedule mesh */
-    TID_CP_TIMESTAMP = 76,                              /*!< Control get timestamp ble mesh */
-    TID_UP_TIMESTAMP,                                   /*!< Update timestamp ble mesh */
-    TID_CP_MOBILE_CHECK_ALIVE = 78,                     /*!< Control mobile check node alive */
-    TID_UP_MOBILE_CHECK_ALIVE,                          /*!< Update mobile check node alive */
-    TID_CP_CONFIG_CONNECT_MASTER_SLAVE = 80,            /*!< Control set config connect master slave */
-    TID_UP_CONFIG_CONNECT_MASTER_SLAVE,                 /*!< Update state config connect master slave */
-    TID_MAX                                             /*!< Max command */
-} oxii_mesh_tid_t;
+// 🟡 Sensor Report TIDs (0x40 - 0x5F)
+typedef enum {
+    // TID_TEMP_REPORT         = 0x40, // Báo cáo nhiệt độ
+    // TID_HUMIDITY_REPORT     = 0x41, // Báo cáo độ ẩm
+    // TID_MOTION_DETECTED     = 0x42, // Phát hiện chuyển động
+    // TID_LIGHT_LEVEL         = 0x43, // Mức ánh sáng
+    // TID_SENSOR_ERROR        = 0x44, // Báo lỗi sensor
+    // ...
+    TID_SENSOR_MAX          = 0x5F,
+} oxii_tid_sensor_t;
 
+// 🔵 Configuration TIDs (0x60 - 0x7F)
+typedef enum {
+    // TID_SET_DELAY           = 0x60, // Cài đặt độ trễ phản hồi
+    // TID_SET_TIMER           = 0x61, // Cài đặt hẹn giờ
+    // TID_SET_MAPPING         = 0x62, // Gán nút → thiết bị
+    // TID_SET_THRESHOLD       = 0x63, // Cài ngưỡng sensor
+    // ...
+    TID_CONFIG_MAX          = 0x7F,
+} oxii_tid_config_t;
+
+// 🔴 System Command TIDs (0x80 - 0xFE)
+typedef enum {
+    TID_SYSTEM_ALIVE            = 0x80, // Gửi mã 'alive' với UNACK là báo tôi đang alive, ACK là xác nhận alive
+    TID_SYSTEM_GET_TIMESTAMP    = 0x81, // Gửi mã yêu cầu timestamp
+    TID_SYSTEM_SET_TIMESTAMP    = 0x82, // Yêu cầu cập nhập timestamp
+
+
+
+
+    TID_SYSTEM_MESH_REMOVE_ADDR = 0x90, // Yêu cầu gỡ địa chỉ ra khỏi mạng
+    // TID_FW_UPGRADE_DATA     = 0x82, // Gửi mảnh firmware
+    // TID_FW_UPGRADE_FINISH   = 0x83, // Kết thúc nâng cấp FW
+    // TID_SYSTEM_REBOOT       = 0x84, // Yêu cầu thiết bị khởi động lại
+    // ...
+    TID_SYSTEM_MAX          = 0xFE,
+} oxii_tid_system_cmd_t;
 
 #ifdef __cplusplus
 }

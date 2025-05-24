@@ -2,6 +2,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "driver/gpio.h"
+#include "oxii_button_led.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,28 +23,15 @@ extern "C" {
 
 #define OXII_UART_TOUCH_CNT         1
 
-typedef enum {
-    OXII_TOUCH_ACTION_NONE = 0,
-    OXII_TOUCH_ACTION_SWITCH,
-    OXII_TOUCH_ACTION_HARD_RESET,
-} oxii_touch_action_t;
-
-typedef struct {
-    oxii_touch_action_t action;
-    uint8_t switch_id;
-    uint8_t switch_state;
-} oxii_touch_command_t;
-
 /* Exported functions ------------------------------------------------------- */
-void oxii_uart_touch_init(void);
+void oxii_switch_uart_init(void);
 
-oxii_touch_command_t oxii_uart_touch_get_command(void);
-bool oxii_uart_touch_is_new_command(void);
+oxii_button_command_t oxii_switch_uart_get_command(void);
 
-void oxii_uart_touch_set_switch_state(uint8_t switch_id, uint8_t switch_state);
-void oxii_uart_touch_lock(bool is_lock);
-void oxii_uart_reset_msp430(void);
-void oxii_uart_touch_blink_back_light(bool is_blink);
+void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state);
+void oxii_switch_uart_lock(bool is_lock);
+void oxii_switch_uart_reset_msp430(void);
+void oxii_switch_uart_blink_back_light(bool is_blink);
 
 #ifdef __cplusplus
 }
