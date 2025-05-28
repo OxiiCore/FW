@@ -1,0 +1,15 @@
+idf_component_register(
+    SRCS 
+        "oxii_app_mpack_data.c"
+        "mpack/mpack.c"
+        "cronjob/cronjob.c"
+    INCLUDE_DIRS 
+        "include"
+        "mpack"
+        "cronjob"
+    REQUIRES
+        freertos
+        database
+        json
+        oxii_common
+) 

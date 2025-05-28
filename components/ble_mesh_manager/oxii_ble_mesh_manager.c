@@ -2,9 +2,7 @@
 #include <string.h>
 #include "esp_bt.h"
 #include "esp_bt_main.h"
-#include "esp_bt_device.h"
 #include "esp_mac.h"
-#include "esp_gap_ble_api.h"
 
 #include "esp_ble_mesh_defs.h"
 #include "esp_ble_mesh_common_api.h"
@@ -41,7 +39,6 @@ esp_ble_mesh_model_t oxii_models[] = {
                               model_op_cli, NULL, &model_client),
 };
 
-
 /* Config Server --------------------------------------------*/
 static esp_ble_mesh_cfg_srv_t config_server = {
     /* 2 transmissions with 20ms interval */
@@ -71,7 +68,7 @@ static esp_ble_mesh_comp_t composition = {
 };
 
 static uint8_t dev_uuid[16] = {0xdd, 0xde};
-static uint8_t app_key_primary[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+static uint8_t app_key_primary[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 static uint8_t app_key_secondary[16] = {'H', 'A', 'T', 'H', 'U', 'Y', 'C', 'H', 'I', 'D', 'U', 'C', 'H', 'U', 'Y', '@'};
 static esp_ble_mesh_prov_t provision = {
     .uuid = dev_uuid,
@@ -81,6 +78,7 @@ static uint8_t model_idx_to_bind,
 static oxii_onboard_process_t onboard;
 static oxii_mesh_node_prov_t node_prov;
 static QueueHandle_t ble_mesh_queue = NULL;
+static SemaphoreHandle_t ble_mesh_sem = NULL;
 
 static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                                           esp_ble_mesh_prov_cb_param_t *param)
@@ -94,9 +92,11 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             // 3. Primary address - được gọi là node address
             // 4. Tất cả model đã bind
             if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
+                if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
+                    esp_ble_mesh_proxy_gatt_enable();
+                }
                 break;
             }
-            
             node_prov.addr = param->node_prov_complete.addr;
             node_prov.net_idx = param->node_prov_complete.net_idx;
             memcpy(node_prov.net_key, param->node_prov_complete.net_key, 16);
@@ -115,8 +115,6 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             // Bạn cần lặp qua các model bạn muốn bind hoặc bind cụ thể.
             // Ví dụ: Bind vào Generic RAW Server model trên element chính.
             // Địa chỉ element đầu tiên là địa chỉ unicast của node.
-            uint8_t index = param->node_prov_complete.net_idx;
-            ESP_LOGW(TAG, "Bind AppKey vào Model với Net Index: %d", index);
             if (model_idx_to_bind == 0) {
                 esp_ble_mesh_node_bind_app_key_to_local_model(node_prov.addr,
                                                             CID_SMARTHIZ,
@@ -127,7 +125,6 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
 
         case ESP_BLE_MESH_NODE_BIND_APP_KEY_TO_MODEL_COMP_EVT: {// Khi bind app key vào model thành công
             if (model_idx_to_bind == 0) {
-                ESP_LOGW(TAG, "Bind AppKey vào Model với Net Index: %d", key_idx_to_bind);
                 esp_ble_mesh_node_bind_app_key_to_local_model(node_prov.addr,
                                                             CID_SMARTHIZ,
                                                             OXII_MESH_MODEL_ID_CLIENT,
@@ -135,7 +132,6 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                 model_idx_to_bind++;
             } else if (model_idx_to_bind == 1) {
                 if (key_idx_to_bind == OXII_BLE_MESH_KEY_INDEX_PRIMARY) {
-                    ESP_LOGW(TAG, "Tiến hành thêm NetKey và AppKey cục bộ");
                     // Tạo Netkey từ Unicast của Gateway
                     uint8_t low, high;
                     if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
@@ -167,7 +163,6 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             break;
         }
         case ESP_BLE_MESH_NODE_ADD_LOCAL_NET_KEY_COMP_EVT:
-            ESP_LOGW(TAG, "Thêm NetKey cục bộ thành công -> Add AppKey cục bộ");
             model_idx_to_bind = 0;
             key_idx_to_bind = OXII_BLE_MESH_KEY_INDEX_SECONDARY;
             esp_ble_mesh_node_add_local_app_key(app_key_secondary, 
@@ -184,13 +179,17 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
 static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
                                    esp_ble_mesh_model_cb_param_t *param)
 {
-    ESP_LOGW(TAG, "oxii_ble_mesh_callback event %d", event);
-
+    ESP_LOGW(TAG, "oxii_ble_mesh_callback: %d", event);
     switch (event) {
         case ESP_BLE_MESH_MODEL_OPERATION_EVT: {
-            ESP_LOGW(TAG, "Model ID %d, Opcode %ld", param->model_operation.model->model_id,
-                                                    param->model_operation.opcode);
+            ESP_LOGI(TAG, "Nhận được lệnh từ Node %d", param->model_operation.ctx->addr);
+            ESP_LOGI(TAG, "Net Index: %d, App Index: %d", param->model_operation.ctx->net_idx, param->model_operation.ctx->app_idx);
+            for (size_t i = 0; i < param->model_operation.length; i++) {
+                ESP_LOGI(TAG, "Data[%d]: %d", i, param->model_operation.msg[i]);
+            }
             oxii_ble_node_info_t msg = {
+                                .net_idx = param->model_operation.ctx->net_idx,
+                                .app_idx = param->model_operation.ctx->app_idx,
                                 .addr = param->model_operation.ctx->addr,
                                 .ttl = param->model_operation.ctx->recv_ttl,
                                 .rssi = param->model_operation.ctx->recv_rssi,
@@ -211,27 +210,20 @@ static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
             }
             break;
         }
+        
         case ESP_BLE_MESH_MODEL_SEND_COMP_EVT:
-            if (param->model_send_comp.err_code) {
-                ESP_LOGE(TAG, "Failed to send message 0x%06" PRIx32, param->model_send_comp.opcode);
-                break;
-            }
-            ESP_LOGI(TAG, "Send 0x%06" PRIx32, param->model_send_comp.opcode);
-            break;
-        case ESP_BLE_MESH_CLIENT_MODEL_RECV_PUBLISH_MSG_EVT:
-            ESP_LOGI(TAG, "Receive publish message 0x%06" PRIx32, param->client_recv_publish_msg.opcode);
-            break;
-        case ESP_BLE_MESH_CLIENT_MODEL_SEND_TIMEOUT_EVT:
-            ESP_LOGW(TAG, "Client message 0x%06" PRIx32 " timeout", param->client_send_timeout.opcode);
+            xSemaphoreGive(ble_mesh_sem);
             break;
         default:
-            ESP_LOGE(TAG, "Unknown Generic Server event 0x%02x", event);
             break;
     }
 }
 
 void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
 {
+    ble_mesh_sem = xSemaphoreCreateBinary();
+    xSemaphoreGive(ble_mesh_sem);
+
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
 
     // Gọi từ đầu vì khi mesh_init sẽ gọi callback oxii_ble_mesh_provisioning_cb
@@ -266,7 +258,8 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
     } else if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
         if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
             sprintf(name, "SMT-%s-%d", device_name, node_prov.addr);
-            esp_ble_gap_set_device_name(name);
+            bt_mesh_set_device_name(name);
+
             esp_ble_mesh_model_subscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
                                                     OXII_MESH_MODEL_ID_SERVER,
                                                     OXII_MESH_GATEWAY_G_ADDR);
@@ -289,16 +282,20 @@ void oxii_ble_mesh_queue_init(QueueHandle_t queue)
 void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opcode, uint8_t *data, uint16_t length)
 {
     esp_ble_mesh_msg_ctx_t ctx = {0};
-    esp_err_t err = ESP_OK;
+    esp_err_t err = ESP_FAIL;
 
     ctx.net_idx = key_idx;
     ctx.app_idx = key_idx;
     ctx.addr = addr;
     ctx.send_ttl = OXII_MESH_SEND_TTL;
     
-    err = esp_ble_mesh_client_model_send_msg(model_client.model, &ctx, opcode, 
+    // Chờ tối đa 10s để gửi message
+    if (xSemaphoreTake(ble_mesh_sem, pdMS_TO_TICKS(10000)) == pdTRUE) {
+        err = esp_ble_mesh_client_model_send_msg(model_client.model, &ctx, opcode, 
                                              length, data, 0, false, ROLE_NODE);
-    ESP_LOGW(TAG, "Gửi data tới: %d", addr);                                  
+    }
+    
+                          
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "Gửi CLI msg lỗi %s", esp_err_to_name(err));
     }

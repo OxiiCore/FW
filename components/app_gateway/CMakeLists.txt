@@ -7,7 +7,7 @@ idf_component_register(
         database
         rtc_time
         oxii_common
-        mpack
+        app_mpack_data
         mqtt_manager
         radio_event
         wifi_manager

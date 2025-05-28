@@ -34,7 +34,7 @@ void oxii_button_led_set_state(uint8_t button_id, uint8_t button_state)
 #if defined(OXII_SOCKET_M2_V1)
     oxii_socket_gpio_set_socket_state(button_id, button_state);
 #elif defined(OXII_SWITCH_V4)
-    oxii_switch_uart_set_state(button_id, button_state);
+    oxii_switch_uart_set_switch_state(button_id, button_state);
 #endif
 }
 
@@ -46,3 +46,51 @@ void oxii_button_led_lock(bool is_lock)
     oxii_switch_uart_lock(is_lock);
 #endif
 }
+
+void oxii_button_led_get_switch_state(void)
+{
+#if defined(OXII_SOCKET_M2_V1)
+
+#elif defined(OXII_SWITCH_V4)
+    oxii_switch_uart_get_switch_state();
+#endif
+}
+void oxii_button_led_set_led_indicator(oxii_led_indicator_t indicator)
+{
+#if defined(OXII_SOCKET_M2_V1)
+    (void)indicator;
+#elif defined(OXII_SWITCH_V4)
+    switch (indicator) {
+        case OXII_LED_INDICATOR_OFF:
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_OFF);
+            break;
+
+        case OXII_LED_INDICATOR_DISCONNECTED_AP:
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_PINK);
+            break;
+            
+        case OXII_LED_INDICATOR_DISCONNECTED_INTERNET:
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_YELLOW);
+            break;
+
+        case OXII_LED_INDICATOR_MESH_GATEWAY:
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_BLUE);
+            break;
+
+        case OXII_LED_INDICATOR_MESH_NODE:
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_CYAN);
+            break;
+
+        default:
+            break;
+    }
+#endif
+}
+// void oxii_button_led_set_led_indicator(bool is_on)
+// {
+// #if defined(OXII_SOCKET_M2_V1)
+//     oxii_socket_gpio_lock_touch(is_lock);
+// #elif defined(OXII_SWITCH_V4)
+//     oxii_switch_uart_lock(is_lock);
+// #endif
+// }

@@ -59,7 +59,6 @@ void app_main(void)
 
     // Khởi tạo các peripheral ngoại vi
     oxii_button_led_init();
-    oxii_rtc_time_init();
     oxii_radio_event_init();
     esp_event_loop_create_default();    // Tạo event_loop mặc định, chỉ được gọi 1 lần
     
@@ -71,13 +70,15 @@ void app_main(void)
         if (onboard_process == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
             oxii_mesh_node_prov_t node_prov = oxii_database_read_mesh_node_prov();
             if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
+                ESP_LOGW(TAG, "Khởi tạo app gateway");
                 xTaskCreatePinnedToCore(oxii_app_gateway_task, 
                                         "oxii_app_gateway_task", 
                                         1024*6, &d_info, 5, NULL, 1);
             } else {
+                ESP_LOGW(TAG, "Khởi tạo app node role: %d", node_prov.role);
                 xTaskCreatePinnedToCore(oxii_app_node_task, 
                                         "oxii_app_node_task", 
-                                        1024*5, &d_info, 5, NULL, 1);
+                                        1024*6, &d_info, 5, NULL, 1);
             }
         }
     }
@@ -104,8 +105,8 @@ static void oxii_onboard_process(void)
 
 static void update_device_info(void)
 {
-    //oxii_device_info_old old = oxii_database_read_device_info_old();
-    oxii_device_info_old old = {"MOCbf53c8", "OXII"};
+    oxii_device_info_old old = oxii_database_read_device_info_old();
+    //oxii_device_info_old old = {"MCTHTC231", "OXII"};
 
     ESP_LOGW(TAG, "Cập nhập thông tin từ phiên bản cũ sang phiên bản mới");
     ESP_LOGW(TAG, "Serial number: %s - %s", old.serial_number, old.password);

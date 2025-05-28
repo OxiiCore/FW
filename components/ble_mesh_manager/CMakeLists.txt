@@ -1,9 +1,11 @@
 idf_component_register( SRCS 
                             "oxii_ble_mesh_manager.c"
-                            "device_control/oxii_mesh_data_control.c"
+                            "tid_control/oxii_tid_control.c"
+                            "tid_system/oxii_tid_system.c"
                         INCLUDE_DIRS 
                             "include"
-                            "device_control"
+                            "tid_control"
+                            "tid_system"
                         REQUIRES 
                             bt 
                             database

@@ -30,7 +30,7 @@ extern "C" {
 #define OXII_MESH_MODEL_OP_DATA_RAW          ESP_BLE_MESH_MODEL_OP_3(0x00, CID_SMARTHIZ)
 #define OXII_MESH_MODEL_OP_DATA_MPACK        ESP_BLE_MESH_MODEL_OP_3(0x01, CID_SMARTHIZ)
 
-#define OXII_MESH_MODEL_OP_STATUS            ESP_BLE_MESH_MODEL_OP_3(0x02, CID_SMARTHIZ)
+#define OXII_MESH_MODEL_OP_STATUS            ESP_BLE_MESH_MODEL_OP_3(0x02, CID_SMARTHIZ)  // Chưa sử dụng
 
 // [TID (1B) | FLAG (1B) | data....]
 // Lưu ý quan trọng: TID và FLAG không được nén, vẫn giữ nguyên, chỉ có data mới được nén và giải nén.
@@ -48,19 +48,25 @@ extern "C" {
     0x00 UNACK : gói tin không yêu địa chỉ đích cầu trả về cho địa chỉ nguồn
     0x01 ACK : yêu cầu địa chỉ đích trả về cho địa chỉ nguồn
 */
-#define OXII_MESH_FLAG_UNACK    0x00
-#define OXII_MESH_FLAG_ACK      0x01
+#define OXII_MESH_FLAG_UNACK        0x00
+#define OXII_MESH_FLAG_ACK          0x01
+#define OXII_MESH_FLAG_CONFRM_ACK   0x02        // Xác nhận đã nhận gói tin ACK
 
-// 🟢 Device Control TIDs (0x01 - 0x3F)
+// 🟢 Device Control TIDs (0x01 - 0x3F), tất cả 62 giá trị  
 typedef enum {
-    TID_ONOFF_SET        = 0x00, // Cài đặt đèn - switch - ổ cắm
-    TID_ONOFF_GET        = 0x01, // Lấy trạng thái
-    TID_ONOFF_ON_ALL     = 0x02,    // Bật tất cả
-    TID_ONOFF_OFF_ALL    = 0x03,    // Tắt tất cả
-    TID_LOCK_SET         = 0x04, // Khóa cảm ứng
-    TID_LOCK_GET         = 0x05, // Lấy trạng thái cảm ứng
-    
-    TID_CONTROL_MAX      = 0x3F,
+    TID_CTRL_ONOFF_SET             = 0,     // Cài đặt đèn - switch - ổ cắm
+    TID_CTRL_ONOFF_SYNC            = 1,     // Đồng bộ trạng thái
+    TID_CTRL_ONOFF_ON_ALL          = 2,     // Bật tất cả
+    TID_CTRL_ONOFF_OFF_ALL         = 3,     // Tắt tất cả
+    TID_CTRL_LOCK_SET              = 4,     // Khóa cảm ứng
+    TID_CTRL_LOCK_SYNC             = 5,     // Đồng bộ trạng thái cảm ứng
+    TID_CTRL_RESTORE_MODE_SET      = 6,     // Cài đặt chế độ khôi phục: giữ trạng thái cũ, luôn bật, luôn tắt
+    TID_CTRL_RESTORE_MODE_SYNC     = 7,     // Đồng bộ trạng thái khôi phục
+
+
+
+
+    TID_CONTROL_MAX                 = 0x3F,
 } oxii_tid_control_t;
 
 
@@ -75,32 +81,28 @@ typedef enum {
     TID_SENSOR_MAX          = 0x5F,
 } oxii_tid_sensor_t;
 
-// 🔵 Configuration TIDs (0x60 - 0x7F)
+// 🔵 Configuration mesh TIDs (0x60 - 0x7F)
 typedef enum {
-    // TID_SET_DELAY           = 0x60, // Cài đặt độ trễ phản hồi
-    // TID_SET_TIMER           = 0x61, // Cài đặt hẹn giờ
-    // TID_SET_MAPPING         = 0x62, // Gán nút → thiết bị
-    // TID_SET_THRESHOLD       = 0x63, // Cài ngưỡng sensor
-    // ...
-    TID_CONFIG_MAX          = 0x7F,
-} oxii_tid_config_t;
+    TID_MESH_REMOVE_ADDR = 0x60, // Yêu cầu gỡ địa chỉ ra khỏi mạng
+    TID_MESH_END = 0x7F,
+} oxii_tid_mesh_cmd_t;
 
-// 🔴 System Command TIDs (0x80 - 0xFE)
+// 🔴 System Command TIDs (0x80 - 0x9F) 31 giá trị
 typedef enum {
     TID_SYSTEM_ALIVE            = 0x80, // Gửi mã 'alive' với UNACK là báo tôi đang alive, ACK là xác nhận alive
-    TID_SYSTEM_GET_TIMESTAMP    = 0x81, // Gửi mã yêu cầu timestamp
-    TID_SYSTEM_SET_TIMESTAMP    = 0x82, // Yêu cầu cập nhập timestamp
-
-
-
-
-    TID_SYSTEM_MESH_REMOVE_ADDR = 0x90, // Yêu cầu gỡ địa chỉ ra khỏi mạng
+    TID_SYSTEM_TIMESTAMP_GET    = 0x81, // Gửi mã yêu cầu timestamp
+    TID_SYSTEM_TIMESTAMP_SET    = 0x82, // Yêu cầu cập nhập timestamp
+    TID_SYSTEM_DEVICE_INFO      = 0x83, // Gửi thông tin device info tới gateway, thông tin này được nén
+    TID_SYSTEM_CRONJOB_SET      = 0x84, // Gửi cronjob tới tới node -> Node phải phản hồi
     // TID_FW_UPGRADE_DATA     = 0x82, // Gửi mảnh firmware
     // TID_FW_UPGRADE_FINISH   = 0x83, // Kết thúc nâng cấp FW
     // TID_SYSTEM_REBOOT       = 0x84, // Yêu cầu thiết bị khởi động lại
     // ...
-    TID_SYSTEM_MAX          = 0xFE,
+    TID_SYSTEM_MAX          = 0x9F,
 } oxii_tid_system_cmd_t;
+
+// Còn lại là chưa sử dụng
+
 
 #ifdef __cplusplus
 }

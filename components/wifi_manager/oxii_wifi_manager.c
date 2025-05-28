@@ -34,17 +34,19 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                             OXII_RADIO_EVT_WIFI_STARTED_BIT);
                 break;
             case WIFI_EVENT_STA_CONNECTED:
-                ESP_LOGI(TAG, "WiFi connected");
+                ESP_LOGI(TAG, "Kết nối WiFi thành công");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_CONNECTED_BIT);
+                xEventGroupClearBits(oxii_radio_event_get_handle(),
+                            OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
                 break;
             case WIFI_EVENT_STA_DISCONNECTED:
-                ESP_LOGI(TAG, "WiFi disconnected");
+                ESP_LOGI(TAG, "Mất kết nối WiFi");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
                 break;
             case WIFI_EVENT_SCAN_DONE:
-                ESP_LOGI(TAG, "WiFi scan completed");
+                ESP_LOGI(TAG, "Quét WiFi hoàn tất");
                 oxii_wifi_station_process_scan_results();
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_SCAN_DONE_BIT);
@@ -55,7 +57,6 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT) {
         switch (event_id) {
             case IP_EVENT_STA_GOT_IP:
-                ESP_LOGI(TAG, "WiFi got IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_GOT_IP_BIT);
                 ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
@@ -64,7 +65,6 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                 break;
 
             case IP_EVENT_STA_LOST_IP:
-                ESP_LOGI(TAG, "WiFi lost IP");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_LOST_IP_BIT);
                 break;
@@ -89,23 +89,23 @@ void oxii_wifi_manager_init(void)
 
     // Initialize WiFi with default config
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+    esp_wifi_init(&cfg);
 
     // Set WiFi storage to flash
-    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_FLASH));
+    esp_wifi_set_storage(WIFI_STORAGE_FLASH);
 
     // Set WiFi mode to station
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    esp_wifi_set_mode(WIFI_MODE_STA);
 
     // Register event handler
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
-                                            &oxii_wifi_manager_event_handler,
-                                            NULL));
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID,
-                                            &oxii_wifi_manager_event_handler,
-                                            NULL));
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
+                                &oxii_wifi_manager_event_handler,
+                                NULL);
+    esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID,
+                                &oxii_wifi_manager_event_handler,
+                                NULL);
     // Start WiFi
-    ESP_ERROR_CHECK(esp_wifi_start());
+    esp_wifi_start();
 }
 
 void oxii_wifi_manager_scan(void)

@@ -30,9 +30,31 @@ Phân tích chuỗi JSON để lấy thông tin lịch trình (cron job).
             "e": <enable>,
             "j": [day, month, hour, minute], //Nếu không lặp lại thì trường này mới có thông tin
                                            //(ngày hôm nay)
-            "w": [<weekdays>]
+            "w": [<weekdays>]       // Chủ nhật bắt đầu từ số 0 [0,2,3]: chủ nhật, thứ 3, thứ 4
         }
     }
+}
+{
+  "d": {
+    "i": 1,
+    "a": 1,
+    "s": {
+      "e": 1,
+      "j": [
+        0,
+        0,
+        20,
+        51
+      ],
+      "w": [
+        2,
+        3,
+        4,
+        0
+      ]
+    },
+    "b": 16
+  }
 }
 ```
 

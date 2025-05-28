@@ -11,6 +11,20 @@
 #define OXII_UART_TOUCH_QUEUE_LEN   10     /**< Length of UART event queue */
 #define OXII_UART_TOUCH_TIMEOUT_MS  100    /**< Timeout for UART operations in milliseconds */
 
+/* LED  RGB ------------------------------------------------------------*/
+#define OXII_LED_RGB_RED_PIN        GPIO_NUM_13
+#define OXII_LED_RGB_GREEN_PIN      GPIO_NUM_14
+#define OXII_LED_RGB_BLUE_PIN       GPIO_NUM_15
+
+/* LED SWITCH ------------------------------------------------------------*/
+#define OXII_LED_SWITCH_PIN         GPIO_NUM_33
+#define OXII_LED_OUTPUT_PIN_SEL  	((1ULL << OXII_LED_RGB_RED_PIN)     \
+                                     | (1ULL << OXII_LED_RGB_GREEN_PIN) \
+                                     | (1ULL << OXII_LED_RGB_BLUE_PIN))
+
+#define OXII_LED_RGB_ON(led)        do { gpio_set_level(led, 0); } while (0);
+#define OXII_LED_RGB_OFF(led)       do { gpio_set_level(led, 1); } while (0);
+
 static const char *TAG = "OXII_UART_TOUCH";
 
 // Touch command structure
@@ -27,18 +41,18 @@ typedef struct {
  * Variables
  ******************************************************************************/
 static oxii_button_command_t touch_command = {0};
-
 static QueueHandle_t touch_queue; /**< UART event queue handle */
 static SemaphoreHandle_t touch_semaphore = NULL; 
-
+static uint8_t number_of_switch = 1;
 
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
-bool oxii_parse_touch_command(const char* data, oxii_touch_data_t* cmd);
-void oxii_process_touch_command(const oxii_touch_data_t* cmd);
-void oxii_process_uart_data(const char* data, int length);
+static bool oxii_parse_touch_command(const char* data, oxii_touch_data_t* cmd);
+static void oxii_process_touch_command(const oxii_touch_data_t* cmd);
+static void oxii_process_uart_data(const char* data, int length);
 
+static void oxii_led_init(void);
 
 /*******************************************************************************
  * Application Functions
@@ -56,14 +70,21 @@ oxii_button_command_t oxii_switch_uart_get_command(void)
     return ret;
 }
 
+void oxii_switch_uart_get_switch_state(void)
+{
+    char command[32] = "[GET_IO,1]";
+    uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
+}
+
 void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state)
 {
-    // Format: [CP,W_SWITCH,value1:value2:0]
+    if (switch_id > number_of_switch) {
+        return;
+    }
+    
     char command[32];
 
     snprintf(command, sizeof(command), "[CP,%s,%d:%d:0]", OXII_TAG_SWITCH_WRITE, switch_id, switch_state);
-    
-    // Send the command over UART
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
@@ -73,8 +94,6 @@ void oxii_switch_uart_blink_back_light(bool is_blink)
     char command[32];
 
     snprintf(command, sizeof(command), "[CP,%s,%d]", OXII_TAG_SWITCH_BLINK_BL, is_blink);
-
-    // Send the command over UART
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
@@ -84,8 +103,6 @@ void oxii_switch_uart_lock(bool is_lock)
     char command[32];
 
     snprintf(command, sizeof(command), "[CP,%s,%d]", OXII_TAG_SWITCH_LOCK_TOUCH, is_lock);
-    
-    // Send the command over UART
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
@@ -93,7 +110,6 @@ void oxii_switch_uart_reset_msp430(void)
 {
     char command[32] = "[RQS_RESET,1]";
 
-    // Send the command over UART
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
@@ -102,6 +118,9 @@ static void oxii_switch_uart_event_task(void *arg)
     uart_event_t event;
     uint8_t *rx_data = (uint8_t *) malloc(OXII_UART_TOUCH_BUF_SIZE);
     ESP_ERROR_CHECK(rx_data == NULL ? ESP_ERR_NO_MEM : ESP_OK);
+
+    vTaskDelay(5000 / portTICK_PERIOD_MS);
+    oxii_switch_uart_get_switch_state();
 
     while (1)
     {
@@ -157,6 +176,8 @@ static void oxii_switch_uart_event_task(void *arg)
  */
 void oxii_switch_uart_init(void)
 {
+    oxii_led_init();
+
     const uart_config_t uart_config_touch = {
         .baud_rate = OXII_UART_TOUCH_BAUDRATE,
         .data_bits = UART_DATA_8_BITS,
@@ -199,8 +220,79 @@ void oxii_switch_uart_init(void)
     );
 }
 
+void oxii_led_rgb_set_color(oxii_led_rgb_color_t color)
+{
+    switch (color) {
+		case OXII_LED_RGB_COLOR_OFF:
+            OXII_LED_RGB_OFF(OXII_LED_RGB_RED_PIN);
+            OXII_LED_RGB_OFF(OXII_LED_RGB_GREEN_PIN);
+            OXII_LED_RGB_OFF(OXII_LED_RGB_BLUE_PIN);
+			break;
 
-bool oxii_parse_touch_command(const char* data, oxii_touch_data_t* cmd)
+		case OXII_LED_RGB_COLOR_BLUE:
+			OXII_LED_RGB_ON(OXII_LED_RGB_BLUE_PIN);
+			OXII_LED_RGB_OFF(OXII_LED_RGB_GREEN_PIN);
+			OXII_LED_RGB_OFF(OXII_LED_RGB_RED_PIN);
+			break;
+
+		case OXII_LED_RGB_COLOR_GREEN:
+			OXII_LED_RGB_OFF(OXII_LED_RGB_BLUE_PIN);
+			OXII_LED_RGB_ON(OXII_LED_RGB_GREEN_PIN);
+			OXII_LED_RGB_OFF(OXII_LED_RGB_RED_PIN);
+			break;
+
+		case OXII_LED_RGB_COLOR_RED:
+			OXII_LED_RGB_OFF(OXII_LED_RGB_BLUE_PIN);
+			OXII_LED_RGB_OFF(OXII_LED_RGB_GREEN_PIN);
+			OXII_LED_RGB_ON(OXII_LED_RGB_RED_PIN);
+			break;
+
+		case OXII_LED_RGB_COLOR_YELLOW:
+			OXII_LED_RGB_OFF(OXII_LED_RGB_BLUE_PIN);
+			OXII_LED_RGB_ON(OXII_LED_RGB_GREEN_PIN);
+			OXII_LED_RGB_ON(OXII_LED_RGB_RED_PIN);
+			break;
+
+		case OXII_LED_RGB_COLOR_PINK:
+			OXII_LED_RGB_ON(OXII_LED_RGB_BLUE_PIN);
+			OXII_LED_RGB_OFF(OXII_LED_RGB_GREEN_PIN);
+			OXII_LED_RGB_ON(OXII_LED_RGB_RED_PIN);
+			break;
+
+		case OXII_LED_RGB_COLOR_CYAN:
+			OXII_LED_RGB_ON(OXII_LED_RGB_BLUE_PIN);
+			OXII_LED_RGB_ON(OXII_LED_RGB_GREEN_PIN);
+			OXII_LED_RGB_OFF(OXII_LED_RGB_RED_PIN);
+			break;
+
+		case OXII_LED_RGB_COLOR_WHITE:
+            OXII_LED_RGB_ON(OXII_LED_RGB_RED_PIN);
+            OXII_LED_RGB_ON(OXII_LED_RGB_GREEN_PIN);
+            OXII_LED_RGB_ON(OXII_LED_RGB_BLUE_PIN);
+			break;
+
+        default:
+            break;
+	}
+}
+
+static void oxii_led_init(void)
+{
+    gpio_config_t io_conf;
+
+	io_conf.intr_type = GPIO_INTR_DISABLE;
+	io_conf.mode = GPIO_MODE_OUTPUT;
+	io_conf.pin_bit_mask = (1ULL << OXII_LED_SWITCH_PIN);
+	io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
+	io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
+    gpio_config(&io_conf);
+    gpio_set_level(OXII_LED_SWITCH_PIN, 0);
+
+	io_conf.pin_bit_mask = OXII_LED_OUTPUT_PIN_SEL;
+	gpio_config(&io_conf);
+}
+
+static bool oxii_parse_touch_command(const char* data, oxii_touch_data_t* cmd)
 {
     // Check if data starts with '[' and ends with ']'
     if (data[0] != '[' || data[strlen(data)-1] != ']') {
@@ -250,15 +342,32 @@ bool oxii_parse_touch_command(const char* data, oxii_touch_data_t* cmd)
     return true;
 }
 
-void oxii_process_touch_command(const oxii_touch_data_t* cmd)
+static void oxii_process_touch_command(const oxii_touch_data_t* cmd)
 {
     if (xSemaphoreTake(touch_semaphore, portMAX_DELAY) == pdTRUE) {
         if (strcmp(cmd->action, "UP") == 0) {
-            if (strcmp(cmd->device, "W_SWITCH") == 0) {
+            if (strcmp(cmd->device, OXII_TAG_SWITCH_WRITE) == 0 ||
+                strcmp(cmd->device, OXII_TAG_SWITCH_READ) == 0) {
                 // Handle W_SWITCH UP command
                 touch_command.action = OXII_BUTTON_ACTION_SWITCH;
-                touch_command.button_id = cmd->value1;
-                touch_command.button_state = cmd->value2;
+                uint8_t bit_pos = cmd->value1 - 1;
+                if (cmd->value1 > number_of_switch) {
+                    number_of_switch = cmd->value1;
+                }
+                touch_command.button_id |= (1 << bit_pos);
+                if (cmd->value2 == 0) {
+                    // Xóa bít
+                    touch_command.button_state &= ~(1 << bit_pos);
+                } else {
+                    // Đặt bit
+                    touch_command.button_state |= (1 << bit_pos);
+                }
+                touch_command.last_button_id = cmd->value1;
+                touch_command.last_button_state = cmd->value2;
+            } else if (strcmp(cmd->device, OXII_TAG_SWITCH_LOCK_TOUCH) == 0) {
+                touch_command.is_lock = cmd->value1;
+            } else if (strcmp(cmd->device, OXII_TAG_SWITCH_RESTORE_MODE) == 0) {
+                touch_command.wakeup_mode = cmd->value1;
             }
         } else if (strcmp(cmd->action, "HARD_RESET") == 0) {
             touch_command.action = OXII_BUTTON_ACTION_HARD_RESET;
@@ -267,7 +376,7 @@ void oxii_process_touch_command(const oxii_touch_data_t* cmd)
     }
 }
 
-void oxii_process_uart_data(const char* data, int length)
+static void oxii_process_uart_data(const char* data, int length)
 {
     // Process each command in the data
     const char* current = data;

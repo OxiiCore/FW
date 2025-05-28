@@ -2,9 +2,11 @@ idf_component_register(
     SRCS 
         "oxii_ble_manager.c"
         "gatt_config/oxii_gatt_config.c"
+        "gatt_control/oxii_gatt_control.c"
     INCLUDE_DIRS
         "include"
         "gatt_config"
+        "gatt_control"
     REQUIRES
         bt
         esp_wifi

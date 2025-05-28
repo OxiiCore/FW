@@ -31,7 +31,6 @@ extern "C" {
 #define OXII_BLE_GATT_CHAR_UUID_WIFI_SSID_LIST  0xAB01
 #define OXII_BLE_GATT_CHAR_UUID_CMD             0xAB02
 
-#define OXII_BLE_GATT_CHAR_NUM          2    // Number of characteristics in WiFi config service
 #define OXII_BLE_GATT_NUMBER_HANDLE     8   // 1*2 service + 2*2 characteristic + 2 descriptor = 8 handles
 
 // Command use to communicate with mobile app

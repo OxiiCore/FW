@@ -15,6 +15,7 @@
 #include "oxii_ble_manager.h"
 #include "oxii_radio_event.h"
 #include "oxii_gatt_config.h"
+#include "oxii_gatt_control.h"
 #include "oxii_database.h"
 
 static const char *TAG = "OXII_BLE";
@@ -58,8 +59,8 @@ esp_ble_adv_params_t ble_adv_params = {
 
 /* Private variables ---------------------------------------------------------*/
 static esp_gatt_if_t gatt_if_config;     // GATT interface for CONFIG profile: config wifi, ID gateway...
-//static esp_gatt_if_t gatt_if_control;    // GATT interface for CONTROL profile: control button, led...
-
+static esp_gatt_if_t gatt_if_control;    // GATT interface for CONTROL profile: control button, led...
+static uint8_t gatt_count;
 
 static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param)
 {
@@ -67,13 +68,23 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
     if ((event == ESP_GATTS_REG_EVT) && (param->reg.status == ESP_GATT_OK)) {
         if (param->reg.app_id == OXII_BLE_GATT_PROFILE_CONFIG) {
             gatt_if_config = gatts_if;
+        } else if (param->reg.app_id == OXII_BLE_GATT_PROFILE_CONTROL) {
+            gatt_if_control = gatts_if;
         }
     }
 
     // Khi start service thành công, mới được cấu hình quảng bá
     if (event == ESP_GATTS_START_EVT) {
-        ESP_LOGI(TAG, "Phát gói tin quảng bá!");
-        esp_ble_gap_config_adv_data(&config_adv_data);
+        gatt_count++;
+        if (gatt_count == 1) {
+            // Register CONTROL GATT profile
+            ESP_LOGI(TAG, "Đăng ký profile CONTROL");
+            esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL);
+        } else if (gatt_count == 2){
+            ESP_LOGI(TAG, "Cấu hình phát gói tin quảng bá");
+            esp_ble_gap_config_adv_data(&config_adv_data);
+        }
+        
     } else if (event == ESP_GATTS_DISCONNECT_EVT) {
         ESP_LOGI(TAG, "Start advertising for mobile app can connect again!");
         esp_ble_gap_start_advertising(&ble_adv_params);
@@ -82,6 +93,9 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
         if (gatts_if == gatt_if_config) {
             // Gọi callback cho profile cấu hình
             oxii_gatt_config_callback(event, gatts_if, param);
+        } else if (gatts_if == gatt_if_control) {
+            // Gọi callback cho profile CONTROL
+            oxii_gatt_control_callback(event, gatts_if, param);
         }
     }
 }
@@ -197,9 +211,6 @@ void oxii_ble_manager_init(char *serial_number)
 
     // Register CONFIG WIFI GATT profile - First
     esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONFIG);
-
-    // Register CONTROL GATT profile
-    //ESP_ERROR_CHECK(esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL));
 
     // Tạo loop để quản lý sự kiện từ các profile: CONFIG và CONTROL
     esp_event_loop_args_t loop_args = {

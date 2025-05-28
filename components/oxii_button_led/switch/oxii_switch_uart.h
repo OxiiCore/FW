@@ -21,17 +21,29 @@ extern "C" {
 #define OXII_UART_TOUCH_RXD_PIN     GPIO_NUM_27
 #define OXII_UART_TOUCH_TXD_PIN     GPIO_NUM_26
 
-#define OXII_UART_TOUCH_CNT         1
+typedef enum
+{
+    OXII_LED_RGB_COLOR_OFF = 0,
+    OXII_LED_RGB_COLOR_BLUE,
+    OXII_LED_RGB_COLOR_GREEN,
+    OXII_LED_RGB_COLOR_RED,
+    OXII_LED_RGB_COLOR_YELLOW,
+    OXII_LED_RGB_COLOR_PINK,
+    OXII_LED_RGB_COLOR_CYAN,
+    OXII_LED_RGB_COLOR_WHITE
+} oxii_led_rgb_color_t;
 
 /* Exported functions ------------------------------------------------------- */
 void oxii_switch_uart_init(void);
 
 oxii_button_command_t oxii_switch_uart_get_command(void);
-
+void oxii_led_rgb_set_color(oxii_led_rgb_color_t color);
 void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state);
 void oxii_switch_uart_lock(bool is_lock);
 void oxii_switch_uart_reset_msp430(void);
 void oxii_switch_uart_blink_back_light(bool is_blink);
+void oxii_switch_uart_get_switch_state(void);
+
 
 #ifdef __cplusplus
 }

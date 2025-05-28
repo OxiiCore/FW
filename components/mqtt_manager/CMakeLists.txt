@@ -1,15 +1,12 @@
 idf_component_register(
     SRCS 
         "oxii_mqtt_manager.c"
-        "parse_json/oxii_parse_json.c"
-        "parse_json/oxii_cron_job_list.c"
     INCLUDE_DIRS 
         "include"
-        "parse_json"
     REQUIRES
         log
         mqtt
-        mbedtls 
+        mbedtls
         json
         esp_system
 ) 

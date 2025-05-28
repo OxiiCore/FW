@@ -25,12 +25,18 @@ extern "C" {
 #define OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO "bleMeshListNode"
 #define OXII_MQTT_TOPIC_MESH_CONTROL_TID    "bleMeshControl"     // Gửi lệnh TID lên server
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_PROV   "provisioning_mesh"
+#define OXII_MQTT_TOPIC_BLE_MESH_INFO       "bleMeshInfo"
 
 // AWS MQTT Configuration
 // Đây là END-POINT của STG, bản PRODUCT sẽ khác
 #define AWS_IOT_ENDPOINT "a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com"
 #define AWS_IOT_PORT 8883
 
+typedef struct {
+    char device_id[20];     // Serial number
+    char cp_id[5];          // index
+    char func_name[32];     // Function Name
+} oxii_mqtt_topic_info_t;
 
 ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
 typedef enum {
@@ -42,6 +48,7 @@ typedef enum {
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
+    OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
 } oxii_mqtt_events_t;
 
 /**
