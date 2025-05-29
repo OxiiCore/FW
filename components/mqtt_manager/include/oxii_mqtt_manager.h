@@ -7,6 +7,11 @@
 extern "C" {
 #endif
 
+#define OXII_MQTT_VERSION_OXII       "oxii"          // Dành cho phiên bản mạng mesh mới
+#define OXII_MQTT_VERSION_SMARTHIZ   "smarthiz"      // Dành cho phiên bản điều khiển cũ dưới 4000
+
+
+
 #define OXII_MQTT_TOPIC_SWITCH              "W_SWITCH"       // Write switch: off/on
 #define OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH   "lock_touch"     // Lock touch
 #define OXII_MQTT_TOPIC_SWITCH_RESTORE_MODE "STATE_MODE"     // 0: always off, 1: always on, 2: restore previous state
@@ -38,23 +43,35 @@ typedef struct {
     char func_name[32];     // Function Name
 } oxii_mqtt_topic_info_t;
 
+typedef struct {
+    uint8_t tid;
+    uint16_t addr[20];  // Danh sách địa chỉ, tối đa 20
+    uint8_t cmd[20];    // Danh sách lệnh, tối đa 20 lệnh (mỗi lệnh 1 byte)
+    uint8_t count;      // Số lượng phần tử thực tế
+} oxii_mqtt_mesh_tid_data_t;
+
+
 ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
 typedef enum {
     OXII_MQTT_EVT_UNKNOWN = 0,
     OXII_MQTT_EVT_CONNECTED,
     OXII_MQTT_EVT_DISCONNECTED,
     OXII_MQTT_EVT_SWITCH_CONTROL,
-    OXII_MQTT_EVT_SWITCH_TOUCH,   
+    OXII_MQTT_EVT_LOCK_TOUCH,   
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
     OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
+    OXII_MQTT_EVT_MESH_CONTROL_TID,     // Server gửi lệnh điều khiển
 } oxii_mqtt_events_t;
 
 /**
  * @brief Khởi tạo oxii mqtt manager
  */
 void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop);
+
+// Đẩy trạng thái nút nhấn của mạng Mesh
+void oxii_mqtt_publish_mesh_switch_status(bool mqtt_state, uint16_t addr, uint8_t onoff);
 
 // Đẩy trạng thái của Switch
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status);

@@ -29,7 +29,6 @@ static esp_ble_mesh_model_op_t model_op_cli[] = {
     ESP_BLE_MESH_MODEL_OP_END,
 };
 
-
 static esp_ble_mesh_client_t model_client;
 
 esp_ble_mesh_model_t oxii_models[] = {
@@ -60,7 +59,7 @@ static esp_ble_mesh_model_t root_models[] = {
 static esp_ble_mesh_elem_t elements[] = {
     ESP_BLE_MESH_ELEMENT(0, root_models, oxii_models),
 };
-
+ 
 static esp_ble_mesh_comp_t composition = {
     .cid = CID_SMARTHIZ,
     .element_count = ARRAY_SIZE(elements),
@@ -68,8 +67,8 @@ static esp_ble_mesh_comp_t composition = {
 };
 
 static uint8_t dev_uuid[16] = {0xdd, 0xde};
-static uint8_t app_key_primary[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
-static uint8_t app_key_secondary[16] = {'H', 'A', 'T', 'H', 'U', 'Y', 'C', 'H', 'I', 'D', 'U', 'C', 'H', 'U', 'Y', '@'};
+static const uint8_t app_key_primary[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+static const uint8_t app_key_secondary[16] = {'H', 'A', 'T', 'H', 'U', 'Y', 'C', 'H', 'I', 'D', 'U', 'C', 'H', 'U', 'Y', '@'};
 static esp_ble_mesh_prov_t provision = {
     .uuid = dev_uuid,
 };
@@ -92,9 +91,6 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             // 3. Primary address - được gọi là node address
             // 4. Tất cả model đã bind
             if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
-                if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
-                    esp_ble_mesh_proxy_gatt_enable();
-                }
                 break;
             }
             node_prov.addr = param->node_prov_complete.addr;
@@ -142,12 +138,9 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                         high = (node_prov.g_addr >> 8) & 0x00FF;
                     }
                     uint8_t net_key_secondary[16];
-                    printf("Net Key Secondary: ");
                     for (uint8_t i = 0; i < 16; i++) {
                         net_key_secondary[i] = ((i % 2) == 0) ? low : high;
-                        printf("0x%02x", net_key_secondary[i]);
                     }
-                    printf("\r\n");
                     esp_ble_mesh_node_add_local_net_key(net_key_secondary, OXII_BLE_MESH_KEY_INDEX_SECONDARY);
                 } else {
                     // -> Hiện tại đã hoàn thành bind model -> Restart
@@ -179,14 +172,14 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
 static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
                                    esp_ble_mesh_model_cb_param_t *param)
 {
-    ESP_LOGW(TAG, "oxii_ble_mesh_callback: %d", event);
     switch (event) {
         case ESP_BLE_MESH_MODEL_OPERATION_EVT: {
-            ESP_LOGI(TAG, "Nhận được lệnh từ Node %d", param->model_operation.ctx->addr);
-            ESP_LOGI(TAG, "Net Index: %d, App Index: %d", param->model_operation.ctx->net_idx, param->model_operation.ctx->app_idx);
-            for (size_t i = 0; i < param->model_operation.length; i++) {
-                ESP_LOGI(TAG, "Data[%d]: %d", i, param->model_operation.msg[i]);
-            }
+            // ESP_LOGI(TAG, "Nhận được lệnh từ Node %d", param->model_operation.ctx->addr);
+            // ESP_LOGI(TAG, "Net Index: %d, App Index: %d", param->model_operation.ctx->net_idx, param->model_operation.ctx->app_idx);
+            // for (size_t i = 0; i < param->model_operation.length; i++) {
+            //     printf("%02x ", param->model_operation.msg[i]);
+            // }
+            // printf("\r\n");
             oxii_ble_node_info_t msg = {
                                 .net_idx = param->model_operation.ctx->net_idx,
                                 .app_idx = param->model_operation.ctx->app_idx,
@@ -257,9 +250,9 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
                                 (ESP_BLE_MESH_PROV_ADV | ESP_BLE_MESH_PROV_GATT));
     } else if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
         if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
-            sprintf(name, "SMT-%s-%d", device_name, node_prov.addr);
-            bt_mesh_set_device_name(name);
-
+            // sprintf(name, "SMT-%s-%d", device_name, node_prov.addr);
+            // bt_mesh_set_device_name(name);
+            esp_ble_mesh_proxy_gatt_disable();
             esp_ble_mesh_model_subscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
                                                     OXII_MESH_MODEL_ID_SERVER,
                                                     OXII_MESH_GATEWAY_G_ADDR);

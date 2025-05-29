@@ -21,7 +21,7 @@
 static const char *TAG = "APP_GATEWAY";
 
 #define JITTER_PERCENT              10       // ±10%
-#define TIME_TO_CHECK_ALIVE         50000    // 50s
+#define TIME_TO_CHECK_ALIVE         60000    // 50s
 #define MAX_DEVICE_ON_BLE_MESH      21       
 
 static int8_t check_mesh_node_exist(uint16_t addr, uint8_t role_of_node);
@@ -100,27 +100,26 @@ void oxii_app_gateway_task(void *args)
 
     while (1)
     {
-        button_cmd = oxii_button_led_get_command();
-        if (!is_sync_btn || button_cmd.action == OXII_BUTTON_ACTION_SWITCH) {
-            if (is_mqtt_connected) {
-                if (!is_sync_btn) {
-                    // Gửi trạng thái nút nhấn của tất các node con
-                    for (size_t i = 1; i < list_node.num_of_node+1; i++) {
-                        // TODO:
-                    }
+        // Đồng bộ trạng thái của nút nhấn của tất cả các node con trong danh sách
+        // Khi mất mạng và có mạng lại
+        if (!is_sync_btn) {
+            for (size_t i = 0; i < list_node.num_of_node+1; i++) {
+                if (gateway[i].is_alive) {
+                    oxii_mqtt_publish_mesh_switch_status(is_mqtt_connected, gateway[i].addr, gateway[i].button_state);
                 }
-                
-                // Gửi trạng thái nút nhấn của chính nó
-                // for (size_t i = 0; i < 4; i++) {    
-                //     if ((button_cmd.button_id >> i) & 0x01) {
-                //         oxii_mqtt_publish_switch_status(i+1, (button_cmd.button_state >> i) & 0x01);
-                //     }
-                // }
-                oxii_mesh_tid_control_onoff_sync_to_mobile(1, 1, 0);
-                is_sync_btn = true;
             }
-        } 
-        if (button_cmd.action == OXII_BUTTON_ACTION_HARD_RESET) {
+            is_sync_btn = true;
+        }
+
+        button_cmd = oxii_button_led_get_command();
+        if (button_cmd.action == OXII_BUTTON_ACTION_SWITCH) {
+            // Người dùng nhấn
+            // copy data vào gateway[0]
+            gateway[0].button_state = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
+            //printf("Button: %d %d\r\n", gateway[0].addr, gateway[0].button_state);
+            oxii_mqtt_publish_mesh_switch_status(is_mqtt_connected, gateway[0].addr, gateway[0].button_state);
+            
+        } else if (button_cmd.action == OXII_BUTTON_ACTION_HARD_RESET) {
             ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
             oxii_database_reset_default();
             oxii_database_write_is_hard_rst(OXII_HARD_RST_ACTIVE);
@@ -135,17 +134,6 @@ void oxii_app_gateway_task(void *args)
         }
 
         if (xQueueReceive(mesh_msg_queue, &node_msg, 0)) {
-            // Kiểm tra xem node có tồn tại trong danh sách không
-            // Luôn cập nhập alive cho tất cả mọi gói tin
-            // int8_t is_node_exist = check_mesh_node_exist(node_msg.addr, 0);
-            // if (is_node_exist >= 0) {
-            //     gateway[is_node_exist+1].is_alive = true;
-            //     gateway[is_node_exist+1].rssi = node_msg.rssi;
-            //     gateway[is_node_exist+1].ttl = node_msg.ttl;
-            //     gateway[is_node_exist+1].last_alive_time =  pdTICKS_TO_MS(xTaskGetTickCount());
-            //     gateway[is_node_exist+1].timeout_cnt = 0;
-            // }
-
             uint8_t tid = node_msg.data[0];
             uint8_t is_ack = node_msg.data[1];
             switch (tid) {
@@ -178,7 +166,6 @@ void oxii_app_gateway_task(void *args)
                         gateway[is_node_exist+1].ttl = node_msg.ttl;
                         gateway[is_node_exist+1].last_alive_time =  pdTICKS_TO_MS(xTaskGetTickCount());
                         gateway[is_node_exist+1].timeout_cnt = 0;
-                        ESP_LOGW(TAG, "Node đã tồn tại: %d", node_msg.addr);
                     }
                     break;
                 }
@@ -200,32 +187,27 @@ void oxii_app_gateway_task(void *args)
                 }
 
                 case TID_CTRL_ONOFF_SYNC: {
-                    uint8_t switch_id = node_msg.data[2];
-                    uint8_t switch_state = node_msg.data[3];
-                    ESP_LOGI(TAG, "%d - %d, Node %d ; Switch %d: %d", node_msg.net_idx, node_msg.app_idx, 
-                    node_msg.addr, switch_id, switch_state);
                     // uint8_t switch_id = (node_msg.data[2] >> 4) & 0x0f;
                     // uint8_t switch_state = node_msg.data[2] & 0x0f;
                     // for (size_t i = 0; i < 4; i++) {
                     //     if ((switch_id >> i) & 0x01) {
-                    //         ESP_LOGI(TAG, "Node %d ; Switch %d: %d", node_msg.addr, i+1, (switch_state >> i) & 0x01);
+                    //         ESP_LOGW(TAG, "Node %d ; Switch %d: Nhấn %d", node_msg.addr, i+1, (switch_state >> i) & 0x01);
                     //     }
                     // }
+                    // Đồng bộ trạng thái nút nhấn lên MQTT
+                    ESP_LOGW("Gateway", "Đồng bộ node: %d lên server", node_msg.addr);
+                    oxii_mqtt_publish_mesh_switch_status(is_mqtt_connected, node_msg.addr, node_msg.data[2]);
                     break;
                 }
 
                 case TID_CTRL_ONOFF_SET: {
-                    uint8_t switch_id = node_msg.data[2];
-                    uint8_t switch_state = node_msg.data[3];
-                    ESP_LOGI(TAG, "%d - %d, Node %d ; Switch %d: %d", node_msg.net_idx, node_msg.app_idx, 
-                    node_msg.addr, switch_id, switch_state);
-                    // uint8_t switch_id = (node_msg.data[2] >> 4) & 0x0f;
-                    // uint8_t switch_state = node_msg.data[2] & 0x0f;
-                    // for (size_t i = 0; i < 4; i++) {
-                    //     if ((switch_id >> i) & 0x01) {
-                    //         ESP_LOGI(TAG, "Node %d ; Switch %d: %d", node_msg.addr, i+1, (switch_state >> i) & 0x01);
-                    //     }
-                    // }
+                    uint8_t switch_id = (node_msg.data[2] >> 4) & 0x0f;
+                    uint8_t switch_state = node_msg.data[2] & 0x0f;
+                    for (size_t i = 0; i < 4; i++) {
+                        if ((switch_id >> i) & 0x01) {
+                            ESP_LOGI(TAG, "Node %d ; Switch %d: %d", node_msg.addr, i+1, (switch_state >> i) & 0x01);
+                        }
+                    }
                     break;
                 }
 
@@ -265,21 +247,22 @@ static void operation_interval_timer_process(void)
     // Bắt đầu từ Node = 1, vì node 0 là Gateway
     uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
     
-    for (uint8_t i = 1; i < list_node.num_of_node + 1; i++) {
+    for (size_t i = 1; i < list_node.num_of_node + 1; i++) {
         uint32_t elapsed = current_time - gateway[i].last_alive_time;
-        if (elapsed > 40000 && gateway[i].is_alive) {
+        if (elapsed > TIME_TO_CHECK_ALIVE && gateway[i].is_alive) {
             gateway[i].timeout_cnt++;
             if (gateway[i].timeout_cnt > 3) {
                 gateway[i].timeout_cnt = 0;
                 gateway[i].is_alive = false;
                 ESP_LOGW(TAG, "Node %d không hoạt động", gateway[i].addr);
             }
-        } else if (elapsed <= 40000 && !gateway[i].is_alive) {
+        } else if (elapsed <= TIME_TO_CHECK_ALIVE && !gateway[i].is_alive) {
             gateway[i].is_alive = true;
             gateway[i].timeout_cnt = 0;
             //is_sync_node_to_mqtt = false;
             ESP_LOGW(TAG, "Node %d đã kết nối lại", gateway[i].addr);
         }
+        oxii_mqtt_publish_mesh_switch_status(is_mqtt_connected, gateway[i].addr, gateway[i].button_state);
     }
 
     // Cập nhập node lên server: khi đồng bộ được thời gian
@@ -318,12 +301,14 @@ static void oxii_mqtt_event_loop_handler(void* handler_args,
 
         case OXII_MQTT_EVT_SWITCH_CONTROL: {
             uint8_t value = *((uint8_t *)event_data);
-            oxii_button_led_set_state(1, value);
-            oxii_mqtt_publish_switch_status(1, value);
+            uint8_t sw_id = (value >> 4) & 0x0f;
+            uint8_t sw_state = (value & 0x0f);
+            oxii_button_led_set_switch_state(sw_id, sw_state);
+            oxii_mqtt_publish_switch_status(sw_id, sw_state);
             break;
         }
 
-        case OXII_MQTT_EVT_SWITCH_TOUCH: {
+        case OXII_MQTT_EVT_LOCK_TOUCH: {
             uint8_t value = *((uint8_t *)event_data);
             oxii_button_led_lock((bool)value);
             oxii_mqtt_publish_switch_lock(value);
@@ -358,7 +343,30 @@ static void oxii_mqtt_event_loop_handler(void* handler_args,
 
             break;
         }
-
+        case OXII_MQTT_EVT_MESH_CONTROL_TID: {
+            oxii_mqtt_mesh_tid_data_t *tid_data = (oxii_mqtt_mesh_tid_data_t *)event_data;
+            if (tid_data->tid == TID_CTRL_ONOFF_SET) {
+                for (size_t i = 0; i < tid_data->count; i++) {
+                    if (tid_data->addr[i] == gateway[0].addr) {
+                        // Điều khiển chính nó
+                        uint8_t switch_id = (tid_data->cmd[i] >> 4) & 0x0f;
+                        uint8_t switch_state = tid_data->cmd[i] & 0x0f;
+                        for (size_t j = 0; j < 4; j++) {
+                            if ((switch_id >> j) & 0x01) {
+                                ESP_LOGW(TAG, "Nhận được lệnh điều khiển: %d", tid_data->addr[i]);
+                                oxii_button_led_set_switch_state(j+1, (switch_state >> j) & 0x01);
+                                vTaskDelay(pdMS_TO_TICKS(100));
+                            }
+                        }
+                    } else {
+                        // Điều khiển node con
+                        ESP_LOGW(TAG, "Nhận được lệnh điều khiển: %d", tid_data->addr[i]);
+                        oxii_mesh_tid_control_onoff_set(tid_data->addr[i], tid_data->cmd[i] >> 4,tid_data->cmd[i] & 0x0f);
+                    }
+                }
+            }
+            break;
+        }
         default:
             break;
     }
@@ -386,6 +394,10 @@ static void publish_init_data(void)
 
 static void update_list_node_to_mqtt(void)
 {
+    if (!is_mqtt_connected) {
+        return;
+    }
+
     char *json = oxii_ble_node_info_to_json_string(gateway, list_node.num_of_node+1);
     time_t now;
 

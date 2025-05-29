@@ -29,7 +29,7 @@ oxii_button_command_t oxii_button_led_get_command(void)
 #endif
 }
 
-void oxii_button_led_set_state(uint8_t button_id, uint8_t button_state)
+void oxii_button_led_set_switch_state(uint8_t button_id, uint8_t button_state)
 {
 #if defined(OXII_SOCKET_M2_V1)
     oxii_socket_gpio_set_socket_state(button_id, button_state);

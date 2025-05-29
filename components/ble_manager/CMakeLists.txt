@@ -9,6 +9,8 @@ idf_component_register(
         "gatt_control"
     REQUIRES
         bt
+        oxii_version
+        oxii_common
         esp_wifi
         radio_event
         database

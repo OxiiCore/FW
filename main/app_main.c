@@ -27,11 +27,11 @@
 /* Private variables ---------------------------------------------------------*/
 static const char *TAG = "APP_MAIN";
 static oxii_device_info_t d_info;
-// {"MCT2a09ef", "OXII", VERSION_STRING};
 
 /* Private functions ---------------------------------------------------------*/
 static void oxii_onboard_process(void);
 static void update_device_info(void);
+static void oxii_app_hard_rst_task(void *args);
 
 #define RESTART_ONBOARD     0
 
@@ -45,9 +45,6 @@ void app_main(void)
     }
     ESP_LOGW(TAG, "Thiết bị: %s", d_info.serial_number);
 
-
-// oxii_database_node_of_gateway_t list = {0};
-// oxii_database_write_mesh_node_list(list);
 #if (RESTART_ONBOARD)
     oxii_database_reset_default();
     oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
@@ -65,6 +62,10 @@ void app_main(void)
     if (onboard_process == OXII_ONBOARD_PROCESS_NONE) {
         ESP_LOGW(TAG, "Bắt đầu onboarding...");
         oxii_onboard_process();
+        ESP_LOGW(TAG, "Chờ tín hiệu Hard Reset");
+        xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
+                                "oxii_app_hard_rst_task", 
+                                1024*3, NULL, 5, NULL, 1);
     } else {
         oxii_ble_mesh_init(d_info.serial_number, onboard_process);
         if (onboard_process == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
@@ -80,6 +81,11 @@ void app_main(void)
                                         "oxii_app_node_task", 
                                         1024*6, &d_info, 5, NULL, 1);
             }
+        } else {
+            ESP_LOGW(TAG, "Chờ tín hiệu Hard Reset");
+            xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
+                                    "oxii_app_hard_rst_task", 
+                                    1024*3, NULL, 5, NULL, 1);
         }
     }
 }
@@ -100,6 +106,25 @@ static void oxii_onboard_process(void)
         oxii_wifi_manager_get_ssid_list(ssid_list, &ssid_list_len);
         oxii_ble_manager_update_wifi_list(ssid_list, ssid_list_len);
         free(ssid_list);
+    }
+}
+
+static void oxii_app_hard_rst_task(void *args)
+{
+    oxii_button_command_t button_cmd;
+
+    while (1) 
+    {
+        button_cmd = oxii_button_led_get_command();
+        if (button_cmd.action == OXII_BUTTON_ACTION_HARD_RESET) {
+            ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
+            oxii_database_reset_default();
+            oxii_database_write_is_hard_rst(OXII_HARD_RST_ACTIVE);
+            oxii_database_erase_mesh_core();
+            vTaskDelay(300 / portTICK_PERIOD_MS);
+            esp_restart();
+        }
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
 

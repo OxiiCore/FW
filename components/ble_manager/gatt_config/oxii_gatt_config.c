@@ -38,7 +38,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
 {
     switch (event) {
         case ESP_GATTS_REG_EVT:     // Khi đăng ký gatt profile thành công, sẽ đi cấu hình service
-            ESP_LOGI(TAG, "ESP_GATTS_REG_EVT, gatts_if %d\n", gatts_if);
             config_gatt_profile.gatts_if = gatts_if;
             config_gatt_profile.service_id.is_primary = true;
             config_gatt_profile.service_id.id.inst_id = 0x00;
@@ -49,8 +48,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_CREATE_EVT: // Khi tạo service thành công, sẽ đi cấu hình characteristic
-            ESP_LOGI(TAG, "CREATE_SERVICE_EVT, status %d, service_handle %d\n", 
-                     param->create.status, param->create.service_handle);
             config_gatt_profile.service_handle = param->create.service_handle;
             
             // Add SSID list characteristic (chars[0])
@@ -67,7 +64,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_ADD_CHAR_EVT:    // Khi thêm characteristic thành công, mới được start service và cấu hình quảng bá
-            ESP_LOGI(TAG, "ESP_GATTS_ADD_CHAR_EVT\n");
             if (param->add_char.char_uuid.uuid.uuid16 == OXII_BLE_GATT_CHAR_UUID_WIFI_SSID_LIST) {
                 // Store characteristic handle for SSID list (chars[0])
                 config_gatt_profile.chars[0].char_handle = param->add_char.attr_handle;
@@ -94,7 +90,6 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_READ_EVT:
-            ESP_LOGI(TAG, "ESP_GATTS_READ_EVT\n");
             break;
 
         case ESP_GATTS_WRITE_EVT:
@@ -186,6 +181,10 @@ static void oxii_ble_data_parse(char *data, oxii_gatt_config_evt_data_t *evt_dat
         return;
     } else if (strcmp(cmd, OXII_BLE_CMD_CFG_CONFIRM_RST_PRE) == 0) {
         esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_RESET_DONE,
+                          evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
+        return;
+    } else if (strcmp(cmd, OXII_BLE_CMD_CFG_GET_INFO) == 0) {
+        esp_event_post_to(event_loop, OXII_GATT_CFG_CMD_EVENTS, OXII_GATT_CFG_CMD_EVT_GET_INFO,
                           evt_data, sizeof(oxii_gatt_config_evt_data_t), portMAX_DELAY);
         return;
     }

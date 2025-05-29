@@ -4,6 +4,15 @@
 /***************************************************************
  *                      DÀNH CHO GATEWAY
  * ************************************************************/
+void oxii_mesh_tid_control_onoff_set(uint16_t addr, uint8_t id, uint8_t state)
+{
+    uint8_t onoff = (id << 4) | (state & 0x0f);
+    uint8_t data[3] = {TID_CTRL_ONOFF_SET, OXII_MESH_FLAG_UNACK, onoff};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
+
 void oxii_mesh_tid_control_onoff_on_all(uint16_t addr)
 {
     uint8_t data[2] = {TID_CTRL_ONOFF_ON_ALL, OXII_MESH_FLAG_UNACK};
@@ -26,7 +35,8 @@ void oxii_mesh_tid_control_onoff_off_all(uint16_t addr)
  * ************************************************************/
 void oxii_mesh_tid_control_onoff_sync(uint16_t addr, uint8_t id, uint8_t state)
 {
-    uint8_t data[] = {TID_CTRL_ONOFF_SYNC, OXII_MESH_FLAG_UNACK, id, state};
+    uint8_t onoff = (id << 4) | (state & 0x0f);
+    uint8_t data[] = {TID_CTRL_ONOFF_SYNC, OXII_MESH_FLAG_UNACK, onoff};
 
     oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));

@@ -362,8 +362,6 @@ static void oxii_process_touch_command(const oxii_touch_data_t* cmd)
                     // Đặt bit
                     touch_command.button_state |= (1 << bit_pos);
                 }
-                touch_command.last_button_id = cmd->value1;
-                touch_command.last_button_state = cmd->value2;
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_LOCK_TOUCH) == 0) {
                 touch_command.is_lock = cmd->value1;
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_RESTORE_MODE) == 0) {

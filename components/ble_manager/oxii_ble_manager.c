@@ -17,6 +17,8 @@
 #include "oxii_gatt_config.h"
 #include "oxii_gatt_control.h"
 #include "oxii_database.h"
+#include "oxii_version.h"
+#include "oxii_common.h"
 
 static const char *TAG = "OXII_BLE";
 
@@ -75,16 +77,17 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
 
     // Khi start service thành công, mới được cấu hình quảng bá
     if (event == ESP_GATTS_START_EVT) {
-        gatt_count++;
-        if (gatt_count == 1) {
-            // Register CONTROL GATT profile
-            ESP_LOGI(TAG, "Đăng ký profile CONTROL");
-            esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL);
-        } else if (gatt_count == 2){
-            ESP_LOGI(TAG, "Cấu hình phát gói tin quảng bá");
-            esp_ble_gap_config_adv_data(&config_adv_data);
-        }
-        
+        // gatt_count++;
+        // if (gatt_count == 1) {
+        //     // Register CONTROL GATT profile
+        //     ESP_LOGI(TAG, "Đăng ký profile CONTROL");
+        //     esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL);
+        // } else if (gatt_count == 2){
+        //     ESP_LOGI(TAG, "Cấu hình phát gói tin quảng bá");
+        //     esp_ble_gap_config_adv_data(&config_adv_data);
+        // }
+        ESP_LOGI(TAG, "Cấu hình phát gói tin quảng bá");
+        esp_ble_gap_config_adv_data(&config_adv_data);
     } else if (event == ESP_GATTS_DISCONNECT_EVT) {
         ESP_LOGI(TAG, "Start advertising for mobile app can connect again!");
         esp_ble_gap_start_advertising(&ble_adv_params);
@@ -167,14 +170,37 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
 
         case OXII_GATT_CFG_CMD_EVT_RESET_DONE:
             ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
-            oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
+            oxii_database_reset_default();
             oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_RESET_OK);
             oxii_database_erase_mesh_core();
             vTaskDelay(100 / portTICK_PERIOD_MS);
             esp_restart();
             break;
-            
+
+        case OXII_GATT_CFG_CMD_EVT_GET_INFO: {
+            ESP_LOGI(TAG, "Nhận yêu cầu gửi thông tin thiết bị");
+            // 72040BEB07E903000000
+            // Byte1: 0x70 - button 111 101
+            // byte2: 0x04 - hw_ver
+            // byte3-4: 0x0BEB -  fw_ver
+            // byte5-6 0x07E9 - common_ver
+            // byte7:0x03  model
+            // byte8-10: 000000 h_warranty
+            // #define HW_VERSION          4
+            // #define COMMON_VERSION      4000
+            char resp[50] = "";
+            uint8_t data[30];
+            data[0] = 0;
+            data[1] = HW_VERSION;
+            data[2] = data[4] = COMMON_VERSION >> 8;
+            data[3] = data[5] = COMMON_VERSION & 0xff;
+            data[6] = 3;
+            data[7] = data[8] = data[9] = 0;
+            oxii_common_hex_to_str(data, 10, resp);
+            oxii_gatt_config_cmd_response(resp);
+            break;
+        }
         default:
             ESP_LOGW(TAG, "Unknown event: %ld", event_id);
             break;

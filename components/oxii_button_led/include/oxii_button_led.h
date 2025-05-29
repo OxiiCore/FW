@@ -38,8 +38,6 @@ typedef struct {
     oxii_switch_wakeup_mode_t wakeup_mode;
     uint8_t button_id;      // Nút nhân nhiều nút tính từ LSB
     uint8_t button_state;   // Trạng thái của nút tính từ LSB
-    uint8_t last_button_id; // Nút nhấn cuối cùng được bấm
-    uint8_t last_button_state; // Trạng thái của nút nhấn cuối cùng
 } oxii_button_command_t;
 
 /* Exported functions ------------------------------------------------------- */
@@ -59,7 +57,7 @@ oxii_button_command_t oxii_button_led_get_command(void);
 */
 void oxii_button_led_set_led_indicator(oxii_led_indicator_t indicator);
 
-void oxii_button_led_set_state(uint8_t button_id, uint8_t button_state);
+void oxii_button_led_set_switch_state(uint8_t button_id, uint8_t button_state);
 void oxii_button_led_lock(bool is_lock);
 // Lấy trạng thái của công tắc
 void oxii_button_led_get_switch_state(void);

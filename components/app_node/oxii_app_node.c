@@ -17,12 +17,13 @@
 
 static const char *TAG = "APP_NODE";
 
+#define TIME_TO_SEND_ALIVE          45000
 #define JITTER_PERCENT              10       // ±10%
 
 static void operation_timer_callback(TimerHandle_t x_timer);
 static void operation_interval_timer_process(void);
 static TimerHandle_t operation_timer = NULL;
-static bool is_sync_timestamp, is_timer_done, is_sync_device_info;
+static bool is_sync_timestamp, is_timer_done, is_sync_device_info, is_sync_btn;
 static oxii_device_info_t *device_info = NULL;
 static oxii_mesh_node_prov_t node_prov;
 static QueueHandle_t mesh_msg_queue;
@@ -53,21 +54,28 @@ void oxii_app_node_task(void *args)
     float jitter_factor = oxii_common_get_precise_jitter(JITTER_PERCENT);
     operation_timer = xTimerCreate(
         "Time operation timer",                 
-        pdMS_TO_TICKS(30000 * jitter_factor),        
+        pdMS_TO_TICKS(TIME_TO_SEND_ALIVE * jitter_factor),        
         pdTRUE,                 
         (void *)2,               
         operation_timer_callback
     );
     xTimerStart(operation_timer, 0);
     oxii_ble_node_info_t node_msg;
-  
+    
+    vTaskDelay(pdMS_TO_TICKS(1000));
+
     while (1)
     {
+        if (!is_sync_btn) {
+            oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, button_cmd.button_id, button_cmd.button_state);
+            is_sync_btn = true;
+        }
+
         button_cmd = oxii_button_led_get_command();
         if (button_cmd.action == OXII_BUTTON_ACTION_SWITCH) {
             // Phát tới Gateway
-            oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, button_cmd.last_button_id, 
-                                            button_cmd.last_button_state);
+            oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, button_cmd.button_id, button_cmd.button_state);
+
         } else if (button_cmd.action == OXII_BUTTON_ACTION_HARD_RESET) {
             ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
             oxii_database_reset_default();
@@ -87,6 +95,19 @@ void oxii_app_node_task(void *args)
             uint8_t tid = node_msg.data[0];
             uint8_t is_ack = node_msg.data[1];
             switch (tid) {
+                case TID_CTRL_ONOFF_SET: {
+                    button_cmd.button_id = (node_msg.data[2] >> 4) & 0x0f;
+                    button_cmd.button_state = node_msg.data[2] & 0x0f;
+                    ESP_LOGW(TAG, "Nhận được lệnh điều khiển: %d - %d", node_msg.addr, node_msg.data[2]);
+                    for (size_t j = 0; j < 4; j++) {
+                        if ((button_cmd.button_id >> j) & 0x01) {
+                            oxii_button_led_set_switch_state(j+1, (button_cmd.button_state >> j) & 0x01);
+                            vTaskDelay(pdMS_TO_TICKS(100));
+                        }
+                    }
+                    is_sync_btn = false;
+                    break;
+                }
                 case TID_SYSTEM_TIMESTAMP_SET: {
                     time_now = (node_msg.data[2] << 24) + (node_msg.data[3] << 16) +
                                 (node_msg.data[4] << 8) + node_msg.data[4];
@@ -111,8 +132,6 @@ void oxii_app_node_task(void *args)
                         }
                         if (is_ack == OXII_MESH_FLAG_ACK) { // Có yêu cầu gửi lại ACK
                             oxii_mesh_tid_system_confirm_ack(node_msg.addr, TID_SYSTEM_CRONJOB_SET);
-                            
-
                         }
                     }
                     break;
@@ -153,7 +172,7 @@ static void operation_interval_timer_process(void)
     // }
 
     // Gửi alive tới Gateway
-    uint8_t data = (0x10 << (button_cmd.button_id - 1)) | (button_cmd.button_state & 0x0f);
+    uint8_t data = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
     oxii_mesh_tid_system_report_alive(OXII_MESH_GATEWAY_G_ADDR, node_prov.role, data);
 }
 // Callback function cho auto-reload timer
