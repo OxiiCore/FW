@@ -1,0 +1,119 @@
+#include "tid_json.h"
+#include "esp_log.h"
+#include "cJSON.h"
+
+
+static const char *TAG = "TID_JSON";
+
+// Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
+int tid_json_get_tid_code(const char* json_str) 
+{
+    cJSON *root = cJSON_Parse(json_str);
+    if (root == NULL) {
+        return -1;
+    }
+
+    cJSON *tid = NULL;
+    cJSON *d = cJSON_GetObjectItem(root, "d");
+    
+    if (d != NULL && cJSON_IsObject(d)) {
+        // Trường hợp có trường "d"
+        tid = cJSON_GetObjectItem(d, "tid");
+    } else {
+        // Trường hợp không có trường "d"
+        tid = cJSON_GetObjectItem(root, "tid");
+    }
+
+    if (tid == NULL || !cJSON_IsNumber(tid)) {
+        cJSON_Delete(root);
+        return -1;
+    }
+
+    int tid_value = tid->valueint;
+    cJSON_Delete(root);
+    return tid_value;
+} 
+
+bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_onoff_t *tid_data)
+{
+    if (!data || !tid_data || len == 0) {
+        ESP_LOGW(TAG, "Dữ liệu JSON rỗng hoặc tham số không hợp lệ");
+        return false;
+    }
+
+    char json_str[200] = {0};  // Tăng buffer size để chứa nhiều dữ liệu hơn
+    size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
+    memcpy(json_str, data, copy_len);
+    json_str[copy_len] = '\0';
+
+    cJSON *root = cJSON_Parse(json_str);
+    if (!root) {
+        ESP_LOGE(TAG, "❌ JSON parse failed");
+        return false;
+    }
+
+    cJSON *d_obj = cJSON_GetObjectItem(root, "d");
+    cJSON *target_obj = NULL;
+    
+    if (d_obj != NULL && cJSON_IsObject(d_obj)) {
+        // Trường hợp có trường "d"
+        target_obj = d_obj;
+    } else {
+        // Trường hợp không có trường "d"
+        target_obj = root;
+    }
+
+    // Parse TID
+    cJSON *tid_obj = cJSON_GetObjectItem(target_obj, "tid");
+    if (!tid_obj || !cJSON_IsNumber(tid_obj)) {
+        ESP_LOGW(TAG, "⚠️ Không có 'tid' hoặc không phải số");
+        cJSON_Delete(root);
+        return false;
+    }
+    tid_data->tid = (uint8_t)tid_obj->valueint;
+
+    // Parse danh sách địa chỉ
+    cJSON *adr_array = cJSON_GetObjectItem(target_obj, "adr");
+    if (!adr_array || !cJSON_IsArray(adr_array)) {
+        ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải mảng");
+        cJSON_Delete(root);
+        return false;
+    }
+
+    int adr_size = cJSON_GetArraySize(adr_array);
+    if (adr_size > 20) { 
+        ESP_LOGW(TAG, "⚠️ Số lượng phần tử địa chỉ vượt quá giới hạn");
+        cJSON_Delete(root);
+        return false;
+    }
+
+    tid_data->count = adr_size;
+
+    // Parse từng địa chỉ
+    for (int i = 0; i < tid_data->count; i++) {
+        tid_data->addr[i] = cJSON_GetArrayItem(adr_array, i)->valueint;
+    }
+
+    // Parse danh sách lệnh
+    cJSON *cmd_array = cJSON_GetObjectItem(target_obj, "cmd");
+    if (!cmd_array || !cJSON_IsArray(cmd_array)) {
+        ESP_LOGW(TAG, "⚠️ Không có 'cmd' hoặc không phải mảng");
+        cJSON_Delete(root);
+        return false;
+    }
+
+    int cmd_size = cJSON_GetArraySize(cmd_array);
+    if (cmd_size != tid_data->count) {
+        ESP_LOGW(TAG, "⚠️ Số lượng lệnh không khớp với số lượng địa chỉ");
+        cJSON_Delete(root);
+        return false;
+    }
+
+    // Parse từng lệnh
+    for (int i = 0; i < cmd_size; i++) {
+        tid_data->cmd[i] = cJSON_GetArrayItem(cmd_array, i)->valueint;
+    }
+
+    cJSON_Delete(root);
+    return true;
+}

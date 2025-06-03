@@ -76,6 +76,11 @@ void oxii_switch_uart_get_switch_state(void)
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
 }
 
+uint8_t oxii_switch_uart_get_max_switch(void)
+{
+    return number_of_switch;
+}
+
 void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state)
 {
     if (switch_id > number_of_switch) {
@@ -119,7 +124,7 @@ static void oxii_switch_uart_event_task(void *arg)
     uint8_t *rx_data = (uint8_t *) malloc(OXII_UART_TOUCH_BUF_SIZE);
     ESP_ERROR_CHECK(rx_data == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
-    vTaskDelay(5000 / portTICK_PERIOD_MS);
+    vTaskDelay(1000 / portTICK_PERIOD_MS);
     oxii_switch_uart_get_switch_state();
 
     while (1)
@@ -290,6 +295,8 @@ static void oxii_led_init(void)
 
 	io_conf.pin_bit_mask = OXII_LED_OUTPUT_PIN_SEL;
 	gpio_config(&io_conf);
+
+    oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_RED);
 }
 
 static bool oxii_parse_touch_command(const char* data, oxii_touch_data_t* cmd)

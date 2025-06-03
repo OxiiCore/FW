@@ -19,7 +19,7 @@ extern "C" {
 #define OXII_MESH_MODEL_ID_CLIENT   0x0101
 
 #define OXII_MESH_SEND_TTL          3
-#define OXII_MESH_MAX_MSG_SIZE      50
+#define OXII_MESH_MAX_MSG_SIZE      200
 
 #define OXII_MESH_GATEWAY_G_ADDR   0xC000
 
@@ -27,6 +27,9 @@ extern "C" {
 // Op code chia thành 2 mã chính:
 // Op code Raw data -> những data không được nén, sử dụng ngay
 // Op code Pack data -> data đã được nén, cần giải mã
+
+// Định nghĩa Opcode Vendor model, CID = 0x2310
+// Nhưng có sự khác nhau giữa Android và iOS nên sẽ hardcode như sau
 #define OXII_MESH_MODEL_OP_DATA_RAW          ESP_BLE_MESH_MODEL_OP_3(0x00, CID_SMARTHIZ)
 #define OXII_MESH_MODEL_OP_DATA_MPACK        ESP_BLE_MESH_MODEL_OP_3(0x01, CID_SMARTHIZ)
 
@@ -62,9 +65,8 @@ typedef enum {
     TID_CTRL_LOCK_SYNC             = 5,     // Đồng bộ trạng thái cảm ứng
     TID_CTRL_RESTORE_MODE_SET      = 6,     // Cài đặt chế độ khôi phục: giữ trạng thái cũ, luôn bật, luôn tắt
     TID_CTRL_RESTORE_MODE_SYNC     = 7,     // Đồng bộ trạng thái khôi phục
-
-
-
+    TID_CTRL_ONOFF_LABEL_SET       = 8,     // Cài đặt on/off theo label
+    TID_CTRL_ONOFF_LABEL_SYNC      = 9,     // Đồng bộ trạng thái theo label
 
     TID_CONTROL_MAX                 = 0x3F,
 } oxii_tid_control_t;

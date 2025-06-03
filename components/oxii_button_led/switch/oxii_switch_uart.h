@@ -43,7 +43,7 @@ void oxii_switch_uart_lock(bool is_lock);
 void oxii_switch_uart_reset_msp430(void);
 void oxii_switch_uart_blink_back_light(bool is_blink);
 void oxii_switch_uart_get_switch_state(void);
-
+uint8_t oxii_switch_uart_get_max_switch(void);
 
 #ifdef __cplusplus
 }

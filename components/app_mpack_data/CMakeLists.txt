@@ -3,10 +3,14 @@ idf_component_register(
         "oxii_app_mpack_data.c"
         "mpack/mpack.c"
         "cronjob/cronjob.c"
+        "ir_data/ir_data.c"
+        "tid_json/tid_json.c"
     INCLUDE_DIRS 
         "include"
         "mpack"
         "cronjob"
+        "ir_data"
+        "tid_json"
     REQUIRES
         freertos
         database

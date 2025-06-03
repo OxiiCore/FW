@@ -19,6 +19,7 @@
 #include "oxii_database.h"
 #include "oxii_version.h"
 #include "oxii_common.h"
+#include "oxii_button_led.h"
 
 static const char *TAG = "OXII_BLE";
 
@@ -62,7 +63,6 @@ esp_ble_adv_params_t ble_adv_params = {
 /* Private variables ---------------------------------------------------------*/
 static esp_gatt_if_t gatt_if_config;     // GATT interface for CONFIG profile: config wifi, ID gateway...
 static esp_gatt_if_t gatt_if_control;    // GATT interface for CONTROL profile: control button, led...
-static uint8_t gatt_count;
 
 static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param)
 {
@@ -121,7 +121,6 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_WIFI: %s - %s", evt_data->data1, evt_data->data2);
             wifi_config_t *wifi_config = (wifi_config_t *)malloc(sizeof(wifi_config_t));
             if (wifi_config == NULL) {
-                ESP_LOGE(TAG, "Memory allocation failed for wifi_config_t");
                 return;
             }
             memset(wifi_config, 0, sizeof(wifi_config_t));
@@ -164,7 +163,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             // Kết thúc cấu hình -> ESP32 sẽ reset để cho tiến trình mới chạy
             ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_PROVISIONING);
-            vTaskDelay(100 / portTICK_PERIOD_MS);
+            vTaskDelay(50 / portTICK_PERIOD_MS);
             esp_restart();
             break;
 
@@ -174,12 +173,11 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_RESET_OK);
             oxii_database_erase_mesh_core();
-            vTaskDelay(100 / portTICK_PERIOD_MS);
+            vTaskDelay(50 / portTICK_PERIOD_MS);
             esp_restart();
             break;
 
         case OXII_GATT_CFG_CMD_EVT_GET_INFO: {
-            ESP_LOGI(TAG, "Nhận yêu cầu gửi thông tin thiết bị");
             // 72040BEB07E903000000
             // Byte1: 0x70 - button 111 101
             // byte2: 0x04 - hw_ver
@@ -190,12 +188,17 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             // #define HW_VERSION          4
             // #define COMMON_VERSION      4000
             char resp[50] = "";
-            uint8_t data[30];
-            data[0] = 0;
+            uint8_t nob = oxii_button_led_get_max_button();
+            uint8_t data[30] = {0};
+            for (size_t i = 0; i < nob; i++) {
+                data[0] |= (1 << i);
+            }
+            
+            data[0] = (data[0] << 4) & 0xf0;
             data[1] = HW_VERSION;
             data[2] = data[4] = COMMON_VERSION >> 8;
             data[3] = data[5] = COMMON_VERSION & 0xff;
-            data[6] = 3;
+            data[6] = 14;
             data[7] = data[8] = data[9] = 0;
             oxii_common_hex_to_str(data, 10, resp);
             oxii_gatt_config_cmd_response(resp);

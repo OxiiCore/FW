@@ -14,4 +14,5 @@ idf_component_register(
         esp_wifi
         radio_event
         database
+        oxii_button_led
 )

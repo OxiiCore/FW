@@ -19,18 +19,21 @@ extern "C" {
 #define OXII_MQTT_TOPIC_RSSI                "rssi"
 #define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
 #define OXII_MQTT_TOPIC_DEVICE_INFO         "f_version"
-
+#define OXII_MQTT_TOPIC_IR_CONFIG           "saveNonAcIR"    // Topic đẩy các lệnh IR
 #define OXII_MQTT_TOPIC_CHECK_ALIVE         "Check_Alive"
 
 #define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
 #define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
+#define OXII_MQTT_TOPIC_MESH_VOICE_SETTING  "f_voice_setting"               // Topic cài đặt các lệnh điều khiển theo voice
 
 // Topic đẩy thông tin của Mesh Gateway lên
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE   "bleMeshGateway"
 #define OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO "bleMeshListNode"
-#define OXII_MQTT_TOPIC_MESH_CONTROL_TID    "bleMeshControl"     // Gửi lệnh TID lên server
+
+#define OXII_MQTT_TOPIC_MESH_CONTROL        "bleMeshControl"     // Gửi lệnh TID lên server
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_PROV   "provisioning_mesh"
 #define OXII_MQTT_TOPIC_BLE_MESH_INFO       "bleMeshInfo"
+
 
 // AWS MQTT Configuration
 // Đây là END-POINT của STG, bản PRODUCT sẽ khác
@@ -43,14 +46,6 @@ typedef struct {
     char func_name[32];     // Function Name
 } oxii_mqtt_topic_info_t;
 
-typedef struct {
-    uint8_t tid;
-    uint16_t addr[20];  // Danh sách địa chỉ, tối đa 20
-    uint8_t cmd[20];    // Danh sách lệnh, tối đa 20 lệnh (mỗi lệnh 1 byte)
-    uint8_t count;      // Số lượng phần tử thực tế
-} oxii_mqtt_mesh_tid_data_t;
-
-
 ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
 typedef enum {
     OXII_MQTT_EVT_UNKNOWN = 0,
@@ -60,9 +55,12 @@ typedef enum {
     OXII_MQTT_EVT_LOCK_TOUCH,   
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
+    OXII_MQTT_EVT_IR_CONFIG,            // Server gửi cấu hình IR
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
     OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
-    OXII_MQTT_EVT_MESH_CONTROL_TID,     // Server gửi lệnh điều khiển
+    OXII_MQTT_EVT_MESH_TID_ONOFF,       // Server gửi lệnh điều khiển
+    OXII_MQTT_EVT_MESH_TID_SETTING,     // Server gửi lệnh cài đặt
+    OXII_MQTT_EVT_MESH_COMMAND_TID,     // Server gửi lệnh có TID
 } oxii_mqtt_events_t;
 
 /**
@@ -71,7 +69,7 @@ typedef enum {
 void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop);
 
 // Đẩy trạng thái nút nhấn của mạng Mesh
-void oxii_mqtt_publish_mesh_switch_status(bool mqtt_state, uint16_t addr, uint8_t onoff);
+void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff);
 
 // Đẩy trạng thái của Switch
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status);
@@ -95,6 +93,10 @@ void oxii_mqtt_publish_rssi(int8_t value);
 void oxii_mqtt_publish_device_info(char *sn, char *hw_version, 
                                     char *common_version, char *fw_version, 
                                     char *mcu_version, char *mcu2_version);
+
+// Gateway gửi xác nhận rằng Node đã nhận được nội dung TID lên MQTT
+void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t confirm);
+
 // Xác nhận thiết bị đang hoạt động
 void oxii_mqtt_publish_confirm_alive(void);
 
@@ -111,6 +113,7 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
 
 void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
                                     int32_t value, uint16_t addr);
+
 #ifdef __cplusplus
 }
 #endif

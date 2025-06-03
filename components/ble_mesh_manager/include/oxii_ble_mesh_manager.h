@@ -7,12 +7,11 @@
 #include "oxii_ble_mesh_config.h"
 #include "oxii_tid_control.h"
 #include "oxii_tid_system.h"
+#include "oxii_tid_mesh.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-
 
 typedef struct {
     bool is_alive;

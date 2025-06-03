@@ -35,7 +35,7 @@ void oxii_rtc_time_sntp_init(void)
     esp_netif_sntp_init(&config);
 }
 
-void oxii_rtc_time_get_current(void)
+struct tm oxii_rtc_time_get_current(void)
 {
     time_t now;
     time(&now); // Lấy timestamp Unix
@@ -47,6 +47,8 @@ void oxii_rtc_time_get_current(void)
     char strftime_buf[64];
     strftime(strftime_buf, sizeof(strftime_buf), "%d/%m/%Y %H:%M:%S", &timeinfo);
     ESP_LOGI(TAG, "Thời gian: %s (Timestamp: %lld)", strftime_buf, (long long)now);
+
+    return timeinfo;
 }
 
 bool oxii_rtc_time_get_timestamp(time_t *now)

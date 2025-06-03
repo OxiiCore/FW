@@ -6,6 +6,7 @@
 #include "sys/queue.h"
 
 #include "cronjob.h"
+#include "tid_json.h"
 
 #ifdef __cplusplus
 extern "C" {

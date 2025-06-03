@@ -26,6 +26,15 @@ extern "C" {
 #define OXII_DATABASE_KEY_MESH_NODE_PROV    "NODE_PROV"         // Thông tin provisioning của Node    
 #define OXII_DATABASE_KEY_LIST_MESH_NODE    "MESH_NODE"         // Thông tin danh sách node con của Gateway
 
+#define OXII_DATABASE_NAME_SPACE_CRONJOB    "CRONJOB"           // Space này chứa danh sách cronjob của thiết bị
+                                                                // Hiện tại tối đa 10 cronjob
+                                                                // Key là index của cronjob (CRONJOB_0, CRONJOB_1, ...)
+
+
+
+
+
+
 // Chứa danh sách các node
 // Chỉ có Gateway mới truy xuất
 typedef struct {
@@ -67,6 +76,7 @@ typedef enum {
     OXII_BLE_MESH_ROLE_GATEWAY,
     OXII_BLE_MESH_ROLE_SUB_GATEWAY,
     OXII_BLE_MESH_ROLE_NODE,
+    OXII_BLE_MESH_ROLE_MOBILE_APP,      // Gói tin từ bên mobile app truyền tới
 } oxii_ble_mesh_role_t;
 
 // Lưu các thông tin đã được provision để khi khởi động lại
@@ -120,6 +130,9 @@ bool oxii_database_read_warranty_active(void);
 void oxii_database_write_warranty_active(bool warranty_active);
 
 void oxii_database_erase_mesh_core(void);
+
+esp_err_t oxii_database_read_blob(const char* name_space, const char* key, void* data);
+void oxii_database_write_blob(const char* name_space, const char* key, void* data_store, size_t data_size);
 
 #ifdef __cplusplus
 }

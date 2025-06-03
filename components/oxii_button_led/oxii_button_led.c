@@ -38,6 +38,15 @@ void oxii_button_led_set_switch_state(uint8_t button_id, uint8_t button_state)
 #endif
 }
 
+uint8_t oxii_button_led_get_max_button(void)
+{
+#if defined(OXII_SOCKET_M2_V1)
+    
+#elif defined(OXII_SWITCH_V4)
+    return oxii_switch_uart_get_max_switch();
+#endif
+}
+
 void oxii_button_led_lock(bool is_lock)
 {
 #if defined(OXII_SOCKET_M2_V1)

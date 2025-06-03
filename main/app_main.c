@@ -62,7 +62,6 @@ void app_main(void)
     if (onboard_process == OXII_ONBOARD_PROCESS_NONE) {
         ESP_LOGW(TAG, "Bắt đầu onboarding...");
         oxii_onboard_process();
-        ESP_LOGW(TAG, "Chờ tín hiệu Hard Reset");
         xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
                                 "oxii_app_hard_rst_task", 
                                 1024*3, NULL, 5, NULL, 1);
@@ -82,7 +81,6 @@ void app_main(void)
                                         1024*6, &d_info, 5, NULL, 1);
             }
         } else {
-            ESP_LOGW(TAG, "Chờ tín hiệu Hard Reset");
             xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
                                     "oxii_app_hard_rst_task", 
                                     1024*3, NULL, 5, NULL, 1);
@@ -121,7 +119,8 @@ static void oxii_app_hard_rst_task(void *args)
             oxii_database_reset_default();
             oxii_database_write_is_hard_rst(OXII_HARD_RST_ACTIVE);
             oxii_database_erase_mesh_core();
-            vTaskDelay(300 / portTICK_PERIOD_MS);
+            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
+            vTaskDelay(100 / portTICK_PERIOD_MS);
             esp_restart();
         }
         vTaskDelay(pdMS_TO_TICKS(1000));

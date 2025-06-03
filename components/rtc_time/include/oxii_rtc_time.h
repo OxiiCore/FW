@@ -31,7 +31,7 @@ typedef struct {
  */
 void oxii_rtc_time_init(bool sntp_init);
 void oxii_rtc_time_sntp_init(void);
-void oxii_rtc_time_get_current(void);
+struct tm oxii_rtc_time_get_current(void);
 
 bool oxii_rtc_time_get_timestamp(time_t *now);
 void oxii_rtc_time_set_timestamp(time_t now);

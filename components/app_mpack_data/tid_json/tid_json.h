@@ -1,0 +1,36 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <time.h>
+#include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// On/Off sẽ có danh sách
+// Còn khác TID khác chỉ có 1 Address
+typedef struct {
+    uint8_t tid;
+    uint16_t addr[20];  // Danh sách địa chỉ, tối đa 20
+    uint8_t cmd[20];    // Danh sách lệnh, tối đa 20 lệnh (mỗi lệnh 1 byte)
+    uint8_t count;      // Số lượng phần tử thực tế
+} oxii_mqtt_mesh_tid_onoff_t;
+
+typedef struct {
+    uint8_t tid;
+    uint16_t addr;      // Địa chỉ nhận
+    char cmd[200];       
+} oxii_mqtt_mesh_tid_setting_t;
+
+// Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
+int tid_json_get_tid_code(const char* json_str) ;
+
+// Lấy nội dung on/off ra struct oxii_mqtt_mesh_tid_onoff_t
+bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_onoff_t *tid_data);
+
+#ifdef __cplusplus
+}
+#endif

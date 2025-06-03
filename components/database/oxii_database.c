@@ -5,8 +5,6 @@
 #include "nvs.h"
 #include "esp_log.h"
 
-static esp_err_t oxii_database_read_blob(const char* name_space, const char* key, void* data);
-static void oxii_database_write_blob(const char* name_space, const char* key, void* data_store, size_t data_size);
 static esp_err_t oxii_database_read_u16(const char* name_space, const char* key, uint16_t* data);
 static void oxii_database_write_u16(const char* name_space, const char* key, uint16_t data);
 
@@ -159,7 +157,7 @@ static void oxii_database_write_u16(const char* name_space, const char* key, uin
 
     nvs_close(nvs_handle);
 }
-static esp_err_t oxii_database_read_blob(const char* name_space, const char* key, void* data)
+esp_err_t oxii_database_read_blob(const char* name_space, const char* key, void* data)
 {
     nvs_handle_t nvs_handle;
     size_t required_size = 0;

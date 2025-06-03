@@ -31,7 +31,6 @@ static int oxii_parse_to_child_topic(const char *topic,
                                     oxii_mqtt_topic_info_t *info);
 // Parse json data nhận được theo dạng {d : ...}
 static int oxii_parse_json_switch_data(const char *data, size_t len);
-static bool oxii_parse_json_mesh_tid_data(const char *data, size_t len, oxii_mqtt_mesh_tid_data_t *tid_data);
 
 
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data)
@@ -40,7 +39,6 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
     switch (event->event_id) {
         case MQTT_EVENT_CONNECTED: 
-            ESP_LOGW(TAG, "MQTT_EVENT_CONNECTED");
             char sub_topic[50] = {0};
             sprintf(sub_topic, "d/%s/s/smarthiz/#", device_serial);
             esp_mqtt_client_subscribe(mqtt_client, sub_topic, 0);
@@ -49,7 +47,6 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             break;
          
         case MQTT_EVENT_DISCONNECTED:
-            ESP_LOGW(TAG, "MQTT_EVENT_DISCONNECTED");
             esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_DISCONNECTED,
                                 NULL, 0, portMAX_DELAY);
             break;
@@ -60,7 +57,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
         case MQTT_EVENT_PUBLISHED:
             break;
             
-        case MQTT_EVENT_DATA:
+        case MQTT_EVENT_DATA: {
             printf("TOPIC=%.*s\r\n", event->topic_len, event->topic);
             printf("DATA=%.*s\r\n", event->data_len, event->data);
             
@@ -89,50 +86,50 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_LOCK_TOUCH,
                                         &d, sizeof(d), portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CRONJOB_SET) == 0) {
-                    // Đẩy nguyên chuyễn Json String ra bên ngoài xử lý
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_SET_CRONJOB,
                                         event->data, (size_t)event->data_len, portMAX_DELAY);
-                    // oxii_cron_job_t new_job = {0}; 
-                    // if (oxii_parse_json_cron_job(event->data, &cron_job_list, &new_job)) {
-                    //     oxii_cron_job_print_list(&cron_job_list);
-                    //     oxii_mqtt_publish_confirm_cronjob(new_job.action, new_job.index, 1);
-                    // } else {
-                    //     oxii_mqtt_publish_confirm_cronjob(new_job.action, new_job.index, 0);
-                    // }
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO) == 0) {
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_GET_LIST_NODE,
                                         NULL, 0, portMAX_DELAY);
-                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL_TID) == 0) {
-                    oxii_mqtt_mesh_tid_data_t tid_data = {0};
-                    if (oxii_parse_json_mesh_tid_data((const char *)event->data, 
-                                                    (size_t)event->data_len, &tid_data)) {
-                        esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_CONTROL_TID,
-                                        &tid_data, sizeof(tid_data), portMAX_DELAY);
-                    }
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
+                    // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_COMMAND_TID,
+                                        event->data, (size_t)event->data_len, portMAX_DELAY);
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_IR_CONFIG) == 0) {
+                    // oxii_ir_data_t ir_data = {0};
+                    // if (oxii_ir_data_parse((const char *)event->data, &ir_data)) {
+                    //     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_IR_CONFIG,
+                    //                     &ir_data, sizeof(ir_data), portMAX_DELAY);
+                    // }
                 }
             }
             break;
-            
+        }
         default:
             break;
     }
 }
 
-void oxii_mqtt_publish_mesh_switch_status(bool mqtt_state, uint16_t addr, uint8_t onoff)
+void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t confirm)
 {
-    if (!mqtt_state) {
-        return;
-    }
-
     char topic[65] = {0};
     char data[50] = {0};
 
-    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL_TID, topic, OXII_MQTT_VERSION_OXII);
-    sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":[%d],\"adr\":[%d]}}", onoff, addr);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
+    sprintf(data, "{\"d\":{\"tid\":%d,\"confirm\":%d,\"adr\":%d}}", tid, addr, confirm);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
 }
 
 
+void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
+{
+    char topic[65] = {0};
+    char data[50] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
+    sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":[%d],\"adr\":[%d]}}", onoff, addr);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+}
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
 {
@@ -242,7 +239,7 @@ void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
 
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"tid\":%d,\"val\":%ld,\"node\":%d}}",
                     net_key, app_key, tid, value, addr);
-    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL_TID, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_SMARTHIZ);
     printf(data);
     printf("\r\n");
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
@@ -413,82 +410,94 @@ static int oxii_parse_to_child_topic(const char *topic,
     return 0;
 }
 
-static bool oxii_parse_json_mesh_tid_data(const char *data, size_t len, oxii_mqtt_mesh_tid_data_t *tid_data)
-{
-    if (!data || !tid_data || len == 0) {
-        ESP_LOGW(TAG, "Dữ liệu JSON rỗng hoặc tham số không hợp lệ");
-        return false;
-    }
 
-    char json_str[128] = {0};  // Tăng buffer size để chứa nhiều dữ liệu hơn
-    size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
-    memcpy(json_str, data, copy_len);
-    json_str[copy_len] = '\0';
 
-    cJSON *root = cJSON_Parse(json_str);
-    if (!root) {
-        ESP_LOGE(TAG, "❌ JSON parse failed");
-        return false;
-    }
 
-    cJSON *d_obj = cJSON_GetObjectItem(root, "d");
-    if (!d_obj || !cJSON_IsObject(d_obj)) {
-        ESP_LOGW(TAG, "⚠️ Không có 'd' hoặc không phải object");
-        cJSON_Delete(root);
-        return false;
-    }
+// bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len, 
+//                                             oxii_mqtt_mesh_tid_setting_t *tid_data)
+// {
+//     if (!data || !tid_data || len == 0) {
+//         ESP_LOGW(TAG, "Dữ liệu JSON rỗng hoặc tham số không hợp lệ");
+//         return false;
+//     }
 
-    // Parse TID
-    cJSON *tid_obj = cJSON_GetObjectItem(d_obj, "tid");
-    if (!tid_obj || !cJSON_IsNumber(tid_obj)) {
-        ESP_LOGW(TAG, "⚠️ Không có 'tid' hoặc không phải số");
-        cJSON_Delete(root);
-        return false;
-    }
-    tid_data->tid = (uint8_t)tid_obj->valueint;
+//     char json_str[200] = {0};  // Tăng buffer size để chứa nhiều dữ liệu hơn
+//     size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
+//     memcpy(json_str, data, copy_len);
+//     json_str[copy_len] = '\0';
 
-    // Parse danh sách địa chỉ
-    cJSON *adr_array = cJSON_GetObjectItem(d_obj, "adr");
-    if (!adr_array || !cJSON_IsArray(adr_array)) {
-        ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải mảng");
-        cJSON_Delete(root);
-        return false;
-    }
+//     cJSON *root = cJSON_Parse(json_str);
+//     if (!root) {
+//         ESP_LOGE(TAG, "❌ JSON parse failed");
+//         return false;
+//     }
 
-    int adr_size = cJSON_GetArraySize(adr_array);
-    if (adr_size > 20) { 
-        ESP_LOGW(TAG, "⚠️ Số lượng phần tử địa chỉ vượt quá giới hạn");
-        cJSON_Delete(root);
-        return false;
-    }
+//     cJSON *d_obj = cJSON_GetObjectItem(root, "d");
+//     cJSON *target_obj = NULL;
+    
+//     if (d_obj != NULL && cJSON_IsObject(d_obj)) {
+//         // Trường hợp có trường "d"
+//         target_obj = d_obj;
+//     } else {
+//         // Trường hợp không có trường "d"
+//         target_obj = root;
+//     }
 
-    tid_data->count = adr_size;
+//     // Parse TID
+//     cJSON *tid_obj = cJSON_GetObjectItem(target_obj, "tid");
+//     if (!tid_obj || !cJSON_IsNumber(tid_obj)) {
+//         ESP_LOGW(TAG, "⚠️ Không có 'tid' hoặc không phải số");
+//         cJSON_Delete(root);
+//         return false;
+//     }
+//     tid_data->tid = (uint8_t)tid_obj->valueint;
 
-    // Parse từng địa chỉ
-    for (int i = 0; i < tid_data->count; i++) {
-        tid_data->addr[i] = cJSON_GetArrayItem(adr_array, i)->valueint;
-    }
+//     // Parse địa chỉ
+//     cJSON *adr_obj = cJSON_GetObjectItem(target_obj, "adr");
+//     if (!adr_obj || !cJSON_IsString(adr_obj)) {
+//         ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải string");
+//         cJSON_Delete(root);
+//         return false;
+//     }
+//     tid_data->addr = (uint16_t)atoi(adr_obj->valuestring);
 
-    // Parse danh sách lệnh
-    cJSON *cmd_array = cJSON_GetObjectItem(d_obj, "cmd");
-    if (!cmd_array || !cJSON_IsArray(cmd_array)) {
-        ESP_LOGW(TAG, "⚠️ Không có 'cmd' hoặc không phải mảng");
-        cJSON_Delete(root);
-        return false;
-    }
+//     // Parse cmd array
+//     cJSON *cmd_array = cJSON_GetObjectItem(target_obj, "cmd");
+//     if (!cmd_array || !cJSON_IsArray(cmd_array)) {
+//         ESP_LOGW(TAG, "⚠️ Không có 'cmd' hoặc không phải mảng");
+//         cJSON_Delete(root);
+//         return false;
+//     }
 
-    int cmd_size = cJSON_GetArraySize(cmd_array);
-    if (cmd_size != tid_data->count) {
-        ESP_LOGW(TAG, "⚠️ Số lượng lệnh không khớp với số lượng địa chỉ");
-        cJSON_Delete(root);
-        return false;
-    }
+//     // Lấy phần tử đầu tiên của cmd array
+//     cJSON *cmd_item = cJSON_GetArrayItem(cmd_array, 0);
+//     if (!cmd_item || !cJSON_IsObject(cmd_item)) {
+//         ESP_LOGW(TAG, "⚠️ Phần tử cmd không hợp lệ");
+//         cJSON_Delete(root);
+//         return false;
+//     }
 
-    // Parse từng lệnh
-    for (int i = 0; i < cmd_size; i++) {
-        tid_data->cmd[i] = cJSON_GetArrayItem(cmd_array, i)->valueint;
-    }
+//     // Parse map object
+//     cJSON *map_obj = cJSON_GetObjectItem(cmd_item, "map");
+//     if (!map_obj || !cJSON_IsObject(map_obj)) {
+//         ESP_LOGW(TAG, "⚠️ Không có 'map' hoặc không phải object");
+//         cJSON_Delete(root);
+//         return false;
+//     }
 
-    cJSON_Delete(root);
-    return true;
-}
+//     // Convert map object thành JSON string
+//     char *map_str = cJSON_Print(map_obj);
+//     if (!map_str) {
+//         ESP_LOGW(TAG, "⚠️ Không thể chuyển map thành string");
+//         cJSON_Delete(root);
+//         return false;
+//     }
+
+//     // Copy map string vào tid_data->cmd
+//     strncpy(tid_data->cmd, map_str, sizeof(tid_data->cmd) - 1);
+//     tid_data->cmd[sizeof(tid_data->cmd) - 1] = '\0';
+
+//     free(map_str);
+//     cJSON_Delete(root);
+//     return true;
+// }

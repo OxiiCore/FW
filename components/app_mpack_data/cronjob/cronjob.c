@@ -1,6 +1,8 @@
 #include "cronjob.h"
 #include "cJSON.h"
+#include "oxii_database.h"
 
+// Lưu ý loại bỏ trường d{} của JSON
 bool oxii_cronjob_parse_from_json(const char *json_string, oxii_cron_job_t *new_job)
 {
     if (json_string == NULL) {
@@ -13,27 +15,30 @@ bool oxii_cronjob_parse_from_json(const char *json_string, oxii_cron_job_t *new_
         return false;
     }
 
-    // Get root object 'd'
+    // Kiểm tra và lấy dữ liệu từ trường "d" nếu có
     cJSON *d = cJSON_GetObjectItem(json, "d");
-    if (d == NULL) {
-        cJSON_Delete(json);
-        return false;
+    if (d != NULL) {
+        // Nếu có trường "d", lấy dữ liệu từ trường "cmd" bên trong
+        cJSON *cmd = cJSON_GetObjectItem(d, "cmd");
+        if (cmd != NULL) {
+            json = cmd;  // Sử dụng cmd làm root object để parse
+        }
     }
 
     // Parse index 'i'
-    cJSON *i = cJSON_GetObjectItem(d, "i");
+    cJSON *i = cJSON_GetObjectItem(json, "i");
     if (cJSON_IsNumber(i)) {
         new_job->index = i->valueint;
     }
 
     // Parse action 'a'
-    cJSON *a = cJSON_GetObjectItem(d, "a");
+    cJSON *a = cJSON_GetObjectItem(json, "a");
     if (cJSON_IsNumber(a)) {
         new_job->action = a->valueint;
     }
 
     // Parse button 'b'
-    cJSON *b = cJSON_GetObjectItem(d, "b");
+    cJSON *b = cJSON_GetObjectItem(json, "b");
     if (cJSON_IsNumber(b)) {
         uint8_t button_value = (uint8_t)(b->valueint & 0xFF);  // Chỉ lấy 8 bit cuối
         
@@ -43,14 +48,14 @@ bool oxii_cronjob_parse_from_json(const char *json_string, oxii_cron_job_t *new_
         uint8_t states = button_value & 0x0F;
         
         // Phân tích từng bit cho mỗi button
-        for (int i = 0; i < MAX_BUTTONS; i++) {
+        for (int i = 0; i < 4; i++) {
             new_job->buttons[i].enable = (enables >> i) & 0x01;
             new_job->buttons[i].state = (states >> i) & 0x01;
         }
     }
 
     // Parse schedule 's'
-    cJSON *s = cJSON_GetObjectItem(d, "s");
+    cJSON *s = cJSON_GetObjectItem(json, "s");
     if (s != NULL) {
         // Parse enable flag 'e'
         cJSON *e = cJSON_GetObjectItem(s, "e");
@@ -98,28 +103,26 @@ char* oxii_cronjob_convert_to_json(const oxii_cron_job_t *job)
 
     // Tạo root object
     cJSON *root = cJSON_CreateObject();
-    cJSON *d = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "d", d);
 
     // Thêm index
-    cJSON_AddNumberToObject(d, "i", job->index);
+    cJSON_AddNumberToObject(root, "i", job->index);
 
     // Thêm action
-    cJSON_AddNumberToObject(d, "a", job->action);
+    cJSON_AddNumberToObject(root, "a", job->action);
 
     // Tạo button value từ struct
     uint8_t enables = 0;
     uint8_t states = 0;
-    for (int i = 0; i < MAX_BUTTONS; i++) {
+    for (int i = 0; i < 4; i++) {
         enables |= (job->buttons[i].enable << i);
         states |= (job->buttons[i].state << i);
     }
     uint8_t button_value = (enables << 4) | states;
-    cJSON_AddNumberToObject(d, "b", button_value);
+    cJSON_AddNumberToObject(root, "b", button_value);
 
     // Tạo schedule object
     cJSON *s = cJSON_CreateObject();
-    cJSON_AddItemToObject(d, "s", s);
+    cJSON_AddItemToObject(root, "s", s);
 
     // Thêm enable flag
     cJSON_AddNumberToObject(s, "e", job->schedule.enable);
@@ -148,4 +151,79 @@ char* oxii_cronjob_convert_to_json(const oxii_cron_job_t *job)
     cJSON_Delete(root);
 
     return json_string;
+}
+
+// Kiểm tra cronjob đã tới thời gian thực thi chưa
+bool oxii_cronjob_check_time(oxii_cron_job_t *job, struct tm time_info)
+{
+    if (!job->action || !job->schedule.enable) {
+        return false;
+    }
+
+    if (job->schedule.day) {
+        if (time_info.tm_hour == job->schedule.hour && 
+            time_info.tm_min == job->schedule.minute) {
+            // tm_mon bắt đầu từ số 0 nên phải +1
+            if (job->schedule.month == (time_info.tm_mon+1) &&
+                job->schedule.day == time_info.tm_mday) {
+                job->schedule.enable = 0;
+                return true;
+            }
+        }
+    } else {
+        // Lịch hàng tuần
+        // Chủ nhật bắt đầu từ số 0 [0,2,3]: chủ nhật, thứ 3, thứ 4
+        for (size_t j = 0; j < 7; j++) {
+            if (job->schedule.week_days[j] && j == time_info.tm_wday) {
+                if (time_info.tm_hour == job->schedule.hour && 
+                    time_info.tm_min == job->schedule.minute) {
+                    return true;
+                }
+            }
+        }
+    }
+    
+    return false;
+}
+
+bool oxii_cronjob_add_to_list(oxii_cron_job_t *cronjob_list, const oxii_cron_job_t *job)
+{
+    if (cronjob_list == NULL || job == NULL) {
+        return false;
+    }
+
+    // Kiểm tra index hợp lệ
+    if (job->index == 0 || job->index > OXII_CRONJOB_MAX_LENGTH) {
+        return false;
+    }
+
+    // Copy nội dung vào vị trí tương ứng trong list
+    memcpy(&cronjob_list[job->index - 1], job, sizeof(oxii_cron_job_t));
+    return true;
+}
+
+void oxii_cronjob_get_list_from_database(oxii_cron_job_t *cronjob_list)
+{
+    if (cronjob_list == NULL) {
+        return;
+    }
+
+    for (size_t i = 0; i < OXII_CRONJOB_MAX_LENGTH; i++) {
+        char key[10] = {0};
+        sprintf(key, "CRONJOB_%d", i);
+        oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_CRONJOB, key, &cronjob_list[i]);
+    }
+}
+
+void oxii_cronjob_write_list_to_database(oxii_cron_job_t *cronjob_list)
+{
+    if (cronjob_list == NULL) {
+        return;
+    }
+
+    for (size_t i = 0; i < OXII_CRONJOB_MAX_LENGTH; i++) {
+        char key[10] = {0};
+        sprintf(key, "CRONJOB_%d", i);  
+        oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_CRONJOB, key, &cronjob_list[i], sizeof(oxii_cron_job_t));
+    }
 }

@@ -62,6 +62,8 @@ void oxii_button_led_lock(bool is_lock);
 // Lấy trạng thái của công tắc
 void oxii_button_led_get_switch_state(void);
 
+uint8_t oxii_button_led_get_max_button(void);
+
 #ifdef __cplusplus
 }
 #endif

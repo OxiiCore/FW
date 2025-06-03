@@ -94,7 +94,7 @@ bool oxii_app_mpack_data_encode_cronjob(const oxii_cron_job_t *job,
 
     // Tính trước button value
     uint8_t enables = 0, states = 0;
-    for (int i = 0; i < MAX_BUTTONS; i++) {
+    for (int i = 0; i < 4; i++) {
         enables |= (job->buttons[i].enable << i);
         states |= (job->buttons[i].state << i);
     }
@@ -243,7 +243,7 @@ bool oxii_app_mpack_data_decode_cronjob(oxii_cron_job_t *job,
             uint8_t enables = (button_value >> 4) & 0x0F;
             uint8_t states = button_value & 0x0F;
 
-            for (int j = 0; j < MAX_BUTTONS; j++) {
+            for (int j = 0; j < 4; j++) {
                 job->buttons[j].enable = (enables >> j) & 0x01;
                 job->buttons[j].state = (states >> j) & 0x01;
             }
@@ -270,7 +270,7 @@ void oxii_print_cronjob_data(oxii_cron_job_t *data)
     printf("Index: %d\n", data->index);
     printf("Action: %d\n", data->action);
     printf("Buttons:\n");
-    for (int i = 0; i < MAX_BUTTONS; i++) {
+    for (int i = 0; i < 4; i++) {
         printf("  Button %d: Enable=%d, State=%d\n", 
                i + 1, data->buttons[i].enable, data->buttons[i].state);
     }
