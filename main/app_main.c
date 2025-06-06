@@ -14,9 +14,6 @@
 #include "oxii_radio_event.h"
 #include "oxii_wifi_manager.h"
 #include "oxii_ble_manager.h"
-#include "oxii_rtc_time.h"
-#include "oxii_common.h"
-#include "oxii_mqtt_manager.h"
 #include "oxii_ble_mesh_manager.h"
 #include "oxii_app_node.h"
 #include "oxii_app_gateway.h"
@@ -51,6 +48,8 @@ void app_main(void)
     oxii_database_erase_mesh_core();
 #endif
 
+    esp_log_level_set("wifi", ESP_LOG_WARN);
+
     // Đọc các trạng thái đã lưu trong database
     oxii_onboard_process_t onboard_process = oxii_database_read_onboard_process();
 
@@ -61,10 +60,10 @@ void app_main(void)
     
     if (onboard_process == OXII_ONBOARD_PROCESS_NONE) {
         ESP_LOGW(TAG, "Bắt đầu onboarding...");
-        oxii_onboard_process();
         xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
                                 "oxii_app_hard_rst_task", 
-                                1024*3, NULL, 5, NULL, 1);
+                                1024*3, &onboard_process, 5, NULL, 1);
+        oxii_onboard_process();                       
     } else {
         oxii_ble_mesh_init(d_info.serial_number, onboard_process);
         if (onboard_process == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
@@ -83,7 +82,7 @@ void app_main(void)
         } else {
             xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
                                     "oxii_app_hard_rst_task", 
-                                    1024*3, NULL, 5, NULL, 1);
+                                    1024*3, &onboard_process, 5, NULL, 1);
         }
     }
 }
@@ -109,6 +108,7 @@ static void oxii_onboard_process(void)
 
 static void oxii_app_hard_rst_task(void *args)
 {
+    uint8_t process = *((uint8_t *)args);
     oxii_button_command_t button_cmd;
 
     while (1) 
@@ -123,7 +123,16 @@ static void oxii_app_hard_rst_task(void *args)
             vTaskDelay(100 / portTICK_PERIOD_MS);
             esp_restart();
         }
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        
+        if (process != OXII_ONBOARD_PROCESS_NONE) {
+            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
+            vTaskDelay(500 / portTICK_PERIOD_MS);
+            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
+            vTaskDelay(500 / portTICK_PERIOD_MS);
+        } else {
+            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
+            vTaskDelay(1000 / portTICK_PERIOD_MS);
+        }
     }
 }
 

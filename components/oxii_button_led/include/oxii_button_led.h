@@ -30,6 +30,7 @@ typedef enum {
     OXII_LED_INDICATOR_DISCONNECTED_INTERNET,
     OXII_LED_INDICATOR_MESH_GATEWAY,
     OXII_LED_INDICATOR_MESH_NODE,
+    OXII_LED_INDICATOR_MESH_ONBOARDING, // Đang onboard
 } oxii_led_indicator_t;
 
 typedef struct {

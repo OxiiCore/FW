@@ -8,8 +8,6 @@ void oxii_mesh_tid_control_onoff_set(uint16_t addr, uint8_t id, uint8_t state)
 {
     uint8_t onoff = (id << 4) | (state & 0x0f);
     uint8_t data[] = {TID_CTRL_ONOFF_SET, OXII_MESH_FLAG_UNACK, onoff};
-
-    printf("Địa chỉ nhận: %d\r\n", addr);
     
     oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
@@ -23,6 +21,23 @@ void oxii_mesh_tid_control_onoff_on_off_all(uint8_t tid, uint16_t addr)
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
 }
 
+// Gửi lệnh bật/tắt theo nhãn tới tất cả các node trong mạng
+void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, oxii_tid_ctrl_label_t label, uint8_t state)
+{
+    uint8_t data[] = {TID_CTRL_ONOFF_LABEL_SYNC, OXII_MESH_FLAG_UNACK, label, state};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
+
+// Gửi lệnh cài đặt bật/tắt theo nhãn 
+void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, oxii_tid_ctrl_label_t label, uint8_t btn_id)
+{
+    uint8_t data[] = {TID_CTRL_ONOFF_LABEL_SET, OXII_MESH_FLAG_ACK, label, btn_id};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
 
 /***************************************************************
  *                      DÀNH CHO NODE
@@ -35,17 +50,5 @@ void oxii_mesh_tid_control_onoff_sync(uint16_t addr, uint8_t id, uint8_t state)
     oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
 }
-
-
-
-
-void oxii_mesh_tid_control_onoff_sync_to_mobile(uint16_t addr, uint8_t id, uint8_t state)
-{
-    uint8_t data[] = {TID_CTRL_ONOFF_SYNC, OXII_MESH_FLAG_UNACK, id, state};
-
-    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_PRIMARY, addr, 
-                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
-}
-
 
 

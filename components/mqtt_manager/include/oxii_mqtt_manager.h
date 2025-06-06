@@ -7,6 +7,8 @@
 extern "C" {
 #endif
 
+#define OXII_MQTT_QoS   0
+
 #define OXII_MQTT_VERSION_OXII       "oxii"          // Dành cho phiên bản mạng mesh mới
 #define OXII_MQTT_VERSION_SMARTHIZ   "smarthiz"      // Dành cho phiên bản điều khiển cũ dưới 4000
 
@@ -37,8 +39,7 @@ extern "C" {
 
 // AWS MQTT Configuration
 // Đây là END-POINT của STG, bản PRODUCT sẽ khác
-#define AWS_IOT_ENDPOINT "a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com"
-#define AWS_IOT_PORT 8883
+#define AWS_IOT_ENDPOINT "mqtts://a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com:8883"
 
 typedef struct {
     char device_id[20];     // Serial number

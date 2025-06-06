@@ -44,6 +44,9 @@ void oxii_wifi_manager_event_handler(void* arg, esp_event_base_t event_base,
                 ESP_LOGI(TAG, "Mất kết nối WiFi");
                 xEventGroupSetBits(oxii_radio_event_get_handle(),
                             OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT);
+                wifi_event_sta_disconnected_t* disconn = (wifi_event_sta_disconnected_t*) event_data;
+                ESP_LOGW(TAG, "Disconnected: reason=%d", disconn->reason);
+                esp_wifi_connect();  // thử kết nối lại
                 break;
             case WIFI_EVENT_SCAN_DONE:
                 ESP_LOGI(TAG, "Quét WiFi hoàn tất");

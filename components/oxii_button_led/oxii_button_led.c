@@ -83,11 +83,15 @@ void oxii_button_led_set_led_indicator(oxii_led_indicator_t indicator)
             break;
 
         case OXII_LED_INDICATOR_MESH_GATEWAY:
-            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_BLUE);
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_GREEN);
             break;
 
         case OXII_LED_INDICATOR_MESH_NODE:
-            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_CYAN);
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_BLUE);
+            break;
+
+        case OXII_LED_INDICATOR_MESH_ONBOARDING:
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_ON_ALL);
             break;
 
         default:

@@ -4,12 +4,12 @@
 #include "cJSON.h"
 #include "oxii_mqtt_manager.h"
 
-static const char *TAG = "OXII_MQTT_MANAGER";
+static const char *TAG = "MQTT";
 
-extern const uint8_t certificate_cert_pem_start[]   asm("_binary_certificate_pem_crt_start");
-extern const uint8_t certificate_cert_pem_end[]     asm("_binary_certificate_pem_crt_end");
-extern const uint8_t private_key_pem_start[]        asm("_binary_private_pem_key_start");
-extern const uint8_t private_key_pem_end[]          asm("_binary_private_pem_key_end");
+extern const uint8_t certificate_cert_start[]   asm("_binary_certificate_crt_start");
+extern const uint8_t certificate_cert_end[]     asm("_binary_certificate_crt_end");
+extern const uint8_t private_key_start[]        asm("_binary_private_key_start");
+extern const uint8_t private_key_end[]          asm("_binary_private_key_end");
 extern const uint8_t mqtt_eclipse_org_pem_start[]   asm("_binary_mqtt_eclipse_org_pem_start");
 extern const uint8_t mqtt_eclipse_org_pem_end[]     asm("_binary_mqtt_eclipse_org_pem_end");
 
@@ -58,8 +58,8 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             break;
             
         case MQTT_EVENT_DATA: {
-            printf("TOPIC=%.*s\r\n", event->topic_len, event->topic);
-            printf("DATA=%.*s\r\n", event->data_len, event->data);
+            ESP_LOGI("Nhận TOPIC","%.*s", event->topic_len, event->topic);
+            ESP_LOGI("MQTT data", "%.*s", event->data_len, event->data);
             
             oxii_mqtt_topic_info_t topic_info = {0};
             int ret = oxii_parse_to_child_topic(event->topic, 
@@ -68,8 +68,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             if (ret == 1) {
                 // Check ailve
                 oxii_mqtt_publish_confirm_alive();
-            } else if (ret == 0) {
-                ESP_LOGW(TAG, "Func: %s", topic_info.func_name);                
+            } else if (ret == 0) {              
                 if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH) == 0) {
                     int8_t d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
                     if (d < - 1) {
@@ -116,8 +115,8 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
     char data[50] = {0};
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
-    sprintf(data, "{\"d\":{\"tid\":%d,\"confirm\":%d,\"adr\":%d}}", tid, addr, confirm);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    sprintf(data, "{\"d\":{\"tid\":%d,\"confirm\":%d,\"adr\":%d}}", tid, confirm, addr);
+        esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 
@@ -127,8 +126,8 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     char data[50] = {0};
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
-    sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":[%d],\"adr\":[%d]}}", onoff, addr);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":%d,\"adr\":%d}}", onoff, addr);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
@@ -138,7 +137,7 @@ void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
 
     oxii_mqtt_create_publish_topic(device_serial, id, OXII_MQTT_TOPIC_SWITCH, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data, "{\"d\":%d}", status);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_ap_info(char *ssid, char *mac, char *ip)
@@ -149,7 +148,7 @@ void oxii_mqtt_publish_ap_info(char *ssid, char *mac, char *ip)
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_WIFI_INFO, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data, "{\"d\":{\"SSID\":\"%s\",\"MAC\":\"%s\",\"IP\":\"%s\"}}",
                     ssid, mac, ip);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_device_info(char *sn, char *hw_version, 
@@ -163,7 +162,7 @@ void oxii_mqtt_publish_device_info(char *sn, char *hw_version,
     sprintf(data, "{\"d\":{\"seriNumber\":\"%s\",\"hardwareVerOfFirm\":\"%s\",\"commonVer\""
                   ":\"%s\",\"firmwareVersion\":\"%s\",\"mcuFirmVer\":\"%s\","
                    "\"mcu2Firmver\":\"%s\"}}", sn, hw_version, common_version, fw_version, mcu_version, mcu2_version);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_rssi(int8_t value)
@@ -173,7 +172,7 @@ void oxii_mqtt_publish_rssi(int8_t value)
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_RSSI, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data, "{\"d\":%d}", value);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_confirm_alive(void)
@@ -182,7 +181,7 @@ void oxii_mqtt_publish_confirm_alive(void)
     char data[20] = "{\"d\":1}";
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_CHECK_ALIVE, topic, OXII_MQTT_VERSION_SMARTHIZ);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_switch_lock(uint8_t status)
@@ -192,7 +191,7 @@ void oxii_mqtt_publish_switch_lock(uint8_t status)
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data, "{\"d\":%d}", status);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_active_warranty(uint32_t mins)
@@ -204,7 +203,7 @@ void oxii_mqtt_publish_active_warranty(uint32_t mins)
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data,"{\"time\":\"%ld:%02d:00\",\"confirm\":\"%d\"}", h, m, 1);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status)
@@ -214,7 +213,7 @@ void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status)
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CRONJOB_SET, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data, "{\"d\":{\"action\":%d,\"index\":%d,\"status\":%d}}", act, idx, status);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 // [ danh sách địa chỉ unicast các node của mạng], [ danh sách TTL], [danh sách RSSI], [danh sách role]
@@ -227,8 +226,8 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
 
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"time\":%lld,\"total\":%d,\"info\":%s}}",
                     net_key, app_key, time_stamp, num_of_node, list_node);
-    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO, topic, OXII_MQTT_VERSION_SMARTHIZ);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO, topic, OXII_MQTT_VERSION_OXII);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
@@ -242,7 +241,7 @@ void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_SMARTHIZ);
     printf(data);
     printf("\r\n");
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t addr, uint8_t role)
@@ -253,7 +252,7 @@ void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t 
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"adr_gateway\":%d,\"state_gateway\":%d}}",
                     net_key, app_key, addr, role);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE, topic, OXII_MQTT_VERSION_SMARTHIZ);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_publish_mesh_confirm_provision_state(char *net_key, char *app_key, bool state)
@@ -264,7 +263,7 @@ void oxii_mqtt_publish_mesh_confirm_provision_state(char *net_key, char *app_key
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"provisioning\":%d}}",
                     net_key, app_key, state);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONFIRM_PROV, topic, OXII_MQTT_VERSION_SMARTHIZ);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), 0, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop)
@@ -275,8 +274,7 @@ void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop)
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker = {
             .address = {
-                .uri = "mqtts://" AWS_IOT_ENDPOINT,
-                .port = AWS_IOT_PORT
+                .uri = AWS_IOT_ENDPOINT,
             },
             .verification = {
                 .certificate = (const char *)mqtt_eclipse_org_pem_start,
@@ -285,8 +283,8 @@ void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop)
         .credentials = {
             .client_id = device_serial,
             .authentication = {
-                .certificate = (const char *)certificate_cert_pem_start,
-                .key = (const char *)private_key_pem_start,
+                .certificate = (const char *)certificate_cert_start,
+                .key = (const char *)private_key_start,
             }
         },
         .session.keepalive = 60
@@ -409,95 +407,3 @@ static int oxii_parse_to_child_topic(const char *topic,
 
     return 0;
 }
-
-
-
-
-// bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len, 
-//                                             oxii_mqtt_mesh_tid_setting_t *tid_data)
-// {
-//     if (!data || !tid_data || len == 0) {
-//         ESP_LOGW(TAG, "Dữ liệu JSON rỗng hoặc tham số không hợp lệ");
-//         return false;
-//     }
-
-//     char json_str[200] = {0};  // Tăng buffer size để chứa nhiều dữ liệu hơn
-//     size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
-//     memcpy(json_str, data, copy_len);
-//     json_str[copy_len] = '\0';
-
-//     cJSON *root = cJSON_Parse(json_str);
-//     if (!root) {
-//         ESP_LOGE(TAG, "❌ JSON parse failed");
-//         return false;
-//     }
-
-//     cJSON *d_obj = cJSON_GetObjectItem(root, "d");
-//     cJSON *target_obj = NULL;
-    
-//     if (d_obj != NULL && cJSON_IsObject(d_obj)) {
-//         // Trường hợp có trường "d"
-//         target_obj = d_obj;
-//     } else {
-//         // Trường hợp không có trường "d"
-//         target_obj = root;
-//     }
-
-//     // Parse TID
-//     cJSON *tid_obj = cJSON_GetObjectItem(target_obj, "tid");
-//     if (!tid_obj || !cJSON_IsNumber(tid_obj)) {
-//         ESP_LOGW(TAG, "⚠️ Không có 'tid' hoặc không phải số");
-//         cJSON_Delete(root);
-//         return false;
-//     }
-//     tid_data->tid = (uint8_t)tid_obj->valueint;
-
-//     // Parse địa chỉ
-//     cJSON *adr_obj = cJSON_GetObjectItem(target_obj, "adr");
-//     if (!adr_obj || !cJSON_IsString(adr_obj)) {
-//         ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải string");
-//         cJSON_Delete(root);
-//         return false;
-//     }
-//     tid_data->addr = (uint16_t)atoi(adr_obj->valuestring);
-
-//     // Parse cmd array
-//     cJSON *cmd_array = cJSON_GetObjectItem(target_obj, "cmd");
-//     if (!cmd_array || !cJSON_IsArray(cmd_array)) {
-//         ESP_LOGW(TAG, "⚠️ Không có 'cmd' hoặc không phải mảng");
-//         cJSON_Delete(root);
-//         return false;
-//     }
-
-//     // Lấy phần tử đầu tiên của cmd array
-//     cJSON *cmd_item = cJSON_GetArrayItem(cmd_array, 0);
-//     if (!cmd_item || !cJSON_IsObject(cmd_item)) {
-//         ESP_LOGW(TAG, "⚠️ Phần tử cmd không hợp lệ");
-//         cJSON_Delete(root);
-//         return false;
-//     }
-
-//     // Parse map object
-//     cJSON *map_obj = cJSON_GetObjectItem(cmd_item, "map");
-//     if (!map_obj || !cJSON_IsObject(map_obj)) {
-//         ESP_LOGW(TAG, "⚠️ Không có 'map' hoặc không phải object");
-//         cJSON_Delete(root);
-//         return false;
-//     }
-
-//     // Convert map object thành JSON string
-//     char *map_str = cJSON_Print(map_obj);
-//     if (!map_str) {
-//         ESP_LOGW(TAG, "⚠️ Không thể chuyển map thành string");
-//         cJSON_Delete(root);
-//         return false;
-//     }
-
-//     // Copy map string vào tid_data->cmd
-//     strncpy(tid_data->cmd, map_str, sizeof(tid_data->cmd) - 1);
-//     tid_data->cmd[sizeof(tid_data->cmd) - 1] = '\0';
-
-//     free(map_str);
-//     cJSON_Delete(root);
-//     return true;
-// }

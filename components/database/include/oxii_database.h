@@ -29,7 +29,7 @@ extern "C" {
 #define OXII_DATABASE_NAME_SPACE_CRONJOB    "CRONJOB"           // Space này chứa danh sách cronjob của thiết bị
                                                                 // Hiện tại tối đa 10 cronjob
                                                                 // Key là index của cronjob (CRONJOB_0, CRONJOB_1, ...)
-
+#define OXII_DATABASE_KEY_BTN_LABEL_GROUP   "LABEL_GROUP"      // Chứa label và group của nút nhấn
 
 
 
@@ -99,6 +99,11 @@ typedef struct {
     uint32_t time_operation;        // Thời gian hoạt động
 } oxii_time_op_t;
 
+typedef struct {
+    uint8_t btn_label[4];      // Chứa label của nút
+    uint16_t btn_group[4];     // Chứa group của nút
+} oxii_button_label_group_t;
+
 void oxii_database_init(void);
 void oxii_database_reset_default(void);
 
@@ -122,6 +127,8 @@ void            oxii_database_write_is_hard_rst(oxii_hard_rst_t is_hard_rst);
 oxii_onboard_process_t oxii_database_read_onboard_process(void);
 void                   oxii_database_write_onboard_process(oxii_onboard_process_t process);
 
+oxii_button_label_group_t oxii_database_read_btn_label_group(void);
+void                   oxii_database_write_btn_label_group(oxii_button_label_group_t btn_label_g);
 
 void oxii_database_write_mesh_node_list(oxii_database_node_of_gateway_t list);
 oxii_database_node_of_gateway_t oxii_database_read_mesh_node_list(void);

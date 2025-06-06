@@ -18,3 +18,11 @@ float oxii_common_get_precise_jitter(uint8_t percent)
     // Áp dụng jitter ±10%
     return 1.0f + (random_unit * 2.0f - 1.0f) * (percent/100.0f);
 }
+
+int oxii_common_random_int_range(int min, int max) 
+{
+    if (min >= max) return min; // tránh lỗi logic
+
+    uint32_t rand_val = esp_random(); // số ngẫu nhiên 32-bit
+    return min + (rand_val % (max - min + 1));
+}

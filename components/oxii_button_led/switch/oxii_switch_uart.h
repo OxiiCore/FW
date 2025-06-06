@@ -30,7 +30,8 @@ typedef enum
     OXII_LED_RGB_COLOR_YELLOW,
     OXII_LED_RGB_COLOR_PINK,
     OXII_LED_RGB_COLOR_CYAN,
-    OXII_LED_RGB_COLOR_WHITE
+    OXII_LED_RGB_COLOR_WHITE,
+    OXII_LED_RGB_COLOR_ON_ALL,
 } oxii_led_rgb_color_t;
 
 /* Exported functions ------------------------------------------------------- */

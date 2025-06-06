@@ -276,6 +276,12 @@ void oxii_led_rgb_set_color(oxii_led_rgb_color_t color)
             OXII_LED_RGB_ON(OXII_LED_RGB_BLUE_PIN);
 			break;
 
+        case OXII_LED_RGB_COLOR_ON_ALL:
+            OXII_LED_RGB_ON(OXII_LED_RGB_RED_PIN);
+            OXII_LED_RGB_ON(OXII_LED_RGB_GREEN_PIN);
+            OXII_LED_RGB_ON(OXII_LED_RGB_BLUE_PIN);
+			break;
+
         default:
             break;
 	}

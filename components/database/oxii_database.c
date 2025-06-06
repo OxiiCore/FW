@@ -24,6 +24,11 @@ void oxii_database_reset_default(void)
     oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
     oxii_database_write_mesh_node_prov(node_prov);
     oxii_database_write_mesh_node_list(list);
+    oxii_button_label_group_t btn_label_group = {
+        .btn_label = {1, 1, 1, 1},       // Nhãn nút mặc định là đèn
+        .btn_group = {0, 0, 0, 0},       // Nhóm nút
+    };
+    oxii_database_write_btn_label_group(btn_label_group);
 }
 
 /* Device info ------------------------------------------------------------- */
@@ -134,6 +139,29 @@ oxii_onboard_process_t oxii_database_read_onboard_process(void)
 void oxii_database_write_onboard_process(oxii_onboard_process_t process)   
 {
     oxii_database_write_u16(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_ONBOARD_PROCESS, (uint16_t)process);
+}
+
+/* Button label group ------------------------------------------------------------- */
+oxii_button_label_group_t oxii_database_read_btn_label_group(void)
+{
+    oxii_button_label_group_t btn_label_g = {0};
+
+    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_BTN_LABEL_GROUP, &btn_label_g);
+
+    if (!btn_label_g.btn_label[0] && !btn_label_g.btn_label[1] &&
+        !btn_label_g.btn_label[2] && !btn_label_g.btn_label[3] ) {
+        // Nếu chưa có nhãn nào được đặt, thì đặt nhãn mặc định là đèn
+        btn_label_g.btn_label[0] = 1;
+        btn_label_g.btn_label[1] = 1;
+        btn_label_g.btn_label[2] = 1;
+        btn_label_g.btn_label[3] = 1;
+        oxii_database_write_btn_label_group(btn_label_g);
+    }
+    return btn_label_g;
+}
+void oxii_database_write_btn_label_group(oxii_button_label_group_t btn_label_g)
+{
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_BTN_LABEL_GROUP, &btn_label_g, sizeof(btn_label_g));
 }
 
 static esp_err_t oxii_database_read_u16(const char* name_space, const char* key, uint16_t* data)

@@ -15,13 +15,16 @@ extern "C" {
 #define OXII_BLE_MESH_KEY_INDEX_SECONDARY   1
 
 /* OXII MESH Model IDs */
-#define OXII_MESH_MODEL_ID_SERVER   0x0100
-#define OXII_MESH_MODEL_ID_CLIENT   0x0101
+#define OXII_MESH_MODEL_ID_SERVER       0x0100
+#define OXII_MESH_MODEL_ID_CLIENT       0x0101
 
-#define OXII_MESH_SEND_TTL          3
-#define OXII_MESH_MAX_MSG_SIZE      200
+#define OXII_MESH_SEND_TTL              3
+#define OXII_MESH_MAX_MSG_SIZE          200
 
-#define OXII_MESH_GATEWAY_G_ADDR   0xC000
+#define OXII_MESH_GATEWAY_G_ADDR        0xC000
+#define OXII_MESH_GROUP_ADDR_ALL        0xFEFF
+
+#define OXII_MESH_LABEL_GROUP_ADDR(g)   ((0xC000) + (g))
 
 // OXII MESH Model Opcodes
 // Op code chia thành 2 mã chính:

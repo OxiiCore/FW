@@ -13,6 +13,20 @@
 extern "C" {
 #endif
 
+/* Cấu trúc hàng đợi gửi BLE Mesh */
+typedef struct {
+    //bool is_send_to_gatt_proxy; // true nếu gửi đến GATT Proxy, false nếu gửi đến Node trong mạng
+    uint8_t ttl;
+    int8_t rssi;
+    uint8_t net_idx;
+    uint8_t app_idx;
+    oxii_ble_mesh_role_t role;
+    uint8_t data[OXII_MESH_MAX_MSG_SIZE];
+    uint16_t length;
+    uint16_t addr;
+    uint32_t opcode;
+} ble_mesh_tx_rx_msg_t;
+
 typedef struct {
     bool is_alive;
     uint8_t ttl;
@@ -20,19 +34,33 @@ typedef struct {
     uint8_t timeout_cnt;
     uint8_t net_idx;
     uint8_t app_idx;
-    uint16_t addr;
-    oxii_ble_mesh_role_t role;
-    uint8_t data[OXII_MESH_MAX_MSG_SIZE];
     uint8_t button_state;           // 4 byte MSB là index của nút nhấn, 4 byte LSB là trạng thái
-    uint16_t length;
-    uint32_t opcode;
+    oxii_ble_mesh_role_t role;
+    uint16_t addr;
     uint32_t last_alive_time;
-} oxii_ble_node_info_t;
+} oxii_ble_mesh_node_info_t;
 
 void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process);
 void oxii_ble_mesh_queue_init(QueueHandle_t queue);
+
+// Gửi dữ liệu đến Node trong mạng BLE Mesh, thường sử dụng Key Index Secondary (1)
 void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opcode, uint8_t *data, uint16_t length);
-char* oxii_ble_node_info_to_json_string(oxii_ble_node_info_t *nodes, size_t num_nodes);
+
+// Gửi dữ liệu đến Mobile App qua GATT Proxy, thường sử dụng Key Index Primary (0)
+void oxii_ble_mesh_send_data_to_mobile(uint8_t *data, uint16_t length);
+
+// Subcribe địa chỉ nhóm (Group Address) cho một Node trong mạng BLE Mesh
+void oxii_ble_mesh_subcribe_group_addr(uint16_t group_addr);
+
+// Kiểm tra xem Model Server đã đăng ký vào nhóm (Group Address) chưa?
+bool oxii_ble_mesh_srv_is_subcribed_to_group(uint16_t group_addr);
+
+// Đồng bộ hóa các địa chỉ nhóm (Group Addresses) mà Model Server đã đăng ký
+void oxii_ble_mesh_sync_model_group_subscriptions(const uint8_t *desired_list, size_t desired_count);
+void oxii_ble_mesh_print_subcribed_to_group(void);
+
+char* oxii_ble_node_info_to_json_string(oxii_ble_mesh_node_info_t *nodes, size_t num_nodes);
+
 
 #ifdef __cplusplus
 }
