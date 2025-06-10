@@ -22,7 +22,7 @@ void oxii_mesh_tid_control_onoff_on_off_all(uint8_t tid, uint16_t addr)
 }
 
 // Gửi lệnh bật/tắt theo nhãn tới tất cả các node trong mạng
-void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, oxii_tid_ctrl_label_t label, uint8_t state)
+void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, uint8_t label, uint8_t state)
 {
     uint8_t data[] = {TID_CTRL_ONOFF_LABEL_SYNC, OXII_MESH_FLAG_UNACK, label, state};
     
@@ -31,7 +31,7 @@ void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, oxii_tid_ctrl_label_t
 }
 
 // Gửi lệnh cài đặt bật/tắt theo nhãn 
-void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, oxii_tid_ctrl_label_t label, uint8_t btn_id)
+void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t btn_id)
 {
     uint8_t data[] = {TID_CTRL_ONOFF_LABEL_SET, OXII_MESH_FLAG_ACK, label, btn_id};
     

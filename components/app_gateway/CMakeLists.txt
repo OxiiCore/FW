@@ -1,6 +1,10 @@
 idf_component_register(
-    SRCS "oxii_app_gateway.c"
-    INCLUDE_DIRS "include"
+    SRCS 
+        "oxii_app_gateway.c"
+        "handle_tid_mesh/handle_tid.c"
+    INCLUDE_DIRS 
+        "include"
+        "handle_tid_mesh"
     REQUIRES
         freertos
         ble_mesh_manager 
@@ -12,5 +16,6 @@ idf_component_register(
         radio_event
         wifi_manager
         oxii_version
+        oxii_voice
         oxii_button_led
 ) 

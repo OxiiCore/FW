@@ -230,7 +230,7 @@ void oxii_ble_manager_init(char *serial_number)
 
     // Set GAP device name
     char gap_name[32] = {'\0'};
-    if (oxii_database_read_is_hard_rst() == OXII_HARD_RST_ACTIVE) {
+    if (oxii_database_read_is_hard_rst() == OXII_HARD_RST_ACTIVE || oxii_database_read_is_hard_rst() == OXII_HARD_RST_PREPARE) {
         sprintf(gap_name, "%s%s-RS", OXII_BLE_GAP_NAME_PREFIX, serial_number);
     } else {
         sprintf(gap_name, "%s%s", OXII_BLE_GAP_NAME_PREFIX, serial_number);

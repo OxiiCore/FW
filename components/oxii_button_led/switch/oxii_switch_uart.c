@@ -61,13 +61,40 @@ oxii_button_command_t oxii_switch_uart_get_command(void)
 {   
     oxii_button_command_t ret = {0};
 
-    if (xSemaphoreTake(touch_semaphore, portMAX_DELAY) == pdTRUE) {
+    // Timeout 10ms để không block main loop
+    if (xSemaphoreTake(touch_semaphore, pdMS_TO_TICKS(10)) == pdTRUE) {
         ret = touch_command;
         touch_command.action = OXII_BUTTON_ACTION_NONE;
         xSemaphoreGive(touch_semaphore);
         return ret;
     }
+    
+    // Nếu timeout, return empty command
+    ESP_LOGD(TAG, "get_command timeout - semaphore busy");
     return ret;
+}
+
+void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state)
+{
+    if (button_id > number_of_switch) {
+        ESP_LOGW(TAG, "Invalid button_id: %d (max: %d)", button_id, number_of_switch);
+        return;
+    }
+
+    if (xSemaphoreTake(touch_semaphore, pdMS_TO_TICKS(5000)) == pdTRUE) {
+        // Tạo button command giả từ voice
+        touch_command.action = OXII_BUTTON_ACTION_SWITCH;
+        if (button_state == 0) {
+            touch_command.button_state &= ~(1 << button_id);
+        } else {
+            touch_command.button_state |= (1 << button_id);
+        }
+        printf("Current %d : %d\n",touch_command.button_id, touch_command.button_state);
+        printf("button_id: %d, button_state: %d\n", button_id, button_state);
+        xSemaphoreGive(touch_semaphore);
+    } else {
+        ESP_LOGW(TAG, "Failed to set button command - semaphore timeout");
+    }
 }
 
 void oxii_switch_uart_get_switch_state(void)
@@ -130,7 +157,7 @@ static void oxii_switch_uart_event_task(void *arg)
     while (1)
     {
         // Wait for event from queue with timeout
-        if (xQueueReceive(touch_queue, (void *)&event, pdMS_TO_TICKS(OXII_UART_TOUCH_TIMEOUT_MS))) {
+        if (xQueueReceive(touch_queue, (void *)&event, portMAX_DELAY)) {
             memset(rx_data, 0, OXII_UART_TOUCH_BUF_SIZE);
 
             switch (event.type) {
@@ -217,7 +244,7 @@ void oxii_switch_uart_init(void)
     xTaskCreatePinnedToCore(
         oxii_switch_uart_event_task,    // Task function
         "oxii_switch_uart_event_task",  // Task name
-        4096,                          // Stack size
+        3*1024,                          // Stack size
         NULL,                          // Task parameters
         5,                             // Task priority (higher than default)
         NULL,                          // Task handle

@@ -6,10 +6,12 @@
 #define OXII_SWITCH_V4
 
 
+
 #if defined(OXII_SOCKET_M2_V1)
 #define HW_VERSION          2
 #define COMMON_VERSION      4000
 #elif defined(OXII_SWITCH_V4)
+#define OXII_SUPPORT_VOICE  1
 #define HW_VERSION          4
 #define COMMON_VERSION      4000
 #else

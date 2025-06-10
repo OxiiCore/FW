@@ -8,14 +8,16 @@ extern "C" {
 #endif
 
 // Bật / tắt theo label
-typedef enum {
-    CTRL_LABEL_NONE         = 0,     
-    CTRL_LIGHT_LABEL        = 1,     // Đèn
-    CTRL_TELEVISION_LABEL   = 2,     // Tivi
-    CTRL_CONDITIONER_LABEL  = 3,     // Điều hòa
-    CTRL_FAN_LABEL          = 4,     // Quạt
-    HOT_COLD_SHOWER_LABEL   = 5,     // Nước nóng lạnh
-} oxii_tid_ctrl_label_t;
+// Enum này sẽ không định nghĩa mà chỉ được ghi ra để
+// cho dev dễ hiểu, bởi vì sẽ bổ sung thêm nhãn mới
+// typedef enum {
+//     CTRL_LABEL_NONE         = 0,     
+//     CTRL_LIGHT_LABEL        = 1,     // Đèn
+//     CTRL_TELEVISION_LABEL   = 2,     // Tivi
+//     CTRL_CONDITIONER_LABEL  = 3,     // Điều hòa
+//     CTRL_FAN_LABEL          = 4,     // Quạt
+//     HOT_COLD_SHOWER_LABEL   = 5,     // Nước nóng lạnh
+// } oxii_tid_ctrl_label_t;
 
 // Gửi điều khiển đèn tới 1 node con
 void oxii_mesh_tid_control_onoff_set(uint16_t addr, uint8_t id, uint8_t state);
@@ -27,10 +29,10 @@ void oxii_mesh_tid_control_onoff_on_off_all(uint8_t tid, uint16_t addr);
 void oxii_mesh_tid_control_onoff_sync(uint16_t addr, uint8_t id, uint8_t state);
 
 // Gửi lệnh bật/tắt theo nhãn tới tất cả các node trong mạng
-void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, oxii_tid_ctrl_label_t label, uint8_t state);
+void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, uint8_t label, uint8_t state);
 
 // Gửi lệnh cài đặt bật/tắt theo nhãn 
-void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, oxii_tid_ctrl_label_t label, uint8_t btn_id);
+void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t btn_id);
 
 #ifdef __cplusplus
 }

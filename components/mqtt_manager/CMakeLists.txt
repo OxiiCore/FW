@@ -9,4 +9,5 @@ idf_component_register(
         mbedtls
         json
         esp_system
+        ble_mesh_manager
 ) 

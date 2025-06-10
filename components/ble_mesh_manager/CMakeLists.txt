@@ -10,5 +10,6 @@ idf_component_register( SRCS
                             "tid_mesh"
                         REQUIRES 
                             bt 
+                            oxii_common
                             database
                       ) 

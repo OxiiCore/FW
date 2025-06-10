@@ -16,6 +16,7 @@ extern "C" {
 
 #define OXII_DATABASE_KEY_USER_ID           "USER_ID"           // 16-bit
 #define OXII_DATABASE_KEY_HARD_RST          "HARD_RST"          // hard reset
+#define OXII_DATABASE_KEY_PREPARE_HARD_RST  "PREPARE_HARD_RST"  // prepare hard reset
 #define OXII_DATABASE_KEY_TIME_ACTIVE       "TIME_ACT"          // Chứa thời gian đã hoạt động của thiết bị
 #define OXII_DATABASE_KEY_WARRANTY_ACTIVE   "WARRANTY"          // Chứa trạng thái bảo hành
 
@@ -60,7 +61,8 @@ typedef struct {
 /* Hard reset -------------------------------------------------------------- */
 typedef enum {
     OXII_HARD_RST_NONE = 0,
-    OXII_HARD_RST_ACTIVE
+    OXII_HARD_RST_ACTIVE,
+    OXII_HARD_RST_PREPARE,
 } oxii_hard_rst_t;
 
 /* Onboarding process ------------------------------------------------------------- */
@@ -99,6 +101,11 @@ typedef struct {
     uint32_t time_operation;        // Thời gian hoạt động
 } oxii_time_op_t;
 
+// CTRL_LIGHT_LABEL        = 1,     // Đèn
+// CTRL_TELEVISION_LABEL   = 2,     // Tivi
+// CTRL_CONDITIONER_LABEL  = 3,     // Điều hòa
+// CTRL_FAN_LABEL          = 4,     // Quạt
+// HOT_COLD_SHOWER_LABEL   = 5,     // Nước nóng lạnh
 typedef struct {
     uint8_t btn_label[4];      // Chứa label của nút
     uint16_t btn_group[4];     // Chứa group của nút

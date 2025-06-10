@@ -9,6 +9,7 @@
 #include <string.h>
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_coexist.h"
 
 #include "oxii_database.h"
 #include "oxii_radio_event.h"
@@ -20,6 +21,9 @@
 #include "oxii_version.h"
 #include "oxii_button_led.h"
 
+#if defined(OXII_SUPPORT_VOICE)
+#include "oxii_voice.h"
+#endif
 
 /* Private variables ---------------------------------------------------------*/
 static const char *TAG = "APP_MAIN";
@@ -29,8 +33,29 @@ static oxii_device_info_t d_info;
 static void oxii_onboard_process(void);
 static void update_device_info(void);
 static void oxii_app_hard_rst_task(void *args);
+static void oxii_voice_handler_task(void *args);
+static void oxii_coexistence_init(void);
+
+/* Public functions (for external modules) ----------------------------------*/
+#if defined(OXII_SUPPORT_VOICE)
+void oxii_voice_update_btn_labels(void); // Call when btn labels change
+#endif
+
+#if defined(OXII_SUPPORT_VOICE)
+// Label definitions theo comment trong database.h
+#define CTRL_LIGHT_LABEL        1     // Đèn
+#define CTRL_TELEVISION_LABEL   2     // Tivi
+#define CTRL_CONDITIONER_LABEL  3     // Điều hòa
+#define CTRL_FAN_LABEL          4     // Quạt
+#define HOT_COLD_SHOWER_LABEL   5     // Nước nóng lạnh
+
+// Hàm xử lý voice command theo label
+static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score);
+#endif
 
 #define RESTART_ONBOARD     0
+#define INFO_RAM_INTERNAL (MALLOC_CAP_8BIT | MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)
+#define INFO_RAM_EXTERNAL (MALLOC_CAP_SPIRAM) 
 
 void app_main(void)
 {
@@ -57,7 +82,15 @@ void app_main(void)
     oxii_button_led_init();
     oxii_radio_event_init();
     esp_event_loop_create_default();    // Tạo event_loop mặc định, chỉ được gọi 1 lần
-    
+
+#if defined(OXII_SUPPORT_VOICE)
+    oxii_voice_init();
+    // Khởi tạo voice command handler task
+    xTaskCreatePinnedToCore(oxii_voice_handler_task, 
+                            "oxii_voice_handler_task", 
+                            1024*3, NULL, 4, NULL, 0);
+#endif
+
     if (onboard_process == OXII_ONBOARD_PROCESS_NONE) {
         ESP_LOGW(TAG, "Bắt đầu onboarding...");
         xTaskCreatePinnedToCore(oxii_app_hard_rst_task, 
@@ -65,6 +98,7 @@ void app_main(void)
                                 1024*3, &onboard_process, 5, NULL, 1);
         oxii_onboard_process();                       
     } else {
+        oxii_coexistence_init();
         oxii_ble_mesh_init(d_info.serial_number, onboard_process);
         if (onboard_process == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
             oxii_mesh_node_prov_t node_prov = oxii_database_read_mesh_node_prov();
@@ -111,6 +145,9 @@ static void oxii_app_hard_rst_task(void *args)
     uint8_t process = *((uint8_t *)args);
     oxii_button_command_t button_cmd;
 
+    oxii_hard_rst_t hard_rst = oxii_database_read_is_hard_rst();
+    uint32_t start_time = pdTICKS_TO_MS(xTaskGetTickCount());
+
     while (1) 
     {
         button_cmd = oxii_button_led_get_command();
@@ -120,18 +157,33 @@ static void oxii_app_hard_rst_task(void *args)
             oxii_database_write_is_hard_rst(OXII_HARD_RST_ACTIVE);
             oxii_database_erase_mesh_core();
             oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
-            vTaskDelay(100 / portTICK_PERIOD_MS);
+            vTaskDelay(200 / portTICK_PERIOD_MS);
             esp_restart();
         }
         
-        if (process != OXII_ONBOARD_PROCESS_NONE) {
+        if (process == OXII_ONBOARD_PROCESS_NONE) {
+            if (hard_rst == OXII_HARD_RST_PREPARE) {
+                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_DISCONNECTED_AP);  // màu đỏ
+                vTaskDelay(1000 / portTICK_PERIOD_MS);
+                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
+                vTaskDelay(1000 / portTICK_PERIOD_MS);
+                // Trong vòng 20s, không onboard thì trở về trạng thái cũ
+                if (pdTICKS_TO_MS(xTaskGetTickCount()) - start_time > 20000) {
+                    ESP_LOGW(TAG, "Không onboard trong 20s, trở về trạng thái cũ");
+                    oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_CFG_MESH_DONE);
+                    oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
+                    vTaskDelay(1000 / portTICK_PERIOD_MS);
+                    esp_restart();
+                }
+            } else {
+                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
+                vTaskDelay(1000 / portTICK_PERIOD_MS);
+            }
+        } else {
             oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
             vTaskDelay(500 / portTICK_PERIOD_MS);
             oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
             vTaskDelay(500 / portTICK_PERIOD_MS);
-        } else {
-            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
-            vTaskDelay(1000 / portTICK_PERIOD_MS);
         }
     }
 }
@@ -152,5 +204,118 @@ static void update_device_info(void)
     d_info.common_version = COMMON_VERSION;
 
     oxii_database_write_device_info(d_info);
+}
+
+#if defined(OXII_SUPPORT_VOICE)
+// Xử lý voice command theo label
+static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score)
+{
+    // Tối đa 4 nút nhấn nên có mảng button_id
+    uint8_t button_array[4] = {0};
+
+    oxii_voice_find_button_by_label(label, button_array);
+    for (uint8_t i = 0; i < 4; i++) {
+        if (button_array[i] == 1 && i < oxii_button_led_get_max_button()) {
+            oxii_button_led_set_switch_state(i+1, turn_on ? 1 : 0);
+            oxii_button_led_set_command(i, turn_on ? 1 : 0);
+            vTaskDelay(50 / portTICK_PERIOD_MS);
+            ESP_LOGI(TAG, "Voice: %s %d - Button %d (Score: %d)", 
+                     turn_on ? "Bật" : "Tắt", label, i+1, score);
+        }
+    }
+}
+
+
+#endif
+
+// Task xử lý voice command trong app_main
+static void oxii_voice_handler_task(void *args)
+{
+    oxii_voice_command_t voice_cmd;
+
+    // Đồng bộ button labels lúc khởi tạo
+    oxii_button_label_group_t btn_label_g = oxii_database_read_btn_label_group();
+    oxii_voice_sync_button_labels(btn_label_g.btn_label);
+    vTaskDelay(2000 / portTICK_PERIOD_MS);
+
+    while (1) {
+        // Lấy voice command từ queue (chờ vô thời hạn)
+        if (oxii_voice_get_command(&voice_cmd, portMAX_DELAY)) {
+            
+            // Xử lý theo MapID
+            switch (voice_cmd.map_id) {
+                case VOICE_MAP_ID_TRIGGER:
+                    ESP_LOGI(TAG, "🎤 Trigger word detected: %s", voice_cmd.command_text);
+                    break;
+                    
+                case VOICE_MAP_ID_BAT_DEN:
+                    ESP_LOGI(TAG, "🎤 Voice: Bật đèn (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_LIGHT_LABEL, true, voice_cmd.score);
+                    break;
+                    
+                case VOICE_MAP_ID_TAT_DEN:
+                    ESP_LOGI(TAG, "🎤 Voice: Tắt đèn (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_LIGHT_LABEL, false, voice_cmd.score);
+                    break;
+                    
+                case VOICE_MAP_ID_BAT_TIVI:
+                    ESP_LOGI(TAG, "🎤 Voice: Bật TV (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_TELEVISION_LABEL, true, voice_cmd.score);
+                    break;
+                    
+                case VOICE_MAP_ID_TAT_TIVI:
+                    ESP_LOGI(TAG, "🎤 Voice: Tắt TV (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_TELEVISION_LABEL, false, voice_cmd.score);
+                    break;
+                    
+                case VOICE_MAP_ID_BAT_DIEU_HOA:
+                    ESP_LOGI(TAG, "❄️ Voice: Bật điều hòa (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_CONDITIONER_LABEL, true, voice_cmd.score);
+                    break;
+                    
+                case VOICE_MAP_ID_TAT_DIEU_HOA:
+                    ESP_LOGI(TAG, "❄️ Voice: Tắt điều hòa (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_CONDITIONER_LABEL, false, voice_cmd.score);
+                    break;
+
+                case VOICE_MAP_ID_BAT_QUAT:
+                    ESP_LOGI(TAG, "💨 Voice: Bật quạt (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(CTRL_FAN_LABEL, true, voice_cmd.score);
+                    break;
+
+                case VOICE_MAP_ID_TAT_QUAT:
+                    ESP_LOGI(TAG, "💨 Voice: Tắt quạt (Score: %d)", voice_cmd.score);   
+                    process_voice_by_label(CTRL_FAN_LABEL, false, voice_cmd.score);
+                    break;
+
+                case VOICE_MAP_ID_BAT_NONG_LANH:
+                    ESP_LOGI(TAG, "🔥 Voice: Bật nóng lạnh (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(HOT_COLD_SHOWER_LABEL, true, voice_cmd.score);
+                    break;  
+
+                case VOICE_MAP_ID_TAT_NONG_LANH:
+                    ESP_LOGI(TAG, "🔥 Voice: Tắt nóng lạnh (Score: %d)", voice_cmd.score);
+                    process_voice_by_label(HOT_COLD_SHOWER_LABEL, false, voice_cmd.score);
+                    break;
+
+                default:
+                    ESP_LOGI(TAG, "❓ Voice: Unknown command MapID=%d [%s]", 
+                            voice_cmd.map_id, voice_cmd.command_text);
+                                         break;
+             }
+         }
+     }
+}
+
+
+static void oxii_coexistence_init(void) 
+{
+    // Set BT/BLE priority cao hơn WiFi
+    esp_err_t ret = esp_coex_preference_set(ESP_COEX_PREFER_BT);
+    if (ret == ESP_OK) {
+        ESP_LOGI(TAG, "✅ Coexistence: BT priority set successfully");
+    } else {
+        ESP_LOGE(TAG, "❌ Failed to set BT priority: %s", esp_err_to_name(ret));
+    }
 }
 

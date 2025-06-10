@@ -30,6 +30,7 @@ extern "C" {
 
 // Topic đẩy thông tin của Mesh Gateway lên
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE   "bleMeshGateway"
+#define OXII_MQTT_TOPIC_MESH_GET_LIST_NODE "bleMeshGetListNode"
 #define OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO "bleMeshListNode"
 
 #define OXII_MQTT_TOPIC_MESH_CONTROL        "bleMeshControl"     // Gửi lệnh TID lên server
@@ -46,6 +47,15 @@ typedef struct {
     char cp_id[5];          // index
     char func_name[32];     // Function Name
 } oxii_mqtt_topic_info_t;
+
+typedef struct {
+    char protocol[16];      // Protocol: "SONY", "NEC", etc.
+    uint8_t bits;           // Number of bits: 12, 32, etc.
+    char data[512];         // IR data string: "0x070/KHOME,0x070/KMENU,..."
+    uint8_t repeat;         // Repeat count: 1, 2, etc.
+    uint8_t status;         // Status: 0 = disable, 1 = enable
+    char model_name[32];    // Model name: "SONY_RM_839"
+} oxii_ir_data_t;
 
 ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
 typedef enum {
@@ -114,6 +124,14 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
 
 void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
                                     int32_t value, uint16_t addr);
+
+/**
+ * @brief Parse JSON string chứa dữ liệu IR config
+ * @param json_str Chuỗi JSON đầu vào
+ * @param ir_data Struct đầu ra chứa dữ liệu đã parse
+ * @return true nếu parse thành công, false nếu thất bại
+ */
+bool oxii_ir_data_parse(const char *json_str, oxii_ir_data_t *ir_data);
 
 #ifdef __cplusplus
 }

@@ -3,6 +3,7 @@
 #include "mqtt_client.h"
 #include "cJSON.h"
 #include "oxii_mqtt_manager.h"
+#include "oxii_ble_mesh_manager.h"
 
 static const char *TAG = "MQTT";
 
@@ -15,6 +16,7 @@ extern const uint8_t mqtt_eclipse_org_pem_end[]     asm("_binary_mqtt_eclipse_or
 
 static char device_serial[20];
 static esp_mqtt_client_handle_t mqtt_client = NULL;
+static bool mqtt_connected = false;
 
 // Dùng để bắn event cho loop khác
 ESP_EVENT_DEFINE_BASE(OXII_MQTT_EVENTS);
@@ -39,6 +41,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
     switch (event->event_id) {
         case MQTT_EVENT_CONNECTED: 
+            mqtt_connected = true;
             char sub_topic[50] = {0};
             sprintf(sub_topic, "d/%s/s/smarthiz/#", device_serial);
             esp_mqtt_client_subscribe(mqtt_client, sub_topic, 0);
@@ -47,6 +50,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             break;
          
         case MQTT_EVENT_DISCONNECTED:
+            mqtt_connected = false;
             esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_DISCONNECTED,
                                 NULL, 0, portMAX_DELAY);
             break;
@@ -87,7 +91,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CRONJOB_SET) == 0) {
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_SET_CRONJOB,
                                         event->data, (size_t)event->data_len, portMAX_DELAY);
-                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO) == 0) {
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_GET_LIST_NODE) == 0) {
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_GET_LIST_NODE,
                                         NULL, 0, portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
@@ -95,11 +99,11 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_COMMAND_TID,
                                         event->data, (size_t)event->data_len, portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_IR_CONFIG) == 0) {
-                    // oxii_ir_data_t ir_data = {0};
-                    // if (oxii_ir_data_parse((const char *)event->data, &ir_data)) {
-                    //     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_IR_CONFIG,
-                    //                     &ir_data, sizeof(ir_data), portMAX_DELAY);
-                    // }
+                    oxii_ir_data_t ir_data = {0};
+                    if (oxii_ir_data_parse((const char *)event->data, &ir_data)) {
+                        esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_IR_CONFIG,
+                                        &ir_data, sizeof(ir_data), portMAX_DELAY);
+                    }
                 }
             }
             break;
@@ -123,11 +127,17 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
 {
     char topic[65] = {0};
-    char data[50] = {0};
+    char data[60] = {0};
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
     sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":%d,\"adr\":%d}}", onoff, addr);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+    
+    if (mqtt_connected) {
+        ESP_LOGI("Gửi lên MQTT", "%s", data);
+        esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+        vTaskDelay(10 / portTICK_PERIOD_MS);
+    }
+    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
@@ -406,4 +416,81 @@ static int oxii_parse_to_child_topic(const char *topic,
     }
 
     return 0;
+}
+
+bool oxii_ir_data_parse(const char *json_str, oxii_ir_data_t *ir_data)
+{
+    if (!json_str || !ir_data) {
+        ESP_LOGE(TAG, "❌ Tham số đầu vào null");
+        return false;
+    }
+    
+    // Clear struct
+    memset(ir_data, 0, sizeof(oxii_ir_data_t));
+    
+    cJSON *root = cJSON_Parse(json_str);
+    if (!root) {
+        ESP_LOGE(TAG, "❌ Parse JSON root thất bại");
+        return false;
+    }
+    
+    // Lấy object "d" 
+    cJSON *d_obj = cJSON_GetObjectItem(root, "d");
+    if (!cJSON_IsObject(d_obj)) {
+        ESP_LOGE(TAG, "❌ Không tìm thấy object 'd'");
+        cJSON_Delete(root);
+        return false;
+    }
+    
+    // Parse Protocol
+    cJSON *protocol = cJSON_GetObjectItem(d_obj, "Protocol");
+    if (cJSON_IsString(protocol) && protocol->valuestring) {
+        strncpy(ir_data->protocol, protocol->valuestring, 
+                sizeof(ir_data->protocol) - 1);
+    }
+    
+    // Parse Bits
+    cJSON *bits = cJSON_GetObjectItem(d_obj, "Bits");
+    if (cJSON_IsNumber(bits)) {
+        ir_data->bits = (uint8_t)bits->valueint;
+    }
+    
+    // Parse Data
+    cJSON *data = cJSON_GetObjectItem(d_obj, "Data");
+    if (cJSON_IsString(data) && data->valuestring) {
+        strncpy(ir_data->data, data->valuestring, 
+                sizeof(ir_data->data) - 1);
+    }
+    
+    // Parse Repeat
+    cJSON *repeat = cJSON_GetObjectItem(d_obj, "Repeat");
+    if (cJSON_IsNumber(repeat)) {
+        ir_data->repeat = (uint8_t)repeat->valueint;
+    }
+    
+    // Parse Status
+    cJSON *status = cJSON_GetObjectItem(d_obj, "Status");
+    if (cJSON_IsNumber(status)) {
+        ir_data->status = (uint8_t)status->valueint;
+    }
+    
+    // Parse ModelName
+    cJSON *model_name = cJSON_GetObjectItem(d_obj, "ModelName");
+    if (cJSON_IsString(model_name) && model_name->valuestring) {
+        strncpy(ir_data->model_name, model_name->valuestring, 
+                sizeof(ir_data->model_name) - 1);
+    }
+    
+    cJSON_Delete(root);
+    
+    ESP_LOGI(TAG, "✅ Parse IR data thành công:");
+    ESP_LOGI(TAG, "   Protocol: %s", ir_data->protocol);
+    ESP_LOGI(TAG, "   Bits: %d", ir_data->bits);
+    ESP_LOGI(TAG, "   Data: %.100s%s", ir_data->data, 
+             strlen(ir_data->data) > 100 ? "..." : "");
+    ESP_LOGI(TAG, "   Repeat: %d", ir_data->repeat);
+    ESP_LOGI(TAG, "   Status: %d", ir_data->status);
+    ESP_LOGI(TAG, "   Model: %s", ir_data->model_name);
+    
+    return true;
 }

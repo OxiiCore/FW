@@ -1,6 +1,10 @@
 idf_component_register(
-    SRCS "oxii_app_node.c"
-    INCLUDE_DIRS "include"
+    SRCS 
+        "oxii_app_node.c"
+        "handle_tid_node/handle_tid_node.c"
+    INCLUDE_DIRS 
+        "include"
+        "handle_tid_node"
     REQUIRES
         freertos
         ble_mesh_manager 
@@ -9,5 +13,6 @@ idf_component_register(
         oxii_common
         app_mpack_data
         oxii_version
+        oxii_voice
         oxii_button_led
 ) 

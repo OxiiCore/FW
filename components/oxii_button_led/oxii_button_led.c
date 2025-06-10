@@ -29,6 +29,17 @@ oxii_button_command_t oxii_button_led_get_command(void)
 #endif
 }
 
+void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state)
+{
+#if defined(OXII_SOCKET_M2_V1)
+    // TODO: Implement for socket if needed
+    (void)button_id;
+    (void)button_state;
+#elif defined(OXII_SWITCH_V4)
+    oxii_switch_uart_set_command(button_id, button_state);
+#endif
+}
+
 void oxii_button_led_set_switch_state(uint8_t button_id, uint8_t button_state)
 {
 #if defined(OXII_SOCKET_M2_V1)
@@ -41,7 +52,7 @@ void oxii_button_led_set_switch_state(uint8_t button_id, uint8_t button_state)
 uint8_t oxii_button_led_get_max_button(void)
 {
 #if defined(OXII_SOCKET_M2_V1)
-    
+    return 2;
 #elif defined(OXII_SWITCH_V4)
     return oxii_switch_uart_get_max_switch();
 #endif
@@ -75,7 +86,7 @@ void oxii_button_led_set_led_indicator(oxii_led_indicator_t indicator)
             break;
 
         case OXII_LED_INDICATOR_DISCONNECTED_AP:
-            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_PINK);
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_RED);
             break;
             
         case OXII_LED_INDICATOR_DISCONNECTED_INTERNET:
