@@ -217,7 +217,7 @@ static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score)
     for (uint8_t i = 0; i < 4; i++) {
         if (button_array[i] == 1 && i < oxii_button_led_get_max_button()) {
             oxii_button_led_set_switch_state(i+1, turn_on ? 1 : 0);
-            oxii_button_led_set_command(i, turn_on ? 1 : 0);
+            oxii_button_led_set_command(i, turn_on ? 1 : 0, true);
             vTaskDelay(50 / portTICK_PERIOD_MS);
             ESP_LOGI(TAG, "Voice: %s %d - Button %d (Score: %d)", 
                      turn_on ? "Bật" : "Tắt", label, i+1, score);

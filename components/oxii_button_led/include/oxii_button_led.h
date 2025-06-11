@@ -46,8 +46,8 @@ void oxii_button_led_init(void);
 
 oxii_button_command_t oxii_button_led_get_command(void);
 
-// Set button command (chỉ dành cho voice command)
-void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state);
+// Đồng bộ từng nút với giá trị on/off của nó
+void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state, bool is_action_switch);
 
 /** Công tắc V4
 * Hiển thị cả 3 màu 1 lúc

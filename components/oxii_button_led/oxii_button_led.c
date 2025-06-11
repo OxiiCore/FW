@@ -29,14 +29,14 @@ oxii_button_command_t oxii_button_led_get_command(void)
 #endif
 }
 
-void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state)
+void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state, bool is_action_switch)
 {
 #if defined(OXII_SOCKET_M2_V1)
     // TODO: Implement for socket if needed
     (void)button_id;
     (void)button_state;
 #elif defined(OXII_SWITCH_V4)
-    oxii_switch_uart_set_command(button_id, button_state);
+    oxii_switch_uart_set_command(button_id, button_state, is_action_switch);
 #endif
 }
 

@@ -357,6 +357,7 @@ static void app_parse_mesh_json_data(char *json_string, uint8_t length)
                         for (size_t j = 0; j < oxii_button_led_get_max_button(); j++) {
                             if ((switch_id >> j) & 0x01) {
                                 oxii_button_led_set_switch_state(j+1, (switch_state >> j) & 0x01);
+                                oxii_button_led_set_command(j, (switch_state >> j) & 0x01, false);
                                 vTaskDelay(pdMS_TO_TICKS(30));
                             }
                         }

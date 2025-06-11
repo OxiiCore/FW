@@ -466,7 +466,7 @@ void oxii_ble_mesh_print_subcribed_to_group(void)
         if (oxii_models[0].groups[i] == 0) {
             continue;;
         }
-        printf("Group đã Sub %d: 0x%04X\n", i+1, oxii_models[0].groups[i]);
+        ESP_LOGI("Group đã Sub", "%d: 0x%04X", i+1, oxii_models[0].groups[i]);
     }
 }
 

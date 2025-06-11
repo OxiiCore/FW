@@ -38,7 +38,9 @@ typedef enum
 void oxii_switch_uart_init(void);
 
 oxii_button_command_t oxii_switch_uart_get_command(void);
-void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state);
+
+// Đồng bộ 1 nút với giá trị on/off của nó
+void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state, bool is_action_switch);
 void oxii_led_rgb_set_color(oxii_led_rgb_color_t color);
 void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state);
 void oxii_switch_uart_lock(bool is_lock);

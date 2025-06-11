@@ -37,23 +37,6 @@ static const node_tid_handler_map_t node_tid_handler_map[] = {
 // Macro helpers
 // #define TID_NODE_NEEDS_ACK(tid) ((tid) & 0x80)
 
-// Cache cho button state để tránh tính toán lặp lại
-static struct {
-    uint8_t last_button_state;
-    bool dirty;
-} button_cache = {0, false};
-
-// Inline helper cho cập nhật button state nhanh
-static inline void node_update_button_state_fast(uint8_t button_id, uint8_t state)
-{
-    if (state == 0) {
-        button_cmd.button_state &= ~(1 << (button_id - 1));
-    } else {
-        button_cmd.button_state |= (1 << (button_id - 1));
-    }
-    button_cache.dirty = true;
-}
-
 // ===== Định nghĩa các hàm xử lý cho từng TID =====
 
 void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
@@ -65,9 +48,16 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
         if ((button_id >> j) & 0x01) {
             uint8_t btn_s = (button_state >> j) & 0x01;
             oxii_button_led_set_switch_state(j+1, btn_s);
-            //ESP_LOGW(TAG, "Nhấn nút %d: %d", j+1, btn_s);
+            oxii_button_led_set_command(j, btn_s, false);
+            ESP_LOGW(TAG, "Nhấn nút %d: %d", j+1, btn_s);
             
-            node_update_button_state_fast(j+1, btn_s);
+            // Cập nhật button state trực tiếp
+            if (btn_s == 0) {
+                button_cmd.button_state &= ~(1 << j);
+            } else {
+                button_cmd.button_state |= (1 << j);
+            }
+            
             vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(30,40)));
         }
     }

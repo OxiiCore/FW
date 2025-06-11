@@ -74,7 +74,7 @@ oxii_button_command_t oxii_switch_uart_get_command(void)
     return ret;
 }
 
-void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state)
+void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state, bool is_action_switch)
 {
     if (button_id > number_of_switch) {
         ESP_LOGW(TAG, "Invalid button_id: %d (max: %d)", button_id, number_of_switch);
@@ -83,14 +83,12 @@ void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state)
 
     if (xSemaphoreTake(touch_semaphore, pdMS_TO_TICKS(5000)) == pdTRUE) {
         // Tạo button command giả từ voice
-        touch_command.action = OXII_BUTTON_ACTION_SWITCH;
+        touch_command.action = is_action_switch;
         if (button_state == 0) {
             touch_command.button_state &= ~(1 << button_id);
         } else {
             touch_command.button_state |= (1 << button_id);
         }
-        printf("Current %d : %d\n",touch_command.button_id, touch_command.button_state);
-        printf("button_id: %d, button_state: %d\n", button_id, button_state);
         xSemaphoreGive(touch_semaphore);
     } else {
         ESP_LOGW(TAG, "Failed to set button command - semaphore timeout");

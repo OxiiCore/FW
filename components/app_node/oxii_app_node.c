@@ -43,7 +43,7 @@ oxii_button_command_t button_cmd;
 
 // ============== CÁC HÀM INLINE TỐI ƯU ==============
 // Tối ưu xử lý button sync
-static inline void node_sync_button_to_gateway(void)
+static void node_sync_button_to_gateway(void)
 {
     if (!node_flags.is_sync_btn && 
         (xTaskGetTickCount() - node_flags.last_rx_tick) > pdMS_TO_TICKS(oxii_common_random_int_range(30, 50))) {
