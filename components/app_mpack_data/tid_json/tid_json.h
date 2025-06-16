@@ -27,7 +27,7 @@ typedef struct {
 } oxii_mqtt_mesh_tid_setting_t;
 
 // Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
-int tid_json_get_tid_code(const char* json_str) ;
+int tid_json_get_tid_code(const char* json_str, size_t length);
 
 // Lấy nội dung on/off ra struct oxii_mqtt_mesh_tid_onoff_t
 bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_onoff_t *tid_data);
@@ -37,7 +37,7 @@ bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_
 //   "d": {
 //     "adr": 65535,
 //     "tid": 9,
-//     "cmd": [5,1]
+//     "cmd": [5,1]  // hoặc {"i":1,"a":1,"s":{"e":1,"j":[13,6,13,50],"w":[]},"b":16}
 //   }
 // }
 bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len, 

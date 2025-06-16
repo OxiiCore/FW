@@ -49,7 +49,6 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
             uint8_t btn_s = (button_state >> j) & 0x01;
             oxii_button_led_set_switch_state(j+1, btn_s);
             oxii_button_led_set_command(j, btn_s, false);
-            ESP_LOGW(TAG, "Nhấn nút %d: %d", j+1, btn_s);
             
             // Cập nhật button state trực tiếp
             if (btn_s == 0) {
@@ -61,7 +60,11 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
             vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(30,40)));
         }
     }
+    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
+                                     button_cmd.button_id, 
+                                     button_cmd.button_state);
     node_flags.is_sync_btn = false;
+    node_flags.last_rx_tick = xTaskGetTickCount();
 }
 
 void node_handle_timestamp_set(ble_mesh_tx_rx_msg_t *msg)
@@ -74,9 +77,8 @@ void node_handle_timestamp_set(ble_mesh_tx_rx_msg_t *msg)
     
     ESP_LOGI(TAG, "Timestamp đã được đặt, bật cronjob check");
     // Chỉ bật Cronjob khi đã lấy được timestamp
-    extern void app_cronjob_task(void *args);
-    xTaskCreatePinnedToCore(app_cronjob_task, 
-                    "app_cronjob_task", 
+    xTaskCreatePinnedToCore(node_cronjob_task, 
+                    "node_cronjob_task", 
                     1024*3, NULL, 5, NULL, 1);
 }
 
@@ -87,10 +89,39 @@ void node_handle_device_info(ble_mesh_tx_rx_msg_t *msg)
     }
 }
 
+static void handle_mesh_set_cronjob(const char* json_data, size_t length)
+{
+    oxii_cron_job_t new_cronjob = {0};
+    bool ret = oxii_cronjob_parse_from_json(json_data, length, &new_cronjob);
+    
+    if (ret) {
+        oxii_print_cronjob_data(&new_cronjob);
+        
+        if (new_cronjob.action == 3) {  // Lệnh xóa
+            new_cronjob.schedule.enable = 0;
+        }
+        
+        if (xSemaphoreTake(cronjob_semaphore, portMAX_DELAY) == pdTRUE) {
+            oxii_cronjob_add_to_list(cronjob_list, &new_cronjob);
+            oxii_cronjob_write_list_to_database(cronjob_list);
+            xSemaphoreGive(cronjob_semaphore);
+        }
+        
+        ESP_LOGI(TAG, "📅 Cronjob %s: idx=%d", 
+                new_cronjob.action == 3 ? "DELETED" : "SET", new_cronjob.index);
+        oxii_mesh_tid_system_confirm_ack(OXII_MESH_GATEWAY_G_ADDR, TID_SYSTEM_CRONJOB_SET);
+    }
+}
+
 void node_handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg)
 {
-    // Xử lý cronjob - hiện tại comment để tránh lỗi compile
-    // Logic sẽ được implement sau
+    char buffer[200] = {};
+
+    for (size_t i = 2; i < msg->length; i++) {
+        buffer[i-2] = msg->data[i];
+    }
+    
+    handle_mesh_set_cronjob(buffer, msg->length - 2);
 }
 
 void node_handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg)
@@ -107,6 +138,9 @@ void node_handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg)
         }
     }
     ESP_LOGI(TAG, "Nhận lệnh đồng bộ nhãn %d với trạng thái %d", label, state);
+    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
+                                     button_cmd.button_id, 
+                                     button_cmd.button_state);
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
 }
@@ -151,6 +185,9 @@ void node_handle_onoff_all(ble_mesh_tx_rx_msg_t *msg)
     
     button_cmd.button_state = state ? 0x0f : 0x00;
     ESP_LOGI(TAG, "%s tất cả", state ? "Bật" : "Tắt");
+    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
+                                     button_cmd.button_id, 
+                                     button_cmd.button_state);
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
 }

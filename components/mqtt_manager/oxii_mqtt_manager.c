@@ -88,16 +88,16 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     }
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_LOCK_TOUCH,
                                         &d, sizeof(d), portMAX_DELAY);
-                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CRONJOB_SET) == 0) {
-                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_SET_CRONJOB,
-                                        event->data, (size_t)event->data_len, portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_GET_LIST_NODE) == 0) {
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_GET_LIST_NODE,
                                         NULL, 0, portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
                     // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
+                    oxii_mqtt_event_data_t evt_payload = {0};
+                    evt_payload.len = event->data_len;
+                    memcpy(evt_payload.data, event->data, event->data_len);
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_COMMAND_TID,
-                                        event->data, (size_t)event->data_len, portMAX_DELAY);
+                                        &evt_payload, sizeof(size_t) + event->data_len, portMAX_DELAY);
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_IR_CONFIG) == 0) {
                     oxii_ir_data_t ir_data = {0};
                     if (oxii_ir_data_parse((const char *)event->data, &ir_data)) {
@@ -120,7 +120,7 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
     sprintf(data, "{\"d\":{\"tid\":%d,\"confirm\":%d,\"adr\":%d}}", tid, confirm, addr);
-        esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
 
@@ -137,7 +137,10 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
         esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
         vTaskDelay(10 / portTICK_PERIOD_MS);
     }
-    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));
+    //oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));
+    char address_str[15] = {0};                 
+    sprintf(address_str, "Addr: %d", addr);
+    oxii_common_print_button_state(onoff, address_str);                             
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
@@ -213,16 +216,6 @@ void oxii_mqtt_publish_active_warranty(uint32_t mins)
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SWITCH, topic, OXII_MQTT_VERSION_SMARTHIZ);
     sprintf(data,"{\"time\":\"%ld:%02d:00\",\"confirm\":\"%d\"}", h, m, 1);
-    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
-}
-
-void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status)
-{
-    char topic[65] = {0};
-    char data[60] = {0};
-
-    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CRONJOB_SET, topic, OXII_MQTT_VERSION_SMARTHIZ);
-    sprintf(data, "{\"d\":{\"action\":%d,\"index\":%d,\"status\":%d}}", act, idx, status);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
@@ -494,3 +487,108 @@ bool oxii_ir_data_parse(const char *json_str, oxii_ir_data_t *ir_data)
     
     return true;
 }
+
+bool oxii_ir_cmd_parse(const char *json_str, oxii_ir_cmd_t *ir_cmd)
+{
+    if (!json_str || !ir_cmd) {
+        ESP_LOGE(TAG, "❌ Tham số đầu vào null");
+        return false;
+    }
+    
+    // Clear struct 
+    memset(ir_cmd, 0, sizeof(oxii_ir_cmd_t));
+    
+    cJSON *root = cJSON_Parse(json_str);
+    if (!root) {
+        ESP_LOGE(TAG, "❌ Parse JSON root thất bại");
+        return false;
+    }
+    
+    // Lấy object "d"
+    cJSON *d_obj = cJSON_GetObjectItem(root, "d");
+    if (!cJSON_IsObject(d_obj)) {
+        ESP_LOGE(TAG, "❌ Không tìm thấy object 'd'");
+        cJSON_Delete(root);
+        return false;
+    }
+    
+    // Parse Protocol
+    cJSON *protocol = cJSON_GetObjectItem(d_obj, "Protocol");
+    if (cJSON_IsString(protocol) && protocol->valuestring) {
+        strncpy(ir_cmd->protocol, protocol->valuestring, 
+                sizeof(ir_cmd->protocol) - 1);
+    }
+    
+    // Parse Data (hex string -> uint32_t)
+    cJSON *data = cJSON_GetObjectItem(d_obj, "Data");
+    if (cJSON_IsString(data) && data->valuestring) {
+        // Convert hex string to uint32_t
+        if (strncmp(data->valuestring, "0x", 2) == 0 || 
+            strncmp(data->valuestring, "0X", 2) == 0) {
+            ir_cmd->data = (uint32_t)strtoul(data->valuestring, NULL, 16);
+        } else {
+            ir_cmd->data = (uint32_t)strtoul(data->valuestring, NULL, 10);
+        }
+    }
+    
+    // Parse Bits
+    cJSON *bits = cJSON_GetObjectItem(d_obj, "Bits");
+    if (cJSON_IsNumber(bits)) {
+        ir_cmd->bits = (uint8_t)bits->valueint;
+    }
+    
+    // Parse Repeat
+    cJSON *repeat = cJSON_GetObjectItem(d_obj, "Repeat");
+    if (cJSON_IsNumber(repeat)) {
+        ir_cmd->repeat = (uint8_t)repeat->valueint;
+    }
+    
+    cJSON_Delete(root);
+    
+    ESP_LOGI(TAG, "✅ Parse IR command thành công:");
+    ESP_LOGI(TAG, "   Protocol: %s", ir_cmd->protocol);
+    ESP_LOGI(TAG, "   Data: 0x%08lX", (unsigned long)ir_cmd->data);
+    ESP_LOGI(TAG, "   Bits: %d", ir_cmd->bits);
+    ESP_LOGI(TAG, "   Repeat: %d", ir_cmd->repeat);
+    
+    return true;
+}
+
+// esp_err_t oxii_mqtt_send_ir_command(const oxii_ir_cmd_t *ir_cmd)
+// {
+//     if (!ir_cmd) {
+//         ESP_LOGE(TAG, "❌ IR command null");
+//         return ESP_ERR_INVALID_ARG;
+//     }
+    
+//     ESP_LOGI(TAG, "🔥 Gửi IR command:");
+//     ESP_LOGI(TAG, "   Protocol: %s", ir_cmd->protocol);
+//     ESP_LOGI(TAG, "   Data: 0x%08lX", (unsigned long)ir_cmd->data);
+//     ESP_LOGI(TAG, "   Bits: %d", ir_cmd->bits);
+//     ESP_LOGI(TAG, "   Repeat: %d", ir_cmd->repeat);
+    
+//     // Tạo IR command cho driver
+//     oxii_ir_command_t ir_command = {0};
+//     esp_err_t ret = oxii_ir_create_simple_command(ir_cmd->protocol, 
+//                                                   (uint64_t)ir_cmd->data,
+//                                                   ir_cmd->bits,
+//                                                   &ir_command);
+//     if (ret != ESP_OK) {
+//         ESP_LOGE(TAG, "❌ Tạo IR command thất bại: %s", esp_err_to_name(ret));
+//         return ret;
+//     }
+    
+//     // Set repeat count
+//     ir_command.repeat = ir_cmd->repeat;
+    
+//     // Gửi IR command
+//     ret = oxii_ir_remote_send(&ir_command);
+//     if (ret == ESP_OK) {
+//         ESP_LOGI(TAG, "✅ Gửi IR thành công!");
+//     } else {
+//         ESP_LOGE(TAG, "❌ Gửi IR thất bại: %s", esp_err_to_name(ret));
+//     }
+    
+//     return ret;
+// }
+

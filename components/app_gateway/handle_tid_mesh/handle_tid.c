@@ -10,6 +10,8 @@ extern bool is_mqtt_connected;
 extern char net_key[35];
 extern char app_key[35];
 
+
+
 // Mapping table từ TID value sang handler function
 typedef struct {
     uint8_t tid_value;
@@ -164,12 +166,12 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
         uint8_t response_button_mask = (msg->data[2] >> 4) & 0x0f;
         uint8_t response_state = msg->data[2] & 0x0f;
         
-        // Validate và stop retry cho các nút đã phản hồi đúng
+        // Stop retry cho các nút đã phản hồi đúng
         for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
             if ((response_button_mask >> btn_idx) & 0x01) {
                 // Nút này đã phản hồi, kiểm tra state có đúng không
                 if (gateway[is_node_exist].retry_cnt[btn_idx] > 0) {
-                    uint8_t expected_state = (gateway[is_node_exist].data_to_send[btn_idx] >> btn_idx) & 0x01;
+                    uint8_t expected_state = (gateway[is_node_exist].data_to_send[btn_idx] & 0x0f) & (1 << btn_idx) ? 1 : 0;
                     uint8_t actual_state = (response_state >> btn_idx) & 0x01;
                     
                     if (expected_state == actual_state) {
@@ -177,19 +179,14 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
                         gateway[is_node_exist].retry_cnt[btn_idx] = 0;
                         ESP_LOGI("TID_HANDLER", "✅ Nút %d node %d: state OK, stop retry", 
                                 btn_idx + 1, msg->addr);
-                    } else {
-                        // State sai -> continue retry
-                        ESP_LOGW("TID_HANDLER", "❌ Nút %d node %d: expected=%d, actual=%d, continue retry", 
-                                btn_idx + 1, msg->addr, expected_state, actual_state);
                     }
                 }
             }
         }
         
-        if (gateway[is_node_exist].button_state != msg->data[2]) {
-            gateway[is_node_exist].button_state = msg->data[2];
-            oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);  
-        }
+        gateway[is_node_exist].timeout_cnt = 0;
+        gateway[is_node_exist].button_state = msg->data[2];
+        oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);  
     } else {
         check_alive_node(msg, msg->data[2]);
         oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);

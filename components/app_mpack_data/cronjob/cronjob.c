@@ -3,14 +3,26 @@
 #include "oxii_database.h"
 
 // Lưu ý loại bỏ trường d{} của JSON
-bool oxii_cronjob_parse_from_json(const char *json_string, oxii_cron_job_t *new_job)
+bool oxii_cronjob_parse_from_json(const char *json_string, size_t length, oxii_cron_job_t *new_job)
 {
-    if (json_string == NULL) {
+    if (json_string == NULL || length == 0) {
         return false;
     }
 
+    // Tạo bản copy với null terminal
+    char *json_copy = malloc(length + 1);
+    if (json_copy == NULL) {
+        return false;
+    }
+    memcpy(json_copy, json_string, length);
+    json_copy[length] = '\0';
+
     // Parse JSON
-    cJSON *json = cJSON_Parse(json_string);
+    cJSON *json = cJSON_Parse(json_copy);
+    
+    // Giải phóng bộ nhớ tạm
+    free(json_copy);
+    
     if (json == NULL) {
         return false;
     }

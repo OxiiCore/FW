@@ -45,9 +45,9 @@ esp_ble_mesh_model_t oxii_models[] = {
 /* Config Server --------------------------------------------*/
 static esp_ble_mesh_cfg_srv_t config_server = {
     /* 2 transmissions with 10ms interval */
-    .net_transmit = ESP_BLE_MESH_TRANSMIT(2, 10),
+    .net_transmit = ESP_BLE_MESH_TRANSMIT(2, 20),
     .relay = ESP_BLE_MESH_RELAY_ENABLED,
-    .relay_retransmit = ESP_BLE_MESH_TRANSMIT(2, 20),
+    .relay_retransmit = ESP_BLE_MESH_TRANSMIT(3, 30),
     .beacon = ESP_BLE_MESH_BEACON_ENABLED,
 #if defined(CONFIG_BLE_MESH_GATT_PROXY_SERVER)
     .gatt_proxy = ESP_BLE_MESH_GATT_PROXY_ENABLED,
@@ -240,7 +240,14 @@ static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
         }
         
         case ESP_BLE_MESH_CLIENT_MODEL_SEND_TIMEOUT_EVT:
+            ESP_LOGW(TAG, "⏰ BLE Mesh send timeout - releasing semaphore");
+            xSemaphoreGive(ble_mesh_sem);
+            break;
+            
         case ESP_BLE_MESH_MODEL_SEND_COMP_EVT:
+            if (param->model_send_comp.err_code != ESP_OK) {
+                ESP_LOGW(TAG, "❌ BLE Mesh send complete with error: %d", param->model_send_comp.err_code);
+            }
             xSemaphoreGive(ble_mesh_sem);
             break;
         default:
@@ -339,10 +346,10 @@ static void ble_mesh_tx_task(void *arg)
                     common.opcode = ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_SET_UNACK;
                     common.model = user_prop_client.model;
                     common.ctx.addr = 1; 
-                    common.ctx.send_ttl = 2;
+                    common.ctx.send_ttl = 3;
                     common.ctx.app_idx = OXII_BLE_MESH_KEY_INDEX_PRIMARY;  // Thêm app_idx
                     common.ctx.net_idx = OXII_BLE_MESH_KEY_INDEX_PRIMARY;  // Thêm net_idx
-                    common.msg_timeout = 0;  
+                    common.msg_timeout = 2000;  
                     
                     net_buf_simple_reset(&property_value_buf);
                     net_buf_simple_add_mem(&property_value_buf, msg.data, msg.length);
@@ -362,7 +369,8 @@ static void ble_mesh_tx_task(void *arg)
                         
                         xSemaphoreGive(ble_mesh_sem);
                     } else {
-                        vTaskDelay(pdMS_TO_TICKS(500));  // Cho network stack xử lý
+                        // Tăng delay để đảm bảo TX hoàn thành
+                        vTaskDelay(pdMS_TO_TICKS(1000));  
                         ESP_LOGI(TAG, "🔓 UNACK message - manual semaphore release");
                         xSemaphoreGive(ble_mesh_sem);
                     }

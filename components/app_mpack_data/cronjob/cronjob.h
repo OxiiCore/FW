@@ -34,7 +34,7 @@ typedef struct {
 } oxii_cron_job_t;
 
 // Phân giải Json data thành cronjob
-bool oxii_cronjob_parse_from_json(const char *json_string, oxii_cron_job_t *new_job);
+bool oxii_cronjob_parse_from_json(const char *json_string, size_t length, oxii_cron_job_t *new_job);
 
 // Chuyển đổi cronjob thành json
 char* oxii_cronjob_convert_to_json(const oxii_cron_job_t *job);

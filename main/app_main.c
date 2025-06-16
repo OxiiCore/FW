@@ -33,13 +33,7 @@ static oxii_device_info_t d_info;
 static void oxii_onboard_process(void);
 static void update_device_info(void);
 static void oxii_app_hard_rst_task(void *args);
-static void oxii_voice_handler_task(void *args);
 static void oxii_coexistence_init(void);
-
-/* Public functions (for external modules) ----------------------------------*/
-#if defined(OXII_SUPPORT_VOICE)
-void oxii_voice_update_btn_labels(void); // Call when btn labels change
-#endif
 
 #if defined(OXII_SUPPORT_VOICE)
 // Label definitions theo comment trong database.h
@@ -51,6 +45,8 @@ void oxii_voice_update_btn_labels(void); // Call when btn labels change
 
 // Hàm xử lý voice command theo label
 static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score);
+static void oxii_voice_handler_task(void *args);
+
 #endif
 
 #define RESTART_ONBOARD     0
@@ -148,11 +144,22 @@ static void oxii_app_hard_rst_task(void *args)
     oxii_hard_rst_t hard_rst = oxii_database_read_is_hard_rst();
     uint32_t start_time = pdTICKS_TO_MS(xTaskGetTickCount());
 
+    if (process == OXII_ONBOARD_PROCESS_NONE) {
+        if (hard_rst == OXII_HARD_RST_PREPARE) {
+            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_HARD_RST_PREPARE);
+        } else {
+            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_ONBOARD_NONE);
+        }
+    } else {
+        oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_ONBOARDING);
+    }
+
+
     while (1) 
     {
         button_cmd = oxii_button_led_get_command();
         if (button_cmd.action == OXII_BUTTON_ACTION_HARD_RESET) {
-            ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
+            ESP_LOGW(TAG, "Yêu cầu hard reset");
             oxii_database_reset_default();
             oxii_database_write_is_hard_rst(OXII_HARD_RST_ACTIVE);
             oxii_database_erase_mesh_core();
@@ -163,28 +170,18 @@ static void oxii_app_hard_rst_task(void *args)
         
         if (process == OXII_ONBOARD_PROCESS_NONE) {
             if (hard_rst == OXII_HARD_RST_PREPARE) {
-                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_DISCONNECTED_AP);  // màu đỏ
-                vTaskDelay(1000 / portTICK_PERIOD_MS);
-                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
-                vTaskDelay(1000 / portTICK_PERIOD_MS);
+                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_HARD_RST_PREPARE);
                 // Trong vòng 20s, không onboard thì trở về trạng thái cũ
-                if (pdTICKS_TO_MS(xTaskGetTickCount()) - start_time > 20000) {
-                    ESP_LOGW(TAG, "Không onboard trong 20s, trở về trạng thái cũ");
+                if (pdTICKS_TO_MS(xTaskGetTickCount()) - start_time > 2*60*1000) {
+                    ESP_LOGW(TAG, "Không onboard trong 2 phút, trở về trạng thái cũ");
                     oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_CFG_MESH_DONE);
                     oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
                     vTaskDelay(1000 / portTICK_PERIOD_MS);
                     esp_restart();
                 }
-            } else {
-                oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
-                vTaskDelay(1000 / portTICK_PERIOD_MS);
             }
-        } else {
-            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_ONBOARDING);
-            vTaskDelay(500 / portTICK_PERIOD_MS);
-            oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
-            vTaskDelay(500 / portTICK_PERIOD_MS);
         }
+        vTaskDelay(200 / portTICK_PERIOD_MS);
     }
 }
 
@@ -224,9 +221,6 @@ static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score)
         }
     }
 }
-
-
-#endif
 
 // Task xử lý voice command trong app_main
 static void oxii_voice_handler_task(void *args)
@@ -306,7 +300,7 @@ static void oxii_voice_handler_task(void *args)
          }
      }
 }
-
+#endif
 
 static void oxii_coexistence_init(void) 
 {

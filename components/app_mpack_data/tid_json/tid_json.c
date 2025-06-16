@@ -6,9 +6,13 @@
 static const char *TAG = "TID_JSON";
 
 // Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
-int tid_json_get_tid_code(const char* json_str) 
+int tid_json_get_tid_code(const char* json_str, size_t length) 
 {
-    cJSON *root = cJSON_Parse(json_str);
+    char tmp[256];
+    memcpy(tmp, json_str, length);
+    tmp[length] = '\0';
+    
+    cJSON *root = cJSON_Parse(tmp);
     if (root == NULL) {
         return -1;
     }
@@ -166,25 +170,55 @@ bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len,
     }
     tid_data->addr = (uint16_t)adr_obj->valueint;
 
-    // Parse cmd array
-    cJSON *cmd_array = cJSON_GetObjectItem(target_obj, "cmd");
-    if (!cmd_array || !cJSON_IsArray(cmd_array)) {
-        ESP_LOGW(TAG, "⚠️ Không có 'cmd' hoặc không phải mảng");
+    // Parse cmd - có thể là mảng hoặc object
+    cJSON *cmd_obj = cJSON_GetObjectItem(target_obj, "cmd");
+    if (!cmd_obj) {
+        ESP_LOGW(TAG, "⚠️ Không có trường 'cmd'");
         cJSON_Delete(root);
         return false;
     }
-    int cmd_count = cJSON_GetArraySize(cmd_array);
-    if (cmd_count > 200) cmd_count = 200; // Giới hạn số lệnh
-    tid_data->cmd_length = cmd_count;
 
-    for (int i = 0; i < cmd_count; i++) {
-        cJSON *cmd_item = cJSON_GetArrayItem(cmd_array, i);
-        if (!cmd_item || !cJSON_IsNumber(cmd_item)) {
-            ESP_LOGW(TAG, "⚠️ Lệnh cmd[%d] không hợp lệ", i);
+    if (cJSON_IsArray(cmd_obj)) {
+        // Định dạng cũ - cmd là mảng số
+        int cmd_count = cJSON_GetArraySize(cmd_obj);
+        if (cmd_count > 200) cmd_count = 200; // Giới hạn số lệnh
+        tid_data->cmd_length = cmd_count;
+
+        for (int i = 0; i < cmd_count; i++) {
+            cJSON *cmd_item = cJSON_GetArrayItem(cmd_obj, i);
+            if (!cmd_item || !cJSON_IsNumber(cmd_item)) {
+                ESP_LOGW(TAG, "⚠️ Lệnh cmd[%d] không hợp lệ", i);
+                cJSON_Delete(root);
+                return false;
+            }
+            tid_data->cmd[i] = (uint8_t)cmd_item->valueint;
+        }
+    } else if (cJSON_IsObject(cmd_obj)) {
+        // Định dạng mới - cmd là object JSON, lưu thành chuỗi
+        char *cmd_json_str = cJSON_Print(cmd_obj);
+        if (!cmd_json_str) {
+            ESP_LOGW(TAG, "⚠️ Không thể chuyển cmd object thành chuỗi");
             cJSON_Delete(root);
             return false;
         }
-        tid_data->cmd[i] = (uint8_t)cmd_item->valueint;
+        
+        // Copy chuỗi JSON vào buffer cmd
+        size_t json_len = strlen(cmd_json_str);
+        if (json_len >= sizeof(tid_data->cmd)) {
+            ESP_LOGW(TAG, "⚠️ Chuỗi JSON quá dài (%zu bytes)", json_len);
+            free(cmd_json_str);
+            cJSON_Delete(root);
+            return false;
+        }
+        
+        strcpy(tid_data->cmd, cmd_json_str);
+        tid_data->cmd_length = json_len;
+        
+        free(cmd_json_str);
+    } else {
+        ESP_LOGW(TAG, "⚠️ Trường 'cmd' không phải mảng hoặc object");
+        cJSON_Delete(root);
+        return false;
     }
 
     cJSON_Delete(root);

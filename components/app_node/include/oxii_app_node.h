@@ -5,6 +5,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
+#include "freertos/semphr.h"
+#include "freertos/queue.h"
 
 #include "oxii_common.h"
 #include "oxii_database.h"
@@ -25,11 +27,25 @@ extern "C" {
 
 /* Exported macro ------------------------------------------------------------*/
 
+/* Extern Variables ----------------------------------------------------------*/
+// Biến quản lý BLE Mesh
+extern oxii_mesh_node_prov_t node_prov;
+
+// Biến quản lý Cronjob
+extern oxii_cron_job_t cronjob_list[OXII_CRONJOB_MAX_LENGTH];
+extern SemaphoreHandle_t cronjob_semaphore;
+
+// Biến quản lý Button và Label
+extern oxii_button_command_t button_cmd;
+
+/* Exported Functions --------------------------------------------------------*/
 // Xử lý ở Core 1, phụ trách:
 //  - Truyền nhận UART
 //  - Điều khiển LED
 //  - Giao tiếp MQTT (Chỉ có gateway node)
 void oxii_app_node_task(void *args);
+
+void node_cronjob_task(void *args);
 
 #ifdef __cplusplus
 }

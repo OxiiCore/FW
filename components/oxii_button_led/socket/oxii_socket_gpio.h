@@ -15,11 +15,14 @@
 #define OXII_SOCKET_2_RELAY             GPIO_NUM_4
 
 #define OXII_SOCKET_1_BUTTON            GPIO_NUM_14
-#define OXII_SOCKET_2_BUTTON            GPIO_NUM_27
+#define BUTTON_CTRL_SOCKET              GPIO_NUM_27
 
 
 void oxii_socket_gpio_init(void);
 oxii_button_command_t oxii_socket_gpio_get_command(void);
-void oxii_socket_gpio_set_socket_state(uint8_t socket_id, bool socket_state);
+void oxii_socket_gpio_set_socket_state(bool socket_state);
 void oxii_socket_gpio_lock_touch(bool is_lock);
+
+// LED Blink API (chỉ cho Button 1)
+void oxii_socket_gpio_start_blink(oxii_led_indicator_t indicator);
 

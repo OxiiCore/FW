@@ -24,18 +24,17 @@ extern "C" {
 #define OXII_MQTT_TOPIC_IR_CONFIG           "saveNonAcIR"    // Topic đẩy các lệnh IR
 #define OXII_MQTT_TOPIC_CHECK_ALIVE         "Check_Alive"
 
-#define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
-#define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
-#define OXII_MQTT_TOPIC_MESH_VOICE_SETTING  "f_voice_setting"               // Topic cài đặt các lệnh điều khiển theo voice
+// #define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
+// #define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
+// #define OXII_MQTT_TOPIC_MESH_VOICE_SETTING  "f_voice_setting"               // Topic cài đặt các lệnh điều khiển theo voice
 
 // Topic đẩy thông tin của Mesh Gateway lên
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_ROLE   "bleMeshGateway"
-#define OXII_MQTT_TOPIC_MESH_GET_LIST_NODE "bleMeshGetListNode"
+#define OXII_MQTT_TOPIC_MESH_GET_LIST_NODE  "bleMeshGetListNode"
 #define OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO "bleMeshListNode"
 
 #define OXII_MQTT_TOPIC_MESH_CONTROL        "bleMeshControl"     // Gửi lệnh TID lên server
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_PROV   "provisioning_mesh"
-#define OXII_MQTT_TOPIC_BLE_MESH_INFO       "bleMeshInfo"
 
 
 // AWS MQTT Configuration
@@ -57,6 +56,19 @@ typedef struct {
     char model_name[32];    // Model name: "SONY_RM_839"
 } oxii_ir_data_t;
 
+// Struct đơn giản cho IR command từ MQTT
+typedef struct {
+    char protocol[16];      // Protocol name: "SAMSUNG", "NEC", etc.
+    uint32_t data;          // IR code: 0xE0E06798
+    uint8_t bits;           // Number of bits: 32
+    uint8_t repeat;         // Repeat count: 0, 1, 2...
+} oxii_ir_cmd_t;
+
+typedef struct {
+    size_t len;
+    uint8_t data[256];
+} oxii_mqtt_event_data_t;
+
 ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
 typedef enum {
     OXII_MQTT_EVT_UNKNOWN = 0,
@@ -66,7 +78,8 @@ typedef enum {
     OXII_MQTT_EVT_LOCK_TOUCH,   
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
-    OXII_MQTT_EVT_IR_CONFIG,            // Server gửi cấu hình IR
+    OXII_MQTT_EVT_IR_CONFIG,            // Server gửi cấu hình IR (dữ liệu phức tạp)
+    OXII_MQTT_EVT_IR_SEND,              // Server gửi lệnh IR đơn giản (IRsend)
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
     OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
     OXII_MQTT_EVT_MESH_TID_ONOFF,       // Server gửi lệnh điều khiển
@@ -91,8 +104,6 @@ void oxii_mqtt_publish_switch_lock(uint8_t status);
 // Kích hoạt bảo hành
 void oxii_mqtt_publish_active_warranty(uint32_t mins);
 
-// Xác nhận lập lịch thành công
-void oxii_mqtt_publish_confirm_cronjob(uint8_t act, uint8_t idx, uint8_t status);
 
 // Đẩy thông tin về Access Point
 void oxii_mqtt_publish_ap_info(char *ssid, char *mac, char *ip);
@@ -132,6 +143,14 @@ void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
  * @return true nếu parse thành công, false nếu thất bại
  */
 bool oxii_ir_data_parse(const char *json_str, oxii_ir_data_t *ir_data);
+
+/**
+ * @brief Parse JSON string từ MQTT thành ir_cmd struct đơn giản
+ * @param json_str Chuỗi JSON đầu vào (format: {"d":{"Protocol":"SAMSUNG","Data":"0xE0E06798","Bits":32,"Repeat":0}})
+ * @param ir_cmd Struct đầu ra chứa IR command đã parse
+ * @return true nếu parse thành công, false nếu thất bại
+ */
+bool oxii_ir_cmd_parse(const char *json_str, oxii_ir_cmd_t *ir_cmd);
 
 #ifdef __cplusplus
 }

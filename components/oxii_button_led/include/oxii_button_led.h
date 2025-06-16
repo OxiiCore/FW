@@ -26,11 +26,12 @@ typedef enum {
 
 typedef enum {
     OXII_LED_INDICATOR_OFF = 0,
-    OXII_LED_INDICATOR_DISCONNECTED_AP,
-    OXII_LED_INDICATOR_DISCONNECTED_INTERNET,
-    OXII_LED_INDICATOR_MESH_GATEWAY,
-    OXII_LED_INDICATOR_MESH_NODE,
-    OXII_LED_INDICATOR_MESH_ONBOARDING, // Đang onboard
+    OXII_LED_INDICATOR_ONBOARD_NONE,        // Chưa onboard
+    OXII_LED_INDICATOR_ONBOARDING,          // Đang onboard
+    OXII_LED_INDICATOR_ONBOARD_DONE,        // Đã onboard
+    OXII_LED_INDICATOR_HARD_RST_PREPARE,    // chế độ Hard reset, chờ onboard
+    OXII_LED_INDICATOR_MESH_GATEWAY,        // Thiết bị là Gateway
+    OXII_LED_INDICATOR_MESH_NODE,           // Thiết bị là Node
 } oxii_led_indicator_t;
 
 typedef struct {

@@ -22,10 +22,19 @@
                                      | (1ULL << OXII_LED_RGB_GREEN_PIN) \
                                      | (1ULL << OXII_LED_RGB_BLUE_PIN))
 
-#define OXII_LED_RGB_ON(led)        do { gpio_set_level(led, 0); } while (0);
-#define OXII_LED_RGB_OFF(led)       do { gpio_set_level(led, 1); } while (0);
+#define OXII_LED_RGB_ON(led)                do { gpio_set_level(led, 0); } while (0);
+#define OXII_LED_RGB_OFF(led)               do { gpio_set_level(led, 1); } while (0);
+#define OXII_LED_RGB_BLINK(led, state)      do { gpio_set_level(led, state); } while (0);
 
 static const char *TAG = "OXII_UART_TOUCH";
+
+#define BLINK_FAST_MS           250   // Blink nhanh
+#define BLINK_NORMAL_MS         500   // Blink bình thường  
+#define BLINK_SLOW_MS           1000  // Blink chậm
+#define BLINK_VERY_SLOW_MS      2000  // Blink rất chậm
+static uint32_t blink_interval, last_blink_time;
+static uint8_t led_indicator = 0;
+static bool blink_led_state;
 
 // Touch command structure
 // [UP,W_SWITCH,1:0][UP,f_pwrSwitch,0]
@@ -155,7 +164,7 @@ static void oxii_switch_uart_event_task(void *arg)
     while (1)
     {
         // Wait for event from queue with timeout
-        if (xQueueReceive(touch_queue, (void *)&event, portMAX_DELAY)) {
+        if (xQueueReceive(touch_queue, (void *)&event, pdMS_TO_TICKS(OXII_UART_TOUCH_TIMEOUT_MS))) {
             memset(rx_data, 0, OXII_UART_TOUCH_BUF_SIZE);
 
             switch (event.type) {
@@ -182,6 +191,22 @@ static void oxii_switch_uart_event_task(void *arg)
                     break;
             }
         }
+
+        if (led_indicator) {
+            uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
+            if (current_time - last_blink_time >= blink_interval) {
+                if (led_indicator == OXII_LED_INDICATOR_HARD_RST_PREPARE) {
+                    OXII_LED_RGB_BLINK(OXII_LED_RGB_RED_PIN, blink_led_state);
+                } else if (led_indicator == OXII_LED_INDICATOR_ONBOARDING) {
+                    OXII_LED_RGB_BLINK(OXII_LED_RGB_BLUE_PIN, blink_led_state);
+                    OXII_LED_RGB_BLINK(OXII_LED_RGB_GREEN_PIN, blink_led_state);
+                    OXII_LED_RGB_BLINK(OXII_LED_RGB_RED_PIN, blink_led_state);
+                }
+                blink_led_state = !blink_led_state;
+                last_blink_time = current_time;
+            }
+        }
+        
         vTaskDelay(100 / portTICK_PERIOD_MS);
     }
     
@@ -312,6 +337,38 @@ void oxii_led_rgb_set_color(oxii_led_rgb_color_t color)
 	}
 }
 
+void oxii_led_rgb_set_color_by_indicator(oxii_led_indicator_t indicator)
+{
+    led_indicator = indicator;
+
+    switch (indicator) {
+        case OXII_LED_INDICATOR_OFF:
+            led_indicator = 0;
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_OFF);
+            break;
+        case OXII_LED_INDICATOR_ONBOARD_NONE:
+            led_indicator = 0;
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_ON_ALL);
+            break;
+        case OXII_LED_INDICATOR_HARD_RST_PREPARE:
+            blink_interval = BLINK_NORMAL_MS;
+            break;
+        case OXII_LED_INDICATOR_ONBOARDING:
+            blink_interval = BLINK_FAST_MS;
+            break;
+        case OXII_LED_INDICATOR_MESH_GATEWAY:
+            led_indicator = 0;
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_GREEN);
+            break;
+        case OXII_LED_INDICATOR_MESH_NODE:
+            led_indicator = 0;
+            oxii_led_rgb_set_color(OXII_LED_RGB_COLOR_BLUE);
+            break;
+        default:
+            break;
+    }
+}
+
 static void oxii_led_init(void)
 {
     gpio_config_t io_conf;
@@ -400,6 +457,7 @@ static void oxii_process_touch_command(const oxii_touch_data_t* cmd)
                     // Đặt bit
                     touch_command.button_state |= (1 << bit_pos);
                 }
+                ESP_LOGI(TAG, "Nút nhấn %d trạng thái %d", cmd->value1, cmd->value2);
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_LOCK_TOUCH) == 0) {
                 touch_command.is_lock = cmd->value1;
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_RESTORE_MODE) == 0) {

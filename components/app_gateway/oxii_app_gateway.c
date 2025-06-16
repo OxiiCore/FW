@@ -12,7 +12,7 @@ static void app_init_wifi_mqtt_task(void *args);
 static void app_publish_init_data(void);
 static int8_t app_remove_mesh_node(uint16_t addr);
 static void app_process_timer_check_nodes(void);
-static void app_parse_mesh_json_data(char *json_string, uint8_t length);
+static void app_parse_mesh_json_data(char *json_string, size_t length);
 static void app_operation_timer_callback(TimerHandle_t x_timer);
 static void app_mqtt_event_handler(void* handler_args,
                                     esp_event_base_t base,
@@ -25,8 +25,7 @@ static void handle_mqtt_connected(void);
 static void handle_mqtt_disconnected(void);
 static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
-static void handle_mesh_set_cronjob(const char* json_data);
-static void handle_mesh_command_tid(const char* json_data);
+static void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
 // ============== BIẾN QUẢN LÝ TRẠNG THÁI HỆ THỐNG ==============
 static struct {
@@ -43,14 +42,20 @@ static oxii_device_info_t *device_info = NULL;
 #define GATEWAY_TIME_TO_CHECK_ALIVE   45000    // 45s
 #define COUNTER_TO_CHECK_ALIVE        3  
 #define RETRY_TX_MESH_NODE            4         // Số lần gửi lại lệnh tới node
-#define RETRY_TX_MESH_NODE_TIME       1200
+#define RETRY_TX_MESH_NODE_TIME 1000  // 1s
+#define RETRY_INTERVAL_MS 100         // Khoảng cách giữa các lệnh retry
+#define MAX_RETRY_PER_CYCLE 5         // Số lệnh retry tối đa trong 1 chu kỳ
 
 static oxii_mesh_node_prov_t node_prov;
 oxii_ble_mesh_node_info_t gateway[MAX_DEVICE_ON_BLE_MESH];
+
 uint8_t number_of_node = 1;
 static QueueHandle_t mesh_msg_queue;
 char net_key[35] = {0}; 
 char app_key[35] = {0};
+
+
+
 static uint32_t retry_tx_tick;
 
 // ============== BIẾN QUẢN LÝ MQTT ==============
@@ -65,15 +70,6 @@ static SemaphoreHandle_t cronjob_semaphore = NULL;
 
 // ============== BIẾN QUẢN LÝ BUTTON VÀ LABEL ==============
 oxii_button_label_group_t btn_label_group;
-
-// ============== CÁC HÀM INLINE TỐI ƯU ==============
-// Tối ưu thời gian xử lý button
-static inline void app_process_button_state(oxii_button_command_t button_cmd) 
-{
-    gateway[0].button_state = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
-    oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
-    
-}
 
 // ============== TRIỂN KHAI CÁC HÀM ==============
 
@@ -118,13 +114,22 @@ static void app_process_timer_check_nodes(void)
 //  - Chỉ có Gateway được kết nối wifi
 void oxii_app_gateway_task(void *args)
 {
+#if defined(OXII_SOCKET_M2_V1)
+    oxii_button_command_t button_cmd = {
+        .button_id = 1,
+        .button_state = 0,
+    };
+    gateway[0].button_state = 16;
+#elif defined(OXII_SWITCH_V4)
     oxii_button_command_t button_cmd = {0};
+#endif
+
     device_info = (oxii_device_info_t*)args;
 
     // Tạo Queue để nhận dữ liệu từ BLE mesh
     mesh_msg_queue = xQueueCreate(50, sizeof(ble_mesh_tx_rx_msg_t));
     oxii_ble_mesh_queue_init(mesh_msg_queue);
-
+    
     oxii_rtc_time_init(true);
     oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_GATEWAY);
 
@@ -171,12 +176,12 @@ void oxii_app_gateway_task(void *args)
         if (btn_tmp.action == OXII_BUTTON_ACTION_SWITCH) {
             button_cmd.button_id = btn_tmp.button_id;
             button_cmd.button_state = btn_tmp.button_state;
-            app_process_button_state(button_cmd);
+            gateway[0].button_state = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
+            oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
         } else if (btn_tmp.action == OXII_BUTTON_ACTION_HARD_RESET) {
-            ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
+            ESP_LOGI(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
             oxii_database_write_is_hard_rst(OXII_HARD_RST_PREPARE);
-            // oxii_database_erase_mesh_core();
             vTaskDelay(300 / portTICK_PERIOD_MS);
             esp_restart();
         }
@@ -208,10 +213,9 @@ void oxii_app_gateway_task(void *args)
             } 
         }
 
+        // Xử lý retry mỗi 1 giây
         if (pdTICKS_TO_MS(xTaskGetTickCount()) - retry_tx_tick > RETRY_TX_MESH_NODE_TIME) {
-            // Nếu quá 1s không nhận được dữ liệu thì gửi lại
-            for (size_t i = 1; i < MAX_DEVICE_ON_BLE_MESH; i++) {
-                // Chỉ retry cho node còn alive
+            for (size_t i = 1; i < number_of_node; i++) {
                 if (!gateway[i].is_alive) {
                     // Node không alive -> clear tất cả retry
                     for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
@@ -235,6 +239,9 @@ void oxii_app_gateway_task(void *args)
                         oxii_mesh_tid_control_onoff_set(gateway[i].addr, switch_id, switch_state);
                         ESP_LOGI("Gateway mesh", "Gửi lại lệnh nút %d tới Node %d (retry: %d)", 
                                 btn_idx + 1, gateway[i].addr, gateway[i].retry_cnt[btn_idx]);
+                        
+                        // Thêm delay nhỏ giữa các lệnh để tránh collision
+                        vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(50, 100)));
                     }
                 }
             }
@@ -306,8 +313,6 @@ static void app_init_wifi_mqtt_task(void *args)
                                             pdMS_TO_TICKS(10000)        
                                         );
         if (ux_bit & OXII_RADIO_EVT_WIFI_GOT_IP_BIT) {
-            // Chỉ gọi 1 lần
-            ESP_LOGW(TAG, "Đã có IP");
             if (!is_init_sntp) {
                 is_init_sntp = true;
                 ESP_LOGW(TAG, "Khởi tạo SNTP và MQTT khi có IP");
@@ -342,9 +347,9 @@ static int8_t app_remove_mesh_node(uint16_t addr)
 }
 
 
-static void app_parse_mesh_json_data(char *json_string, uint8_t length)
+static void app_parse_mesh_json_data(char *json_string, size_t length)
 {
-    int ret = tid_json_get_tid_code(json_string);
+    int ret = tid_json_get_tid_code(json_string, length);
     switch (ret) {
         case TID_CTRL_ONOFF_SET: {
             oxii_mqtt_mesh_tid_onoff_t tid_data = {0};
@@ -374,7 +379,7 @@ static void app_parse_mesh_json_data(char *json_string, uint8_t length)
                             // Lưu lệnh cho từng nút riêng biệt
                             for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
                                 if ((switch_id >> btn_idx) & 0x01) {
-                                    // Nút này được điều khiển - giữ nguyên format gốc
+                                    // Nút này được điều khiển
                                     uint8_t btn_command = ((1 << btn_idx) << 4) | ((switch_state >> btn_idx) & 0x01 ? (1 << btn_idx) : 0);
                                     gateway[is_node_exist].data_to_send[btn_idx] = btn_command;
                                     gateway[is_node_exist].retry_cnt[btn_idx] = RETRY_TX_MESH_NODE;
@@ -385,7 +390,6 @@ static void app_parse_mesh_json_data(char *json_string, uint8_t length)
                         }
                     }
                 }
-                retry_tx_tick = pdTICKS_TO_MS(xTaskGetTickCount());
             }
             break;
         }
@@ -453,6 +457,20 @@ static void app_parse_mesh_json_data(char *json_string, uint8_t length)
                     oxii_mesh_tid_control_onoff_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
                     vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(60, 80)));
                     oxii_mesh_tid_control_onoff_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
+                }
+            }
+            break;
+        }
+
+        case TID_SYSTEM_CRONJOB_SET: {
+            oxii_mqtt_mesh_tid_setting_t tid_data = {0};
+            if (oxii_parse_json_mesh_tid_setting_data(json_string, length, &tid_data)) {
+                // Nếu gửi cho gateway
+                if (tid_data.addr == gateway[0].addr) {
+                    handle_mesh_set_cronjob((const char*)tid_data.cmd, tid_data.cmd_length);
+                } else {
+                    oxii_mesh_tid_mesh_send_cmd_from_mqtt(tid_data.addr, TID_SYSTEM_CRONJOB_SET, 
+                                                          (uint8_t*)tid_data.cmd, tid_data.cmd_length);
                 }
             }
             break;
@@ -530,15 +548,9 @@ static void app_mqtt_event_handler(void* handler_args,
             tid_update_list_node_to_mqtt();
             break;
 
-        case OXII_MQTT_EVT_MESH_SET_CRONJOB: {
-            const char* json_data = (const char*)event_data;
-            handle_mesh_set_cronjob(json_data);
-            break;
-        }
-
         case OXII_MQTT_EVT_MESH_COMMAND_TID: {
-            const char* json_data = (const char*)event_data;
-            handle_mesh_command_tid(json_data);
+            oxii_mqtt_event_data_t* evt_payload = (oxii_mqtt_event_data_t*)event_data;
+            app_parse_mesh_json_data((char*)evt_payload->data, evt_payload->len);
             break;
         }
 
@@ -603,12 +615,10 @@ static void handle_lock_touch(uint8_t value)
     oxii_mqtt_publish_switch_lock(value);
 }
 
-static void handle_mesh_set_cronjob(const char* json_data)
+static void handle_mesh_set_cronjob(const char* json_data, size_t length)
 {
     oxii_cron_job_t new_cronjob = {0};
-    bool ret = oxii_cronjob_parse_from_json(json_data, &new_cronjob);
-    
-    oxii_mqtt_publish_confirm_cronjob(new_cronjob.action, new_cronjob.index, ret);
+    bool ret = oxii_cronjob_parse_from_json(json_data, length, &new_cronjob);
     
     if (ret) {
         oxii_print_cronjob_data(&new_cronjob);
@@ -625,11 +635,8 @@ static void handle_mesh_set_cronjob(const char* json_data)
         
         ESP_LOGI(TAG, "📅 Cronjob %s: idx=%d", 
                 new_cronjob.action == 3 ? "DELETED" : "SET", new_cronjob.index);
+        
+        oxii_mqtt_publish_mesh_confirm_tid(gateway[0].addr, TID_SYSTEM_CRONJOB_SET, 0);
     }
-}
-
-static void handle_mesh_command_tid(const char* json_data)
-{
-    app_parse_mesh_json_data((char*)json_data, strlen(json_data));
 }
 
