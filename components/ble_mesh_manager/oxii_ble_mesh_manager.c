@@ -47,7 +47,7 @@ static esp_ble_mesh_cfg_srv_t config_server = {
     /* 2 transmissions with 10ms interval */
     .net_transmit = ESP_BLE_MESH_TRANSMIT(2, 20),
     .relay = ESP_BLE_MESH_RELAY_ENABLED,
-    .relay_retransmit = ESP_BLE_MESH_TRANSMIT(3, 30),
+    .relay_retransmit = ESP_BLE_MESH_TRANSMIT(2, 20),
     .beacon = ESP_BLE_MESH_BEACON_ENABLED,
 #if defined(CONFIG_BLE_MESH_GATT_PROXY_SERVER)
     .gatt_proxy = ESP_BLE_MESH_GATT_PROXY_ENABLED,
@@ -60,24 +60,26 @@ static esp_ble_mesh_cfg_srv_t config_server = {
 
 static esp_ble_mesh_client_t user_prop_client;
 ESP_BLE_MESH_MODEL_PUB_DEFINE(user_prop_cli_pub, 2 + 1, ROLE_NODE);
+
+
+NET_BUF_SIMPLE_DEFINE_STATIC(property_value_buf, 200);
 static esp_ble_mesh_generic_property_t user_properties[] = {
     {
         .id = 0, // Property ID 
-        .user_access = ESP_BLE_MESH_GEN_USER_ACCESS_READ_WRITE, 
+        .user_access = ESP_BLE_MESH_GEN_USER_ACCESS_READ_WRITE,
+        .val = &property_value_buf, // Sử dụng đúng field name
     }
 };
 ESP_BLE_MESH_MODEL_PUB_DEFINE(user_prop_pub_1, 2 + 3, ROLE_NODE);
 static esp_ble_mesh_gen_user_prop_srv_t user_prop_svr_1 = {
     .properties = user_properties, // Danh sách properties
     .property_count = 1,           // Số lượng properties
-};
+}; 
 
 static esp_ble_mesh_model_t root_models[] = {
     ESP_BLE_MESH_MODEL_CFG_SRV(&config_server),
     ESP_BLE_MESH_MODEL_GEN_USER_PROP_SRV(&user_prop_pub_1, &user_prop_svr_1),
     ESP_BLE_MESH_MODEL_GEN_PROPERTY_CLI(&user_prop_cli_pub, &user_prop_client),
-    // ESP_BLE_MESH_MODEL_GEN_USER_PROP_CLI
-    //ESP_BLE_MESH_MODEL_GEN_ONOFF_CLI(&onoff_cli_pub, &onoff_client),
 };
 static esp_ble_mesh_elem_t elements[] = {
     ESP_BLE_MESH_ELEMENT(0, root_models, oxii_models),
@@ -103,9 +105,16 @@ static QueueHandle_t ble_mesh_queue = NULL;
 static SemaphoreHandle_t ble_mesh_sem = NULL;
 
 static QueueHandle_t ble_mesh_tx_queue = NULL;
-static uint32_t last_tick_gatt_proxy;   // Thời gian cuối cùng GATT Proxy được kích hoạt
 static bool is_send_to_mobile = false;
 
+// Callback này gọi trong stack: host\bluedroid\stack\btu\btu_hcif.c
+void oxii_ble_mesh_handle_disconnect_event(uint16_t handle, uint8_t reason)
+{
+    ESP_LOGW(TAG, "🔗 GATT proxy disconnected: %d, %d", handle, reason);
+    if (reason == 0x13) { // Đứt kết nối từ moible app
+        is_send_to_mobile = false;
+    }
+}
 
 static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                                           esp_ble_mesh_prov_cb_param_t *param)
@@ -148,14 +157,18 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             break;
 
         case ESP_BLE_MESH_NODE_BIND_APP_KEY_TO_MODEL_COMP_EVT:
+            ESP_LOGI(TAG, "🔑 App key bind complete - Model idx: %d, Key idx: %d", model_idx_to_bind, key_idx_to_bind);
+            
             if (model_idx_to_bind == 0) {
                 model_idx_to_bind++;
                 if (key_idx_to_bind == OXII_BLE_MESH_KEY_INDEX_SECONDARY) {
+                    ESP_LOGI(TAG, "🔑 Binding OXII Client model with SECONDARY key");
                     esp_ble_mesh_node_bind_app_key_to_local_model(node_prov.addr,
                                                             CID_SMARTHIZ,
                                                             OXII_MESH_MODEL_ID_CLIENT,
                                                             OXII_BLE_MESH_KEY_INDEX_SECONDARY);
                 } else {
+                    ESP_LOGI(TAG, "🔑 Binding Generic Property Client with PRIMARY key");
                     esp_ble_mesh_node_bind_app_key_to_local_model(node_prov.addr,
                                                             0xFFFF,
                                                             ESP_BLE_MESH_MODEL_ID_GEN_PROP_CLI,
@@ -163,6 +176,7 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                 }
             } else if (model_idx_to_bind == 1) {
                 if (key_idx_to_bind == OXII_BLE_MESH_KEY_INDEX_PRIMARY) {
+                    ESP_LOGI(TAG, "🔑 All PRIMARY models bound, creating SECONDARY net key");
                     uint8_t low, high;
                     if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
                         low = node_prov.addr & 0x00FF;
@@ -177,6 +191,7 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                     }
                     esp_ble_mesh_node_add_local_net_key(net_key_secondary, OXII_BLE_MESH_KEY_INDEX_SECONDARY);
                 } else {
+                    ESP_LOGI(TAG, "🎉 All app key binding completed successfully!");
                     onboard = OXII_ONBOARD_PROCESS_CFG_MESH_DONE;
                     oxii_database_write_onboard_process(onboard);
                     oxii_database_write_mesh_node_prov(node_prov);
@@ -224,30 +239,14 @@ static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
             }
             
             // Smart queue strategy: Non-blocking with fallback
-            if (xQueueSend(ble_mesh_queue, &msg, 0) != pdTRUE) {
-                // Queue full - try to make space by removing oldest message
-                ble_mesh_tx_rx_msg_t dummy;
-                if (xQueueReceive(ble_mesh_queue, &dummy, 0) == pdTRUE) {
-                    // Successfully removed old message, try to add new one
-                    if (xQueueSend(ble_mesh_queue, &msg, 0) != pdTRUE) {
-                        ESP_LOGW(TAG, "RX queue still full after cleanup");
-                    }
-                } else {
-                    ESP_LOGW(TAG, "RX queue full, message dropped");
-                }
+            if (xQueueSend(ble_mesh_queue, &msg, pdMS_TO_TICKS(1000)) != pdTRUE) {
+                ESP_LOGW(TAG, "ble_mesh_queue queue full");
             }
             break;
         }
         
-        case ESP_BLE_MESH_CLIENT_MODEL_SEND_TIMEOUT_EVT:
-            ESP_LOGW(TAG, "⏰ BLE Mesh send timeout - releasing semaphore");
-            xSemaphoreGive(ble_mesh_sem);
-            break;
-            
+        case ESP_BLE_MESH_CLIENT_MODEL_SEND_TIMEOUT_EVT: 
         case ESP_BLE_MESH_MODEL_SEND_COMP_EVT:
-            if (param->model_send_comp.err_code != ESP_OK) {
-                ESP_LOGW(TAG, "❌ BLE Mesh send complete with error: %d", param->model_send_comp.err_code);
-            }
             xSemaphoreGive(ble_mesh_sem);
             break;
         default:
@@ -255,18 +254,26 @@ static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
     }
 }
 
-NET_BUF_SIMPLE_DEFINE_STATIC(property_value_buf, 100);
+
 
 static void oxii_ble_mesh_generic_server_cb(esp_ble_mesh_generic_server_cb_event_t event,
                                             esp_ble_mesh_generic_server_cb_param_t *param)
 {
     switch (event) {
+        case ESP_BLE_MESH_GENERIC_SERVER_RECV_GET_MSG_EVT:
+            ESP_LOGI(TAG, "📱 Nhận GET message từ mobile app");
+            break;
+            
         case ESP_BLE_MESH_GENERIC_SERVER_RECV_SET_MSG_EVT: {
+            ESP_LOGI(TAG, "📱 Nhận SET message từ mobile app");
+            
             if (param->value.set.user_property.property_value->len > 190) {
                 ESP_LOGE(TAG, "Bản tin mobile app gửi quá dài %d", param->value.set.user_property.property_value->len);
                 return;
             }
 
+            ESP_LOGI("📱Mobile data", "%.*s", param->value.set.user_property.property_value->len, 
+                                              param->value.set.user_property.property_value->data);
             ble_mesh_tx_rx_msg_t msg = {
                                     .role = OXII_BLE_MESH_ROLE_MOBILE_APP,
                                     .length = param->value.set.user_property.property_value->len,
@@ -276,27 +283,18 @@ static void oxii_ble_mesh_generic_server_cb(esp_ble_mesh_generic_server_cb_event
                         param->value.set.user_property.property_value->len);
 
             if (ble_mesh_queue == NULL) {
+                ESP_LOGE(TAG, "❌ ble_mesh_queue is NULL");
                 break;
             }
             
-            // Priority queue for mobile app (more important)
-            if (xQueueSend(ble_mesh_queue, &msg, 0) != pdTRUE) {
-                // Queue full - mobile app messages have priority, remove oldest
-                ble_mesh_tx_rx_msg_t dummy;
-                if (xQueueReceive(ble_mesh_queue, &dummy, 0) == pdTRUE) {
-                    if (xQueueSend(ble_mesh_queue, &msg, 0) != pdTRUE) {
-                        ESP_LOGW(TAG, "Mobile RX queue still full after cleanup");
-                    }
-                } else {
-                    ESP_LOGW(TAG, "Mobile RX queue full, message dropped");
-                }
+            if (xQueueSend(ble_mesh_queue, &msg, pdMS_TO_TICKS(1000)) != pdTRUE) {
+                ESP_LOGW(TAG, "ble_mesh_queue queue full");
             }
-            ESP_LOGI(TAG, "Nhận được bản tin điều khiển từ mobile app");
             is_send_to_mobile = true;
-            last_tick_gatt_proxy = pdTICKS_TO_MS(xTaskGetTickCount());
             break;
         }
         default:
+            ESP_LOGW(TAG, "📱 Unknown generic server event: %d", event);
             break;
     }
 }
@@ -325,17 +323,14 @@ static void ble_mesh_tx_task(void *arg)
                         xSemaphoreGive(ble_mesh_sem);
                         ESP_LOGW(TAG, "TX mesh error: %s", esp_err_to_name(err));
                     }
-                    // if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
-                    //     vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(30, 50)));
-                    // }
-                } else {
-                    ESP_LOGW(TAG, "Mesh semaphore timeout - dropping message");
+                    if (msg.length > 20) {
+                        // Delay cho bản tin cần 3 segment
+                        vTaskDelay(pdMS_TO_TICKS(1200));
+                    }
                 }
             } else {
                 // Mobile app message
-                if (!oxii_ble_mesh_is_need_to_send_to_mobile()) {
-                    ESP_LOGW(TAG, "Mobile app connection timeout or not ready");
-                    is_send_to_mobile = false;
+                if (is_send_to_mobile == false) {
                     continue;
                 }
 
@@ -358,9 +353,7 @@ static void ble_mesh_tx_task(void *arg)
 
                     esp_err_t err = esp_ble_mesh_generic_client_set_state(&common, &set);
                                         
-                    if (err != ESP_OK) {
-                        ESP_LOGE(TAG, "❌ Mobile app TX failed: %s (0x%x)", esp_err_to_name(err), err);
-                        
+                    if (err != ESP_OK) {    
                         // Thử reset GATT proxy nếu lỗi
                         if (err == ESP_ERR_INVALID_STATE) {
                             ESP_LOGW(TAG, "🔄 Trying to reset GATT proxy connection");
@@ -370,7 +363,7 @@ static void ble_mesh_tx_task(void *arg)
                         xSemaphoreGive(ble_mesh_sem);
                     } else {
                         // Tăng delay để đảm bảo TX hoàn thành
-                        vTaskDelay(pdMS_TO_TICKS(1000));  
+                        vTaskDelay(pdMS_TO_TICKS(2000));  
                         ESP_LOGI(TAG, "🔓 UNACK message - manual semaphore release");
                         xSemaphoreGive(ble_mesh_sem);
                     }
@@ -391,7 +384,7 @@ static void oxii_ble_gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap
 }
 
 void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
-{
+{ 
     ble_mesh_sem = xSemaphoreCreateBinary();
     xSemaphoreGive(ble_mesh_sem);
 
@@ -417,20 +410,11 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
     esp_ble_mesh_register_custom_model_callback(oxii_ble_mesh_callback);
     esp_ble_mesh_register_generic_server_callback(oxii_ble_mesh_generic_server_cb);
     
-    if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE && 
-        node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
-        esp_ble_gap_register_callback(oxii_ble_gap_event_handler);
-    }
-
     esp_ble_mesh_init(&provision, &composition);
 
     // Khởi tạo custom client model
-    esp_err_t err = esp_ble_mesh_client_model_init(&oxii_models[1]);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to init custom client model: %s", esp_err_to_name(err));
-    }
-    
-    esp_ble_gatt_set_local_mtu(100);
+    esp_ble_mesh_client_model_init(&oxii_models[1]);
+    esp_ble_gatt_set_local_mtu(128);
 
     char name[30] = "";
     if (onboard == OXII_ONBOARD_PROCESS_PROVISIONING) {
@@ -438,12 +422,12 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
         esp_ble_mesh_set_unprovisioned_device_name(name);
         esp_ble_mesh_node_prov_enable((esp_ble_mesh_prov_bearer_t)
                                 (ESP_BLE_MESH_PROV_ADV | ESP_BLE_MESH_PROV_GATT));
-    } else if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
-        bt_mesh_rpl_reset_single(1, true);
+    } else if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {        
         if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
             sprintf(name, "SMT-%s-%d", device_name, node_prov.addr);
             bt_mesh_set_device_name(name);
             esp_ble_gap_register_callback(oxii_ble_gap_event_handler);
+            
             esp_ble_mesh_model_subscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
                                                     OXII_MESH_MODEL_ID_SERVER,
                                                     OXII_MESH_GATEWAY_G_ADDR);
@@ -452,9 +436,8 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
             esp_ble_mesh_model_subscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
                                                     OXII_MESH_MODEL_ID_SERVER,
                                                     OXII_MESH_GROUP_ADDR_ALL);
-            
         }
-        ble_mesh_tx_queue = xQueueCreate(30, sizeof(ble_mesh_tx_rx_msg_t));
+        ble_mesh_tx_queue = xQueueCreate(255, sizeof(ble_mesh_tx_rx_msg_t));
         xTaskCreatePinnedToCore(ble_mesh_tx_task, 
                                 "ble_mesh_tx_task", 
                                 4*1024, NULL, 15, NULL, 1);
@@ -562,12 +545,6 @@ void oxii_ble_mesh_queue_init(QueueHandle_t queue)
     }
 }
 
-// void oxii_ble_mesh_register_gatt_proxy_callback(oxii_gatt_proxy_event_cb_t callback)
-// {
-//     gatt_proxy_callback = callback;
-//     ESP_LOGI(TAG, "🔗 GATT proxy callback registered: %p", callback);
-// }
-
 void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opcode, uint8_t *data, uint16_t length)
 {
     if (length > sizeof(((ble_mesh_tx_rx_msg_t *)0)->data)) return;
@@ -595,19 +572,12 @@ void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opc
     }
 }
 
-
-bool oxii_ble_mesh_is_need_to_send_to_mobile(void)
-{
-    uint32_t elapsed = pdTICKS_TO_MS(xTaskGetTickCount()) - last_tick_gatt_proxy;
-    return (is_send_to_mobile && elapsed <= 30000);
-}
-
 void oxii_ble_mesh_send_data_to_mobile(uint8_t *data, uint16_t length)
 {
     if (length > sizeof(((ble_mesh_tx_rx_msg_t *)0)->data)) return;
 
     // Check connection timeout trước khi gửi
-    if (!oxii_ble_mesh_is_need_to_send_to_mobile()) {
+    if (is_send_to_mobile == false) {
         return;
     }
 
@@ -673,4 +643,3 @@ char* oxii_ble_node_info_to_json_string(oxii_ble_mesh_node_info_t *nodes, size_t
     
     return json_str;
 }
-

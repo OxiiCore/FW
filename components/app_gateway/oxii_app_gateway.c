@@ -350,6 +350,7 @@ static int8_t app_remove_mesh_node(uint16_t addr)
 static void app_parse_mesh_json_data(char *json_string, size_t length)
 {
     int ret = tid_json_get_tid_code(json_string, length);
+
     switch (ret) {
         case TID_CTRL_ONOFF_SET: {
             oxii_mqtt_mesh_tid_onoff_t tid_data = {0};
@@ -387,6 +388,8 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
                             }
                             
                             oxii_mesh_tid_control_onoff_set(tid_data.addr[i], switch_id, switch_state);
+                        } else {
+                            ESP_LOGW(TAG, "Node %d không tồn tại", tid_data.addr[i]);
                         }
                     }
                 }

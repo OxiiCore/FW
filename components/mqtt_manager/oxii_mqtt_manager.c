@@ -121,6 +121,7 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
     sprintf(data, "{\"d\":{\"tid\":%d,\"confirm\":%d,\"adr\":%d}}", tid, confirm, addr);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));    
 }
 
 
@@ -135,12 +136,12 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     if (mqtt_connected) {
         ESP_LOGI("Gửi lên MQTT", "%s", data);
         esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
-        vTaskDelay(10 / portTICK_PERIOD_MS);
+        vTaskDelay(100 / portTICK_PERIOD_MS);
     }
-    //oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));
     char address_str[15] = {0};                 
     sprintf(address_str, "Addr: %d", addr);
-    oxii_common_print_button_state(onoff, address_str);                             
+    oxii_common_print_button_state(onoff, address_str);    
+    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));                         
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)
@@ -229,6 +230,7 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
 
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"time\":%lld,\"total\":%d,\"info\":%s}}",
                     net_key, app_key, time_stamp, num_of_node, list_node);
+    ESP_LOGI("Sync ble node in mesh", "%s", data);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO, topic, OXII_MQTT_VERSION_OXII);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }

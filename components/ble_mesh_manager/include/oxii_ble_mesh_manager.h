@@ -71,9 +71,6 @@ void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opc
 // Gửi dữ liệu đến Mobile App qua GATT Proxy, thường sử dụng Key Index Primary (0)
 void oxii_ble_mesh_send_data_to_mobile(uint8_t *data, uint16_t length);
 
-// Kiểm tra xem có cần gửi dữ liệu đến mobile app không
-bool oxii_ble_mesh_is_need_to_send_to_mobile(void);
-
 // Subcribe địa chỉ nhóm (Group Address) cho một Node trong mạng BLE Mesh
 void oxii_ble_mesh_subcribe_group_addr(uint16_t group_addr);
 

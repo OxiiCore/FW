@@ -187,6 +187,7 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
         gateway[is_node_exist].timeout_cnt = 0;
         gateway[is_node_exist].button_state = msg->data[2];
         oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);  
+        
     } else {
         check_alive_node(msg, msg->data[2]);
         oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);
