@@ -294,7 +294,7 @@ void MQTT_Initialize()
 			#ifdef AWS_PHASE_PRODUCTION
 				.address.uri = "mqtts://a1c5v69u5m9t9z-ats.iot.ap-southeast-1.amazonaws.com:8883",
 			#else
-				.address.uri = "mqtts://atun55ecc1yka-ats.iot.ap-southeast-1.amazonaws.com:8883",
+				.address.uri = "mqtts://a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com:8883",
 			#endif
 			.verification.certificate = (const char *)mqtt_eclipse_org_pem_start,
 		},
