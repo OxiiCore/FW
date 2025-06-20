@@ -18,6 +18,7 @@ typedef struct
     int8_t cook1_level;
     uint16_t cook1_power;
     uint16_t cook1_temp;
+    int8_t cook1_error;
 } cook1_state_t;
 
 /* Exported constants --------------------------------------------------------*/

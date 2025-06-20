@@ -18,6 +18,7 @@
     int8_t cook2_level;
     uint16_t cook2_power;
     uint16_t cook2_temp;
+    int8_t cook2_error;
 } cook2_state_t;
 
  /* Exported constants --------------------------------------------------------*/

@@ -69,7 +69,7 @@ void MQTT_PublishTimeActiveDevice(char* data);
 void MQTT_PublishInfoWifi(char* data);
 void MQTT_PublishStateUpdateFirmware(char* data);
 void MQTT_PublishUserData(uint32_t userId, int8_t state);
-void MQTT_PublishInCookError(uint16_t err1, uint16_t err2);
+void MQTT_PublishInCookError(int8_t err1, int8_t err2);
 void MQTT_PublishCheckAlive();
 void MQTT_PublishDataCommon(char* data, char* property);
 void MQTT_PublishData(char* data, char* property);

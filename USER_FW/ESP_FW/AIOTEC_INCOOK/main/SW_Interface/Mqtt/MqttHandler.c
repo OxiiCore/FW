@@ -203,13 +203,13 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 			}
 
 			uartCook1_sendGetData();
-			vTaskDelay(10/portTICK_PERIOD_MS);
+			vTaskDelay(100/portTICK_PERIOD_MS);
 			uartCook2_sendGetData();
-			vTaskDelay(10/portTICK_PERIOD_MS);
+			vTaskDelay(100/portTICK_PERIOD_MS);
 			uartCook1_sendGetError();
-			vTaskDelay(10/portTICK_PERIOD_MS);
+			vTaskDelay(100/portTICK_PERIOD_MS);
 			uartCook2_sendGetError();
-			vTaskDelay(10/portTICK_PERIOD_MS);
+			vTaskDelay(100/portTICK_PERIOD_MS);
 
 			MQTT_connectToServerDone();
 			break;
@@ -476,7 +476,7 @@ void MQTT_PublishUserData(uint32_t userId, int8_t state)
     MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
-void MQTT_PublishInCookError(uint16_t err1, uint16_t err2)
+void MQTT_PublishInCookError(int8_t err1, int8_t err2)
 {
 	char pData[100] = "[]";
 	char pubTopicName[100] = {0};

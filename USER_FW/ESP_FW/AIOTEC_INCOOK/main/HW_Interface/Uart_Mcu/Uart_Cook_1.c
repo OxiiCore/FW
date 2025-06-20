@@ -264,6 +264,11 @@ void uartCook1_handleMcuUpdate(uint8_t* data_in)
         g_cook1LockState = atoi(data);
         MQTT_PublishStateLockTouch(g_cook1LockState, g_cook2LockState);
     }
+    else if (strcmp(property, "GET_ERR") == 0)
+    {
+        g_cook1State.cook1_error = atoi(data);
+        MQTT_PublishInCookError(g_cook1State.cook1_error, g_cook2State.cook2_error);
+    }
 }
 
 void uartCook1_handleHardResetCmd(uint8_t* data_in)
@@ -278,8 +283,24 @@ void uartCook1_HandleMcuReset(uint8_t* data_in)
 
 void uartCook1_handleError(uint8_t* data_in)
 {
-    g_cook1Error = atoi((char*)data_in);
-    MQTT_PublishInCookError(g_cook1Error, g_cook2Error);
+    char* property = NULL;
+    char* data = NULL;
+    char* ptok = strtok((char*)data_in, ",");
+
+    if (ptok == NULL)
+    {
+        return;
+    }
+    property = ptok;
+    ptok = strtok(NULL, ",");
+    if (ptok == NULL)
+    {
+        return;
+    }
+    data = ptok;
+
+    g_cook1State.cook1_error = atoi(data);
+    MQTT_PublishInCookError(g_cook1State.cook1_error, g_cook2State.cook2_error);
 }
 
 void uartCook1_handleFrameMcuTouch(uint8_t *data_rcv, uint16_t length)
@@ -373,6 +394,9 @@ void Uart_Cook_1_Initialize()
 
     xTaskCreate(UartCook1_rxTask, "UartCook1_rxTask", 4*1024, NULL, 5, NULL);
     uartCook1_sendGetInfo();
+
+    g_cook1State.cook1_error = -1;
+    g_cook2State.cook2_error = -1;
 }
 
 /***********************************************/

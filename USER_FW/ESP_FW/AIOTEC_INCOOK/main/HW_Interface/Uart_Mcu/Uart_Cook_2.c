@@ -64,8 +64,8 @@ typedef struct
  * Variables
  ******************************************************************************/
 bool g_mcuCook2OtaRunning = false;
-uint8_t g_cook2LockState = 0;
 uint16_t g_cook2Error = 0;
+uint8_t g_cook2LockState = 0;
 uint16_t cook2_mcu_hard = 0;
 uint16_t cook2_mcu_firm = 0;
 uint16_t cook2_mcu_model = 0;
@@ -263,6 +263,11 @@ void uartCook2_handleMcuUpdate(uint8_t* data_in)
     {
         g_cook2LockState = atoi(data);
         MQTT_PublishStateLockTouch(g_cook1LockState, g_cook2LockState);
+    }
+    else if (strcmp(property, "GET_ERR") == 0)
+    {
+        g_cook2State.cook2_level = atoi(data);
+        MQTT_PublishInCookLevel(g_cook1State.cook1_level, g_cook2State.cook2_level);
     }
 }
 

@@ -56,7 +56,7 @@ typedef struct
 #define PRO_CODE_COOK_MODE_CURRENT		"cook_mode_current"
 #define PRO_CODE_COOK_MODE_SETTING		"cook_mode_setting"
 
-#define PROPERTY_CODE_ERROR_COOKER 		"error_cooker"
+#define PROPERTY_CODE_ERROR_COOKER 		"cooker_error"
 
 #define NAME_UPDATE_FIRMWARE 			"up_fw_info"
 #define KEY_VERSION_FW_OLD				"ver_fw_old"

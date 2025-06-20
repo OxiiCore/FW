@@ -118,31 +118,32 @@ void Out_ledFailConnect()
 
 void Out_ledAddUser()
 {
-	static uint32_t timeCountLedToggle = 0;
-	static uint8_t change_led = 0;
-	if (timeCountLedToggle == 0)
-	{
-		timeCountLedToggle = xTaskGetTickCount();
-		Out_setLedColor(change_led);
-		change_led++;
-	}
-	if ((xTaskGetTickCount() - timeCountLedToggle) > 1000)
-	{
-		timeCountLedToggle = 0;
-		if (change_led == COLOR_MAX) change_led = 0;
-	}
+	// static uint32_t timeCountLedToggle = 0;
+	// static uint8_t change_led = 0;
+	// if (timeCountLedToggle == 0)
+	// {
+	// 	timeCountLedToggle = xTaskGetTickCount();
+	// 	Out_setLedColor(change_led);
+	// 	change_led++;
+	// }
+	// if ((xTaskGetTickCount() - timeCountLedToggle) > 1000)
+	// {
+	// 	timeCountLedToggle = 0;
+	// 	if (change_led == COLOR_MAX) change_led = 0;
+	// }
+    Out_setLedColor(COLOR_RED);
 }
 
 void Out_ledHardReset()
 {
 	static uint32_t timeBeginHardReset = 0, timeChangeHardReset = 0;
-	if (timeBeginHardReset == 0)
-	{
-		timeBeginHardReset = xTaskGetTickCount();
-		Out_setLedColor(COLOR_PINK);
-	}
-	if ((xTaskGetTickCount() - timeBeginHardReset) > 5000)
-	{
+	// if (timeBeginHardReset == 0)
+	// {
+	// 	timeBeginHardReset = xTaskGetTickCount();
+	// 	Out_setLedColor(COLOR_PINK);
+	// }
+	// if ((xTaskGetTickCount() - timeBeginHardReset) > 5000)
+	// {
 		if (timeChangeHardReset == 0) 
 		{
 			timeChangeHardReset = xTaskGetTickCount();
@@ -153,7 +154,7 @@ void Out_ledHardReset()
 			Out_setLedColor(COLOR_NONE);
 			if ((xTaskGetTickCount() - timeChangeHardReset) > 800) timeChangeHardReset = 0;
 		}
-	}
+	// }
 }
 
 /*******************************************************************************
