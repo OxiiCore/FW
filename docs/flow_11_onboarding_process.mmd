@@ -1,0 +1,85 @@
+graph TD
+    A["📱 Mobile App Discovery"] --> B["🔍 Scan for BLE Devices"]
+    B --> C["📡 Find OXII Device"]
+    C --> D["🤝 BLE Connection"]
+    
+    %% Device Information Exchange
+    D --> E["📋 Device Info Exchange"]
+    E --> F["📊 Get Device Serial"]
+    F --> G["🔧 Get Hardware Version"]
+    G --> H["📍 Get Product Type"]
+    
+    %% WiFi Configuration
+    H --> I["📶 WiFi Configuration"]
+    I --> J["📥 Request WiFi List"]
+    J --> K["📡 ESP32 WiFi Scan"]
+    K --> L["📋 Return SSID List"]
+    L --> M["📱 User Select WiFi"]
+    M --> N["🔑 Enter WiFi Password"]
+    N --> O["📤 Send WiFi Config"]
+    O --> P["🔗 ESP32 Connect WiFi"]
+    
+    P --> Q{{"WiFi Success?"}}
+    Q -->|Yes| R["✅ WiFi Connected"]
+    Q -->|No| S["❌ WiFi Failed"]
+    S --> T["🔄 Retry WiFi Config"]
+    T --> M
+    
+    %% Role Configuration  
+    R --> U["🌐 BLE Mesh Role Config"]
+    U --> V{{"Role Type?"}}
+    V -->|Gateway| W["🏠 Set Gateway Mode"]
+    V -->|Node| X["📡 Set Node Mode"]
+    
+    %% Gateway Setup
+    W --> Y["🌍 MQTT Configuration"]
+    Y --> Z["🔐 AWS IoT Setup"]
+    Z --> AA["📡 Test MQTT Connection"]
+    AA --> BB{{"MQTT OK?"}}
+    BB -->|Yes| CC["✅ Gateway Ready"]
+    BB -->|No| DD["❌ MQTT Failed"]
+    DD --> EE["🔄 Retry MQTT"]
+    EE --> Y
+    
+    %% Node Setup
+    X --> FF["🌐 Mesh Network Join"]
+    FF --> GG["📡 Wait for Provisioning"]
+    GG --> HH["🤝 Provisioning Process"]
+    HH --> II{{"Provisioning OK?"}}
+    II -->|Yes| JJ["✅ Node Ready"]
+    II -->|No| KK["❌ Provisioning Failed"]
+    KK --> LL["🔄 Retry Provisioning"]
+    LL --> FF
+    
+    %% User Configuration
+    CC --> MM["👤 User Configuration"]
+    JJ --> MM
+    MM --> NN["📝 Enter User ID"]
+    NN --> OO["🏷️ Set Device Label"]
+    OO --> PP["📅 Configure Cronjobs"]
+    PP --> QQ["💾 Save Configuration"]
+    
+    %% Completion
+    QQ --> RR["🔄 ESP32 Restart"]
+    RR --> SS["🌟 Onboarding Complete"]
+    SS --> TT["📱 Add to App Dashboard"]
+    
+    %% Error Recovery
+    UU["❌ Error Recovery"] --> VV{{"Error Type?"}}
+    VV -->|Timeout| WW["⏰ Extend Timeout"]
+    VV -->|Connection Lost| XX["🔄 Reconnect BLE"]
+    VV -->|Invalid Data| YY["🔧 Reset Configuration"]
+    
+    classDef mobile fill:#e8eaf6,stroke:#3f51b5
+    classDef wifi fill:#e1f5fe,stroke:#0277bd
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef mqtt fill:#fff3e0,stroke:#ef6c00
+    classDef config fill:#f3e5f5,stroke:#7b1fa2
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class A,B,C,D,E,F,G,H,MM,NN,OO,TT mobile
+    class I,J,K,L,M,N,O,P,Q,R,S,T wifi
+    class U,V,X,FF,GG,HH,II,JJ,KK,LL mesh
+    class W,Y,Z,AA,BB,CC,DD,EE mqtt
+    class PP,QQ,RR,SS config
+    class UU,VV,WW,XX,YY error 

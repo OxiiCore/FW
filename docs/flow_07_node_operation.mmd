@@ -1,0 +1,87 @@
+graph TD
+    A["📡 Node Task Start"] --> B["📊 Read Provisioning Info"]
+    B --> C["🌐 Initialize BLE Mesh"]
+    C --> D["📋 Create Mesh Queue"]
+    D --> E["⏰ Initialize RTC Time"]
+    E --> F["💡 Set Node LED"]
+    F --> G["📝 Read Cronjob List"]
+    
+    G --> H["📋 Load Button Labels"]
+    H --> I["🌐 Sync Group Subscriptions"]
+    I --> J["⏰ Start Operation Timer"]
+    
+    %% Main Loop
+    J --> K["🔄 Main Event Loop"]
+    K --> L{{"Event Source?"}}
+    
+    %% Button Input
+    L -->|Button| M["🎮 Process Button Input"]
+    M --> N{{"Button Action?"}}
+    N -->|Switch| O["🔄 Update Button State"]
+    N -->|Hard Reset| P["🔴 Factory Reset"]
+    O --> Q["📡 Send Sync to Gateway"]
+    Q --> R["🔄 Reset Sync Flag"]
+    
+    %% Timer Events
+    L -->|Timer| S["⏰ Timer Event"]
+    S --> T{{"Sync Status?"}}
+    T -->|Not Synced| U["⏰ Request Timestamp"]
+    T -->|Synced| V["💓 Send Alive Signal"]
+    U --> W["📡 Send to Gateway"]
+    V --> X["📊 Check Alive Counter"]
+    X --> Y{{"Counter >= 2?"}}
+    Y -->|Yes| Z["💓 Send Alive Message"]
+    Y -->|No| AA["📈 Increment Counter"]
+    
+    %% Mesh Messages from Gateway
+    L -->|Mesh| BB["📥 Process Mesh Message"]
+    BB --> CC{{"TID Type?"}}
+    CC -->|ONOFF_SET| DD["🎮 Set Switch State"]
+    CC -->|TIMESTAMP_SET| EE["⏰ Update Local Time"]
+    CC -->|DEVICE_INFO| FF["📋 Send Device Info"]
+    CC -->|CRONJOB_SET| GG["📅 Update Cronjob"]
+    CC -->|LABEL_SYNC| HH["🏷️ Sync Button Labels"]
+    CC -->|LABEL_SET| II["🏷️ Set Button Label"]
+    CC -->|ONOFF_ALL| JJ["🔄 All On/Off Command"]
+    
+    %% Command Processing
+    DD --> KK["💡 Update Physical Switch"]
+    EE --> LL["📅 Set System Time"]
+    FF --> MM["📡 Send Device Status"]
+    GG --> NN["📝 Save Cronjob to Database"]
+    HH --> OO["🎮 Execute Label Action"]
+    II --> PP["📝 Save Label to Database"]
+    JJ --> QQ["🔄 Control All Switches"]
+    
+    %% Auto Sync
+    RR["🔄 Auto Sync Process"] --> SS{{"Need Sync?"}}
+    SS -->|Yes| TT["📡 Send Button State"]
+    SS -->|No| UU["⏳ Wait for Next Check"]
+    TT --> VV["🔄 Reset Sync Flag"]
+    
+    %% Cronjob Processing  
+    WW["⏰ Node Cronjob Task"] --> XX["📅 Check Schedule"]
+    XX --> YY{{"Time Match?"}}
+    YY -->|Yes| ZZ["🎮 Execute Action"]
+    YY -->|No| AAA["⏳ Wait 31 seconds"]
+    ZZ --> BBB["💡 Update Switch State"]
+    BBB --> CCC["📡 Sync to Gateway"]
+    
+    %% Voice Integration
+    DDD["🎤 Voice Command"] --> EEE["🔍 Find Button by Label"]
+    EEE --> FFF["🎮 Execute Button Action"]
+    FFF --> GGG["📡 Send to Gateway"]
+    
+    classDef node fill:#f3e5f5,stroke:#7b1fa2
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef timer fill:#fce4ec,stroke:#c2185b
+    classDef button fill:#e3f2fd,stroke:#1976d2
+    classDef cronjob fill:#fff3e0,stroke:#f57c00
+    classDef voice fill:#e8eaf6,stroke:#3f51b5
+    
+    class A,B,C,D,E,F,G,H,I,J node
+    class Q,W,BB,CC,DD,EE,FF,GG,HH,II,JJ,MM,TT,CCC,GGG mesh
+    class S,T,U,V,X,Y,Z,AA,RR,SS,UU,VV timer
+    class M,N,O,KK,OO,QQ,FFF button
+    class WW,XX,YY,ZZ,BBB,NN cronjob
+    class DDD,EEE voice

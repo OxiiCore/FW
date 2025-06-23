@@ -255,7 +255,7 @@ static void oxii_ble_mesh_callback(esp_ble_mesh_model_cb_event_t event,
 }
 
 
-
+// bản tin từ mobile app
 static void oxii_ble_mesh_generic_server_cb(esp_ble_mesh_generic_server_cb_event_t event,
                                             esp_ble_mesh_generic_server_cb_param_t *param)
 {
@@ -407,8 +407,8 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
     node_prov = oxii_database_read_mesh_node_prov();
 
     esp_ble_mesh_register_prov_callback(oxii_ble_mesh_provisioning_cb);
-    esp_ble_mesh_register_custom_model_callback(oxii_ble_mesh_callback);
-    esp_ble_mesh_register_generic_server_callback(oxii_ble_mesh_generic_server_cb);
+    esp_ble_mesh_register_custom_model_callback(oxii_ble_mesh_callback); // Gọi khi nhận được bản tin từ Node
+    esp_ble_mesh_register_generic_server_callback(oxii_ble_mesh_generic_server_cb); // Gọi khi nhận được bản tin từ Mobile App
     
     esp_ble_mesh_init(&provision, &composition);
 

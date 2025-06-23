@@ -1,0 +1,63 @@
+graph TD
+    A["🌐 BLE Mesh Init"] --> B["📡 BT Controller Config"]
+    B --> C["🔧 Bluedroid Init"]
+    C --> D["📋 Create Device UUID"]
+    D --> E["📝 Register Callbacks"]
+    
+    E --> F{{"Onboard Process?"}}
+    F -->|NONE| G["🔧 Start Provisioning"]
+    F -->|CFG_MESH_DONE| H["✅ Already Provisioned"]
+    
+    G --> I["📢 Start Advertising"]
+    I --> J["📱 Wait for Provisioner"]
+    J --> K["🤝 Provisioning Process"]
+    K --> L["🔑 Receive Network Key"]
+    L --> M["🔑 Receive App Key"]
+    M --> N["📍 Assign Unicast Address"]
+    N --> O["🌐 Configuration Complete"]
+    
+    H --> P["📊 Read Saved Config"]
+    P --> Q["🔑 Add Network Key"]
+    Q --> R["🔑 Add App Key"]
+    R --> S["🌐 Bind Models"]
+    S --> T["✅ Mesh Network Ready"]
+    
+    %% Message Handling
+    U["📥 Receive Mesh Message"] --> V["🔍 Parse Message"]
+    V --> W["📋 Create Message Struct"]
+    W --> X["📤 Send to Queue"]
+    
+    Y["📤 Send Mesh Message"] --> Z{{"Target Type?"}}
+    Z -->|Node| AA["📡 Send to Node"]
+    Z -->|Mobile App| BB["📱 Send to GATT Proxy"]
+    Z -->|Group| CC["👥 Send to Group Address"]
+    
+    %% Model Operations
+    DD["🔧 Model Binding"] --> EE{{"Model Type?"}}
+    EE -->|Configuration| FF["⚙️ Config Server Model"]
+    EE -->|Generic OnOff| GG["🔄 OnOff Server Model"]
+    EE -->|Time Server| HH["⏰ Time Server Model"]
+    EE -->|Custom TID| II["🆔 TID Control Model"]
+    
+    %% Group Management
+    JJ["👥 Group Management"] --> KK["📋 Create Groups"]
+    KK --> LL["🏷️ Assign Labels"]
+    LL --> MM["📡 Subscribe to Groups"]
+    
+    %% Error Handling
+    NN["❌ Error Handling"] --> OO{{"Error Type?"}}
+    OO -->|Provisioning Failed| PP["🔄 Restart Provisioning"]
+    OO -->|Message Failed| QQ["🔄 Retry Send"]
+    OO -->|Connection Lost| RR["🔄 Reconnect"]
+    
+    classDef mesh fill:#e1f5fe,stroke:#0277bd
+    classDef provision fill:#e8f5e8,stroke:#2e7d32
+    classDef message fill:#fff3e0,stroke:#ef6c00
+    classDef model fill:#f3e5f5,stroke:#7b1fa2
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class A,B,C,D,E,H,P,Q,R,S,T mesh
+    class F,G,I,J,K,L,M,N,O provision
+    class U,V,W,X,Y,Z,AA,BB,CC message
+    class DD,EE,FF,GG,HH,II,JJ,KK,LL,MM model
+    class NN,OO,PP,QQ,RR error

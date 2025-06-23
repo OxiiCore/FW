@@ -13,7 +13,6 @@ static void app_publish_init_data(void);
 static int8_t app_remove_mesh_node(uint16_t addr);
 static void app_process_timer_check_nodes(void);
 static void app_parse_mesh_json_data(char *json_string, size_t length);
-static void app_operation_timer_callback(TimerHandle_t x_timer);
 static void app_mqtt_event_handler(void* handler_args,
                                     esp_event_base_t base,
                                     int32_t event_id,
@@ -30,7 +29,6 @@ static void handle_mesh_set_cronjob(const char* json_data, size_t length);
 // ============== BIẾN QUẢN LÝ TRẠNG THÁI HỆ THỐNG ==============
 static struct {
     bool is_publish_data_init;
-    bool is_timer_done;
     bool is_sync_btn;
     bool is_sync_node_to_mqtt;
     bool is_cronjob_started;
@@ -54,15 +52,10 @@ static QueueHandle_t mesh_msg_queue;
 char net_key[35] = {0}; 
 char app_key[35] = {0};
 
-
-
-static uint32_t retry_tx_tick;
+static uint32_t retry_tx_tick, check_alive_tick;
 
 // ============== BIẾN QUẢN LÝ MQTT ==============
 bool is_mqtt_connected;
-
-// ============== BIẾN QUẢN LÝ TIMER ==============
-static TimerHandle_t operation_timer = NULL;
 
 // ============== BIẾN QUẢN LÝ CRONJOB ==============
 static oxii_cron_job_t cronjob_list[OXII_CRONJOB_MAX_LENGTH];
@@ -127,7 +120,7 @@ void oxii_app_gateway_task(void *args)
     device_info = (oxii_device_info_t*)args;
 
     // Tạo Queue để nhận dữ liệu từ BLE mesh
-    mesh_msg_queue = xQueueCreate(50, sizeof(ble_mesh_tx_rx_msg_t));
+    mesh_msg_queue = xQueueCreate(128, sizeof(ble_mesh_tx_rx_msg_t));
     oxii_ble_mesh_queue_init(mesh_msg_queue);
     
     oxii_rtc_time_init(true);
@@ -159,19 +152,13 @@ void oxii_app_gateway_task(void *args)
     oxii_ble_mesh_sync_model_group_subscriptions(btn_label_group.btn_label, 
                                             oxii_button_led_get_max_button());
 
-    // Tạo 1 timer để gửi alive
-    operation_timer = xTimerCreate(
-        "Time operation timer",                 
-        pdMS_TO_TICKS(GATEWAY_TIME_TO_CHECK_ALIVE),        
-        pdTRUE,                 
-        (void *)2,               
-        app_operation_timer_callback
-    );
-    xTimerStart(operation_timer, 0);
+
     ble_mesh_tx_rx_msg_t node_rx_msg;
+    check_alive_tick = pdTICKS_TO_MS(xTaskGetTickCount());
 
     while (1)
     {
+        // Xử lý button
         oxii_button_command_t btn_tmp = oxii_button_led_get_command();
         if (btn_tmp.action == OXII_BUTTON_ACTION_SWITCH) {
             button_cmd.button_id = btn_tmp.button_id;
@@ -198,11 +185,13 @@ void oxii_app_gateway_task(void *args)
             app_flags.is_sync_btn = true;
         }
         
-        if (app_flags.is_timer_done) {
+        // Kiểm tra node alive
+        if (pdTICKS_TO_MS(xTaskGetTickCount()) - check_alive_tick > GATEWAY_TIME_TO_CHECK_ALIVE) {
+            check_alive_tick = pdTICKS_TO_MS(xTaskGetTickCount());
             app_process_timer_check_nodes();
-            app_flags.is_timer_done = false;
         }
 
+        // Nhận dữ liệu từ BLE mesh
         if (xQueueReceive(mesh_msg_queue, &node_rx_msg, pdMS_TO_TICKS(10))) {
             if (node_rx_msg.role == OXII_BLE_MESH_ROLE_MOBILE_APP) {
                 app_parse_mesh_json_data((char *)node_rx_msg.data, node_rx_msg.length);
@@ -248,12 +237,6 @@ void oxii_app_gateway_task(void *args)
             retry_tx_tick = pdTICKS_TO_MS(xTaskGetTickCount());
         }
     }
-}
-
-// Mỗi 40 +-10% sẽ gọi 1 lần
-static void app_operation_timer_callback(TimerHandle_t x_timer)
-{
-    app_flags.is_timer_done = true;
 }
 
 static void app_publish_init_data(void)

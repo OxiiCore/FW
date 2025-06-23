@@ -1,0 +1,44 @@
+graph TD
+    A["🌐 WiFi Manager Init"] --> B["📡 Khởi tạo WiFi Stack"]
+    B --> C["🔧 Cấu hình Station Mode"]
+    C --> D["📋 Đăng ký Event Handler"]
+    
+    D --> E["📶 WiFi Scan Start"]
+    E --> F["⏳ Quét mạng WiFi"]
+    F --> G["📝 Xử lý kết quả scan"]
+    G --> H["📋 Tạo danh sách SSID"]
+    H --> I["📱 Gửi list lên BLE"]
+    
+    J["📱 Nhận WiFi Config"] --> K["🔑 Lưu SSID & Password"]
+    K --> L["🔗 Kết nối WiFi"]
+    
+    L --> M{{"Kết nối?"}}
+    M -->|Thành công| N["✅ WIFI_CONNECTED"]
+    M -->|Thất bại| O["❌ WIFI_DISCONNECTED"]
+    
+    N --> P["🌍 Nhận IP Address"]
+    P --> Q["✅ WIFI_GOT_IP"]
+    Q --> R["📡 Khởi tạo MQTT"]
+    R --> S["⏰ Khởi tạo SNTP"]
+    
+    O --> T["🔄 Auto Reconnect"]
+    T --> L
+    
+    %% Event Handling
+    U["📡 WiFi Events"] --> V{{"Event Type?"}}
+    V -->|STA_START| W["🔄 Set WIFI_STARTED"]
+    V -->|STA_CONNECTED| X["🔄 Set WIFI_CONNECTED"]
+    V -->|STA_DISCONNECTED| Y["🔄 Set WIFI_DISCONNECTED"]
+    V -->|SCAN_DONE| Z["🔄 Process Scan Results"]
+    
+    AA["🌍 IP Events"] --> BB{{"IP Event?"}}
+    BB -->|GOT_IP| CC["🔄 Set WIFI_GOT_IP"]
+    BB -->|LOST_IP| DD["🔄 Set WIFI_LOST_IP"]
+    
+    classDef success fill:#e8f5e8,stroke:#4caf50
+    classDef error fill:#ffebee,stroke:#f44336
+    classDef process fill:#e3f2fd,stroke:#2196f3
+    
+    class N,P,Q,R,W,X,CC success
+    class O,T,Y,DD error
+    class A,B,C,D,E,F,G,H,I,J,K,L process 

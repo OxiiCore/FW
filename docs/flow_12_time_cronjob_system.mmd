@@ -1,0 +1,103 @@
+graph TD
+    A["⏰ RTC Time System Init"] --> B["🌐 Check WiFi Status"]
+    B --> C{{"WiFi Connected?"}}
+    C -->|Yes| D["🌍 Initialize SNTP"]
+    C -->|No| E["⏳ Use Local Time"]
+    
+    D --> F["📡 Sync with NTP Server"]
+    F --> G{{"SNTP Sync OK?"}}
+    G -->|Yes| H["⏰ Set System Time"]
+    G -->|No| I["🔄 Retry SNTP Sync"]
+    I --> F
+    
+    H --> J["✅ Time Synchronized"]
+    E --> K["⚠️ Time Not Synced"]
+    
+    %% Gateway Time Management
+    L["🏠 Gateway Time Sync"] --> M["👂 Listen Time Requests"]
+    M --> N["📥 Receive Time Request"]
+    N --> O["📊 Get Current Timestamp"]
+    O --> P["📡 Send to Requesting Node"]
+    P --> Q["📝 Update Node Sync Status"]
+    
+    %% Node Time Management
+    R["📡 Node Time Sync"] --> S{{"Time Valid?"}}
+    S -->|No| T["📤 Request Time from Gateway"]
+    S -->|Yes| U["⏰ Use Local Time"]
+    
+    T --> V["📡 Send TID_TIMESTAMP_GET"]
+    V --> W["⏳ Wait for Response"]
+    W --> X{{"Response OK?"}}
+    X -->|Yes| Y["⏰ Update Local Time"]
+    X -->|No| Z["🔄 Retry Request"]
+    Z --> T
+    
+    %% Cronjob System Initialization
+    AA["📅 Cronjob System Init"] --> BB{{"Device Role?"}}
+    BB -->|Gateway| CC["🏠 Gateway Cronjob"]
+    BB -->|Node| DD["📡 Node Cronjob"]
+    
+    %% Gateway Cronjob Management
+    CC --> EE["📋 Load Cronjob List"]
+    EE --> FF["⏰ Start Cronjob Timer"]
+    FF --> GG["🔄 Check Every 30s"]
+    
+    GG --> HH["📅 Get Current Time"]
+    HH --> II["🔍 Check All Jobs"]
+    II --> JJ{{"Job Match Time?"}}
+    JJ -->|Yes| KK["🎮 Execute Job"]
+    JJ -->|No| LL["⏳ Wait Next Check"]
+    LL --> GG
+    
+    %% Job Execution
+    KK --> MM{{"Job Type?"}}
+    MM -->|Switch Control| NN["🔄 Send Switch Command"]
+    MM -->|IR Control| OO["📡 Send IR Command"]
+    MM -->|Mesh Command| PP["🌐 Send Mesh Command"]
+    
+    NN --> QQ["📡 Send to Target Node"]
+    OO --> RR["📡 Execute IR Command"]
+    PP --> SS["🌐 Broadcast to Mesh"]
+    
+    %% Node Cronjob Management
+    DD --> TT["📋 Load Local Jobs"]
+    TT --> UU["⏰ Start Node Timer"]
+    UU --> VV["🔄 Check Every 31s"]
+    
+    VV --> WW["📅 Get Local Time"]
+    WW --> XX{{"Time Synced?"}}
+    XX -->|No| YY["📤 Request Time Sync"]
+    XX -->|Yes| ZZ["🔍 Check Jobs"]
+    
+    ZZ --> AAA{{"Job Match?"}}
+    AAA -->|Yes| BBB["🎮 Execute Local Job"]
+    AAA -->|No| CCC["⏳ Wait Next Check"]
+    CCC --> VV
+    
+    BBB --> DDD["💡 Update Switch State"]
+    DDD --> EEE["📡 Sync to Gateway"]
+    
+    %% Cronjob Configuration
+    FFF["⚙️ Cronjob Configuration"] --> GGG{{"Config Source?"}}
+    GGG -->|Mobile App| HHH["📱 App Configuration"]
+    GGG -->|MQTT| III["📡 Remote Configuration"]
+    GGG -->|Mesh| JJJ["🌐 Mesh Configuration"]
+    
+    HHH --> KKK["📝 Save Job to Database"]
+    III --> KKK
+    JJJ --> KKK
+    KKK --> LLL["🔄 Reload Job List"]
+    
+    classDef time fill:#e1f5fe,stroke:#0277bd
+    classDef gateway fill:#e8f5e8,stroke:#2e7d32
+    classDef node fill:#f3e5f5,stroke:#7b1fa2
+    classDef cronjob fill:#fff3e0,stroke:#ef6c00
+    classDef execution fill:#e3f2fd,stroke:#1976d2
+    classDef config fill:#fce4ec,stroke:#c2185b
+    
+    class A,B,C,D,E,F,G,H,I,J,K time
+    class L,M,N,O,P,Q,CC,EE,FF,GG,HH,II,JJ,LL gateway
+    class R,S,T,U,V,W,X,Y,Z,DD,TT,UU,VV,WW,XX,YY,ZZ,CCC node
+    class AA,BB,KK,MM,AAA,BBB,DDD,EEE cronjob
+    class NN,OO,PP,QQ,RR,SS execution
+    class FFF,GGG,HHH,III,JJJ,KKK,LLL config 

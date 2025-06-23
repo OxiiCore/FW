@@ -1,0 +1,66 @@
+graph TD
+    A["🎤 Voice Control Init"] --> B["📡 UART Config (115200)"]
+    B --> C["📝 Tạo Voice Queue"]
+    C --> D["🔄 Start Voice Task"]
+    D --> E["📋 Đồng bộ Button Labels"]
+    
+    E --> F["👂 Listen UART Data"]
+    F --> G["📥 Receive Voice Data"]
+    G --> H["🔍 Parse Command"]
+    
+    H --> I{{"Command Valid?"}}
+    I -->|No| J["❌ Discard Data"]
+    I -->|Yes| K["📝 Extract Voice Info"]
+    
+    K --> L["📊 Parse Score & MapID"]
+    L --> M["📤 Send to App Queue"]
+    
+    %% App Processing
+    N["📥 App Receive Command"] --> O{{"MapID Type?"}}
+    O -->|TRIGGER| P["🔔 Trigger Word: ô xi"]
+    O -->|BAT_DEN| Q["💡 Bật đèn"]
+    O -->|TAT_DEN| R["💡 Tắt đèn"]
+    O -->|BAT_TIVI| S["📺 Bật TV"]
+    O -->|TAT_TIVI| T["📺 Tắt TV"]
+    O -->|BAT_DIEU_HOA| U["❄️ Bật điều hòa"]
+    O -->|TAT_DIEU_HOA| V["❄️ Tắt điều hòa"]
+    O -->|BAT_QUAT| W["💨 Bật quạt"]
+    O -->|TAT_QUAT| X["💨 Tắt quạt"]
+    O -->|BAT_NONG_LANH| Y["🔥 Bật nóng lạnh"]
+    O -->|TAT_NONG_LANH| Z["🔥 Tắt nóng lạnh"]
+    
+    %% Label Processing
+    Q --> AA["🔍 Find Buttons by Label"]
+    R --> AA
+    S --> BB["🔍 Find TV Buttons"]
+    T --> BB
+    U --> CC["🔍 Find AC Buttons"]
+    V --> CC
+    W --> DD["🔍 Find Fan Buttons"]
+    X --> DD
+    Y --> EE["🔍 Find Water Heater Buttons"]
+    Z --> EE
+    
+    %% Action Execution
+    AA --> FF["🎮 Execute Button Action"]
+    BB --> FF
+    CC --> FF
+    DD --> FF
+    EE --> FF
+    
+    FF --> GG["💡 Set Switch State"]
+    GG --> HH["📡 Send Mesh Command"]
+    HH --> II["📱 Update UI"]
+    
+    %% Error Flow
+    J --> F
+    
+    classDef voice fill:#e8eaf6,stroke:#3f51b5
+    classDef command fill:#e1f5fe,stroke:#0277bd
+    classDef action fill:#e8f5e8,stroke:#388e3c
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class A,B,C,D,E,F,G,H voice
+    class K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z command
+    class AA,BB,CC,DD,EE,FF,GG,HH,II action
+    class I,J error 

@@ -1,0 +1,84 @@
+graph TD
+    A["🏠 Gateway Task Start"] --> B["📊 Read Provisioning Info"]
+    B --> C["🌐 Initialize BLE Mesh"]
+    C --> D["📋 Create Mesh Queue"]
+    D --> E["⏰ Initialize RTC Time"]
+    E --> F["💡 Set Gateway LED"]
+    F --> G["📝 Read Cronjob List"]
+    
+    G --> H["🔄 Start WiFi/MQTT Task"]
+    H --> I["📋 Load Button Labels"]
+    I --> J["🌐 Sync Group Subscriptions"]
+    
+    %% Main Loop
+    J --> K["🔄 Main Event Loop"]
+    K --> L{{"Event Source?"}}
+    
+    %% Button Input
+    L -->|Button| M["🎮 Process Button Input"]
+    M --> N{{"Button Action?"}}
+    N -->|Switch| O["🔄 Update Button State"]
+    N -->|Hard Reset| P["🔴 Hard Reset Process"]
+    O --> Q["📡 Send to Mesh Network"]
+    Q --> R["📱 Publish to MQTT"]
+    
+    %% Mesh Messages
+    L -->|Mesh| S["📥 Process Mesh Message"]
+    S --> T{{"Source Type?"}}
+    T -->|Mobile App| U["📱 Handle App Command"]
+    T -->|Node| V["📡 Handle Node Message"]
+    
+    %% Mobile App Commands
+    U --> W{{"App Command?"}}
+    W -->|Switch Control| X["🎮 Control Local Switch"]
+    W -->|Mesh Control| Y["🌐 Forward to Mesh"]
+    W -->|All On/Off| Z["🔄 Control All Switches"]
+    W -->|Label Sync| AA["🏷️ Sync Button Labels"]
+    
+    %% Node Messages
+    V --> BB{{"TID Type?"}}
+    BB -->|ALIVE| CC["💓 Update Node Status"]
+    BB -->|ONOFF_SYNC| DD["🔄 Sync Switch State"]
+    BB -->|TIMESTAMP_GET| EE["⏰ Send Timestamp"]
+    BB -->|DEVICE_INFO| FF["📋 Request Device Info"]
+    
+    %% Node Management
+    CC --> GG["📊 Update Node List"]
+    DD --> HH["📡 Stop Retry Commands"]
+    EE --> II["⏰ Send Current Time"]
+    FF --> JJ["📋 Send Info Request"]
+    
+    %% MQTT Events
+    L -->|MQTT| KK["📡 Process MQTT Event"]
+    KK --> LL{{"MQTT Event?"}}
+    LL -->|Connected| MM["✅ Publish Initial Data"]
+    LL -->|Switch Control| NN["🎮 Handle Remote Control"]
+    LL -->|Mesh Command| OO["🌐 Process Mesh Command"]
+    LL -->|Get Node List| PP["📋 Send Node List"]
+    
+    %% Cronjob Processing
+    L -->|Timer| QQ["⏰ Cronjob Check"]
+    QQ --> RR["📅 Check Schedule"]
+    RR --> SS{{"Time Match?"}}
+    SS -->|Yes| TT["🎮 Execute Scheduled Action"]
+    SS -->|No| K
+    TT --> UU["📡 Send Mesh Command"]
+    
+    %% Node Monitoring
+    VV["👀 Node Monitor"] --> WW["📊 Check Node Health"]
+    WW --> XX{{"Node Timeout?"}}
+    XX -->|Yes| YY["❌ Remove Dead Node"]
+    XX -->|No| ZZ["✅ Keep Node Active"]
+    YY --> AAA["📡 Update MQTT"]
+    
+    classDef gateway fill:#e1f5fe,stroke:#0277bd
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef mqtt fill:#fff3e0,stroke:#ef6c00
+    classDef button fill:#f3e5f5,stroke:#7b1fa2
+    classDef timer fill:#fce4ec,stroke:#c2185b
+    
+    class A,B,C,D,E,F,G,H,I,J gateway
+    class S,T,V,BB,CC,DD,EE,FF,GG,HH,II,JJ,Y,Z,AA mesh
+    class KK,LL,MM,NN,OO,PP,R,AAA mqtt
+    class M,N,O,Q,X,TT,UU button
+    class QQ,RR,SS,VV,WW,XX,YY,ZZ timer

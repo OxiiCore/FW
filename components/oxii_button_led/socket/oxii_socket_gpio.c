@@ -160,7 +160,7 @@ static void check_long_press(uint8_t button_index)
 static void oxii_socket_gpio_event_task(void *arg)
 {
     x_mutex = xSemaphoreCreateMutex();
-     // Trạng thái trước đó (1 = không nhấn, 0 = nhấn)
+    // Trạng thái trước đó (1 = không nhấn, 0 = nhấn)
     static uint8_t prev_button_state[2] = {1, 1};
     oxii_socket_gpio_set_socket_state(false);
 

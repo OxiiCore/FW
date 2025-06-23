@@ -44,26 +44,8 @@ typedef struct {
     uint32_t last_alive_time;
 } oxii_ble_mesh_node_info_t;
 
-// GATT Proxy connection callback
-// typedef enum {
-//     OXII_GATT_PROXY_CONNECTED,      // GATT proxy connected
-//     OXII_GATT_PROXY_DISCONNECTED,   // GATT proxy disconnected  
-//     OXII_GATT_PROXY_CONN_PARAMS_UPDATED  // Connection parameters updated
-// } oxii_gatt_proxy_event_t;
-
-// typedef struct {
-//     uint16_t conn_id;      // Connection ID
-//     uint8_t reason;        // Disconnect reason (chỉ cho DISCONNECTED event)
-//     uint32_t timestamp;    // Timestamp của event
-// } oxii_gatt_proxy_event_param_t;
-
-// typedef void (*oxii_gatt_proxy_event_cb_t)(oxii_gatt_proxy_event_t event, oxii_gatt_proxy_event_param_t *param);
-
 void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process);
 void oxii_ble_mesh_queue_init(QueueHandle_t queue);
-
-// // Register GATT proxy connection callback
-// void oxii_ble_mesh_register_gatt_proxy_callback(oxii_gatt_proxy_event_cb_t callback);
 
 // Gửi dữ liệu đến Node trong mạng BLE Mesh, thường sử dụng Key Index Secondary (1)
 void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opcode, uint8_t *data, uint16_t length);

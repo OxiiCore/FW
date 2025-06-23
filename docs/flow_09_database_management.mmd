@@ -1,0 +1,80 @@
+graph TD
+    A["💾 Database Init"] --> B["🔧 NVS Flash Init"]
+    B --> C{{"NVS Init OK?"}}
+    C -->|Yes| D["📋 Create Name Spaces"]
+    C -->|No| E["🔧 NVS Flash Erase"]
+    E --> B
+    
+    D --> F["📂 DEVICE_GENERAL"]
+    D --> G["📂 ONBOARD"]
+    D --> H["📂 CRONJOB"]
+    D --> I["📂 BUTTON_LABELS"]
+    
+    %% Device Info Operations
+    J["📱 Device Info Operations"] --> K{{"Operation Type?"}}
+    K -->|Read| L["📖 Read Device Info"]
+    K -->|Write| M["💾 Write Device Info"]
+    
+    L --> N["📊 Get Serial Number"]
+    L --> O["🔑 Get Password"]
+    L --> P["🔧 Get HW Version"]
+    L --> Q["📍 Get Product Info"]
+    
+    M --> R["💾 Save Serial Number"]
+    M --> S["💾 Save Password"]
+    M --> T["💾 Save HW Version"]
+    M --> U["💾 Save Product Info"]
+    
+    %% Mesh Config Operations
+    V["🌐 Mesh Config Operations"] --> W{{"Config Type?"}}
+    W -->|Node Prov| X["📝 Provisioning Info"]
+    W -->|Node List| Y["📋 Gateway Node List"]
+    W -->|Network Keys| Z["🔐 Network Key Storage"]
+    W -->|App Keys| AA["🔑 App Key Storage"]
+    
+    X --> BB["💾 Save Prov Data"]
+    Y --> CC["💾 Save Node List"]
+    Z --> DD["💾 Save Net Keys"]
+    AA --> EE["💾 Save App Keys"]
+    
+    %% Cronjob Operations
+    FF["📅 Cronjob Operations"] --> GG{{"Cronjob Action?"}}
+    GG -->|Read List| HH["📖 Get All Jobs"]
+    GG -->|Write List| II["💾 Save All Jobs"]
+    GG -->|Add Job| JJ["➕ Add Single Job"]
+    GG -->|Delete Job| KK["🗑️  Delete Job"]
+    GG -->|Update Job| LL["✏️  Update Job"]
+    
+    %% Button Label Operations
+    MM["🏷️ Button Label Operations"] --> NN{{"Label Action?"}}
+    NN -->|Read Labels| OO["📖 Get Button Labels"]
+    NN -->|Write Labels| PP["💾 Save Button Labels"]
+    NN -->|Sync Labels| QQ["🔄 Sync with Gateway"]
+    
+    %% Reset Operations
+    RR["🔄 Reset Operations"] --> SS{{"Reset Type?"}}
+    SS -->|Factory Reset| TT["🏭 Reset to Default"]
+    SS -->|Mesh Core| UU["🌐 Erase Mesh Data"]
+    SS -->|Selective| VV["📋 Erase Specific NS"]
+    
+    TT --> WW["🗑️  Erase All Data"]
+    UU --> XX["🗑️  Erase ONBOARD NS"]
+    VV --> YY["🗑️  Erase Selected NS"]
+    
+    %% Error Handling
+    ZZ["❌ Database Errors"] --> AAA{{"Error Type?"}}
+    AAA -->|Not Found| BBB["❌ Key Not Found"]
+    AAA -->|Full Storage| CCC["🗑️  Clean Old Data"]
+    AAA -->|Corrupted| DDD["🔧 Repair Database"]
+    
+    classDef database fill:#e1f5fe,stroke:#0277bd
+    classDef operation fill:#e8f5e8,stroke:#2e7d32
+    classDef data fill:#fff3e0,stroke:#ef6c00
+    classDef reset fill:#ffebee,stroke:#d32f2f
+    classDef error fill:#fce4ec,stroke:#c2185b
+    
+    class A,B,C,D,F,G,H,I database
+    class J,K,L,M,V,W,FF,GG,MM,NN,RR,SS operation
+    class N,O,P,Q,R,S,T,U,X,Y,Z,AA,BB,CC,DD,EE,HH,II,JJ,KK,LL,OO,PP,QQ data
+    class TT,UU,VV,WW,XX,YY reset
+    class ZZ,AAA,BBB,CCC,DDD error 

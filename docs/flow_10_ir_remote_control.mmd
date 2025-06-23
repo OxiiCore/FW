@@ -1,0 +1,87 @@
+graph TD
+    A["📡 IR Remote Init"] --> B["🔧 IRsend Object Init"]
+    B --> C["📍 GPIO Config (Pin 4)"]
+    C --> D["⚡ PWM Setup"]
+    D --> E["✅ IR Ready"]
+    
+    %% Command Reception
+    F["📥 Receive IR Command"] --> G{{"Data Source?"}}
+    G -->|MQTT| H["📡 MQTT IR Config"]
+    G -->|Direct| I["🎮 Direct Command"]
+    G -->|Voice| J["🎤 Voice Triggered"]
+    
+    H --> K["🔍 Parse JSON Data"]
+    K --> L["📋 Extract IR Parameters"]
+    L --> M["📝 Create IR Command Struct"]
+    
+    %% Command Processing
+    M --> N{{"Command Type?"}}
+    N -->|Simple Code| O["🎯 Simple IR Command"]
+    N -->|Raw Data| P["📊 Raw IR Command"]
+    N -->|AC Data| Q["❄️ AC Command"]
+    
+    %% Simple Commands
+    O --> R{{"Protocol Type?"}}
+    R -->|NEC| S["📺 Send NEC"]
+    R -->|Samsung| T["📺 Send Samsung"]
+    R -->|LG| U["📺 Send LG"]
+    R -->|Sony| V["📺 Send Sony"]
+    R -->|Panasonic| W["📺 Send Panasonic"]
+    R -->|RC5| X["📺 Send RC5"]
+    R -->|RC6| Y["📺 Send RC6"]
+    
+    %% Raw Commands
+    P --> Z["📊 Parse Raw Data"]
+    Z --> AA["⏱️ Calculate Timing"]
+    AA --> BB["📡 Send Raw Signal"]
+    
+    %% AC Commands
+    Q --> CC{{"AC Protocol?"}}
+    CC -->|Fujitsu| DD["❄️ Send Fujitsu AC"]
+    CC -->|Daikin| EE["❄️ Send Daikin AC"]
+    CC -->|Mitsubishi| FF["❄️ Send Mitsubishi AC"]
+    CC -->|LG| GG["❄️ Send LG AC"]
+    CC -->|Samsung| HH["❄️ Send Samsung AC"]
+    CC -->|Panasonic| II["❄️ Send Panasonic AC"]
+    CC -->|Gree| JJ["❄️ Send Gree AC"]
+    CC -->|Coolix| KK["❄️ Send Coolix AC"]
+    
+    %% Command Execution
+    S --> LL["📡 Execute IR Send"]
+    T --> LL
+    U --> LL
+    V --> LL
+    W --> LL
+    X --> LL
+    Y --> LL
+    BB --> LL
+    DD --> LL
+    EE --> LL
+    FF --> LL
+    GG --> LL
+    HH --> LL
+    II --> LL
+    JJ --> LL
+    KK --> LL
+    
+    %% Feedback
+    LL --> MM["✅ Command Sent"]
+    MM --> NN["📱 Send Status Update"]
+    
+    %% Error Handling
+    OO["❌ IR Errors"] --> PP{{"Error Type?"}}
+    PP -->|Invalid Protocol| QQ["❌ Unsupported Protocol"]
+    PP -->|GPIO Error| RR["🔧 GPIO Reinit"]
+    PP -->|Data Error| SS["❌ Invalid Data Format"]
+    
+    classDef ir fill:#e1f5fe,stroke:#0277bd
+    classDef protocol fill:#e8f5e8,stroke:#2e7d32
+    classDef command fill:#fff3e0,stroke:#ef6c00
+    classDef ac fill:#e3f2fd,stroke:#1976d2
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class A,B,C,D,E,LL,MM,NN ir
+    class R,S,T,U,V,W,X,Y,Z,AA,BB protocol
+    class F,G,H,I,J,K,L,M,N,O,P,Q command
+    class CC,DD,EE,FF,GG,HH,II,JJ,KK ac
+    class OO,PP,QQ,RR,SS error 

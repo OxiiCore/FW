@@ -91,7 +91,9 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_GET_LIST_NODE) == 0) {
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_GET_LIST_NODE,
                                         NULL, 0, portMAX_DELAY);
-                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
+                } 
+                // Mới thêm
+                else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
                     // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
                     oxii_mqtt_event_data_t evt_payload = {0};
                     evt_payload.len = event->data_len;
@@ -230,7 +232,6 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
 
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"time\":%lld,\"total\":%d,\"info\":%s}}",
                     net_key, app_key, time_stamp, num_of_node, list_node);
-    ESP_LOGI("Sync ble node in mesh", "%s", data);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_LIST_NODE_INFO, topic, OXII_MQTT_VERSION_OXII);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }

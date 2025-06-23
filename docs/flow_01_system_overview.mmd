@@ -1,0 +1,47 @@
+graph TD
+    A["🚀 ESP32 Khởi động"] --> B["📊 Khởi tạo Database"]
+    B --> C["📖 Đọc Device Info"]
+    C --> D["🔧 Khởi tạo Peripherals"]
+    D --> E{{"Onboard Process?"}}
+    
+    %% Onboarding Flow
+    E -->|NONE| F["🔧 Onboarding Mode"]
+    F --> G["📶 WiFi Scan & BLE Config"]
+    G --> H["📱 Mobile App Config"]
+    H --> I["🌐 BLE Mesh Provisioning"]
+    I --> J["✅ Onboard Complete"]
+    
+    %% Normal Operation
+    E -->|CFG_MESH_DONE| K{{"Device Role?"}}
+    K -->|Gateway| L["🏠 Gateway Mode"]
+    K -->|Node| M["📡 Node Mode"]
+    
+    %% Gateway Operations
+    L --> N["📶 WiFi Manager"]
+    N --> O["📡 MQTT Manager"]
+    O --> P["🌐 BLE Mesh Server"]
+    P --> Q["⏰ Cronjob Manager"]
+    Q --> R["🎤 Voice Control"]
+    
+    %% Node Operations
+    M --> S["🌐 BLE Mesh Client"]
+    S --> T["🎮 Button Handler"]
+    T --> U["💡 LED Control"]
+    U --> V["⏰ Node Cronjob"]
+    
+    %% Hard Reset
+    E -->|Other| W["🔴 Hard Reset Mode"]
+    W --> X["⏱️ LED Indicator"]
+    X --> Y["🗑️ Factory Reset"]
+    Y --> Z["🔄 Restart"]
+    
+    %% Styling
+    classDef gateway fill:#e1f5fe,stroke:#01579b
+    classDef node fill:#f3e5f5,stroke:#4a148c
+    classDef onboard fill:#fff3e0,stroke:#e65100
+    classDef reset fill:#ffebee,stroke:#b71c1c
+    
+    class L,N,O,P,Q,R gateway
+    class M,S,T,U,V node
+    class F,G,H,I,J onboard
+    class W,X,Y,Z reset 

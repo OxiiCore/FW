@@ -1,0 +1,673 @@
+# OXII Firmware - Tất cả sơ đồ luồng hoạt động
+
+## 1. 🌟 Sơ đồ Tổng Quan
+
+```mermaid
+graph TD
+    A["🚀 ESP32 Khởi động"] --> B["📊 Khởi tạo Database"]
+    B --> C["📖 Đọc Device Info"]
+    C --> D["🔧 Khởi tạo Peripherals"]
+    D --> E{{"Onboard Process?"}}
+    
+    %% Onboarding Flow
+    E -->|NONE| F["🔧 Onboarding Mode"]
+    F --> G["📶 WiFi Scan & BLE Config"]
+    G --> H["📱 Mobile App Config"]
+    H --> I["🌐 BLE Mesh Provisioning"]
+    I --> J["✅ Onboard Complete"]
+    
+    %% Normal Operation
+    E -->|CFG_MESH_DONE| K{{"Device Role?"}}
+    K -->|Gateway| L["🏠 Gateway Mode"]
+    K -->|Node| M["📡 Node Mode"]
+    
+    %% Gateway Operations
+    L --> N["📶 WiFi Manager"]
+    N --> O["📡 MQTT Manager"]
+    O --> P["🌐 BLE Mesh Server"]
+    P --> Q["⏰ Cronjob Manager"]
+    Q --> R["🎤 Voice Control"]
+    
+    %% Node Operations
+    M --> S["🌐 BLE Mesh Client"]
+    S --> T["🎮 Button Handler"]
+    T --> U["💡 LED Control"]
+    U --> V["⏰ Node Cronjob"]
+    
+    %% Hard Reset
+    E -->|Other| W["🔴 Hard Reset Mode"]
+    W --> X["⏱️ LED Indicator"]
+    X --> Y["🗑️ Factory Reset"]
+    Y --> Z["🔄 Restart"]
+    
+    %% Styling
+    classDef gateway fill:#e1f5fe,stroke:#01579b
+    classDef node fill:#f3e5f5,stroke:#4a148c
+    classDef onboard fill:#fff3e0,stroke:#e65100
+    classDef reset fill:#ffebee,stroke:#b71c1c
+    
+    class L,N,O,P,Q,R gateway
+    class M,S,T,U,V node
+    class F,G,H,I,J onboard
+    class W,X,Y,Z reset
+```
+
+## 2. 📶 Luồng WiFi Manager
+
+```mermaid
+graph TD
+    A["🌐 WiFi Manager Init"] --> B["📡 Khởi tạo WiFi Stack"]
+    B --> C["🔧 Cấu hình Station Mode"]
+    C --> D["📋 Đăng ký Event Handler"]
+    
+    D --> E["📶 WiFi Scan Start"]
+    E --> F["⏳ Quét mạng WiFi"]
+    F --> G["📝 Xử lý kết quả scan"]
+    G --> H["📋 Tạo danh sách SSID"]
+    H --> I["📱 Gửi list lên BLE"]
+    
+    J["📱 Nhận WiFi Config"] --> K["🔑 Lưu SSID & Password"]
+    K --> L["🔗 Kết nối WiFi"]
+    
+    L --> M{{"Kết nối?"}}
+    M -->|Thành công| N["✅ WIFI_CONNECTED"]
+    M -->|Thất bại| O["❌ WIFI_DISCONNECTED"]
+    
+    N --> P["🌍 Nhận IP Address"]
+    P --> Q["✅ WIFI_GOT_IP"]
+    Q --> R["📡 Khởi tạo MQTT"]
+    R --> S["⏰ Khởi tạo SNTP"]
+    
+    O --> T["🔄 Auto Reconnect"]
+    T --> L
+    
+    %% Event Handling
+    U["📡 WiFi Events"] --> V{{"Event Type?"}}
+    V -->|STA_START| W["🔄 Set WIFI_STARTED"]
+    V -->|STA_CONNECTED| X["🔄 Set WIFI_CONNECTED"]
+    V -->|STA_DISCONNECTED| Y["🔄 Set WIFI_DISCONNECTED"]
+    V -->|SCAN_DONE| Z["🔄 Process Scan Results"]
+    
+    AA["🌍 IP Events"] --> BB{{"IP Event?"}}
+    BB -->|GOT_IP| CC["🔄 Set WIFI_GOT_IP"]
+    BB -->|LOST_IP| DD["🔄 Set WIFI_LOST_IP"]
+    
+    classDef success fill:#e8f5e8,stroke:#4caf50
+    classDef error fill:#ffebee,stroke:#f44336
+    classDef process fill:#e3f2fd,stroke:#2196f3
+    
+    class N,P,Q,R,W,X,CC success
+    class O,T,Y,DD error
+    class A,B,C,D,E,F,G,H,I,J,K,L process
+```
+
+## 3. 📡 Luồng MQTT Manager
+
+```mermaid
+graph TD
+    A["📡 MQTT Manager Init"] --> B["🔐 Cấu hình SSL Certificate"]
+    B --> C["🌐 Cấu hình AWS IoT Endpoint"]
+    C --> D["📝 Đăng ký Event Handler"]
+    D --> E["🔗 MQTT Client Start"]
+    
+    E --> F{{"Connection Status?"}}
+    F -->|Connected| G["✅ MQTT_CONNECTED"]
+    F -->|Failed| H["❌ MQTT_DISCONNECTED"]
+    
+    G --> I["📥 Subscribe Topics"]
+    I --> J["📋 Topic Pattern: d/{device}/s/smarthiz/#"]
+    
+    %% Publish Flow
+    K["📤 Publish Message"] --> L{{"Message Type?"}}
+    L -->|Switch Status| M["📱 Publish Switch State"]
+    L -->|Device Info| N["🔧 Publish Device Info"]
+    L -->|WiFi Info| O["📶 Publish WiFi Info"]
+    L -->|Mesh Control| P["🌐 Publish Mesh Command"]
+    L -->|Check Alive| Q["💓 Publish Heartbeat"]
+    
+    %% Subscribe Flow
+    R["📥 Receive Message"] --> S["🔍 Parse Topic"]
+    S --> T{{"Topic Function?"}}
+    T -->|switch| U["🎮 Handle Switch Control"]
+    T -->|lock_touch| V["🔒 Handle Touch Lock"]
+    T -->|bleMeshControl| W["🌐 Handle Mesh Command"]
+    T -->|bleMeshGetListNode| X["📋 Send Node List"]
+    T -->|Check_Alive| Y["💓 Confirm Alive"]
+    T -->|saveNonAcIR| Z["📡 Handle IR Config"]
+    
+    %% Event Processing
+    U --> AA["🔄 Post SWITCH_CONTROL Event"]
+    V --> BB["🔄 Post LOCK_TOUCH Event"]
+    W --> CC["🔄 Post MESH_COMMAND_TID Event"]
+    X --> DD["🔄 Post MESH_GET_LIST_NODE Event"]
+    Y --> EE["🔄 Send Alive Response"]
+    Z --> FF["🔄 Post IR_CONFIG Event"]
+    
+    %% Error Handling
+    H --> GG["🔄 Auto Reconnect"]
+    GG --> E
+    
+    classDef mqtt fill:#fff3e0,stroke:#ff9800
+    classDef publish fill:#e8f5e8,stroke:#4caf50
+    classDef subscribe fill:#e3f2fd,stroke:#2196f3
+    classDef event fill:#f3e5f5,stroke:#9c27b0
+    
+    class A,B,C,D,E,G,I,J mqtt
+    class K,L,M,N,O,P,Q publish
+    class R,S,T,U,V,W,X,Y,Z subscribe
+    class AA,BB,CC,DD,EE,FF event
+```
+
+## 4. 🎤 Luồng Voice Control
+
+```mermaid
+graph TD
+    A["🎤 Voice Control Init"] --> B["📡 UART Config (115200)"]
+    B --> C["📝 Tạo Voice Queue"]
+    C --> D["🔄 Start Voice Task"]
+    D --> E["📋 Đồng bộ Button Labels"]
+    
+    E --> F["👂 Listen UART Data"]
+    F --> G["📥 Receive Voice Data"]
+    G --> H["🔍 Parse Command"]
+    
+    H --> I{{"Command Valid?"}}
+    I -->|No| J["❌ Discard Data"]
+    I -->|Yes| K["📝 Extract Voice Info"]
+    
+    K --> L["📊 Parse Score & MapID"]
+    L --> M["📤 Send to App Queue"]
+    
+    %% App Processing
+    N["📥 App Receive Command"] --> O{{"MapID Type?"}}
+    O -->|TRIGGER| P["🔔 Trigger Word: ô xi"]
+    O -->|BAT_DEN| Q["💡 Bật đèn"]
+    O -->|TAT_DEN| R["💡 Tắt đèn"]
+    O -->|BAT_TIVI| S["📺 Bật TV"]
+    O -->|TAT_TIVI| T["📺 Tắt TV"]
+    O -->|BAT_DIEU_HOA| U["❄️ Bật điều hòa"]
+    O -->|TAT_DIEU_HOA| V["❄️ Tắt điều hòa"]
+    O -->|BAT_QUAT| W["💨 Bật quạt"]
+    O -->|TAT_QUAT| X["💨 Tắt quạt"]
+    O -->|BAT_NONG_LANH| Y["🔥 Bật nóng lạnh"]
+    O -->|TAT_NONG_LANH| Z["🔥 Tắt nóng lạnh"]
+    
+    %% Label Processing
+    Q --> AA["🔍 Find Buttons by Label"]
+    R --> AA
+    S --> BB["🔍 Find TV Buttons"]
+    T --> BB
+    U --> CC["🔍 Find AC Buttons"]
+    V --> CC
+    W --> DD["🔍 Find Fan Buttons"]
+    X --> DD
+    Y --> EE["🔍 Find Water Heater Buttons"]
+    Z --> EE
+    
+    %% Action Execution
+    AA --> FF["🎮 Execute Button Action"]
+    BB --> FF
+    CC --> FF
+    DD --> FF
+    EE --> FF
+    
+    FF --> GG["💡 Set Switch State"]
+    GG --> HH["📡 Send Mesh Command"]
+    HH --> II["📱 Update UI"]
+    
+    %% Error Flow
+    J --> F
+    
+    classDef voice fill:#e8eaf6,stroke:#3f51b5
+    classDef command fill:#e1f5fe,stroke:#0277bd
+    classDef action fill:#e8f5e8,stroke:#388e3c
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class A,B,C,D,E,F,G,H voice
+    class K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z command
+    class AA,BB,CC,DD,EE,FF,GG,HH,II action
+    class I,J error
+```
+
+## 5. 🎮 Luồng Button/LED Control
+
+```mermaid
+graph TD
+    A["🎮 Button/LED Init"] --> B{{"Device Type?"}}
+    B -->|SOCKET_M2_V1| C["🔌 Socket GPIO Init"]
+    B -->|SWITCH_V4| D["🎛️ Switch UART Init"]
+    
+    %% Socket Path
+    C --> E["📡 GPIO Configuration"]
+    E --> F["🔧 Touch Button Setup"]
+    F --> G["💡 LED Control Setup"]
+    
+    %% Switch Path  
+    D --> H["📡 UART Config (115200)"]
+    H --> I["🎨 RGB LED Setup"]
+    I --> J["📝 Touch Command Queue"]
+    
+    %% Common Flow
+    G --> K["🔄 Button Event Task"]
+    J --> K
+    
+    K --> L["👆 Detect Button Press"]
+    L --> M{{"Press Type?"}}
+    M -->|Short Press| N["⚡ Switch Control"]
+    M -->|Long Press| O["🔴 Hard Reset"]
+    
+    %% Switch Control
+    N --> P["🔄 Toggle State"]
+    P --> Q["💡 Update LED"]
+    Q --> R["📝 Update Button Command"]
+    R --> S["📡 Send to Main App"]
+    
+    %% Hard Reset
+    O --> T["⏰ 5 Second Press"]
+    T --> U["🔴 Set Hard Reset Flag"]
+    U --> V["🔄 Restart System"]
+    
+    %% LED Indicators
+    W["💡 LED Indicator"] --> X{{"Indicator Type?"}}
+    X -->|OFF| Y["⚫ All LEDs Off"]
+    X -->|ONBOARD_NONE| Z["🔴 Red Blink (Slow)"]
+    X -->|ONBOARDING| AA["🌈 All Colors Blink (Fast)"]
+    X -->|MESH_GATEWAY| BB["🟢 Green Solid"]
+    X -->|MESH_NODE| CC["🔵 Blue Solid"]
+    X -->|HARD_RST_PREPARE| DD["🔴 Red Blink (Normal)"]
+    
+    %% Command Processing
+    EE["📥 Receive Command"] --> FF{{"Command Source?"}}
+    FF -->|Voice| GG["🎤 Voice Command"]
+    FF -->|MQTT| HH["📡 MQTT Command"]
+    FF -->|Mesh| II["🌐 Mesh Command"]
+    
+    GG --> JJ["🎮 Execute Switch Action"]
+    HH --> JJ
+    II --> JJ
+    
+    JJ --> KK["💡 Set Switch State"]
+    KK --> LL["📊 Update Button State"]
+    LL --> MM["📱 Notify Status"]
+    
+    classDef socket fill:#fff3e0,stroke:#ff9800
+    classDef switch fill:#e3f2fd,stroke:#2196f3
+    classDef button fill:#e8f5e8,stroke:#4caf50
+    classDef led fill:#f3e5f5,stroke:#9c27b0
+    classDef reset fill:#ffebee,stroke:#f44336
+    
+    class C,E,F,G socket
+    class D,H,I,J switch
+    class L,M,N,P,Q,R,S button
+    class W,X,Y,Z,AA,BB,CC,DD led
+    class O,T,U,V reset
+```
+
+## 6. 🏠 Luồng Gateway Operation
+
+```mermaid
+graph TD
+    A["🏠 Gateway Task Start"] --> B["📊 Read Provisioning Info"]
+    B --> C["🌐 Initialize BLE Mesh"]
+    C --> D["📋 Create Mesh Queue"]
+    D --> E["⏰ Initialize RTC Time"]
+    E --> F["💡 Set Gateway LED"]
+    F --> G["📝 Read Cronjob List"]
+    
+    G --> H["🔄 Start WiFi/MQTT Task"]
+    H --> I["📋 Load Button Labels"]
+    I --> J["🌐 Sync Group Subscriptions"]
+    
+    %% Main Loop
+    J --> K["🔄 Main Event Loop"]
+    K --> L{{"Event Source?"}}
+    
+    %% Button Input
+    L -->|Button| M["🎮 Process Button Input"]
+    M --> N{{"Button Action?"}}
+    N -->|Switch| O["🔄 Update Button State"]
+    N -->|Hard Reset| P["🔴 Hard Reset Process"]
+    O --> Q["📡 Send to Mesh Network"]
+    Q --> R["📱 Publish to MQTT"]
+    
+    %% Mesh Messages
+    L -->|Mesh| S["📥 Process Mesh Message"]
+    S --> T{{"Source Type?"}}
+    T -->|Mobile App| U["📱 Handle App Command"]
+    T -->|Node| V["📡 Handle Node Message"]
+    
+    %% Mobile App Commands
+    U --> W{{"App Command?"}}
+    W -->|Switch Control| X["🎮 Control Local Switch"]
+    W -->|Mesh Control| Y["🌐 Forward to Mesh"]
+    W -->|All On/Off| Z["🔄 Control All Switches"]
+    W -->|Label Sync| AA["🏷️ Sync Button Labels"]
+    
+    %% Node Messages
+    V --> BB{{"TID Type?"}}
+    BB -->|ALIVE| CC["💓 Update Node Status"]
+    BB -->|ONOFF_SYNC| DD["🔄 Sync Switch State"]
+    BB -->|TIMESTAMP_GET| EE["⏰ Send Timestamp"]
+    BB -->|DEVICE_INFO| FF["📋 Request Device Info"]
+    
+    %% Node Management
+    CC --> GG["📊 Update Node List"]
+    DD --> HH["📡 Stop Retry Commands"]
+    EE --> II["⏰ Send Current Time"]
+    FF --> JJ["📋 Send Info Request"]
+    
+    %% MQTT Events
+    L -->|MQTT| KK["📡 Process MQTT Event"]
+    KK --> LL{{"MQTT Event?"}}
+    LL -->|Connected| MM["✅ Publish Initial Data"]
+    LL -->|Switch Control| NN["🎮 Handle Remote Control"]
+    LL -->|Mesh Command| OO["🌐 Process Mesh Command"]
+    LL -->|Get Node List| PP["📋 Send Node List"]
+    
+    %% Cronjob Processing
+    L -->|Timer| QQ["⏰ Cronjob Check"]
+    QQ --> RR["📅 Check Schedule"]
+    RR --> SS{{"Time Match?"}}
+    SS -->|Yes| TT["🎮 Execute Scheduled Action"]
+    SS -->|No| K
+    TT --> UU["📡 Send Mesh Command"]
+    
+    %% Node Monitoring
+    VV["👀 Node Monitor"] --> WW["📊 Check Node Health"]
+    WW --> XX{{"Node Timeout?"}}
+    XX -->|Yes| YY["❌ Remove Dead Node"]
+    XX -->|No| ZZ["✅ Keep Node Active"]
+    YY --> AAA["📡 Update MQTT"]
+    
+    classDef gateway fill:#e1f5fe,stroke:#0277bd
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef mqtt fill:#fff3e0,stroke:#ef6c00
+    classDef button fill:#f3e5f5,stroke:#7b1fa2
+    classDef timer fill:#fce4ec,stroke:#c2185b
+    
+    class A,B,C,D,E,F,G,H,I,J gateway
+    class S,T,V,BB,CC,DD,EE,FF,GG,HH,II,JJ,Y,Z,AA mesh
+    class KK,LL,MM,NN,OO,PP,R,AAA mqtt
+    class M,N,O,Q,X,TT,UU button
+    class QQ,RR,SS,VV,WW,XX,YY,ZZ timer
+```
+
+## 7. 📡 Luồng Node Operation
+
+```mermaid
+graph TD
+    A["📡 Node Task Start"] --> B["📊 Read Provisioning Info"]
+    B --> C["🌐 Initialize BLE Mesh"]
+    C --> D["📋 Create Mesh Queue"]
+    D --> E["⏰ Initialize RTC Time"]
+    E --> F["💡 Set Node LED"]
+    F --> G["📝 Read Cronjob List"]
+    
+    G --> H["📋 Load Button Labels"]
+    H --> I["🌐 Sync Group Subscriptions"]
+    I --> J["⏰ Start Operation Timer"]
+    
+    %% Main Loop
+    J --> K["🔄 Main Event Loop"]
+    K --> L{{"Event Source?"}}
+    
+    %% Button Input
+    L -->|Button| M["🎮 Process Button Input"]
+    M --> N{{"Button Action?"}}
+    N -->|Switch| O["🔄 Update Button State"]
+    N -->|Hard Reset| P["🔴 Factory Reset"]
+    O --> Q["📡 Send Sync to Gateway"]
+    Q --> R["🔄 Reset Sync Flag"]
+    
+    %% Timer Events
+    L -->|Timer| S["⏰ Timer Event"]
+    S --> T{{"Sync Status?"}}
+    T -->|Not Synced| U["⏰ Request Timestamp"]
+    T -->|Synced| V["💓 Send Alive Signal"]
+    U --> W["📡 Send to Gateway"]
+    V --> X["📊 Check Alive Counter"]
+    X --> Y{{"Counter >= 2?"}}
+    Y -->|Yes| Z["💓 Send Alive Message"]
+    Y -->|No| AA["📈 Increment Counter"]
+    
+    %% Mesh Messages from Gateway
+    L -->|Mesh| BB["📥 Process Mesh Message"]
+    BB --> CC{{"TID Type?"}}
+    CC -->|ONOFF_SET| DD["🎮 Set Switch State"]
+    CC -->|TIMESTAMP_SET| EE["⏰ Update Local Time"]
+    CC -->|DEVICE_INFO| FF["📋 Send Device Info"]
+    CC -->|CRONJOB_SET| GG["📅 Update Cronjob"]
+    CC -->|LABEL_SYNC| HH["🏷️ Sync Button Labels"]
+    CC -->|LABEL_SET| II["🏷️ Set Button Label"]
+    CC -->|ONOFF_ALL| JJ["🔄 All On/Off Command"]
+    
+    %% Command Processing
+    DD --> KK["💡 Update Physical Switch"]
+    EE --> LL["📅 Set System Time"]
+    FF --> MM["📡 Send Device Status"]
+    GG --> NN["📝 Save Cronjob to Database"]
+    HH --> OO["🎮 Execute Label Action"]
+    II --> PP["📝 Save Label to Database"]
+    JJ --> QQ["🔄 Control All Switches"]
+    
+    %% Auto Sync
+    RR["🔄 Auto Sync Process"] --> SS{{"Need Sync?"}}
+    SS -->|Yes| TT["📡 Send Button State"]
+    SS -->|No| UU["⏳ Wait for Next Check"]
+    TT --> VV["🔄 Reset Sync Flag"]
+    
+    %% Cronjob Processing  
+    WW["⏰ Node Cronjob Task"] --> XX["📅 Check Schedule"]
+    XX --> YY{{"Time Match?"}}
+    YY -->|Yes| ZZ["🎮 Execute Action"]
+    YY -->|No| AAA["⏳ Wait 31 seconds"]
+    ZZ --> BBB["💡 Update Switch State"]
+    BBB --> CCC["📡 Sync to Gateway"]
+    
+    %% Voice Integration
+    DDD["🎤 Voice Command"] --> EEE["🔍 Find Button by Label"]
+    EEE --> FFF["🎮 Execute Button Action"]
+    FFF --> GGG["📡 Send to Gateway"]
+    
+    classDef node fill:#f3e5f5,stroke:#7b1fa2
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef timer fill:#fce4ec,stroke:#c2185b
+    classDef button fill:#e3f2fd,stroke:#1976d2
+    classDef cronjob fill:#fff3e0,stroke:#f57c00
+    classDef voice fill:#e8eaf6,stroke:#3f51b5
+    
+    class A,B,C,D,E,F,G,H,I,J node
+    class Q,W,BB,CC,DD,EE,FF,GG,HH,II,JJ,MM,TT,CCC,GGG mesh
+    class S,T,U,V,X,Y,Z,AA,RR,SS,UU,VV timer
+    class M,N,O,KK,OO,QQ,FFF button
+    class WW,XX,YY,ZZ,BBB,NN cronjob
+    class DDD,EEE voice
+```
+
+## 8. 🌐 Luồng BLE Mesh Manager
+
+```mermaid
+graph TD
+    A["🌐 BLE Mesh Init"] --> B["📡 BT Controller Config"]
+    B --> C["🔧 Bluedroid Init"]
+    C --> D["📋 Create Device UUID"]
+    D --> E["📝 Register Callbacks"]
+    
+    E --> F{{"Onboard Process?"}}
+    F -->|NONE| G["🔧 Start Provisioning"]
+    F -->|CFG_MESH_DONE| H["✅ Already Provisioned"]
+    
+    G --> I["📢 Start Advertising"]
+    I --> J["📱 Wait for Provisioner"]
+    J --> K["🤝 Provisioning Process"]
+    K --> L["🔑 Receive Network Key"]
+    L --> M["🔑 Receive App Key"]
+    M --> N["📍 Assign Unicast Address"]
+    
+    H --> O["📊 Read Saved Config"]
+    O --> P["🔑 Add Network Key"]
+    P --> Q["🔑 Add App Key"]
+    Q --> R["🌐 Bind Models"]
+    
+    S["📥 Receive Mesh Message"] --> T["📋 Create Message Struct"]
+    T --> U["📤 Send to Queue"]
+    
+    V["📤 Send Mesh Message"] --> W{{"Target Type?"}}
+    W -->|Node| X["📡 Send to Node"]
+    W -->|Mobile App| Y["📱 Send to GATT Proxy"]
+    W -->|Group| Z["👥 Send to Group Address"]
+```
+
+## 9. 💾 Luồng Database Management
+
+```mermaid
+graph TD
+    A["💾 Database Init"] --> B["🔧 NVS Flash Init"]
+    B --> C["📋 Create Name Spaces"]
+    
+    C --> D["📂 DEVICE_GENERAL"]
+    C --> E["📂 ONBOARD"]
+    C --> F["📂 CRONJOB"]
+    
+    G["📱 Device Info Operations"] --> H{{"Operation Type?"}}
+    H -->|Read| I["📖 Read Device Info"]
+    H -->|Write| J["💾 Write Device Info"]
+    
+    I --> K["📊 Serial Number"]
+    I --> L["🔑 Password"]
+    I --> M["🔧 HW Version"]
+    
+    N["🌐 Mesh Config Operations"] --> O{{"Config Type?"}}
+    O -->|Node Prov| P["📝 Provisioning Info"]
+    O -->|Node List| Q["📋 Gateway Node List"]
+    O -->|Button Labels| R["🏷️ Button Label Group"]
+    
+    S["📅 Cronjob Operations"] --> T{{"Cronjob Action?"}}
+    T -->|Read List| U["📖 Get All Jobs"]
+    T -->|Write List| V["💾 Save All Jobs"]
+    T -->|Add Job| W["➕ Add Single Job"]
+    
+    X["🔄 Reset Operations"] --> Y{{"Reset Type?"}}
+    Y -->|Factory Reset| Z["🏭 Reset to Default"]
+    Y -->|Mesh Core| AA["🌐 Erase Mesh Data"]
+```
+
+## 10. 📡 Luồng IR Remote Control
+
+```mermaid
+graph TD
+    A["📡 IR Remote Init"] --> B["🔧 IRsend Object Init"]
+    B --> C["📍 GPIO Config (Pin 4)"]
+    C --> D["✅ IR Ready"]
+    
+    E["📥 Receive IR Command"] --> F{{"Data Source?"}}
+    F -->|MQTT| G["📡 MQTT IR Config"]
+    F -->|Direct| H["🎮 Direct Command"]
+    
+    G --> I["🔍 Parse JSON Data"]
+    I --> J["📋 Extract IR Parameters"]
+    J --> K["📝 Create IR Command Struct"]
+    
+    K --> L{{"Command Type?"}}
+    L -->|Simple Code| M["🎯 Simple IR Command"]
+    L -->|Raw Data| N["📊 Raw IR Command"]
+    
+    M --> O{{"Protocol Type?"}}
+    O -->|NEC| P["📺 Send NEC"]
+    O -->|Samsung| Q["📺 Send Samsung"]
+    O -->|LG| R["📺 Send LG"]
+    O -->|Sony| S["📺 Send Sony"]
+    
+    N --> T{{"AC Protocol?"}}
+    T -->|Fujitsu| U["❄️ Send Fujitsu AC"]
+    T -->|Daikin| V["❄️ Send Daikin AC"]
+    T -->|Mitsubishi| W["❄️ Send Mitsubishi AC"]
+```
+
+## 11. 🔧 Luồng Onboarding Process
+
+```mermaid
+graph TD
+    A["📱 Mobile App Discovery"] --> B["🔍 Scan for BLE Devices"]
+    B --> C["📡 Find OXII Device"]
+    C --> D["🤝 BLE Connection"]
+    
+    D --> E["📶 WiFi Configuration"]
+    E --> F["📥 Request WiFi List"]
+    F --> G["📡 ESP32 WiFi Scan"]
+    G --> H["📋 Return SSID List"]
+    H --> I["📱 User Select WiFi"]
+    I --> J["🔑 Enter WiFi Password"]
+    J --> K["📤 Send WiFi Config"]
+    K --> L["🔗 ESP32 Connect WiFi"]
+    
+    L --> M{{"WiFi Success?"}}
+    M -->|Yes| N["✅ Wifi_OK"]
+    N --> O["🌐 BLE Mesh Role Config"]
+    O --> P{{"Role Type?"}}
+    P -->|Gateway| Q["🏠 Set Gateway Mode"]
+    P -->|Node| R["📡 Set Node Mode"]
+    
+    Q --> S["💾 Save Mesh Config"]
+    R --> S
+    S --> T["👤 User ID Config"]
+    T --> U["📝 Enter User ID"]
+    U --> V["💾 Save User ID"]
+    V --> W["🔄 ESP32 Restart"]
+```
+
+## 12. ⏰ Luồng Time & Cronjob System
+
+```mermaid
+graph TD
+    A["⏰ RTC Time System Init"] --> B["🌐 Check WiFi Status"]
+    B --> C{{"WiFi Connected?"}}
+    C -->|Yes| D["🌍 Initialize SNTP"]
+    C -->|No| E["⏳ Use Local Time"]
+    
+    D --> F["📡 Sync with NTP Server"]
+    F --> G["⏰ Set System Time"]
+    
+    H["🏠 Gateway Time Sync"] --> I["⏰ Receive Time Request"]
+    I --> J["📊 Get Current Timestamp"]
+    J --> K["📡 Send to Requesting Node"]
+    
+    L["📡 Node Time Sync"] --> M{{"Time Valid?"}}
+    M -->|No| N["📤 Request Time from Gateway"]
+    M -->|Yes| O["⏰ Use Local Time"]
+    
+    P["📅 Cronjob System Init"] --> Q{{"Device Role?"}}
+    Q -->|Gateway| R["🏠 Gateway Cronjob"]
+    Q -->|Node| S["📡 Node Cronjob"]
+    
+    R --> T["📋 Load Cronjob List"]
+    T --> U["⏰ Start Cronjob Timer"]
+    U --> V["🔄 Check Every 30s"]
+    
+    V --> W["📅 Current Time Check"]
+    W --> X{{"Job Match Time?"}}
+    X -->|Yes| Y["🎮 Execute Job"]
+    X -->|No| Z["⏳ Wait Next Check"]
+    
+    Y --> AA{{"Job Type?"}}
+    AA -->|Switch Control| BB["🔄 Send Switch Command"]
+    AA -->|IR Control| CC["📡 Send IR Command"]
+```
+
+---
+
+## 💡 Hướng dẫn sử dụng
+
+### 📋 Xem trực tiếp:
+- Mở file này trên GitHub để xem các sơ đồ được render
+- Sử dụng VS Code với extension "Mermaid Preview"
+
+### 🌐 Render online:
+- Copy code vào [Mermaid Live Editor](https://mermaid.live/)
+- Xuất thành PNG, SVG hoặc PDF
+
+### 📊 Xuất file ảnh:
+```bash
+npm install -g @mermaid-js/mermaid-cli
+mmdc -i diagram.mmd -o diagram.png
+``` 

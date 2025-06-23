@@ -1,0 +1,52 @@
+graph TD
+    A["📡 MQTT Manager Init"] --> B["🔐 Cấu hình SSL Certificate"]
+    B --> C["🌐 Cấu hình AWS IoT Endpoint"]
+    C --> D["📝 Đăng ký Event Handler"]
+    D --> E["🔗 MQTT Client Start"]
+    
+    E --> F{{"Connection Status?"}}
+    F -->|Connected| G["✅ MQTT_CONNECTED"]
+    F -->|Failed| H["❌ MQTT_DISCONNECTED"]
+    
+    G --> I["📥 Subscribe Topics"]
+    I --> J["📋 Topic Pattern: d/{device}/s/smarthiz/#"]
+    
+    %% Publish Flow
+    K["📤 Publish Message"] --> L{{"Message Type?"}}
+    L -->|Switch Status| M["📱 Publish Switch State"]
+    L -->|Device Info| N["🔧 Publish Device Info"]
+    L -->|WiFi Info| O["📶 Publish WiFi Info"]
+    L -->|Mesh Control| P["🌐 Publish Mesh Command"]
+    L -->|Check Alive| Q["💓 Publish Heartbeat"]
+    
+    %% Subscribe Flow
+    R["📥 Receive Message"] --> S["🔍 Parse Topic"]
+    S --> T{{"Topic Function?"}}
+    T -->|switch| U["🎮 Handle Switch Control"]
+    T -->|lock_touch| V["🔒 Handle Touch Lock"]
+    T -->|bleMeshControl| W["🌐 Handle Mesh Command"]
+    T -->|bleMeshGetListNode| X["📋 Send Node List"]
+    T -->|Check_Alive| Y["💓 Confirm Alive"]
+    T -->|saveNonAcIR| Z["📡 Handle IR Config"]
+    
+    %% Event Processing
+    U --> AA["🔄 Post SWITCH_CONTROL Event"]
+    V --> BB["🔄 Post LOCK_TOUCH Event"]
+    W --> CC["🔄 Post MESH_COMMAND_TID Event"]
+    X --> DD["🔄 Post MESH_GET_LIST_NODE Event"]
+    Y --> EE["🔄 Send Alive Response"]
+    Z --> FF["🔄 Post IR_CONFIG Event"]
+    
+    %% Error Handling
+    H --> GG["🔄 Auto Reconnect"]
+    GG --> E
+    
+    classDef mqtt fill:#fff3e0,stroke:#ff9800
+    classDef publish fill:#e8f5e8,stroke:#4caf50
+    classDef subscribe fill:#e3f2fd,stroke:#2196f3
+    classDef event fill:#f3e5f5,stroke:#9c27b0
+    
+    class A,B,C,D,E,G,I,J mqtt
+    class K,L,M,N,O,P,Q publish
+    class R,S,T,U,V,W,X,Y,Z subscribe
+    class AA,BB,CC,DD,EE,FF event 

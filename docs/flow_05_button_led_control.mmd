@@ -1,0 +1,69 @@
+graph TD
+    A["🎮 Button/LED Init"] --> B{{"Device Type?"}}
+    B -->|SOCKET_M2_V1| C["🔌 Socket GPIO Init"]
+    B -->|SWITCH_V4| D["🎛️ Switch UART Init"]
+    
+    %% Socket Path
+    C --> E["📡 GPIO Configuration"]
+    E --> F["🔧 Touch Button Setup"]
+    F --> G["💡 LED Control Setup"]
+    
+    %% Switch Path  
+    D --> H["📡 UART Config (115200)"]
+    H --> I["🎨 RGB LED Setup"]
+    I --> J["📝 Touch Command Queue"]
+    
+    %% Common Flow
+    G --> K["🔄 Button Event Task"]
+    J --> K
+    
+    K --> L["👆 Detect Button Press"]
+    L --> M{{"Press Type?"}}
+    M -->|Short Press| N["⚡ Switch Control"]
+    M -->|Long Press| O["🔴 Hard Reset"]
+    
+    %% Switch Control
+    N --> P["🔄 Toggle State"]
+    P --> Q["💡 Update LED"]
+    Q --> R["📝 Update Button Command"]
+    R --> S["📡 Send to Main App"]
+    
+    %% Hard Reset
+    O --> T["⏰ 5 Second Press"]
+    T --> U["🔴 Set Hard Reset Flag"]
+    U --> V["🔄 Restart System"]
+    
+    %% LED Indicators
+    W["💡 LED Indicator"] --> X{{"Indicator Type?"}}
+    X -->|OFF| Y["⚫ All LEDs Off"]
+    X -->|ONBOARD_NONE| Z["🔴 Red Blink (Slow)"]
+    X -->|ONBOARDING| AA["🌈 All Colors Blink (Fast)"]
+    X -->|MESH_GATEWAY| BB["🟢 Green Solid"]
+    X -->|MESH_NODE| CC["🔵 Blue Solid"]
+    X -->|HARD_RST_PREPARE| DD["🔴 Red Blink (Normal)"]
+    
+    %% Command Processing
+    EE["📥 Receive Command"] --> FF{{"Command Source?"}}
+    FF -->|Voice| GG["🎤 Voice Command"]
+    FF -->|MQTT| HH["📡 MQTT Command"]
+    FF -->|Mesh| II["🌐 Mesh Command"]
+    
+    GG --> JJ["🎮 Execute Switch Action"]
+    HH --> JJ
+    II --> JJ
+    
+    JJ --> KK["💡 Set Switch State"]
+    KK --> LL["📊 Update Button State"]
+    LL --> MM["📱 Notify Status"]
+    
+    classDef socket fill:#fff3e0,stroke:#ff9800
+    classDef switch fill:#e3f2fd,stroke:#2196f3
+    classDef button fill:#e8f5e8,stroke:#4caf50
+    classDef led fill:#f3e5f5,stroke:#9c27b0
+    classDef reset fill:#ffebee,stroke:#f44336
+    
+    class C,E,F,G socket
+    class D,H,I,J switch
+    class L,M,N,P,Q,R,S button
+    class W,X,Y,Z,AA,BB,CC,DD led
+    class O,T,U,V reset 
