@@ -1,5 +1,19 @@
 #include "handle_tid_node.h"
 
+// ============== HỆ THỐNG DUPLICATE DETECTION ==============
+#define DUPLICATE_WINDOW_MS 2000
+#define MAX_RECENT_COMMANDS 10
+
+typedef struct {
+    uint8_t tid;
+    uint16_t src_addr;
+    uint32_t timestamp;
+    uint8_t state;
+} recent_node_command_t;
+
+static recent_node_command_t recent_commands[MAX_RECENT_COMMANDS];
+static uint8_t recent_cmd_index = 0;
+
 static const char *TAG = "NODE_TID";
 
 // Khai báo extern cho các biến từ app_node
@@ -34,8 +48,47 @@ static const node_tid_handler_map_t node_tid_handler_map[] = {
 
 #define NODE_TID_HANDLER_MAP_SIZE (sizeof(node_tid_handler_map) / sizeof(node_tid_handler_map[0]))
 
-// Macro helpers
-// #define TID_NODE_NEEDS_ACK(tid) ((tid) & 0x80)
+// ============== HÀM DUPLICATE DETECTION ==============
+static bool is_duplicate_node_command(uint8_t tid, uint16_t addr, uint8_t state) {
+    uint32_t now = xTaskGetTickCount();
+    
+    for (uint8_t i = 0; i < MAX_RECENT_COMMANDS; i++) {
+        if (recent_commands[i].tid == tid && 
+            recent_commands[i].src_addr == addr &&
+            recent_commands[i].state == state &&
+            (now - recent_commands[i].timestamp) < pdMS_TO_TICKS(DUPLICATE_WINDOW_MS)) {
+            
+            ESP_LOGD(TAG, "🔄 Phát hiện lệnh duplicate: TID=%d, State=%d", tid, state);
+            return true;  // Phát hiện duplicate
+        }
+    }
+    
+    // Ghi lại lệnh mới
+    recent_commands[recent_cmd_index] = (recent_node_command_t){
+        .tid = tid,
+        .src_addr = addr,
+        .timestamp = now,
+        .state = state
+    };
+    recent_cmd_index = (recent_cmd_index + 1) % MAX_RECENT_COMMANDS;
+    
+    return false;
+}
+
+// Smart response với staggered timing để tránh collision
+static void smart_node_response(uint8_t button_id, uint8_t button_state) {
+    // Tính delay dựa trên node address để tránh collision
+    uint32_t base_delay = 50;  // 50ms cơ bản
+    uint32_t addr_offset = (node_prov.addr % 20) * 10;  // 0-190ms stagger theo địa chỉ
+    uint32_t random_jitter = oxii_common_random_int_range(0, 30);  // 0-30ms jitter ngẫu nhiên
+    
+    uint32_t total_delay = base_delay + addr_offset + random_jitter;
+    
+    ESP_LOGD(TAG, "🔄 Smart response delay: %lums (addr=%d)", total_delay, node_prov.addr);
+    vTaskDelay(pdMS_TO_TICKS(total_delay));
+    
+    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, button_id, button_state);
+}
 
 // ===== Định nghĩa các hàm xử lý cho từng TID =====
 
@@ -43,6 +96,12 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
 {
     uint8_t button_id = (msg->data[2] >> 4) & 0x0f;
     uint8_t button_state = msg->data[2] & 0x0f;
+    
+    // ✅ KIỂM TRA DUPLICATE COMMAND
+    if (is_duplicate_node_command(msg->data[0], msg->addr, msg->data[2])) {
+        ESP_LOGD(TAG, "🚫 Bỏ qua lệnh duplicate onoff_set: ID=%d, State=%d", button_id, button_state);
+        return;
+    }
     
     for (size_t j = 0; j < oxii_button_led_get_max_button(); j++) {
         if ((button_id >> j) & 0x01) {
@@ -60,9 +119,10 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
             vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(30,40)));
         }
     }
-    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
-                                     button_cmd.button_id, 
-                                     button_cmd.button_state);
+    
+    // ✅ SMART RESPONSE với staggered timing
+    smart_node_response(button_cmd.button_id, button_cmd.button_state);
+    
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
 }
@@ -129,6 +189,13 @@ void node_handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg)
     uint8_t label = msg->data[2];
     uint8_t state = msg->data[3];
     
+    // ✅ KIỂM TRA DUPLICATE COMMAND (dùng label làm key)
+    uint8_t command_key = (label << 1) | state;  // Unique key cho label+state
+    if (is_duplicate_node_command(msg->data[0], msg->addr, command_key)) {
+        ESP_LOGD(TAG, "🚫 Bỏ qua lệnh duplicate label_sync: Label=%d, State=%d", label, state);
+        return;
+    }
+    
     for (size_t i = 0; i < oxii_button_led_get_max_button(); ++i) {
         if (node_flags.btn_label_group.btn_label[i] == label) {
             oxii_button_led_set_switch_state(i + 1, state);
@@ -138,9 +205,10 @@ void node_handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg)
         }
     }
     ESP_LOGI(TAG, "Nhận lệnh đồng bộ nhãn %d với trạng thái %d", label, state);
-    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
-                                     button_cmd.button_id, 
-                                     button_cmd.button_state);
+    
+    // ✅ SMART RESPONSE với staggered timing
+    smart_node_response(button_cmd.button_id, button_cmd.button_state);
+    
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
 }
@@ -150,6 +218,13 @@ void node_handle_onoff_label_set(ble_mesh_tx_rx_msg_t *msg)
     uint8_t is_ack = msg->data[1];
     uint8_t label = msg->data[2];
     uint8_t btn_id = msg->data[3];
+    
+    // ✅ KIỂM TRA DUPLICATE COMMAND (dùng label+btn_id làm key)
+    uint8_t command_key = (label << 4) | btn_id;  // Unique key cho label+btn_id
+    if (is_duplicate_node_command(msg->data[0], msg->addr, command_key)) {
+        ESP_LOGD(TAG, "🚫 Bỏ qua lệnh duplicate label_set: Label=%d, Btn=%d", label, btn_id);
+        return;
+    }
     
     if (btn_id <= oxii_button_led_get_max_button()) {
         node_flags.btn_label_group.btn_label[btn_id - 1] = label;
@@ -178,6 +253,13 @@ void node_handle_onoff_all(ble_mesh_tx_rx_msg_t *msg)
     uint8_t tid = msg->data[0];
     uint8_t state = (tid == TID_CTRL_ONOFF_ON_ALL) ? 1 : 0;
     
+    // ✅ KIỂM TRA DUPLICATE COMMAND
+    if (is_duplicate_node_command(tid, msg->addr, state)) {
+        ESP_LOGD(TAG, "🚫 Bỏ qua lệnh duplicate: %s tất cả", state ? "Bật" : "Tắt");
+        return;  // Bỏ qua xử lý lệnh duplicate
+    }
+    
+    // Thiết lập tất cả các nút
     for (size_t i = 1; i <= oxii_button_led_get_max_button(); i++) {
         oxii_button_led_set_switch_state(i, state);
         vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(30,40)));
@@ -185,9 +267,10 @@ void node_handle_onoff_all(ble_mesh_tx_rx_msg_t *msg)
     
     button_cmd.button_state = state ? 0x0f : 0x00;
     ESP_LOGI(TAG, "%s tất cả", state ? "Bật" : "Tắt");
-    oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
-                                     button_cmd.button_id, 
-                                     button_cmd.button_state);
+    
+    // ✅ SMART RESPONSE với staggered timing
+    smart_node_response(button_cmd.button_id, button_cmd.button_state);
+    
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
 }

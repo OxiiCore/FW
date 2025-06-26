@@ -177,7 +177,7 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
                     if (expected_state == actual_state) {
                         // State đúng -> stop retry
                         gateway[is_node_exist].retry_cnt[btn_idx] = 0;
-                        ESP_LOGI("TID_HANDLER", "✅ Nút %d node %d: state OK, stop retry", 
+                        ESP_LOGI("TID_HANDLER0", "✅ Nút %d node %d: state OK, stop retry", 
                                 btn_idx + 1, msg->addr);
                     }
                 }
@@ -187,10 +187,14 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
         gateway[is_node_exist].timeout_cnt = 0;
         gateway[is_node_exist].button_state = msg->data[2];
         oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);  
+        // ESP_LOGI("TID_HANDLER1", "✅ Nút %u node %u: state OK, stop retry", 
+        //                         msg->data[2], msg->addr);
         
     } else {
         check_alive_node(msg, msg->data[2]);
         oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);
+        // ESP_LOGI("TID_HANDLER", "❌ Nút %u node %u: state OK, stop retry", 
+        //                         msg->data[2], msg->addr);
     }
 }
 

@@ -26,23 +26,77 @@ static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
 static void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
+// ============== ĐỊNH NGHĨA CHO RATE LIMITING ==============
+#define MAX_RETRY_PER_SECOND    30
+#define TOKEN_REFILL_INTERVAL   33  // 33ms = 1000ms/30 tokens
+#define RETRY_QUEUE_SIZE        60  // 2 giây buffer với 30/s
+
+// Mức độ ưu tiên cho retry
+typedef enum {
+    RETRY_PRIORITY_LOW = 0,
+    RETRY_PRIORITY_NORMAL = 1,
+    RETRY_PRIORITY_HIGH = 2,
+    RETRY_PRIORITY_CRITICAL = 3
+} retry_priority_t;
+
+// Cấu trúc Rate Limiter
+typedef struct {
+    uint32_t tokens;                // Số token hiện có
+    uint32_t max_tokens;           // Tối đa tokens
+    uint32_t last_refill_time;     // Lần refill cuối
+    uint32_t tokens_used_this_sec; // Tokens đã dùng trong giây này
+    uint32_t last_reset_time;      // Lần reset counter cuối
+} rate_limiter_t;
+
+// Cấu trúc hàng đợi retry
+typedef struct {
+    uint16_t node_addr;
+    uint8_t button_id;
+    uint8_t button_state;
+    retry_priority_t priority;
+    uint32_t timestamp;
+    uint8_t attempt_count;
+} retry_queue_item_t;
+
+// ============== HỆ THỐNG RATE LIMITING CHO RETRY ==============
+static void refill_retry_tokens(void);
+static bool consume_retry_token(void);
+static bool enqueue_retry(uint16_t addr, uint8_t btn_id, uint8_t btn_state, uint8_t priority);
+static bool dequeue_retry(retry_queue_item_t *item);
+static void process_rate_limited_retry(void);
+static void handle_node_retry_rate_limited(void);
+
 // ============== BIẾN QUẢN LÝ TRẠNG THÁI HỆ THỐNG ==============
 static struct {
     bool is_publish_data_init;
     bool is_sync_btn;
     bool is_sync_node_to_mqtt;
     bool is_cronjob_started;
-} app_flags = {0};
+    } app_flags = {0};
+
+// ============== BIẾN QUẢN LÝ RATE LIMITING ==============
+static rate_limiter_t retry_rate_limiter = {
+    .tokens = MAX_RETRY_PER_SECOND,
+    .max_tokens = MAX_RETRY_PER_SECOND,
+    .last_refill_time = 0,
+    .tokens_used_this_sec = 0,
+    .last_reset_time = 0
+};
+
+static retry_queue_item_t retry_queue[RETRY_QUEUE_SIZE];
+static uint8_t queue_head = 0;
+static uint8_t queue_tail = 0;
+static uint8_t queue_count = 0;
 
 static oxii_device_info_t *device_info = NULL;
 
 // ============== BIẾN QUẢN LÝ BLE MESH ==============
 #define GATEWAY_TIME_TO_CHECK_ALIVE   90000    // 90s
-#define COUNTER_TO_CHECK_ALIVE        4  
+#define COUNTER_TO_CHECK_ALIVE        5  
 #define RETRY_TX_MESH_NODE            4         // Số lần gửi lại lệnh tới node
-#define RETRY_TX_MESH_NODE_TIME 1000  // 1s
-#define RETRY_INTERVAL_MS 100         // Khoảng cách giữa các lệnh retry
-#define MAX_RETRY_PER_CYCLE 5         // Số lệnh retry tối đa trong 1 chu kỳ
+#define RETRY_TX_MESH_NODE_TIME       1000  // 1s
+#define RETRY_INTERVAL_MS             100         // Khoảng cách giữa các lệnh retry
+#define MAX_RETRY_PER_CYCLE           5         // Số lệnh retry tối đa trong 1 chu kỳ
 
 // Hệ thống timeout thích ứng cho mạng lớn
 #define LARGE_NETWORK_THRESHOLD      5         // 5+ nodes = mạng lớn
@@ -125,7 +179,7 @@ static QueueHandle_t mesh_msg_queue;
 char net_key[35] = {0}; 
 char app_key[35] = {0};
 
-static uint32_t retry_tx_tick, check_alive_tick;
+static uint32_t check_alive_tick;
 
 // ============== BIẾN QUẢN LÝ MQTT ==============
 bool is_mqtt_connected;
@@ -282,40 +336,8 @@ void oxii_app_gateway_task(void *args)
             } 
         }
 
-        // Xử lý retry mỗi 1 giây
-        if (pdTICKS_TO_MS(xTaskGetTickCount()) - retry_tx_tick > RETRY_TX_MESH_NODE_TIME) {
-            for (size_t i = 1; i < number_of_node; i++) {
-                if (!gateway[i].is_alive) {
-                    // Node không hoạt động -> xóa tất cả retry
-                    for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
-                        if (gateway[i].retry_cnt[btn_idx] > 0) {
-                            gateway[i].retry_cnt[btn_idx] = 0;
-                            ESP_LOGW("Gateway mesh", "🔴 Node %d không hoạt động, dừng retry nút %d", 
-                                    gateway[i].addr, btn_idx + 1);
-                        }
-                    }
-                    continue;
-                }
-                
-                // Kiểm tra retry cho từng nút riêng biệt (0-3)
-                for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
-                    if (gateway[i].retry_cnt[btn_idx] > 0) {
-                        gateway[i].retry_cnt[btn_idx]--;
-                        
-                        uint8_t switch_id = (gateway[i].data_to_send[btn_idx] >> 4) & 0x0f;
-                        uint8_t switch_state = gateway[i].data_to_send[btn_idx] & 0x0f;
-                        
-                        oxii_mesh_tid_control_onoff_set(gateway[i].addr, switch_id, switch_state);
-                        ESP_LOGI("Gateway mesh", "Gửi lại lệnh nút %d tới Node %d (retry: %d)", 
-                                btn_idx + 1, gateway[i].addr, gateway[i].retry_cnt[btn_idx]);
-                        
-                        // Thêm delay nhỏ giữa các lệnh để tránh xung đột
-                        vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(50, 100)));
-                    }
-                }
-            }
-            retry_tx_tick = pdTICKS_TO_MS(xTaskGetTickCount());
-        }
+        // Xử lý retry với rate limiting tối đa 30 retry/giây
+        handle_node_retry_rate_limited();
     }
 }
 
@@ -575,6 +597,192 @@ static void app_cronjob_task(void *args)
 
         vTaskDelay(52000 / portTICK_PERIOD_MS);       
     }
+}
+
+// ============== TRIỂN KHAI CÁC HÀM RATE LIMITING ==============
+
+// Đổ thêm token theo thời gian
+static void refill_retry_tokens(void) {
+    uint32_t current_time = xTaskGetTickCount();
+    
+    // Refill 1 token mỗi 33ms
+    if ((current_time - retry_rate_limiter.last_refill_time) >= pdMS_TO_TICKS(TOKEN_REFILL_INTERVAL)) {
+        if (retry_rate_limiter.tokens < retry_rate_limiter.max_tokens) {
+            retry_rate_limiter.tokens++;
+        }
+        retry_rate_limiter.last_refill_time = current_time;
+    }
+    
+    // Reset bộ đếm mỗi giây để monitor
+    if ((current_time - retry_rate_limiter.last_reset_time) >= pdMS_TO_TICKS(1000)) {
+        ESP_LOGD(TAG, "📊 Tốc độ retry: %lu/30 tokens đã dùng", 
+                retry_rate_limiter.tokens_used_this_sec);
+        retry_rate_limiter.tokens_used_this_sec = 0;
+        retry_rate_limiter.last_reset_time = current_time;
+    }
+}
+
+// Tiêu thụ token để gửi retry
+static bool consume_retry_token(void) {
+    refill_retry_tokens();
+    
+    if (retry_rate_limiter.tokens > 0) {
+        retry_rate_limiter.tokens--;
+        retry_rate_limiter.tokens_used_this_sec++;
+        return true;
+    }
+    
+    ESP_LOGD(TAG, "🚫 Đạt giới hạn tốc độ - retry được xếp hàng");
+    return false;
+}
+
+// Thêm retry vào hàng đợi
+static bool enqueue_retry(uint16_t addr, uint8_t btn_id, uint8_t btn_state, uint8_t priority) {
+    if (queue_count >= RETRY_QUEUE_SIZE) {
+        ESP_LOGW(TAG, "⚠️ Hàng đợi retry đầy - bỏ item cũ nhất");
+        // Loại bỏ item priority thấp nhất
+        queue_head = (queue_head + 1) % RETRY_QUEUE_SIZE;
+        queue_count--;
+    }
+    
+    retry_queue[queue_tail] = (retry_queue_item_t){
+        .node_addr = addr,
+        .button_id = btn_id,
+        .button_state = btn_state,
+        .priority = (retry_priority_t)priority,
+        .timestamp = xTaskGetTickCount(),
+        .attempt_count = 1
+    };
+    
+    queue_tail = (queue_tail + 1) % RETRY_QUEUE_SIZE;
+    queue_count++;
+    
+    return true;
+}
+
+// Lấy retry với ưu tiên cao nhất
+static bool dequeue_retry(retry_queue_item_t *item) {
+    if (queue_count == 0) return false;
+    
+    // Tìm item có ưu tiên cao nhất
+    uint8_t best_idx = queue_head;
+    retry_priority_t best_priority = retry_queue[queue_head].priority;
+    
+    for (uint8_t i = 0; i < queue_count; i++) {
+        uint8_t idx = (queue_head + i) % RETRY_QUEUE_SIZE;
+        if (retry_queue[idx].priority > best_priority) {
+            best_priority = retry_queue[idx].priority;
+            best_idx = idx;
+        }
+    }
+    
+    *item = retry_queue[best_idx];
+    
+    // Loại bỏ item bằng cách dịch chuyển
+    if (best_idx != queue_head) {
+        for (uint8_t i = best_idx; i != queue_head; i = (i == 0) ? RETRY_QUEUE_SIZE - 1 : i - 1) {
+            uint8_t prev_idx = (i == 0) ? RETRY_QUEUE_SIZE - 1 : i - 1;
+            retry_queue[i] = retry_queue[prev_idx];
+        }
+    }
+    
+    queue_head = (queue_head + 1) % RETRY_QUEUE_SIZE;
+    queue_count--;
+    
+    return true;
+}
+
+// Xử lý retry với rate limiting
+static void process_rate_limited_retry(void) {
+    static uint32_t last_process_time = 0;
+    uint32_t current_time = xTaskGetTickCount();
+    
+    // Xử lý mỗi 50ms để phân bố đều
+    if ((current_time - last_process_time) < pdMS_TO_TICKS(50)) {
+        return;
+    }
+    last_process_time = current_time;
+    
+    // Xử lý tối đa 2 retry mỗi cycle (50ms * 2 = 40/s max)
+    for (uint8_t processed = 0; processed < 2 && queue_count > 0; processed++) {
+        if (!consume_retry_token()) {
+            ESP_LOGD(TAG, "🚫 Hết token - %d items đang chờ", queue_count);
+            break;  // Hết token, chờ refill
+        }
+        
+        retry_queue_item_t retry_item;
+        if (dequeue_retry(&retry_item)) {
+            // Kiểm tra node còn sống không
+            int8_t node_idx = tid_check_mesh_node_exist(retry_item.node_addr);
+            if (node_idx == -1 || !gateway[node_idx].is_alive) {
+                ESP_LOGD(TAG, "🔴 Bỏ qua retry - node %d đã chết", retry_item.node_addr);
+                continue;
+            }
+            
+            // Gửi retry
+            oxii_mesh_tid_control_onoff_set(retry_item.node_addr, 
+                                           retry_item.button_id, 
+                                           retry_item.button_state);
+            
+            ESP_LOGI(TAG, "🔄 Retry với rate limit: Node %d, Nút %d, Trạng thái %d (Ưu tiên %d)", 
+                    retry_item.node_addr, retry_item.button_id, retry_item.button_state,
+                    retry_item.priority);
+            
+            // Delay nhỏ giữa các retry
+            vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(20, 40)));
+        }
+    }
+}
+
+// Xử lý retry chính với rate limiting
+static void handle_node_retry_rate_limited(void) {
+    static uint32_t retry_check_tick = 0;
+    uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
+    
+    // Kiểm tra retry mỗi 2 giây thay vì 1 giây
+    if (current_time - retry_check_tick > 2000) {
+        
+        for (size_t i = 1; i < number_of_node; i++) {
+            if (!gateway[i].is_alive) {
+                // Xóa retry counter cho node chết
+                for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
+                    if (gateway[i].retry_cnt[btn_idx] > 0) {
+                        gateway[i].retry_cnt[btn_idx] = 0;
+                        ESP_LOGD(TAG, "🔴 Node %d chết, dừng retry nút %d", 
+                                gateway[i].addr, btn_idx + 1);
+                    }
+                }
+                continue;
+            }
+            
+            // Xếp hàng retry thay vì gửi ngay
+            for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
+                if (gateway[i].retry_cnt[btn_idx] > 0) {
+                    gateway[i].retry_cnt[btn_idx]--;
+                    
+                    uint8_t switch_id = (gateway[i].data_to_send[btn_idx] >> 4) & 0x0f;
+                    uint8_t switch_state = gateway[i].data_to_send[btn_idx] & 0x0f;
+                    
+                    // Xác định mức ưu tiên
+                    uint8_t priority = RETRY_PRIORITY_NORMAL;
+                    if (gateway[i].retry_cnt[btn_idx] == 0) {
+                        priority = RETRY_PRIORITY_HIGH;  // Lần thử cuối
+                    }
+                    
+                    // Xếp hàng thay vì gửi ngay
+                    enqueue_retry(gateway[i].addr, switch_id, switch_state, priority);
+                    
+                    ESP_LOGD(TAG, "🎯 Xếp hàng retry: Node %d, Nút %d (còn lại: %d)", 
+                            gateway[i].addr, btn_idx + 1, gateway[i].retry_cnt[btn_idx]);
+                }
+            }
+        }
+        
+        retry_check_tick = current_time;
+    }
+    
+    // Xử lý hàng đợi retry với rate limiting
+    process_rate_limited_retry();
 }
 
 // ============== TRIỂN KHAI CÁC HÀM HỖ TRỢ SỰ KIỆN MQTT ==============
