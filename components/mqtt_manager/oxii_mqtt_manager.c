@@ -5,6 +5,7 @@
 #include "cJSON.h"
 #include "oxii_mqtt_manager.h"
 #include "oxii_ble_mesh_manager.h"
+#include "oxii_rtc_time.h"
 
 static const char *TAG = "MQTT";
 
@@ -133,8 +134,13 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     char topic[65] = {0};
     char data[80] = {0};
 
-    // Lấy timestamp hiện tại
-    time_t timestamp = time(NULL);
+    // Lấy timestamp đã đồng bộ SNTP
+    time_t timestamp;
+    if (!oxii_rtc_time_get_timestamp(&timestamp)) {
+        // Fallback nếu chưa đồng bộ SNTP
+        timestamp = time(NULL);
+        ESP_LOGW(TAG, "SNTP chưa đồng bộ, sử dụng system time");
+    }
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
     sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":%d,\"adr\":%d,\"time\":%lld}}", onoff, addr, (long long)timestamp);

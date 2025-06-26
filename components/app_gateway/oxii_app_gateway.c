@@ -38,7 +38,7 @@ static oxii_device_info_t *device_info = NULL;
 
 // ============== BIẾN QUẢN LÝ BLE MESH ==============
 #define GATEWAY_TIME_TO_CHECK_ALIVE   90000    // 90s
-#define COUNTER_TO_CHECK_ALIVE        3  
+#define COUNTER_TO_CHECK_ALIVE        4  
 #define RETRY_TX_MESH_NODE            4         // Số lần gửi lại lệnh tới node
 #define RETRY_TX_MESH_NODE_TIME 1000  // 1s
 #define RETRY_INTERVAL_MS 100         // Khoảng cách giữa các lệnh retry
@@ -157,9 +157,9 @@ static void app_process_timer_check_nodes(void)
                 ESP_LOGW(TAG, "Node %d không hoạt động. Gỡ ra khỏi mạng", gateway[i].addr);
                 
                 app_remove_mesh_node(gateway[i].addr);
-            }
+                }
         } else if (elapsed <= timeout_threshold && !gateway[i].is_alive) {
-            gateway[i].is_alive = true;
+                gateway[i].is_alive = true;
             gateway[i].timeout_cnt = 0;
             ESP_LOGW(TAG, "Node %d đã kết nối lại.", gateway[i].addr);
         }
@@ -240,7 +240,7 @@ void oxii_app_gateway_task(void *args)
             gateway[0].button_state = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
             oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
         } else if (btn_tmp.action == OXII_BUTTON_ACTION_HARD_RESET) {
-            ESP_LOGI(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
+            ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
             oxii_database_write_is_hard_rst(OXII_HARD_RST_PREPARE);
             vTaskDelay(300 / portTICK_PERIOD_MS);
@@ -249,7 +249,7 @@ void oxii_app_gateway_task(void *args)
 
         // Đồng bộ trạng thái nút nhấn
         if (!app_flags.is_sync_btn && is_mqtt_connected) {
-            ESP_LOGI(TAG, "Đồng bộ trạng thái nút nhấn khi có yêu cầu");
+            ESP_LOGW(TAG, "Đồng bộ trạng thái nút nhấn khi có yêu cầu");
             for (size_t i = 0; i < number_of_node; i++) {
                 if (gateway[i].is_alive) {
                     oxii_mqtt_publish_mesh_switch_status(gateway[i].addr, gateway[i].button_state);
@@ -394,7 +394,7 @@ static int8_t app_remove_mesh_node(uint16_t addr)
     if (idx == -1) {
         return -1;
     }
-
+    
     // Giảm số lượng node
     number_of_node--;
     

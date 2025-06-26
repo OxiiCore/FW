@@ -10,4 +10,5 @@ idf_component_register(
         json
         esp_system
         ble_mesh_manager
+        rtc_time
 ) 
