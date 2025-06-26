@@ -17,8 +17,13 @@
 #include "esp_gap_ble_api.h"
 #include "esp_gatts_api.h"
 #include "esp_gatt_common_api.h"
+#include "freertos/timers.h"
 
 static const char *TAG = "BLE_MESH_MANAGER";
+
+// ============== TIMER CALLBACK DECLARATIONS ==============
+static TimerHandle_t unack_semaphore_timer = NULL;
+static void unack_semaphore_release_callback(TimerHandle_t xTimer);
 
 /* Oxii Mesh Model -------------------------------------*/
 static esp_ble_mesh_model_op_t model_op_svr[] = {
@@ -299,6 +304,81 @@ static void oxii_ble_mesh_generic_server_cb(esp_ble_mesh_generic_server_cb_event
     }
 }
  
+// ============== TIMER CALLBACK IMPLEMENTATION ==============
+static void unack_semaphore_release_callback(TimerHandle_t xTimer)
+{
+    ESP_LOGI(TAG, "⏰ Timer callback: releasing semaphore for UNACK message");
+    xSemaphoreGive(ble_mesh_sem);
+    
+    // Stop and delete the timer after use
+    if (xTimerStop(xTimer, 0) == pdPASS) {
+        xTimerDelete(xTimer, 0);
+        unack_semaphore_timer = NULL;
+    }
+}
+
+static esp_err_t start_unack_release_timer(uint32_t delay_ms)
+{
+    // Stop existing timer if any
+    if (unack_semaphore_timer != NULL) {
+        xTimerStop(unack_semaphore_timer, 0);
+        xTimerDelete(unack_semaphore_timer, 0);
+        unack_semaphore_timer = NULL;
+    }
+    
+    // Create new timer
+    unack_semaphore_timer = xTimerCreate(
+        "unack_sem_timer",
+        pdMS_TO_TICKS(delay_ms),
+        pdFALSE,  // One-shot timer
+        NULL,     // Timer ID
+        unack_semaphore_release_callback
+    );
+    
+    if (unack_semaphore_timer == NULL) {
+        ESP_LOGE(TAG, "❌ Failed to create UNACK semaphore timer");
+        return ESP_ERR_NO_MEM;
+    }
+    
+    if (xTimerStart(unack_semaphore_timer, pdMS_TO_TICKS(100)) != pdPASS) {
+        ESP_LOGE(TAG, "❌ Failed to start UNACK semaphore timer");
+        xTimerDelete(unack_semaphore_timer, 0);
+        unack_semaphore_timer = NULL;
+        return ESP_FAIL;
+    }
+    
+    ESP_LOGI(TAG, "⏲️ Started UNACK semaphore timer: %lu ms", delay_ms);
+    return ESP_OK;
+}
+
+static uint32_t calculate_unack_delay(uint16_t msg_length)
+{
+    uint32_t base_delay = 1000;  // Base 1 second
+    
+    // Add delay based on message size (segmentation)
+    if (msg_length > 20) {
+        uint32_t segments = (msg_length + 19) / 20;  // Round up
+        base_delay += segments * 300;  // 300ms per segment
+    }
+    
+    // Add extra delay for very large messages
+    if (msg_length > 100) {
+        base_delay += 500;
+    }
+    
+    // Ensure minimum delay for safety
+    if (base_delay < 800) {
+        base_delay = 800;
+    }
+    
+    // Cap maximum delay
+    if (base_delay > 3000) {
+        base_delay = 3000;
+    }
+    
+    return base_delay;
+}
+
 static void ble_mesh_tx_task(void *arg) 
 {
     ble_mesh_tx_rx_msg_t msg;
@@ -362,10 +442,17 @@ static void ble_mesh_tx_task(void *arg)
                         
                         xSemaphoreGive(ble_mesh_sem);
                     } else {
-                        // Tăng delay để đảm bảo TX hoàn thành
-                        vTaskDelay(pdMS_TO_TICKS(2000));  
-                        ESP_LOGI(TAG, "🔓 UNACK message - manual semaphore release");
-                        xSemaphoreGive(ble_mesh_sem);
+                        // 🔥 NEW: Use callback-based approach instead of blocking delay
+                        uint32_t delay_ms = calculate_unack_delay(msg.length);
+                        esp_err_t timer_err = start_unack_release_timer(delay_ms);
+                        
+                        if (timer_err != ESP_OK) {
+                            // Fallback to manual release if timer fails
+                            ESP_LOGW(TAG, "⚠️ Timer failed, using immediate semaphore release");
+                            xSemaphoreGive(ble_mesh_sem);
+                        } else {
+                            ESP_LOGI(TAG, "🚀 UNACK message sent, timer started for %lu ms", delay_ms);
+                        }
                     }
                 } else {
                     ESP_LOGW(TAG, "Mobile app semaphore timeout");

@@ -1,0 +1,91 @@
+sequenceDiagram
+    participant MobileApp as Mobile App
+    participant MQTT as MQTT Broker
+    participant Gateway as ESP32 Gateway
+    participant BLEMesh as BLE Mesh Network
+    participant NewNode as New ESP32 Node
+    participant Database as Gateway Database
+    
+    Note over MobileApp, Database: Quản Lý Mạng BLE Mesh Network
+    
+    %% 1. Mobile App yêu cầu danh sách nodes
+    MobileApp->>+MQTT: Request Node List<br/>Topic: d/{serial}/s/smarthiz/CP/1/mesh_get_list_node<br/>Data: {"d":1}
+    
+    MQTT->>+Gateway: MQTT Event<br/>OXII_MQTT_EVT_MESH_GET_LIST_NODE
+    
+    Gateway->>Gateway: tid_update_list_node_to_mqtt()<br/>→ Duyệt gateway[] array<br/>→ Đếm số nodes alive
+    
+    Gateway->>Gateway: oxii_ble_node_info_to_json_string()<br/>→ Tạo JSON với thông tin:<br/>• addr, ttl, rssi<br/>• button_state, role<br/>• is_alive status
+    
+    Gateway->>MQTT: oxii_mqtt_publish_mesh_list_node_info()<br/>Topic: d/{serial}/p/UP/1/mesh_list_node_info/oxii<br/>Data: {"d":{"net_key":"xxx","app_key":"xxx",<br/>"time":timestamp,"total":count,"info":[nodes_array]}}
+    
+    MQTT->>MobileApp: Node List Response<br/>Danh sách đầy đủ các nodes<br/>với trạng thái real-time
+    
+    Note over MobileApp, Database: 🔄 Node Discovery & Addition Process
+    
+    %% 2. Node mới tham gia mạng (từ TID handlers)
+    NewNode->>BLEMesh: Gửi lệnh đầu tiên<br/>(TID_SYSTEM_ALIVE hoặc TID_CTRL_ONOFF_SYNC)
+    
+    BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>từ địa chỉ chưa biết
+    
+    Gateway->>Gateway: handle_onoff_sync() hoặc handle_system_alive()<br/>→ check_mesh_node_exist(addr)<br/>→ Trả về -1 (không tìm thấy)
+    
+    Gateway->>Gateway: add_mesh_node(&node_info)<br/>→ Khởi tạo oxii_ble_mesh_node_info_t:<br/>• is_alive = true<br/>• last_alive_time = current_time<br/>• button_state từ message<br/>• addr, ttl, rssi từ BLE mesh<br/>• timeout_cnt = 0<br/>• role = OXII_BLE_MESH_ROLE_NODE
+    
+    alt number_of_node < MAX_DEVICE_ON_BLE_MESH
+        Gateway->>Gateway: gateway[number_of_node] = new_node_info<br/>number_of_node++<br/>Cập nhật node cache
+        
+        Gateway->>MQTT: oxii_mqtt_publish_mesh_switch_status()<br/>Topic: mesh_control<br/>Thông báo node mới với button state
+        
+        Gateway->>Gateway: tid_update_list_node_to_mqtt()<br/>Gửi danh sách cập nhật lên MQTT
+        
+        Note right of Gateway: ✅ Node mới được thêm thành công<br/>và đồng bộ lên server
+    else Mạng đã đầy
+        Note right of Gateway: ❌ Từ chối node mới<br/>MAX_DEVICE_ON_BLE_MESH exceeded
+    end
+    
+    Note over MobileApp, Database: 🗑️ Node Removal Process
+    
+    %% 3. Gỡ node khỏi mạng (timeout hoặc hard reset)
+    alt Node timeout (từ health monitoring)
+        Gateway->>Gateway: app_process_timer_check_nodes()<br/>→ timeout_cnt > COUNTER_TO_CHECK_ALIVE<br/>→ is_alive = false
+        
+        Gateway->>Gateway: app_remove_mesh_node(addr)<br/>→ Tìm node trong gateway[]<br/>→ Dịch chuyển array elements<br/>→ number_of_node--
+        
+        Gateway->>MQTT: tid_update_list_node_to_mqtt()<br/>Cập nhật danh sách sau khi remove
+        
+    else Node hard reset (từ node)
+        NewNode->>BLEMesh: oxii_mesh_tid_mesh_remove_addr()<br/>TID_MESH_REMOVE_ADDR<br/>Tự gửi yêu cầu remove
+        
+        BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_MESH_REMOVE_ADDR
+        
+        Gateway->>Gateway: app_remove_mesh_node(addr)<br/>Thực hiện remove như trên
+    end
+    
+    Note over MobileApp, Database: 📊 Network Health & Optimization
+    
+    %% 4. Network health monitoring và adaptive management
+    loop Định kỳ (adaptive interval)
+        Gateway->>Gateway: update_network_health_score()<br/>→ alive_nodes / total_nodes * 100<br/>→ calculate_adaptive_timeout()
+        
+        alt Network size >= LARGE_NETWORK_THRESHOLD (15)
+            Gateway->>Gateway: is_large_network_mode = true<br/>base_timeout = ADAPTIVE_TIMEOUT_BASE (60s)<br/>+ scale với network size<br/>+ adjust theo health score
+            
+            Note right of Gateway: 🌐 Large Network Mode:<br/>• Timeout 60s-180s<br/>• Stagger alive reports<br/>• Reduced check frequency
+        else Small network
+            Gateway->>Gateway: is_large_network_mode = false<br/>timeout = GATEWAY_TIME_TO_CHECK_ALIVE (45s)
+            
+            Note right of Gateway: 🏠 Small Network Mode:<br/>• Standard 45s timeout<br/>• Normal check frequency
+        end
+        
+        Gateway->>Gateway: gateway_network_monitor.adaptive_timeout_interval<br/>= calculated_timeout<br/>Áp dụng cho tất cả nodes
+    end
+    
+    %% 5. Database persistence
+    alt Có thay đổi trong network
+        Gateway->>Database: Lưu trữ network state<br/>• Node addresses<br/>• Button label groups<br/>• Health statistics<br/>• Network topology
+        
+        Database->>Database: Persistent storage<br/>for recovery after reboot
+    end
+    
+    Note over MobileApp, Database: ⚡ Features:<br/>• Auto-discovery nodes mới<br/>• Health-based timeout adaptation<br/>• Smart network optimization<br/>• Persistent network state 

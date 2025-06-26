@@ -1,0 +1,61 @@
+sequenceDiagram
+    participant MobileApp as Mobile App
+    participant BLEProxy as BLE GATT Proxy
+    participant Gateway as ESP32 Gateway
+    participant BLEMesh as BLE Mesh Network
+    participant Node as ESP32 Node
+    
+    Note over MobileApp, Node: Luồng Điều Khiển Qua BLE GATT Proxy (Local Control)
+    
+    %% 1. Mobile App kết nối BLE trực tiếp
+    MobileApp->>+BLEProxy: BLE GATT Connection<br/>Connect to Gateway's GATT Proxy<br/>Service: Mesh Proxy (0x1828)
+    
+    BLEProxy->>+Gateway: GATT Connection Event<br/>ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT<br/>Handle connection established
+    
+    Gateway->>Gateway: oxii_ble_gap_event_handler()<br/>→ is_send_to_mobile = true<br/>→ Enable BLE proxy mode
+    
+    %% 2. Mobile App gửi lệnh trực tiếp qua BLE
+    MobileApp->>BLEProxy: Write BLE Characteristic<br/>Data In (0x2ADB)<br/>TID Command: [TID_CTRL_ONOFF_SET, FLAG, button_data]
+    
+    %% 3. GATT Proxy chuyển thành BLE Mesh message
+    BLEProxy->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>OXII_MESH_MODEL_OP_DATA_RAW<br/>từ GATT Proxy
+    
+    %% 4. Gateway xử lý như BLE Mesh message thông thường
+    Gateway->>Gateway: oxii_ble_mesh_callback()<br/>→ Queue to mesh_msg_queue<br/>→ Process TID command
+    
+    alt Self Control (Gateway)
+        Gateway->>Gateway: gateway[0].addr == target<br/>→ oxii_button_led_set_switch_state()<br/>→ Cập nhật LED trực tiếp
+    else Node Control
+        %% 5. Gateway forward đến Node
+        Gateway->>+BLEMesh: oxii_ble_mesh_client_send_data()<br/>Key: SECONDARY (1)<br/>Addr: Node address<br/>Data: TID command
+        
+        %% 6. BLE Mesh truyền đến Node
+        BLEMesh->>+Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>OXII_MESH_MODEL_OP_DATA_RAW<br/>TID_CTRL_ONOFF_SET
+        
+        %% 7. Node xử lý command
+        Node->>Node: oxii_ble_mesh_callback()<br/>→ Queue to mesh_msg_queue<br/>→ node_handle_onoff_set()
+        
+        %% 8. Node thực hiện điều khiển
+        Node->>Node: Parse button_id & state<br/>→ oxii_button_led_set_switch_state()<br/>→ Cập nhật hardware<br/>→ Cập nhật button_cmd.button_state
+        
+        %% 9. Node gửi phản hồi sync
+        Node->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Data: [TID, FLAG, current_state]
+        
+        %% 10. BLE Mesh truyền phản hồi về Gateway
+        BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_SYNC<br/>Current button state
+        
+        %% 11. Gateway xử lý phản hồi
+        Gateway->>Gateway: handle_onoff_sync()<br/>→ check_mesh_node_exist()<br/>→ Cập nhật gateway[idx].button_state<br/>→ check_alive_node()
+    end
+    
+    %% 12. Gateway DUAL-PATH PUBLISHING (Quan trọng!)
+    Gateway->>Gateway: oxii_mqtt_publish_mesh_switch_status()<br/>🔥 DUAL PUBLISHING mechanism:<br/>1. esp_mqtt_client_publish() → MQTT<br/>2. oxii_ble_mesh_send_data_to_mobile() → BLE
+    
+    par MQTT Path (Background)
+        Gateway->>MQTT: Publish to topic<br/>d/{serial}/p/UP/1/mesh_control/oxii<br/>{"d":{"tid":1,"cmd":state,"adr":addr}}<br/>(nếu mqtt_connected = true)
+    and BLE Proxy Path (Immediate)
+        Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>Cùng JSON data qua GATT<br/>Direct transmission
+        BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Immediate local feedback
+    end
+    
+    Note over MobileApp, Node: ✅ Hoàn thành chu trình điều khiển<br/>📱 BLE: Local, fast, offline-capable<br/>☁️ MQTT: Cloud sync ngay cả với GATT proxy commands<br/>🔄 Dual-path ensures redundancy và real-time sync

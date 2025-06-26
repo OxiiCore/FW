@@ -1,0 +1,170 @@
+sequenceDiagram
+    participant MobileApp as Mobile App
+    participant MQTT as MQTT Broker
+    participant Gateway as ESP32 Gateway
+    participant Database as Gateway Database
+    participant RTC as RTC Time System
+    participant GatewayTimer as Gateway Cronjob Timer
+    participant BLEMesh as BLE Mesh Network
+    participant Node as ESP32 Node
+    participant NodeDatabase as Node Database
+    participant NodeTimer as Node Cronjob Timer
+    participant NodeRTC as Node RTC
+    
+    Note over MobileApp, NodeRTC: 🕐 Hệ Thống Hẹn Giờ (Cronjob) - Sequence Diagram Đầy Đủ
+    
+    %% === Khởi tạo hệ thống thời gian ===
+    Note over Gateway, NodeRTC: 🏁 Khởi Tạo Hệ Thống
+    
+    Gateway->>RTC: oxii_rtc_time_init(true)<br/>Khởi tạo với SNTP
+    RTC->>RTC: setenv("TZ", "ICT-7", 1)<br/>Múi giờ Việt Nam
+    RTC->>RTC: WiFi connected → oxii_rtc_time_sntp_init()<br/>esp_sntp_config_t với "vn.pool.ntp.org"
+    
+    Node->>NodeRTC: oxii_rtc_time_init(false)<br/>Khởi tạo không SNTP
+    NodeRTC->>NodeRTC: setenv("TZ", "ICT-7", 1)<br/>Múi giờ Việt Nam
+    
+    %% === Gateway khởi tạo cronjob ===
+    Gateway->>Database: oxii_cronjob_get_list_from_database(cronjob_list)<br/>Load 10 cronjob slots
+    Database->>Gateway: Trả về danh sách cronjob_list[OXII_CRONJOB_MAX_LENGTH]
+    
+    Gateway->>Gateway: cronjob_semaphore = xSemaphoreCreateMutex()<br/>Bảo vệ cronjob_list
+    
+    alt MQTT Connected
+        Gateway->>GatewayTimer: xTaskCreatePinnedToCore(app_cronjob_task)<br/>Priority 5, Core 1, Stack 3KB
+        Note right of GatewayTimer: 📅 Gateway Cronjob Timer Started
+    end
+    
+    %% === Node khởi tạo cronjob ===
+    Node->>NodeDatabase: oxii_cronjob_get_list_from_database(cronjob_list)<br/>Load local cronjob list
+    NodeDatabase->>Node: Trả về local cronjob_list
+    
+    Node->>Node: cronjob_semaphore = xSemaphoreCreateMutex()<br/>Bảo vệ local cronjob_list
+    
+    Node->>NodeTimer: xTaskCreatePinnedToCore(node_cronjob_task)<br/>Auto-start với node task
+    Note right of NodeTimer: 📅 Node Cronjob Timer Started
+    
+    %% === Cấu hình cronjob từ Mobile App ===
+    Note over MobileApp, NodeRTC: ⚙️ Cấu Hình Cronjob Mới
+    
+    MobileApp->>MQTT: Topic: "d/{serial}/s/smarthiz/CP/1/tid_setting"<br/>JSON: {"d":{"tid":90,"addr":1000,"cmd":{cronjob_data}}}
+    
+    MQTT->>Gateway: OXII_MQTT_EVT_TID_SETTING<br/>TID_SYSTEM_CRONJOB_SET
+    
+    Gateway->>Gateway: Parse JSON → oxii_mqtt_mesh_tid_setting_t<br/>Extract tid, addr, cmd, cmd_length
+    
+    alt Target = Gateway (addr == gateway[0].addr)
+        Gateway->>Gateway: handle_mesh_set_cronjob(cmd, cmd_length)<br/>Xử lý local cronjob
+        Gateway->>Gateway: oxii_cronjob_parse_from_json()<br/>Parse JSON thành oxii_cron_job_t
+        Gateway->>Gateway: xSemaphoreTake(cronjob_semaphore)<br/>Lock cronjob list
+        Gateway->>Gateway: oxii_cronjob_add_to_list(cronjob_list, &new_cronjob)<br/>Add/Update cronjob theo index
+        Gateway->>Database: oxii_cronjob_write_list_to_database(cronjob_list)<br/>Persist to NVS
+        Gateway->>Gateway: xSemaphoreGive(cronjob_semaphore)<br/>Unlock
+        Gateway->>MQTT: oxii_mqtt_publish_mesh_confirm_tid(addr, TID, 0)<br/>Confirm success
+    
+    else Target = Node (addr != gateway[0].addr)
+        Gateway->>BLEMesh: oxii_mesh_tid_mesh_send_cmd_from_mqtt()<br/>TID_SYSTEM_CRONJOB_SET + cronjob_data
+        BLEMesh->>Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_CRONJOB_SET + JSON payload
+        Node->>Node: node_handle_cronjob_set(msg)<br/>Extract buffer từ msg->data[2:]
+        Node->>Node: handle_mesh_set_cronjob(buffer, length)<br/>Same logic như Gateway
+        Node->>Node: oxii_cronjob_parse_from_json() → new_cronjob
+        Node->>Node: xSemaphoreTake(cronjob_semaphore)
+        Node->>Node: oxii_cronjob_add_to_list(cronjob_list, &new_cronjob)
+        Node->>NodeDatabase: oxii_cronjob_write_list_to_database(cronjob_list)
+        Node->>Node: xSemaphoreGive(cronjob_semaphore)
+        Node->>BLEMesh: oxii_mesh_tid_system_confirm_ack(GATEWAY_ADDR, TID)<br/>Confirm to Gateway
+        BLEMesh->>Gateway: Confirmation received
+        Gateway->>MQTT: Forward confirmation to Mobile App
+    end
+    
+    %% === Gateway cronjob execution loop ===
+    Note over Gateway, NodeRTC: 🔄 Gateway Cronjob Execution Loop
+    
+    loop Mỗi 10 giây (vTaskDelay 10000ms)
+        GatewayTimer->>GatewayTimer: vTaskDelay(10000/portTICK_PERIOD_MS)<br/>Wait 10 seconds
+        GatewayTimer->>GatewayTimer: xSemaphoreTake(cronjob_semaphore, portMAX_DELAY)<br/>Lock cronjob list
+        GatewayTimer->>RTC: struct tm time_info = oxii_rtc_time_get_current()<br/>Get current time
+        
+        loop Duyệt i=0 đến OXII_CRONJOB_MAX_LENGTH-1
+            GatewayTimer->>GatewayTimer: oxii_cronjob_check_time(&cronjob_list[i], time_info)<br/>Kiểm tra time match
+            
+            alt Cronjob enabled && time matched
+                Note right of GatewayTimer: ✅ Cronjob triggered: index i
+                
+                alt Weekly schedule (day == 0)
+                    GatewayTimer->>GatewayTimer: Check week_days[tm_wday] && hour:minute match
+                else One-time schedule (day != 0)
+                    GatewayTimer->>GatewayTimer: Check exact date+time match<br/>→ schedule.enable = 0 (auto-disable)
+                end
+                
+                loop Duyệt j=0 đến 3 (4 buttons)
+                    alt buttons[j].enable == true
+                        GatewayTimer->>Gateway: Update gateway[0].button_state<br/>Set/Clear bit j theo buttons[j].state
+                        GatewayTimer->>Gateway: oxii_button_led_set_switch_state(j+1, state)<br/>Control physical LED
+                        GatewayTimer->>MQTT: oxii_mqtt_publish_switch_status(j+1, state)<br/>Publish to MQTT
+                    end
+                end
+            end
+        end
+        
+        GatewayTimer->>GatewayTimer: xSemaphoreGive(cronjob_semaphore)<br/>Unlock
+        GatewayTimer->>GatewayTimer: vTaskDelay(52000/portTICK_PERIOD_MS)<br/>Wait additional 52s = Total 62s cycle
+    end
+    
+    %% === Node time sync và cronjob execution ===
+    Note over Gateway, NodeRTC: 🔄 Node Time Sync & Cronjob Execution
+    
+    loop Mỗi 31 giây (Node cronjob cycle)
+        NodeTimer->>NodeTimer: vTaskDelay(31000/portTICK_PERIOD_MS)<br/>Wait 31 seconds
+        NodeTimer->>NodeTimer: xSemaphoreTake(cronjob_semaphore, portMAX_DELAY)
+        NodeTimer->>NodeRTC: struct tm time_info = oxii_rtc_time_get_current()
+        
+        alt node_flags.is_sync_timestamp == false
+            Note right of NodeTimer: ⚠️ Time not synced, request from Gateway
+            NodeTimer->>NodeTimer: Skip cronjob check, request time sync<br/>trong node_operation_interval_timer_process()
+        else Time synced
+            loop Duyệt cronjob_list[i]
+                NodeTimer->>NodeTimer: oxii_cronjob_check_time(&cronjob_list[i], time_info)
+                
+                alt Cronjob matched
+                    Note right of NodeTimer: ✅ Node cronjob triggered
+                    
+                    loop Duyệt buttons[j]
+                        alt buttons[j].enable == true
+                            NodeTimer->>Node: Update button_cmd.button_state<br/>Set/Clear bit j
+                            NodeTimer->>Node: oxii_button_led_set_switch_state(j+1, state)<br/>Physical control
+                            NodeTimer->>NodeTimer: vTaskDelay(30-50ms random)<br/>Avoid mesh collision
+                            NodeTimer->>BLEMesh: oxii_mesh_tid_control_onoff_sync(GATEWAY_ADDR, id, state)<br/>Sync to Gateway
+                            NodeTimer->>Node: node_flags.is_sync_btn = false<br/>node_flags.last_rx_tick = current
+                        end
+                    end
+                end
+            end
+        end
+        
+        NodeTimer->>NodeTimer: xSemaphoreGive(cronjob_semaphore)
+        NodeTimer->>NodeTimer: vTaskDelay(31000/portTICK_PERIOD_MS)<br/>Additional 31s wait = 62s total
+    end
+    
+    %% === Node time sync process ===
+    Note over Gateway, NodeRTC: ⏰ Node Time Synchronization
+    
+    alt Node cần sync time
+        Node->>BLEMesh: oxii_mesh_tid_system_get_timestamp(GATEWAY_ADDR, role, data)<br/>TID_SYSTEM_TIMESTAMP_GET
+        BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT
+        Gateway->>Gateway: handle_timestamp_get(msg)<br/>check_alive_node() + get timestamp
+        Gateway->>RTC: oxii_rtc_time_get_timestamp(&time_now)
+        Gateway->>BLEMesh: oxii_mesh_tid_system_set_timestamp(node_addr, timestamp)<br/>TID_SYSTEM_TIMESTAMP_SET
+        BLEMesh->>Node: ESP_BLE_MESH_MODEL_OPERATION_EVT
+        Node->>NodeRTC: oxii_rtc_time_set_timestamp(timestamp)<br/>settimeofday(&tv, NULL)
+        Node->>Node: node_flags.is_sync_timestamp = true<br/>Enable cronjob checking
+    end
+    
+    %% === Cronjob deletion ===
+    Note over MobileApp, NodeRTC: 🗑️ Xóa Cronjob
+    
+    MobileApp->>MQTT: JSON với action = 3 (delete command)
+    MQTT->>Gateway: TID_SYSTEM_CRONJOB_SET với action=3
+    Gateway->>Gateway: new_cronjob.action == 3 → new_cronjob.schedule.enable = 0<br/>Disable cronjob
+    Gateway->>Database: oxii_cronjob_write_list_to_database()<br/>Persist disabled state
+    
+    Note over MobileApp, NodeRTC: 📊 Cronjob Data Structure:<br/>• index: 1-10 (position)<br/>• action: 1=add, 2=edit, 3=delete<br/>• schedule.enable: 0/1<br/>• schedule.month/day: 0=weekly, non-zero=one-time<br/>• schedule.hour/minute: execution time<br/>• schedule.week_days[7]: [Sun,Mon,...,Sat]<br/>• buttons[4].enable/state: 4 button controls

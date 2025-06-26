@@ -1,0 +1,86 @@
+sequenceDiagram
+    participant MobileApp as Mobile App
+    participant MQTT as MQTT Broker
+    participant Gateway as ESP32 Gateway
+    participant BLEMesh as BLE Mesh Network
+    participant NodeA as ESP32 Node A
+    participant NodeB as ESP32 Node B
+    participant GroupNodes as Group Nodes
+    
+    Note over MobileApp, GroupNodes: Luồng Lệnh Mesh Nâng Cao
+    
+    %% 1. Lệnh điều khiển theo TID từ Mobile App
+    MobileApp->>+MQTT: Publish Advanced Command<br/>Topic: d/{serial}/s/smarthiz/CP/1/mesh_control<br/>Data: {"d":{"tid":X,"cmd":[data],"adr":addr}}
+    
+    MQTT->>+Gateway: MQTT Event<br/>OXII_MQTT_EVT_MESH_COMMAND_TID<br/>JSON payload
+    
+    Gateway->>Gateway: app_parse_mesh_json_data()<br/>→ tid_json_get_tid_code()<br/>→ Parse TID type
+    
+    %% 2. TID_CTRL_ONOFF_SET - Điều khiển specific nodes
+    alt TID_CTRL_ONOFF_SET (0)
+        Gateway->>Gateway: tid_json_parse_onoff_data()<br/>→ Extract addr[] và cmd[]<br/>→ oxii_mqtt_mesh_tid_onoff_t
+        
+        loop Cho mỗi addr trong danh sách
+            alt addr == gateway[0].addr (Self control)
+                Gateway->>Gateway: Điều khiển chính Gateway<br/>→ oxii_button_led_set_switch_state()<br/>→ oxii_mqtt_publish_mesh_switch_status()
+            else addr != gateway[0].addr (Node control)
+                Gateway->>BLEMesh: oxii_mesh_tid_control_onoff_set()<br/>TID_CTRL_ONOFF_SET<br/>Data: [TID, FLAG, button_data]<br/>Addr: specific_node
+                BLEMesh->>NodeA: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_SET
+                NodeA->>NodeA: node_handle_onoff_set()<br/>→ Parse & execute<br/>→ Update hardware
+                NodeA->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Response with current state
+                BLEMesh->>Gateway: Confirmation from NodeA
+            end
+        end
+        
+    %% 3. TID_CTRL_ONOFF_ON_ALL - Bật tất cả
+    else TID_CTRL_ONOFF_ON_ALL (2)
+        Gateway->>Gateway: Self control:<br/>gateway[0].button_state |= 0x0F<br/>→ Bật tất cả đèn Gateway
+        Gateway->>BLEMesh: oxii_mesh_tid_control_onoff_on_off_all()<br/>TID_CTRL_ONOFF_ON_ALL<br/>Addr: OXII_MESH_GROUP_ADDR_ALL (0xFEFF)
+        BLEMesh->>GroupNodes: Broadcast to ALL nodes<br/>ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_ON_ALL
+        
+        par Parallel execution on all nodes
+            GroupNodes->>GroupNodes: node_handle_onoff_all()<br/>state = 1 (ON)<br/>→ Bật tất cả switches<br/>button_cmd.button_state = 0x0F
+        and
+            GroupNodes->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Confirmation state
+        end
+        
+        BLEMesh->>Gateway: Multiple confirmations<br/>from all nodes
+        Gateway->>MQTT: oxii_mqtt_publish_mesh_switch_status()<br/>Status update for Gateway
+        
+    %% 4. TID_CTRL_ONOFF_OFF_ALL - Tắt tất cả
+    else TID_CTRL_ONOFF_OFF_ALL (3)
+        Gateway->>Gateway: Self control:<br/>gateway[0].button_state &= 0xF0<br/>→ Tắt tất cả đèn Gateway
+        Gateway->>BLEMesh: oxii_mesh_tid_control_onoff_on_off_all()<br/>TID_CTRL_ONOFF_OFF_ALL<br/>Addr: OXII_MESH_GROUP_ADDR_ALL (0xFEFF)
+        BLEMesh->>GroupNodes: Broadcast to ALL nodes<br/>ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_OFF_ALL
+        
+        par Parallel execution on all nodes
+            GroupNodes->>GroupNodes: node_handle_onoff_all()<br/>state = 0 (OFF)<br/>→ Tắt tất cả switches<br/>button_cmd.button_state = 0x00
+        and
+            GroupNodes->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Confirmation state
+        end
+        
+    %% 5. TID_CTRL_ONOFF_LABEL_SYNC - Điều khiển theo label/group
+    else TID_CTRL_ONOFF_LABEL_SYNC (9)
+        Gateway->>Gateway: oxii_parse_json_mesh_tid_setting_data()<br/>→ Extract label & state<br/>label = cmd[0], state = cmd[1]
+        Gateway->>BLEMesh: oxii_mesh_tid_control_onoff_label_sync()<br/>TID_CTRL_ONOFF_LABEL_SYNC<br/>Addr: OXII_MESH_LABEL_GROUP_ADDR(label)<br/>Data: [TID, FLAG, label, state]
+        
+        Note over BLEMesh: Group Address = 0xC000 + label<br/>Chỉ nodes có cùng label nhận được
+        
+        BLEMesh->>NodeA: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_LABEL_SYNC<br/>(NodeA subscribed to this label)
+        NodeA->>NodeA: node_handle_onoff_label_sync()<br/>→ Check btn_label_group.btn_label[]<br/>→ Tìm buttons có cùng label<br/>→ Cập nhật state cho các buttons đó
+        NodeA->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Updated button state
+        
+        Gateway->>BLEMesh: Gửi lại lần 2 (redundancy)<br/>oxii_mesh_tid_control_onoff_label_sync()<br/>Delay 120-150ms
+        
+    %% 6. TID_SYSTEM_CRONJOB_SET - Cài đặt lịch trình
+    else TID_SYSTEM_CRONJOB_SET
+        Gateway->>Gateway: oxii_parse_json_mesh_tid_setting_data()<br/>→ Extract cronjob JSON data
+        Gateway->>BLEMesh: oxii_mesh_tid_mesh_send_cmd_from_mqtt()<br/>TID_SYSTEM_CRONJOB_SET<br/>Addr: target_node<br/>Data: [TID, ACK_FLAG, json_data]
+        BLEMesh->>NodeB: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_CRONJOB_SET<br/>JSON cronjob data
+        NodeB->>NodeB: node_handle_cronjob_set()<br/>→ oxii_cronjob_parse_from_json()<br/>→ oxii_cronjob_add_to_list()<br/>→ oxii_cronjob_write_list_to_database()
+        NodeB->>BLEMesh: oxii_mesh_tid_system_confirm_ack()<br/>TID_SYSTEM_CRONJOB_SET<br/>FLAG: CONFRM_ACK
+        BLEMesh->>Gateway: Confirmation ACK
+        Gateway->>MQTT: oxii_mqtt_publish_mesh_confirm_tid()<br/>Topic: mesh_control<br/>{"d":{"tid":cronjob,"confirm":0,"adr":addr}}
+    end
+    
+    Note over MobileApp, GroupNodes: 🎯 Hỗ trợ đa dạng loại điều khiển:<br/>• Individual nodes<br/>• Group/Label-based<br/>• Broadcast all<br/>• Scheduled tasks 

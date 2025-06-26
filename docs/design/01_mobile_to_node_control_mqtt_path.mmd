@@ -1,0 +1,58 @@
+sequenceDiagram
+    participant MobileApp as Mobile App
+    participant MQTT as MQTT Broker
+    participant Gateway as ESP32 Gateway
+    participant BLEMesh as BLE Mesh Network
+    participant Node as ESP32 Node
+    
+    Note over MobileApp, Node: Luồng Điều Khiển Từ Mobile App Đến Node
+    
+    %% 1. Mobile App gửi lệnh điều khiển
+    MobileApp->>+MQTT: Publish Switch Command<br/>Topic: d/{serial}/s/smarthiz/CP/{id}/switch<br/>Data: {"d":1} (ON/OFF)
+    
+    %% 2. MQTT gửi về Gateway
+    MQTT->>+Gateway: MQTT Event<br/>OXII_MQTT_EVT_SWITCH_CONTROL
+    Note right of Gateway: event_id: SWITCH_CONTROL<br/>data: button_id + state
+    
+    %% 3. Gateway xử lý MQTT message
+    Gateway->>Gateway: mqtt_event_handler()<br/>→ handle_switch_control()<br/>→ Parse button data
+    
+    %% 4. Gateway kiểm tra địa chỉ đích
+    alt Điều khiển chính Gateway
+        Gateway->>Gateway: gateway[0].addr == target<br/>→ oxii_button_led_set_switch_state()<br/>→ Cập nhật LED trực tiếp
+        Gateway->>MQTT: oxii_mqtt_publish_mesh_switch_status()<br/>Topic: mesh_control<br/>{"d":{"tid":1,"cmd":state,"adr":addr}}
+    else Điều khiển Node trong mạng
+        Gateway->>Gateway: Tạo TID command:<br/>TID_CTRL_ONOFF_SET<br/>data = [tid, flag, button_data]
+        
+        %% 5. Gateway gửi qua BLE Mesh
+        Gateway->>+BLEMesh: oxii_ble_mesh_client_send_data()<br/>Key: SECONDARY (1)<br/>Addr: Node address<br/>Opcode: DATA_RAW<br/>Data: [TID_CTRL_ONOFF_SET, FLAG, button_data]
+        
+        %% 6. BLE Mesh truyền đến Node
+        BLEMesh->>+Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>OXII_MESH_MODEL_OP_DATA_RAW<br/>TID_CTRL_ONOFF_SET
+        
+        %% 7. Node xử lý command
+        Node->>Node: oxii_ble_mesh_callback()<br/>→ Queue to mesh_msg_queue<br/>→ node_handle_onoff_set()
+        
+        %% 8. Node thực hiện điều khiển
+        Node->>Node: Parse button_id & state<br/>→ oxii_button_led_set_switch_state()<br/>→ Cập nhật hardware<br/>→ Cập nhật button_cmd.button_state
+        
+        %% 9. Node gửi phản hồi sync
+        Node->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Data: [TID, FLAG, current_state]
+        
+        %% 10. BLE Mesh truyền phản hồi về Gateway
+        BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_SYNC<br/>Current button state
+        
+        %% 11. Gateway xử lý phản hồi
+        Gateway->>Gateway: handle_onoff_sync()<br/>→ check_mesh_node_exist()<br/>→ Cập nhật gateway[idx].button_state<br/>→ check_alive_node()
+        
+        %% 12. Gateway publish status lên MQTT
+        Gateway->>MQTT: oxii_mqtt_publish_mesh_switch_status()<br/>Topic: d/{serial}/p/UP/1/mesh_control/oxii<br/>Data: {"d":{"tid":1,"cmd":state,"adr":addr}}
+        
+        %% 13. Gateway gửi trực tiếp qua BLE Proxy
+        Gateway->>MobileApp: oxii_ble_mesh_send_data_to_mobile()<br/>GATT Proxy (nếu connected)<br/>Same JSON data
+    end
+    
+    %% 14. MQTT gửi về Mobile App
+    MQTT->>MobileApp: Status Update<br/>Trạng thái thiết bị mới<br/>Real-time feedback
+    
+    Note over MobileApp, Node: ✅ Hoàn thành chu trình điều khiển 

@@ -143,7 +143,7 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     char address_str[15] = {0};                 
     sprintf(address_str, "Addr: %d", addr);
     oxii_common_print_button_state(onoff, address_str);    
-    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));                         
+    // oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));                         
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)

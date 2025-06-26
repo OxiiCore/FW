@@ -1,0 +1,131 @@
+sequenceDiagram
+    participant Timer as Node Timer
+    participant Node as ESP32 Node
+    participant BLEMesh as BLE Mesh Network
+    participant Gateway as ESP32 Gateway
+    participant HealthSys as Health System
+    participant MQTT as MQTT Broker
+    
+    Note over Timer, MQTT: 🔥 Hệ Thống Health Monitoring & Adaptive Alive (Phiên bản mới)
+    
+    %% Node Adaptive Timer Configuration
+    Note over Timer, Node: 🎯 Node tự điều chỉnh alive interval dựa trên network size
+    
+    Timer->>Node: calculate_adaptive_alive_interval()<br/>base = 75s, threshold = 5 nodes<br/>min = 60s, max = 120s
+    
+    alt Network size > 5 nodes (Large Network)
+        Node->>Node: scale_factor = network_size / 5<br/>interval = 75s + (scale_factor × 10s)<br/>+ stagger_offset based on node_addr
+        Note right of Node: Mạng lớn: 85-120s interval<br/>với staggered timing
+    else Small Network (≤5 nodes)
+        Node->>Node: interval = max(75s, 60s) = 75s<br/>Đảm bảo minimum 60s
+        Note right of Node: Mạng nhỏ: 60-75s interval
+    end
+    
+    Node->>Timer: timer_interval = (adaptive_interval / 3) × jitter<br/>Chia 3 vì check_alive_counter = 2-3
+    
+    %% Luồng check alive từ Node với adaptive counter
+    loop Timer callback mỗi ~20-40s
+        Timer->>Node: node_operation_timer_callback()<br/>→ node_flags.is_timer_done = true
+        
+        Node->>Node: node_operation_interval_timer_process()<br/>check_alive_cnt++
+        
+        Node->>Node: adaptive_counter = get_adaptive_alive_counter()
+        
+        alt High priority node
+            Node->>Node: counter = 2 (Gửi nhanh hơn)
+        else Large network (>5 nodes)
+            Node->>Node: counter = 3 (Gửi chậm hơn)
+        else Network issues (consecutive_timeouts > 2)
+            Node->>Node: counter = 1 (Gửi liên tục)
+        else Default
+            Node->>Node: counter = 2 (CHECK_ALIVE_COUNTER)
+        end
+        
+        alt check_alive_cnt >= adaptive_counter
+            Node->>Node: check_alive_cnt = 0<br/>Reset counter để bắt đầu chu kỳ mới
+            
+            alt Chưa có timestamp
+                Node->>BLEMesh: oxii_mesh_tid_system_get_timestamp()<br/>TID_SYSTEM_TIMESTAMP_GET<br/>Data: [TID, role, button_state]
+                BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_TIMESTAMP_GET
+                Gateway->>Gateway: handle_timestamp_get()<br/>→ check_alive_node()<br/>→ Lấy thời gian hiện tại
+                Gateway->>BLEMesh: oxii_mesh_tid_system_set_timestamp()<br/>TID_SYSTEM_TIMESTAMP_SET<br/>Data: [TID, timestamp_bytes]
+                BLEMesh->>Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_TIMESTAMP_SET
+                Node->>Node: node_handle_timestamp_set()<br/>→ oxii_rtc_time_set_timestamp()<br/>→ node_flags.is_sync_timestamp = true
+            else Đã có timestamp
+                Node->>BLEMesh: oxii_mesh_tid_system_report_alive()<br/>TID_SYSTEM_ALIVE<br/>Data: [TID, role, button_state + network_info]
+                BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_ALIVE
+                Gateway->>Gateway: handle_system_alive()<br/>→ check_alive_node()<br/>→ gateway[i].last_alive_time = current_time
+                Note right of Gateway: Gateway update node health
+            end
+        end
+    end
+    
+    %% Gateway Adaptive Health Monitoring System
+    Note over Gateway, HealthSys: 🔥 Gateway tự điều chỉnh timeout theo network conditions
+    
+    loop Gateway check mỗi adaptive_timeout/2 (~45-100s)
+        Gateway->>HealthSys: update_network_health_score()<br/>→ calculate_adaptive_timeout()
+        
+        HealthSys->>HealthSys: alive_nodes = count(gateway[i].is_alive)<br/>total_nodes = number_of_node - 1<br/>health_score = (alive_nodes / total_nodes) × 100
+        
+        alt Network size >= 5 nodes (Large Network)
+            HealthSys->>HealthSys: base_timeout = 90s<br/>scale_factor = network_size / 5<br/>timeout = 90s + (scale_factor × 20s)
+            Note right of HealthSys: Mỗi 5 nodes thêm 20s timeout
+            
+            alt Health score < 70 (Poor network)
+                HealthSys->>HealthSys: timeout += 30s (Penalty cho mạng kém)
+            else Health score > 90 (Excellent network)
+                HealthSys->>HealthSys: timeout -= 15s (Bonus cho mạng tốt)
+            end
+            
+            HealthSys->>HealthSys: timeout = min(timeout, 200s)<br/>is_large_network_mode = true
+            Note right of HealthSys: Timeout: 90-200s cho mạng lớn
+        else Small Network (≤5 nodes)
+            HealthSys->>HealthSys: timeout = 90s<br/>is_large_network_mode = false
+            Note right of HealthSys: Timeout: 90s cho mạng nhỏ
+        end
+        
+        HealthSys->>Gateway: adaptive_timeout_interval = calculated_timeout<br/>check_interval = timeout / 2
+        
+        Gateway->>HealthSys: app_process_timer_check_nodes()<br/>Kiểm tra timeout tất cả nodes
+        
+        loop Cho mỗi node i trong gateway[1..n]
+            HealthSys->>HealthSys: elapsed = current_time - gateway[i].last_alive_time<br/>timeout_threshold = adaptive_timeout_interval
+            
+            alt elapsed > timeout_threshold (Node timeout)
+                HealthSys->>HealthSys: gateway[i].timeout_cnt++<br/>Tăng counter timeout liên tiếp
+                
+                alt timeout_cnt > 3 (COUNTER_TO_CHECK_ALIVE)
+                    HealthSys->>HealthSys: gateway[i].is_alive = false<br/>gateway[i].timeout_cnt = 0
+                    HealthSys->>Gateway: app_remove_mesh_node(addr)<br/>→ Gỡ node khỏi danh sách<br/>→ number_of_node--
+                    Note right of Gateway: 🔴 Node bị loại sau 4 × timeout<br/>= 360s - 800s (6-13 phút)
+                    Gateway->>MQTT: tid_update_list_node_to_mqtt()<br/>Cập nhật danh sách node
+                end
+                
+            else elapsed <= timeout_threshold && !gateway[i].is_alive
+                HealthSys->>HealthSys: gateway[i].is_alive = true<br/>gateway[i].timeout_cnt = 0
+                Note right of HealthSys: 🟢 Node đã kết nối lại
+            end
+        end
+    end
+    
+    %% Node Network Health Detection
+    Note over Node, BLEMesh: 🔥 Node tự giám sát network health
+    
+    alt Node nhận được mesh message
+        BLEMesh->>Node: ble_mesh_tx_rx_msg_t<br/>→ network_health.last_mesh_rx_time = current_time<br/>→ network_health.consecutive_timeouts = 0
+        Node->>Node: check_alive_cnt = 0<br/>Reset vì đã nhận tin từ mạng
+    else Node timeout detection (>2 phút không nhận tin)
+        Node->>Node: current_time - last_mesh_rx_time > 120s<br/>→ network_health.consecutive_timeouts++
+        Node->>Node: Adaptive counter adjustment:<br/>consecutive_timeouts > 2 → counter = 1 (gửi liên tục)
+        Note right of Node: ⚠️ Node tự detect network issues<br/>và tăng tần suất alive
+    end
+    
+    %% Sync node list to MQTT when time synced
+    alt !is_sync_node_to_mqtt && có timestamp
+        Gateway->>MQTT: tid_update_list_node_to_mqtt()<br/>→ oxii_mqtt_publish_mesh_list_node_info()<br/>Topic: mesh_list_node_info<br/>Payload: {net_key, app_key, timestamp, total_nodes, nodes_array}
+        Gateway->>Gateway: is_sync_node_to_mqtt = true
+        Note right of MQTT: 📊 Update danh sách node<br/>khi có thay đổi network
+    end
+    
+    Note over Timer, MQTT: 🎯 Adaptive System V2: <br/>• Node alive: 60-120s interval (adaptive)<br/>• Gateway timeout: 90-200s (network-aware)<br/>• Threshold: 5 nodes = large network<br/>• Auto-scale: +20s per 5 nodes<br/>• Health bonus/penalty: ±15-30s<br/>• Node disconnect: 4×timeout = 6-13 phút 

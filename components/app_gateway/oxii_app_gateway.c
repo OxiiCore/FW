@@ -19,7 +19,7 @@ static void app_mqtt_event_handler(void* handler_args,
                                     void* event_data);
 static void app_cronjob_task(void *args);
 
-// ============== MQTT EVENT HELPER FUNCTIONS ==============
+// ============== CÁC HÀM HỖ TRỢ SỰ KIỆN MQTT ==============
 static void handle_mqtt_connected(void);
 static void handle_mqtt_disconnected(void);
 static void handle_switch_control(uint8_t value);
@@ -37,12 +37,85 @@ static struct {
 static oxii_device_info_t *device_info = NULL;
 
 // ============== BIẾN QUẢN LÝ BLE MESH ==============
-#define GATEWAY_TIME_TO_CHECK_ALIVE   45000    // 45s
+#define GATEWAY_TIME_TO_CHECK_ALIVE   90000    // 90s
 #define COUNTER_TO_CHECK_ALIVE        3  
 #define RETRY_TX_MESH_NODE            4         // Số lần gửi lại lệnh tới node
 #define RETRY_TX_MESH_NODE_TIME 1000  // 1s
 #define RETRY_INTERVAL_MS 100         // Khoảng cách giữa các lệnh retry
 #define MAX_RETRY_PER_CYCLE 5         // Số lệnh retry tối đa trong 1 chu kỳ
+
+// Hệ thống timeout thích ứng cho mạng lớn
+#define LARGE_NETWORK_THRESHOLD      5         // 5+ nodes = mạng lớn
+#define MAX_NETWORK_SIZE             50        // Số node tối đa được hỗ trợ
+#define ADAPTIVE_TIMEOUT_BASE        90000     // 90s timeout cơ bản
+#define ADAPTIVE_TIMEOUT_MAX         200000    // 200s timeout tối đa
+
+// Giám sát mạng và các tham số thích ứng
+static struct {
+    uint8_t current_network_size;
+    uint32_t last_network_update;
+    uint32_t adaptive_timeout_interval;
+    bool is_large_network_mode;
+    uint8_t network_health_score;  // 0-100
+} gateway_network_monitor = {1, 0, GATEWAY_TIME_TO_CHECK_ALIVE, false, 100};
+
+// Tính timeout thích ứng dựa trên kích thước mạng và sức khỏe
+static uint32_t calculate_adaptive_timeout(uint8_t network_size, uint8_t health_score)
+{
+    uint32_t base_timeout = GATEWAY_TIME_TO_CHECK_ALIVE;
+    
+    if (network_size >= LARGE_NETWORK_THRESHOLD) {
+        // Điều chỉnh timeout theo kích thước mạng (đồng bộ với node logic)
+        uint32_t scale_factor = network_size / 5;  // Mỗi 5 nodes
+        base_timeout = ADAPTIVE_TIMEOUT_BASE + (scale_factor * 20000);  // +20s mỗi 5 nodes
+        
+        // Điều chỉnh dựa trên sức khỏe mạng
+        if (health_score < 70) {
+            base_timeout += 30000;  // +30s cho mạng kém
+        } else if (health_score > 90) {
+            base_timeout -= 15000;  // -15s cho mạng tốt
+        }
+        
+        // Giới hạn timeout tối đa
+        if (base_timeout > ADAPTIVE_TIMEOUT_MAX) {
+            base_timeout = ADAPTIVE_TIMEOUT_MAX;
+        }
+        
+        gateway_network_monitor.is_large_network_mode = true;
+        ESP_LOGI(TAG, "🌐 Large network timeout: %lu ms (size=%d, health=%d)", 
+                base_timeout, network_size, health_score);
+    } else {
+        gateway_network_monitor.is_large_network_mode = false;
+    }
+    
+    return base_timeout;
+}
+
+// Cập nhật điểm sức khỏe mạng dựa trên khả năng phản hồi của node
+static void update_network_health_score(void)
+{
+    uint8_t alive_nodes = 0;
+    uint8_t total_nodes = number_of_node - 1;  // Loại trừ gateway
+    
+    if (total_nodes == 0) {
+        gateway_network_monitor.network_health_score = 100;
+        return;
+    }
+    
+    // Đếm số node còn sống
+    for (size_t i = 1; i < number_of_node; i++) {
+        if (gateway[i].is_alive) {
+            alive_nodes++;
+        }
+    }
+    
+    // Tính điểm sức khỏe
+    gateway_network_monitor.network_health_score = (alive_nodes * 100) / total_nodes;
+    
+    // Cập nhật timeout thích ứng
+    gateway_network_monitor.adaptive_timeout_interval = 
+        calculate_adaptive_timeout(total_nodes, gateway_network_monitor.network_health_score);
+}
 
 static oxii_mesh_node_prov_t node_prov;
 oxii_ble_mesh_node_info_t gateway[MAX_DEVICE_ON_BLE_MESH];
@@ -75,7 +148,8 @@ static void app_process_timer_check_nodes(void)
         if (!gateway[i].is_alive) continue;
         
         uint32_t elapsed = current_time - gateway[i].last_alive_time;
-        if (elapsed > GATEWAY_TIME_TO_CHECK_ALIVE) {
+        uint32_t timeout_threshold = gateway_network_monitor.adaptive_timeout_interval;
+        if (elapsed > timeout_threshold) {
             gateway[i].timeout_cnt++;
             if (gateway[i].timeout_cnt > COUNTER_TO_CHECK_ALIVE) {
                 gateway[i].timeout_cnt = 0;
@@ -84,7 +158,7 @@ static void app_process_timer_check_nodes(void)
                 
                 app_remove_mesh_node(gateway[i].addr);
             }
-        } else if (elapsed <= GATEWAY_TIME_TO_CHECK_ALIVE && !gateway[i].is_alive) {
+        } else if (elapsed <= timeout_threshold && !gateway[i].is_alive) {
             gateway[i].is_alive = true;
             gateway[i].timeout_cnt = 0;
             ESP_LOGW(TAG, "Node %d đã kết nối lại.", gateway[i].addr);
@@ -131,7 +205,7 @@ void oxii_app_gateway_task(void *args)
 
     node_prov = oxii_database_read_mesh_node_prov();
 
-    // Read Cronjob
+    // Đọc Cronjob
     oxii_cronjob_get_list_from_database(cronjob_list);
 
     // Khởi tạo giá trị danh sách gateway, node đầu tiên là gateway
@@ -185,15 +259,21 @@ void oxii_app_gateway_task(void *args)
             app_flags.is_sync_btn = true;
         }
         
-        // Kiểm tra node alive
-        if (pdTICKS_TO_MS(xTaskGetTickCount()) - check_alive_tick > GATEWAY_TIME_TO_CHECK_ALIVE) {
+        // Kiểm tra node alive với adaptive timeout (tần suất kiểm tra giảm xuống)
+        uint32_t check_interval = gateway_network_monitor.adaptive_timeout_interval / 2;  // Kiểm tra 2 lần trong timeout period
+        if (pdTICKS_TO_MS(xTaskGetTickCount()) - check_alive_tick > check_interval) {
             check_alive_tick = pdTICKS_TO_MS(xTaskGetTickCount());
+            
+            // Cập nhật giám sát sức khỏe mạng
+            update_network_health_score();
+            
             app_process_timer_check_nodes();
         }
 
         // Nhận dữ liệu từ BLE mesh
         if (xQueueReceive(mesh_msg_queue, &node_rx_msg, pdMS_TO_TICKS(10))) {
             if (node_rx_msg.role == OXII_BLE_MESH_ROLE_MOBILE_APP) {
+                // ✅ Bỏ comment để xử lý lệnh từ mobile app
                 app_parse_mesh_json_data((char *)node_rx_msg.data, node_rx_msg.length);
             } else {
                 if (!process_tid_message(&node_rx_msg)) {
@@ -206,11 +286,11 @@ void oxii_app_gateway_task(void *args)
         if (pdTICKS_TO_MS(xTaskGetTickCount()) - retry_tx_tick > RETRY_TX_MESH_NODE_TIME) {
             for (size_t i = 1; i < number_of_node; i++) {
                 if (!gateway[i].is_alive) {
-                    // Node không alive -> clear tất cả retry
+                    // Node không hoạt động -> xóa tất cả retry
                     for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
                         if (gateway[i].retry_cnt[btn_idx] > 0) {
                             gateway[i].retry_cnt[btn_idx] = 0;
-                            ESP_LOGW("Gateway mesh", "🔴 Node %d không alive, stop retry nút %d", 
+                            ESP_LOGW("Gateway mesh", "🔴 Node %d không hoạt động, dừng retry nút %d", 
                                     gateway[i].addr, btn_idx + 1);
                         }
                     }
@@ -229,7 +309,7 @@ void oxii_app_gateway_task(void *args)
                         ESP_LOGI("Gateway mesh", "Gửi lại lệnh nút %d tới Node %d (retry: %d)", 
                                 btn_idx + 1, gateway[i].addr, gateway[i].retry_cnt[btn_idx]);
                         
-                        // Thêm delay nhỏ giữa các lệnh để tránh collision
+                        // Thêm delay nhỏ giữa các lệnh để tránh xung đột
                         vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(50, 100)));
                     }
                 }
@@ -497,7 +577,7 @@ static void app_cronjob_task(void *args)
     }
 }
 
-// ============== MQTT EVENT HELPER IMPLEMENTATIONS ==============
+// ============== TRIỂN KHAI CÁC HÀM HỖ TRỢ SỰ KIỆN MQTT ==============
 static void app_mqtt_event_handler(void* handler_args,
                                      esp_event_base_t base,
                                      int32_t event_id, 
@@ -505,7 +585,7 @@ static void app_mqtt_event_handler(void* handler_args,
 {
     switch (event_id)
     {
-        // ============== CONNECTION EVENTS ==============
+        // ============== SỰ KIỆN KẾT NỐI ==============
         case OXII_MQTT_EVT_CONNECTED: {
             handle_mqtt_connected();
             break;
@@ -516,7 +596,7 @@ static void app_mqtt_event_handler(void* handler_args,
             break;
         }
 
-        // ============== DEVICE CONTROL EVENTS ==============
+        // ============== SỰ KIỆN ĐIỀU KHIỂN THIẾT BỊ ==============
         case OXII_MQTT_EVT_SWITCH_CONTROL: {
             uint8_t value = *((uint8_t *)event_data);
             handle_switch_control(value);
@@ -529,7 +609,7 @@ static void app_mqtt_event_handler(void* handler_args,
             break;
         }
 
-        // ============== MESH MANAGEMENT EVENTS ==============
+        // ============== SỰ KIỆN QUẢN LÝ MESH ==============
         case OXII_MQTT_EVT_MESH_GET_LIST_NODE:
             tid_update_list_node_to_mqtt();
             break;
@@ -540,14 +620,14 @@ static void app_mqtt_event_handler(void* handler_args,
             break;
         }
 
-        // ============== UNUSED/RESERVED EVENTS ==============
+        // ============== SỰ KIỆN KHÔNG SỬ DỤNG/DỰ TRỮ ==============
         case OXII_MQTT_EVT_SWITCH_WAKEUP:
         case OXII_MQTT_EVT_WIFI_REPEATER:
-            ESP_LOGD(TAG, "📢 Unused MQTT event: %ld", event_id);
+            ESP_LOGD(TAG, "📢 Sự kiện MQTT không sử dụng: %ld", event_id);
             break;
 
         default:
-            ESP_LOGW(TAG, "❓ Unknown MQTT event: %ld", event_id);
+            ESP_LOGW(TAG, "❓ Sự kiện MQTT không xác định: %ld", event_id);
             break;
     }
 }

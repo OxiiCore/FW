@@ -1,6 +1,7 @@
 #include "oxii_common.h"
 #include "esp_random.h"
 #include "esp_log.h"
+#include <string.h>
 
 void oxii_common_hex_to_str(const uint8_t* data, uint16_t data_len, char* output)
 {
@@ -32,13 +33,18 @@ void oxii_common_print_button_state(uint8_t data, const char* tag)
     uint8_t button_mask = (data >> 4) & 0x0f;  // 4 bit MSB - vị trí nút
     uint8_t state_mask = data & 0x0f;          // 4 bit LSB - trạng thái
     
-    // In trạng thái cho từng nút (1-4)
+    char button_info[128];
+    int pos = sprintf(button_info, "🔘 Trạng thái nút: ");
+    
+    // Gộp trạng thái cho từng nút (1-4) vào một chuỗi
     for (uint8_t i = 0; i < 4; i++) {
         if ((button_mask >> i) & 0x01) {  // Nếu nút này có vị trí = 1
             uint8_t button_id = i + 1;    // Nút 1-4
             uint8_t state = (state_mask >> i) & 0x01;  // Trạng thái của nút này
             
-            ESP_LOGI(tag, "🔘 Nút %d: %s", button_id, state ? "BẬT" : "TẮT");
+            pos += sprintf(button_info + pos, "Nút%d:%s ", button_id, state ? "BẬT" : "TẮT");
         }
     }
+    
+    ESP_LOGI(tag, "%s", button_info);
 }
