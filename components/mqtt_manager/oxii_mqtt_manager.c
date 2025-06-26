@@ -1,4 +1,5 @@
 #include <string.h>
+#include <time.h>
 #include "esp_log.h"
 #include "mqtt_client.h"
 #include "cJSON.h"
@@ -130,10 +131,13 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
 {
     char topic[65] = {0};
-    char data[60] = {0};
+    char data[80] = {0};
+
+    // Lấy timestamp hiện tại
+    time_t timestamp = time(NULL);
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
-    sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":%d,\"adr\":%d}}", onoff, addr);
+    sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":%d,\"adr\":%d,\"time\":%lld}}", onoff, addr, (long long)timestamp);
     
     if (mqtt_connected) {
         ESP_LOGI("Gửi lên MQTT", "%s", data);

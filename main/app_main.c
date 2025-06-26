@@ -188,7 +188,7 @@ static void oxii_app_hard_rst_task(void *args)
 static void update_device_info(void)
 {
     oxii_device_info_old old = oxii_database_read_device_info_old();
-    //oxii_device_info_old old = {"MOCHTC231", "OXII"};
+    // oxii_device_info_old old = {"MOCHTC106", "OXII"};  
 
     ESP_LOGW(TAG, "Cập nhập thông tin từ phiên bản cũ sang phiên bản mới");
     ESP_LOGW(TAG, "Serial number: %s - %s", old.serial_number, old.password);
