@@ -34,7 +34,7 @@ void oxii_common_print_button_state(uint8_t data, const char* tag)
     uint8_t state_mask = data & 0x0f;          // 4 bit LSB - trạng thái
     
     char button_info[128];
-    int pos = sprintf(button_info, "🔘 Trạng thái nút: ");
+    int pos = sprintf(button_info, "🎛️ Trạng thái nút: ");
     
     // Gộp trạng thái cho từng nút (1-4) vào một chuỗi
     for (uint8_t i = 0; i < 4; i++) {

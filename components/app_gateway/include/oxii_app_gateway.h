@@ -17,19 +17,24 @@
 #include "oxii_version.h"
 #include "oxii_button_led.h"
 #include "oxii_app_mpack_data.h"
+#include "oxii_network_config.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Exported macro ------------------------------------------------------------*/
-#define MAX_DEVICE_ON_BLE_MESH        31     
+#define MAX_DEVICE_ON_BLE_MESH        OXII_MAX_NETWORK_SIZE     // Sử dụng config mới để hỗ trợ 100 nodes     
 
+/* Exported Functions --------------------------------------------------------*/
 // Xử lý ở Core 1, phụ trách:
 //  - Truyền nhận UART
 //  - Điều khiển LED
 //  - Giao tiếp MQTT (Chỉ có gateway node)
 void oxii_app_gateway_task(void *args);
+
+// Helper function để lưu danh sách node vào flash database
+void save_node_list_to_database(void);
 
 #ifdef __cplusplus
 }

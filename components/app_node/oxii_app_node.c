@@ -1,20 +1,21 @@
 #include "oxii_app_node.h"
 #include "handle_tid_node.h"
+#include "oxii_network_config.h"
 
 
 static const char *TAG = "APP_NODE";
 
-// ============== ĐỊNH NGHĨA CONSTANTS ==============
-#define TIMER_TO_SEND_BLE_MESH     15000
-#define JITTER_PERCENT             15       // ±15%
-#define CHECK_ALIVE_COUNTER        2
+// ============== ĐỊNH NGHĨA CONSTANTS (SỬ DỤNG CONFIG MỚI) ==============
+#define TIMER_TO_SEND_BLE_MESH     OXII_NODE_TIMER_BASE_INTERVAL_MS        // Timer interval cơ bản
+#define JITTER_PERCENT             OXII_NODE_TIMER_JITTER_PERCENT          // ±15%
+#define CHECK_ALIVE_COUNTER        OXII_NODE_TIMER_CHECK_ALIVE_CYCLES     // 3 cycles
 
-// 🔥 NEW: Adaptive alive system for large networks (5+ nodes)
-#define ALIVE_BASE_INTERVAL        75000    // 75s base interval
-#define ALIVE_MAX_INTERVAL         120000   // 2 min max interval  
-#define ALIVE_MIN_INTERVAL         60000    // 60s min interval (1 phút)
-#define NETWORK_SCALE_THRESHOLD    5        // Threshold to enable adaptive timing (mạng lớn từ 5 nodes)
-#define STAGGER_RANGE_MS           30000    // 30s stagger range for large networks
+// 🔥 NEW: Adaptive alive system sử dụng config mới
+#define ALIVE_BASE_INTERVAL        OXII_NODE_ALIVE_BASE_INTERVAL_MS        // 5 phút base interval
+#define ALIVE_MAX_INTERVAL         OXII_NODE_ALIVE_MAX_INTERVAL_MS         // 10 phút max interval  
+#define ALIVE_MIN_INTERVAL         OXII_NODE_ALIVE_MIN_INTERVAL_MS         // 3 phút min interval
+#define NETWORK_SCALE_THRESHOLD    OXII_LARGE_NETWORK_THRESHOLD             // 10+ nodes = mạng lớn
+#define STAGGER_RANGE_MS           OXII_STAGGER_RANGE_MS                   // 2 phút stagger range
 
 // ============== KHAI BÁO CÁC HÀM STATIC ==============
 static void node_operation_timer_callback(TimerHandle_t x_timer);
@@ -77,13 +78,20 @@ static void node_sync_button_to_gateway(void)
     }
     
     if (!node_flags.is_sync_btn) {
-        // 🌐 Network-aware adaptive delay cho 30 nodes
-        uint32_t base_delay = 4000;  // Base 4s cho mạng lớn
-        uint32_t network_factor = (network_health.estimated_network_size > 10) ? 
-                                  (network_health.estimated_network_size * 200) : 1000;  // +200ms per node > 10
+        // 🌐 Network-aware adaptive delay sử dụng config mới
+        uint32_t base_delay = 4000;  // Base 4s cho sync
+        uint32_t network_factor = 1000;  // Default factor
+        
+        // Scale delay dựa trên network size thresholds
+        if (network_health.estimated_network_size > OXII_VERY_LARGE_NETWORK_THRESHOLD) {
+            network_factor = network_health.estimated_network_size * 300;  // +300ms per node cho mạng rất lớn
+        } else if (network_health.estimated_network_size > OXII_LARGE_NETWORK_THRESHOLD) {
+            network_factor = network_health.estimated_network_size * 200;  // +200ms per node cho mạng lớn
+        }
         
         // Node address based staggering để spread load
-        uint32_t node_stagger = (node_prov.addr % 30) * 100;  // 0-2.9s stagger based on address
+        uint32_t max_stagger_nodes = (OXII_MAX_NETWORK_SIZE > 50) ? 50 : OXII_MAX_NETWORK_SIZE;
+        uint32_t node_stagger = (node_prov.addr % max_stagger_nodes) * 100;  // Stagger based on max nodes
         
         uint32_t adaptive_delay = base_delay + network_factor + node_stagger;
         uint32_t random_range = adaptive_delay / 4;  // ±25% jitter
@@ -92,8 +100,9 @@ static void node_sync_button_to_gateway(void)
             adaptive_delay + random_range
         );
         
-        // Cap maximum delay
-        if (final_delay > 15000) final_delay = 15000;  // Max 15s
+        // Cap maximum delay based on network size
+        uint32_t max_delay = (network_health.estimated_network_size > OXII_LARGE_NETWORK_THRESHOLD) ? 30000 : 15000;
+        if (final_delay > max_delay) final_delay = max_delay;
         
         if ((xTaskGetTickCount() - node_flags.last_rx_tick) > pdMS_TO_TICKS(final_delay)) {
             // 📊 Rate limiting: Không sync quá 1 lần trong 10s
@@ -200,12 +209,13 @@ void oxii_app_node_task(void *args)
 
         // Xử lý timer events
         if (node_flags.is_timer_done) {
-            // Check for timeout and update network health
+            // Check for timeout and update network health using config thresholds
             uint32_t current_time = xTaskGetTickCount();
             if (network_health.last_mesh_rx_time > 0 && 
-                (current_time - network_health.last_mesh_rx_time) > pdMS_TO_TICKS(120000)) {  // 2 min timeout
+                (current_time - network_health.last_mesh_rx_time) > pdMS_TO_TICKS(OXII_NODE_NETWORK_ISSUE_DETECTION_INTERVAL_MS)) {
                 network_health.consecutive_timeouts++;
-                ESP_LOGW(TAG, "⚠️ Network timeout detected (count=%d)", network_health.consecutive_timeouts);
+                ESP_LOGW(TAG, "⚠️ Network timeout detected (count=%d, threshold=%d)", 
+                        network_health.consecutive_timeouts, OXII_NODE_CONSECUTIVE_TIMEOUT_THRESHOLD);
             }
             
             node_operation_interval_timer_process();
@@ -308,50 +318,62 @@ static uint32_t calculate_adaptive_alive_interval(uint16_t node_addr, uint8_t es
     uint32_t base_interval = ALIVE_BASE_INTERVAL;
     
     if (estimated_network_size > NETWORK_SCALE_THRESHOLD) {
-        // Scale interval based on network size
-        uint32_t scale_factor = estimated_network_size / 5;  // Every 5 nodes = +1 scale
-        base_interval = ALIVE_BASE_INTERVAL + (scale_factor * 10000);  // +10s per 5 nodes
+        // Scale interval based on network size using config factors
+        uint32_t scale_factor = estimated_network_size / OXII_SCALE_NODES_PER_GROUP;  // Mỗi nhóm nodes
+        base_interval = ALIVE_BASE_INTERVAL + (scale_factor * OXII_SCALE_INTERVAL_INCREMENT_MS);  // Tăng theo config
         
         // Cap the maximum interval
         if (base_interval > ALIVE_MAX_INTERVAL) {
             base_interval = ALIVE_MAX_INTERVAL;
         }
         
-        // Staggered timing based on node address to spread load
+        // Staggered timing based on node address to spread load  
         uint32_t stagger_offset = (node_addr * 1000) % STAGGER_RANGE_MS;
         base_interval += stagger_offset;
         
-        ESP_LOGI(TAG, "🌐 Large network mode: interval=%lu ms (size=%d, stagger=%lu)", 
-                base_interval, estimated_network_size, stagger_offset);
+        if (OXII_NETWORK_TIMING_DEBUG) {
+            ESP_LOGI(TAG, "🌐 Large network mode: interval=%lu ms (%lu min), size=%d, stagger=%lu ms", 
+                    base_interval, OXII_MS_TO_MINUTES(base_interval), estimated_network_size, stagger_offset);
+        }
     } else {
         // Ensure minimum interval for small networks
         if (base_interval < ALIVE_MIN_INTERVAL) {
             base_interval = ALIVE_MIN_INTERVAL;
+        }
+        
+        if (OXII_NETWORK_TIMING_DEBUG) {
+            ESP_LOGI(TAG, "🏠 Normal network mode: interval=%lu ms (%lu min), size=%d", 
+                    base_interval, OXII_MS_TO_MINUTES(base_interval), estimated_network_size);
         }
     }
     
     return base_interval;
 }
 
-// Adaptive check alive counter based on network conditions
+// Adaptive check alive counter based on network conditions using config thresholds
 static uint8_t get_adaptive_alive_counter(void)
 {
+    // Network issues - increase frequency temporarily (emergency mode)
+    if (network_health.consecutive_timeouts > OXII_NODE_CONSECUTIVE_TIMEOUT_THRESHOLD) {
+        return 1;  // Every cycle (fastest - emergency mode)
+    }
+    
     // High priority nodes report more frequently
     if (network_health.is_high_priority) {
         return 2;  // Every 2 cycles (faster)
     }
     
+    // Very large network - reduce frequency significantly for scalability
+    if (network_health.estimated_network_size > OXII_VERY_LARGE_NETWORK_THRESHOLD) {
+        return 4;  // Every 4 cycles (much slower for 30+ nodes)
+    }
+    
     // Large network - reduce frequency for non-critical nodes
     if (network_health.estimated_network_size > NETWORK_SCALE_THRESHOLD) {
-        return 3;  // Every 3 cycles (slower)
+        return 3;  // Every 3 cycles (slower for 10+ nodes)
     }
     
-    // Network issues - increase frequency temporarily
-    if (network_health.consecutive_timeouts > 2) {
-        return 1;  // Every cycle (fastest)
-    }
-    
-    return CHECK_ALIVE_COUNTER;  // Default
+    return CHECK_ALIVE_COUNTER;  // Default (3 cycles)
 }
 
 

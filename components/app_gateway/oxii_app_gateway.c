@@ -1,5 +1,7 @@
 #include "oxii_app_gateway.h"
 #include "handle_tid.h"
+#include "oxii_network_config.h"
+#include "esp_heap_caps.h"
 
 #if defined(OXII_SUPPORT_VOICE)
 #include "oxii_voice.h"
@@ -27,9 +29,9 @@ static void handle_lock_touch(uint8_t value);
 static void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
 // ============== ĐỊNH NGHĨA CHO RATE LIMITING ==============
-#define MAX_RETRY_PER_SECOND    30
-#define TOKEN_REFILL_INTERVAL   33  // 33ms = 1000ms/30 tokens
-#define RETRY_QUEUE_SIZE        60  // 2 giây buffer với 30/s
+#define MAX_RETRY_PER_SECOND    50  // Tăng từ 30 lên 50 để handle burst traffic
+#define TOKEN_REFILL_INTERVAL   20  // 20ms = 1000ms/50 tokens (giảm từ 33ms)
+#define RETRY_QUEUE_SIZE        100 // Tăng từ 60 lên 100 để handle larger networks
 
 // Mức độ ưu tiên cho retry
 typedef enum {
@@ -39,7 +41,7 @@ typedef enum {
     RETRY_PRIORITY_CRITICAL = 3
 } retry_priority_t;
 
-// Cấu trúc Rate Limiter
+// Cấu trúc Rate Limiter được cập nhật
 typedef struct {
     uint32_t tokens;                // Số token hiện có
     uint32_t max_tokens;           // Tối đa tokens
@@ -65,6 +67,12 @@ static bool enqueue_retry(uint16_t addr, uint8_t btn_id, uint8_t btn_state, uint
 static bool dequeue_retry(retry_queue_item_t *item);
 static void process_rate_limited_retry(void);
 static void handle_node_retry_rate_limited(void);
+static void schedule_smart_retry_all_command(uint8_t target_state, uint32_t delay_ms);
+static void schedule_smart_retry_onoff_set(uint16_t addr, uint8_t switch_id, uint8_t switch_state, uint32_t delay_ms);
+static void schedule_smart_retry_label_set(uint16_t addr, uint8_t label, uint8_t button_id, uint32_t delay_ms);
+static void process_smart_retry_command(void);
+
+
 
 // ============== BIẾN QUẢN LÝ TRẠNG THÁI HỆ THỐNG ==============
 static struct {
@@ -76,8 +84,8 @@ static struct {
 
 // ============== BIẾN QUẢN LÝ RATE LIMITING ==============
 static rate_limiter_t retry_rate_limiter = {
-    .tokens = MAX_RETRY_PER_SECOND,
-    .max_tokens = MAX_RETRY_PER_SECOND,
+    .tokens = 50,           // Tăng từ 30 lên 50
+    .max_tokens = 50,       // Tăng từ 30 lên 50
     .last_refill_time = 0,
     .tokens_used_this_sec = 0,
     .last_reset_time = 0
@@ -90,19 +98,19 @@ static uint8_t queue_count = 0;
 
 static oxii_device_info_t *device_info = NULL;
 
-// ============== BIẾN QUẢN LÝ BLE MESH ==============
-#define GATEWAY_TIME_TO_CHECK_ALIVE   90000    // 90s
-#define COUNTER_TO_CHECK_ALIVE        5  
+// ============== BIẾN QUẢN LÝ BLE MESH (SỬ DỤNG CONFIG MỚI) ==============
+#define GATEWAY_TIME_TO_CHECK_ALIVE   OXII_GATEWAY_NODE_TIMEOUT_FIXED_MS    // 30 phút timeout cố định
+#define COUNTER_TO_CHECK_ALIVE        OXII_GATEWAY_TIMEOUT_COUNT_THRESHOLD  // 1 lần timeout để loại node
 #define RETRY_TX_MESH_NODE            4         // Số lần gửi lại lệnh tới node
 #define RETRY_TX_MESH_NODE_TIME       1000  // 1s
 #define RETRY_INTERVAL_MS             100         // Khoảng cách giữa các lệnh retry
 #define MAX_RETRY_PER_CYCLE           5         // Số lệnh retry tối đa trong 1 chu kỳ
 
-// Hệ thống timeout thích ứng cho mạng lớn
-#define LARGE_NETWORK_THRESHOLD      5         // 5+ nodes = mạng lớn
-#define MAX_NETWORK_SIZE             50        // Số node tối đa được hỗ trợ
-#define ADAPTIVE_TIMEOUT_BASE        90000     // 90s timeout cơ bản
-#define ADAPTIVE_TIMEOUT_MAX         200000    // 200s timeout tối đa
+// Hệ thống timeout thích ứng cho mạng lớn (SỬ DỤNG CONFIG MỚI)
+#define LARGE_NETWORK_THRESHOLD      OXII_LARGE_NETWORK_THRESHOLD           // 10+ nodes = mạng lớn
+#define MAX_NETWORK_SIZE             OXII_MAX_NETWORK_SIZE                  // 100 nodes tối đa
+#define ADAPTIVE_TIMEOUT_BASE        OXII_GATEWAY_NODE_TIMEOUT_FIXED_MS     // 30 phút timeout cơ bản
+#define ADAPTIVE_TIMEOUT_MAX         OXII_GATEWAY_NODE_TIMEOUT_FIXED_MS     // Giữ cố định 30 phút
 
 // Giám sát mạng và các tham số thích ứng
 static struct {
@@ -113,33 +121,25 @@ static struct {
     uint8_t network_health_score;  // 0-100
 } gateway_network_monitor = {1, 0, GATEWAY_TIME_TO_CHECK_ALIVE, false, 100};
 
-// Tính timeout thích ứng dựa trên kích thước mạng và sức khỏe
+// Tính timeout cố định 30 phút theo yêu cầu (đơn giản hóa)
 static uint32_t calculate_adaptive_timeout(uint8_t network_size, uint8_t health_score)
 {
-    uint32_t base_timeout = GATEWAY_TIME_TO_CHECK_ALIVE;
+    // Sử dụng timeout cố định 30 phút theo yêu cầu
+    uint32_t base_timeout = OXII_GATEWAY_NODE_TIMEOUT_FIXED_MS;
     
+    // Đánh dấu mạng lớn để logging và monitoring
     if (network_size >= LARGE_NETWORK_THRESHOLD) {
-        // Điều chỉnh timeout theo kích thước mạng (đồng bộ với node logic)
-        uint32_t scale_factor = network_size / 5;  // Mỗi 5 nodes
-        base_timeout = ADAPTIVE_TIMEOUT_BASE + (scale_factor * 20000);  // +20s mỗi 5 nodes
-        
-        // Điều chỉnh dựa trên sức khỏe mạng
-        if (health_score < 70) {
-            base_timeout += 30000;  // +30s cho mạng kém
-        } else if (health_score > 90) {
-            base_timeout -= 15000;  // -15s cho mạng tốt
-        }
-        
-        // Giới hạn timeout tối đa
-        if (base_timeout > ADAPTIVE_TIMEOUT_MAX) {
-            base_timeout = ADAPTIVE_TIMEOUT_MAX;
-        }
-        
         gateway_network_monitor.is_large_network_mode = true;
-        ESP_LOGI(TAG, "🌐 Large network timeout: %lu ms (size=%d, health=%d)", 
-                base_timeout, network_size, health_score);
+        if (OXII_NETWORK_TIMING_DEBUG) {
+            ESP_LOGI(TAG, "🌐 Large network mode: %lu ms fixed timeout (size=%d, health=%d)", 
+                    base_timeout, network_size, health_score);
+        }
     } else {
         gateway_network_monitor.is_large_network_mode = false;
+        if (OXII_NETWORK_TIMING_DEBUG) {
+            ESP_LOGI(TAG, "🏠 Normal network mode: %lu ms fixed timeout (size=%d, health=%d)", 
+                    base_timeout, network_size, health_score);
+        }
     }
     
     return base_timeout;
@@ -171,6 +171,7 @@ static void update_network_health_score(void)
         calculate_adaptive_timeout(total_nodes, gateway_network_monitor.network_health_score);
 }
 
+
 static oxii_mesh_node_prov_t node_prov;
 oxii_ble_mesh_node_info_t gateway[MAX_DEVICE_ON_BLE_MESH];
 
@@ -183,6 +184,7 @@ static uint32_t check_alive_tick;
 
 // ============== BIẾN QUẢN LÝ MQTT ==============
 bool is_mqtt_connected;
+static uint32_t startup_timer_tick = 0;  // Timer để gửi node list sau 10s khởi động
 
 // ============== BIẾN QUẢN LÝ CRONJOB ==============
 static oxii_cron_job_t cronjob_list[OXII_CRONJOB_MAX_LENGTH];
@@ -192,6 +194,23 @@ static SemaphoreHandle_t cronjob_semaphore = NULL;
 oxii_button_label_group_t btn_label_group;
 
 // ============== TRIỂN KHAI CÁC HÀM ==============
+
+// Helper function để lưu danh sách node vào flash database  
+void save_node_list_to_database(void)
+{
+    oxii_database_node_of_gateway_t db_list = {0};
+    
+    // Copy data từ gateway array vào database structure
+    db_list.num_of_node = number_of_node;
+    for (uint8_t i = 0; i < number_of_node && i < 100; i++) {
+        db_list.addr[i] = gateway[i].addr;
+        db_list.role[i] = (uint8_t)gateway[i].role;
+    }
+    
+    // Lưu vào flash database
+    oxii_database_write_mesh_node_list(db_list);
+    ESP_LOGI(TAG, "💾 Đã lưu danh sách %d nodes vào flash database", number_of_node);
+}
 
 // Tối ưu xử lý timer
 static void app_process_timer_check_nodes(void)
@@ -262,17 +281,59 @@ void oxii_app_gateway_task(void *args)
     // Đọc Cronjob
     oxii_cronjob_get_list_from_database(cronjob_list);
 
-    // Khởi tạo giá trị danh sách gateway, node đầu tiên là gateway
+    // Khôi phục danh sách nodes từ flash database trước
+    oxii_database_node_of_gateway_t db_list = oxii_database_read_mesh_node_list();
+    ESP_LOGI(TAG, "💾 Database có %d nodes đã lưu từ lần trước", db_list.num_of_node);
+    
+    // Khởi tạo gateway (index 0) 
     gateway[0].is_alive = true;
     gateway[0].addr = node_prov.addr;
     gateway[0].role = OXII_BLE_MESH_ROLE_GATEWAY;
+    gateway[0].timeout_cnt = 0;
+    gateway[0].last_alive_time = pdTICKS_TO_MS(xTaskGetTickCount());
 
     oxii_common_hex_to_str(node_prov.net_key, sizeof(node_prov.net_key), net_key);
     oxii_common_hex_to_str(node_prov.app_key, sizeof(node_prov.app_key), app_key);
+    
+    ESP_LOGW(TAG, "🌐 Gateway khởi tạo: Addr=%d, NetKey=%s, AppKey=%s", 
+             node_prov.addr, net_key, app_key);
+    
+    // Khôi phục danh sách nodes từ database nếu có
+    if (db_list.num_of_node > 1) {  // > 1 vì gateway luôn ở index 0
+        number_of_node = db_list.num_of_node;
+        for (uint8_t i = 1; i < number_of_node && i < 100; i++) {
+            gateway[i].addr = db_list.addr[i];
+            gateway[i].role = (oxii_ble_mesh_role_t)db_list.role[i];
+            gateway[i].is_alive = true;   // Assume alive, timeout logic sẽ update nếu không respond
+            gateway[i].timeout_cnt = 0;
+            gateway[i].last_alive_time = pdTICKS_TO_MS(xTaskGetTickCount());  // Set current time
+            // Clear retry data
+            memset(gateway[i].data_to_send, 0, sizeof(gateway[i].data_to_send));
+            memset(gateway[i].retry_cnt, 0, sizeof(gateway[i].retry_cnt));
+            
+            ESP_LOGI(TAG, "📋 Khôi phục từ DB: Node %d - Addr=%d, Role=%d [ASSUMED ONLINE]", 
+                    i, gateway[i].addr, gateway[i].role);
+        }
+        ESP_LOGW(TAG, "✅ Đã khôi phục %d nodes từ flash database (assumed online)", number_of_node - 1);
+        ESP_LOGI(TAG, "⏳ Timeout logic sẽ tự động detect offline nodes trong 30 phút");
+        
+        // Log danh sách ngay sau khi khôi phục (không gửi MQTT vì chưa connected)
+        ESP_LOGI(TAG, "📋 Node list sau khi khôi phục:");
+        ESP_LOGI("Gateway", "Số lượng node trong mạng===============");
+        for (uint8_t i = 0; i < number_of_node; i++) {
+            const char* role_str = gateway[i].role == 1 ? "Gateway" :
+                                  gateway[i].role == 2 ? "Sub Gateway" : "Node";
+            ESP_LOGI("->", "%d. Addr: %d - %s [ONLINE]", i+1, gateway[i].addr, role_str);
+        }
+        ESP_LOGI("====", "Total: %d nodes (Tính cả gateway) ============", number_of_node);
+    } else {
+        number_of_node = 1;  // Chỉ có gateway
+        ESP_LOGI(TAG, "🆕 Mạng mới - chỉ có Gateway, chờ nodes join...");
+    }
 
     xTaskCreatePinnedToCore(app_init_wifi_mqtt_task, 
                             "app_init_wifi_mqtt_task", 
-                            1024*4, NULL, 5, NULL, 1);
+                            1024*6, NULL, 5, NULL, 1);
 
     vTaskDelay(pdMS_TO_TICKS(1500));
     
@@ -283,6 +344,7 @@ void oxii_app_gateway_task(void *args)
 
     ble_mesh_tx_rx_msg_t node_rx_msg;
     check_alive_tick = pdTICKS_TO_MS(xTaskGetTickCount());
+    startup_timer_tick = pdTICKS_TO_MS(xTaskGetTickCount());  // Khởi tạo startup timer
 
     while (1)
     {
@@ -313,8 +375,8 @@ void oxii_app_gateway_task(void *args)
             app_flags.is_sync_btn = true;
         }
         
-        // Kiểm tra node alive với adaptive timeout (tần suất kiểm tra giảm xuống)
-        uint32_t check_interval = gateway_network_monitor.adaptive_timeout_interval / 2;  // Kiểm tra 2 lần trong timeout period
+        // Kiểm tra node alive với interval cố định từ config mới
+        uint32_t check_interval = OXII_GATEWAY_CHECK_INTERVAL_MS;  // 7.5 phút theo config
         if (pdTICKS_TO_MS(xTaskGetTickCount()) - check_alive_tick > check_interval) {
             check_alive_tick = pdTICKS_TO_MS(xTaskGetTickCount());
             
@@ -322,6 +384,55 @@ void oxii_app_gateway_task(void *args)
             update_network_health_score();
             
             app_process_timer_check_nodes();
+            
+            if (OXII_NETWORK_HEALTH_DEBUG) {
+                ESP_LOGI(TAG, "📊 Node health check: interval=%lu min, network_size=%d, health=%d%%",
+                        OXII_MS_TO_MINUTES(check_interval), 
+                        gateway_network_monitor.current_network_size,
+                        gateway_network_monitor.network_health_score);
+            }
+        }
+
+        // Gửi danh sách node lên MQTT sau khởi động (với nhiều lần thử)
+        static bool startup_node_list_sent = false;
+        static uint8_t startup_attempt_count = 0;
+        
+        // Gửi lần đầu sau 10s, sau đó thử lại mỗi 15s nếu chỉ có Gateway
+        uint32_t startup_elapsed = pdTICKS_TO_MS(xTaskGetTickCount()) - startup_timer_tick;
+        if (!startup_node_list_sent && startup_elapsed > 10000 + (startup_attempt_count * 15000)) {
+            if (is_mqtt_connected) {
+                ESP_LOGW(TAG, "📤 Gửi danh sách node lên server (lần %d, sau %lu s khởi động)", 
+                        startup_attempt_count + 1, startup_elapsed / 1000);
+                tid_update_list_node_to_mqtt();
+                
+                startup_attempt_count++;
+                
+                // Dừng thử sau 3 lần hoặc khi có nodes
+                if (startup_attempt_count >= 3 || number_of_node > 1) {
+                    startup_node_list_sent = true;
+                    ESP_LOGI(TAG, "✅ Hoàn tất gửi startup node list: %d nodes found", number_of_node);
+                }
+            }
+        }
+
+        // Heap monitoring mỗi 10 giây
+        static uint32_t heap_monitor_tick = 0;
+        if (pdTICKS_TO_MS(xTaskGetTickCount()) - heap_monitor_tick > 10000) {  // 10s
+            heap_monitor_tick = pdTICKS_TO_MS(xTaskGetTickCount());
+            
+            uint32_t free_heap = esp_get_free_heap_size();
+            uint32_t min_free_heap = esp_get_minimum_free_heap_size();
+            uint32_t largest_free_block = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
+            uint32_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+            
+            ESP_LOGI(TAG, "🧠 Heap: Free=%lu KB, Min=%lu KB, Largest=%lu KB, Internal=%lu KB, Nodes=%d", 
+                    free_heap / 1024, min_free_heap / 1024, largest_free_block / 1024, 
+                    free_internal / 1024, number_of_node-1);
+                    
+            // Warning nếu heap thấp
+            if (free_heap < 50*1024) {  // < 50KB
+                ESP_LOGW(TAG, "⚠️ LOW HEAP WARNING: Only %lu KB free!", free_heap / 1024);
+            }
         }
 
         // Nhận dữ liệu từ BLE mesh
@@ -336,8 +447,13 @@ void oxii_app_gateway_task(void *args)
             } 
         }
 
-        // Xử lý retry với rate limiting tối đa 30 retry/giây
+        // Xử lý retry với rate limiting tối đa 50 retry/giây (optimized)
         handle_node_retry_rate_limited();
+        
+        // Xử lý smart retry cho mesh commands
+        process_smart_retry_command();
+
+
     }
 }
 
@@ -361,7 +477,7 @@ static void app_init_wifi_mqtt_task(void *args)
             .queue_size = 10,
             .task_name = "mqtt_event_loop",
             .task_priority = uxTaskPriorityGet(NULL),
-            .task_stack_size = 3*1024,
+            .task_stack_size = 4*1024,
             .task_core_id = 1
     };
     esp_event_loop_create(&loop_args, &shared_loop);
@@ -425,6 +541,9 @@ static int8_t app_remove_mesh_node(uint16_t addr)
         gateway[i] = gateway[i + 1];
     }
     
+    // Lưu danh sách node vào flash database  
+    save_node_list_to_database();
+    
     // Cập nhật lên MQTT
     tid_update_list_node_to_mqtt();
     
@@ -454,25 +573,18 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
                         }
                         oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, tid_data.cmd[i]);
                     } else {
-                        // Điều khiển node con
+                        // Điều khiển node con với smart retry
                         int8_t is_node_exist = tid_check_mesh_node_exist(tid_data.addr[i]);
                         if (is_node_exist > 0) {
-                            ESP_LOGW(TAG, "Điều khiển node %d : %d", tid_data.addr[i], tid_data.cmd[i]);
+                            ESP_LOGW(TAG, "Điều khiển node %d : 0x%02X (smart retry enabled)", tid_data.addr[i], tid_data.cmd[i]);
                             
                             uint8_t switch_id = (tid_data.cmd[i] >> 4) & 0x0f;
                             uint8_t switch_state = tid_data.cmd[i] & 0x0f;
                             
-                            // Lưu lệnh cho từng nút riêng biệt
-                            for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
-                                if ((switch_id >> btn_idx) & 0x01) {
-                                    // Nút này được điều khiển
-                                    uint8_t btn_command = ((1 << btn_idx) << 4) | ((switch_state >> btn_idx) & 0x01 ? (1 << btn_idx) : 0);
-                                    gateway[is_node_exist].data_to_send[btn_idx] = btn_command;
-                                    gateway[is_node_exist].retry_cnt[btn_idx] = RETRY_TX_MESH_NODE;
-                                }
-                            }
-                            
+                            // Gửi lệnh 1 lần và schedule smart retry
                             oxii_mesh_tid_control_onoff_set(tid_data.addr[i], switch_id, switch_state);
+                            schedule_smart_retry_onoff_set(tid_data.addr[i], switch_id, switch_state, 1500);
+                            
                         } else {
                             ESP_LOGW(TAG, "Node %d không tồn tại", tid_data.addr[i]);
                         }
@@ -482,26 +594,46 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             break;
         }
         case TID_CTRL_ONOFF_ON_ALL: {
+            ESP_LOGI(TAG, "🟢 Executing ON ALL command");
+            
+            // Gửi group command 1 lần với enhanced transmission
             oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_ON_ALL, OXII_MESH_GROUP_ADDR_ALL);
+            
+            // Schedule smart retry check sau 2 giây
+            schedule_smart_retry_all_command(0xFF, 2000); // 0xFF = ON ALL
+            
             gateway[0].button_state |= 0x0F;
             for (size_t j = 1; j <= oxii_button_led_get_max_button(); j++) {
                 oxii_button_led_set_switch_state(j, 1);
                 vTaskDelay(pdMS_TO_TICKS(30));
             }
+            
+            // Publish gateway status immediately
             oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
-            oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_ON_ALL, OXII_MESH_GROUP_ADDR_ALL);
+            
+            ESP_LOGI(TAG, "✅ ON ALL sent to %d nodes (smart retry scheduled)", number_of_node - 1);
             break;
         }
             
         case TID_CTRL_ONOFF_OFF_ALL: {
+            ESP_LOGI(TAG, "🔴 Executing OFF ALL command");
+            
+            // Gửi group command 1 lần với enhanced transmission
             oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_OFF_ALL, OXII_MESH_GROUP_ADDR_ALL);
+            
+            // Schedule smart retry check sau 2 giây
+            schedule_smart_retry_all_command(0x00, 2000); // 0x00 = OFF ALL
+            
             gateway[0].button_state &= 0xF0;
             for (size_t j = 1; j <= oxii_button_led_get_max_button(); j++) {
                 oxii_button_led_set_switch_state(j, 0);
                 vTaskDelay(pdMS_TO_TICKS(30));
             }
+            
+            // Publish gateway status immediately
             oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
-            oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_OFF_ALL, OXII_MESH_GROUP_ADDR_ALL);
+            
+            ESP_LOGI(TAG, "✅ OFF ALL sent to %d nodes (smart retry scheduled)", number_of_node - 1);
             break;
         }
 
@@ -541,10 +673,11 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
                         ESP_LOGI(TAG, "Cập nhật nhãn %d cho nút %d", tid_data.cmd[0], tid_data.cmd[1]);
                     }
                 } else {
-                    ESP_LOGI(TAG, "Gửi cho %d lệnh cài nhãn %d cho nút %d", tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
+                    ESP_LOGI(TAG, "Gửi cho %d lệnh cài nhãn %d cho nút %d (smart retry enabled)", tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
+                    
+                    // Gửi lệnh 1 lần và schedule smart retry  
                     oxii_mesh_tid_control_onoff_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
-                    vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(60, 80)));
-                    oxii_mesh_tid_control_onoff_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
+                    schedule_smart_retry_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1], 1500);
                 }
             }
             break;
@@ -571,14 +704,54 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
 
 static void app_cronjob_task(void *args)
 {
+    // SNTP monitoring variables
+    static uint8_t sntp_check_cycles = 0;
+    static uint8_t sntp_retry_count = 0;
+    const uint8_t SNTP_CHECK_PERIOD = 6;    // Check mỗi 6 cycles (6 minutes)
+    const uint8_t SNTP_MAX_RETRIES = 3;     // Tối đa 3 retry attempts
+    
     while (1)
     {
         vTaskDelay(10000 / portTICK_PERIOD_MS);  
 
+        // =============== SNTP MONITORING SECTION ===============
+        sntp_check_cycles++;
+        if (sntp_check_cycles >= SNTP_CHECK_PERIOD) {
+            sntp_check_cycles = 0;
+            
+            // Check SNTP status
+            if (!oxii_rtc_time_is_sntp_synced() && sntp_retry_count < SNTP_MAX_RETRIES) {
+                ESP_LOGW(TAG, "⚠️ SNTP chưa sync sau %d phút, retry lần %d/%d", 
+                        SNTP_CHECK_PERIOD, sntp_retry_count + 1, SNTP_MAX_RETRIES);
+                
+                oxii_rtc_time_sntp_retry();
+                sntp_retry_count++;
+                
+                // Print status for debugging
+                oxii_rtc_time_print_status();
+            } else if (oxii_rtc_time_is_sntp_synced()) {
+                // SNTP đã sync thành công - reset retry counter
+                if (sntp_retry_count > 0) {
+                    ESP_LOGI(TAG, "✅ SNTP sync thành công sau %d retry(s)", sntp_retry_count);
+                    sntp_retry_count = 0;
+                }
+                
+                // Print periodic status (mỗi 30 phút)
+                static uint8_t status_print_cycles = 0;
+                status_print_cycles++;
+                if (status_print_cycles >= 5) { // 5 * 6 minutes = 30 minutes
+                    status_print_cycles = 0;
+                    oxii_rtc_time_print_status();
+                }
+            }
+        }
+
+        // =============== CRONJOB EXECUTION SECTION ===============
         if (xSemaphoreTake(cronjob_semaphore, portMAX_DELAY) == pdTRUE) {
             struct tm time_info = oxii_rtc_time_get_current();
             for (size_t i = 0; i < OXII_CRONJOB_MAX_LENGTH; i++) {
                 if (oxii_cronjob_check_time(&cronjob_list[i], time_info)) {
+                    ESP_LOGI(TAG, "⏰ Thực thi cronjob %zu", i);
                     for (size_t j = 0; j < 4; j++) {
                         if (cronjob_list[i].buttons[j].enable) {
                             if (cronjob_list[i].buttons[j].state) {
@@ -601,11 +774,11 @@ static void app_cronjob_task(void *args)
 
 // ============== TRIỂN KHAI CÁC HÀM RATE LIMITING ==============
 
-// Đổ thêm token theo thời gian
+// Đổ thêm token theo thời gian được tối ưu
 static void refill_retry_tokens(void) {
     uint32_t current_time = xTaskGetTickCount();
     
-    // Refill 1 token mỗi 33ms
+    // Refill 1 token mỗi 20ms (50 tokens/second)
     if ((current_time - retry_rate_limiter.last_refill_time) >= pdMS_TO_TICKS(TOKEN_REFILL_INTERVAL)) {
         if (retry_rate_limiter.tokens < retry_rate_limiter.max_tokens) {
             retry_rate_limiter.tokens++;
@@ -615,7 +788,7 @@ static void refill_retry_tokens(void) {
     
     // Reset bộ đếm mỗi giây để monitor
     if ((current_time - retry_rate_limiter.last_reset_time) >= pdMS_TO_TICKS(1000)) {
-        ESP_LOGD(TAG, "📊 Tốc độ retry: %lu/30 tokens đã dùng", 
+        ESP_LOGD(TAG, "📊 Tốc độ retry: %lu/50 tokens đã dùng", 
                 retry_rate_limiter.tokens_used_this_sec);
         retry_rate_limiter.tokens_used_this_sec = 0;
         retry_rate_limiter.last_reset_time = current_time;
@@ -715,7 +888,7 @@ static void process_rate_limited_retry(void) {
             // Kiểm tra node còn sống không
             int8_t node_idx = tid_check_mesh_node_exist(retry_item.node_addr);
             if (node_idx == -1 || !gateway[node_idx].is_alive) {
-                ESP_LOGD(TAG, "🔴 Bỏ qua retry - node %d đã chết", retry_item.node_addr);
+                ESP_LOGD(TAG, "⚫ Bỏ qua retry - node %d đã offline", retry_item.node_addr);
                 continue;
             }
             
@@ -734,13 +907,13 @@ static void process_rate_limited_retry(void) {
     }
 }
 
-// Xử lý retry chính với rate limiting
+// Xử lý retry chính với rate limiting được optimized
 static void handle_node_retry_rate_limited(void) {
     static uint32_t retry_check_tick = 0;
     uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
     
-    // Kiểm tra retry mỗi 2 giây thay vì 1 giây
-    if (current_time - retry_check_tick > 2000) {
+    // Kiểm tra retry mỗi 1.5 giây thay vì 2 giây (faster response)
+    if (current_time - retry_check_tick > 1500) {
         
         for (size_t i = 1; i < number_of_node; i++) {
             if (!gateway[i].is_alive) {
@@ -748,14 +921,14 @@ static void handle_node_retry_rate_limited(void) {
                 for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
                     if (gateway[i].retry_cnt[btn_idx] > 0) {
                         gateway[i].retry_cnt[btn_idx] = 0;
-                        ESP_LOGD(TAG, "🔴 Node %d chết, dừng retry nút %d", 
+                        ESP_LOGD(TAG, "⚫ Node %d offline, dừng retry nút %d", 
                                 gateway[i].addr, btn_idx + 1);
                     }
                 }
                 continue;
             }
             
-            // Xếp hàng retry thay vì gửi ngay
+            // Xếp hàng retry thay vì gửi ngay với adaptive priority
             for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
                 if (gateway[i].retry_cnt[btn_idx] > 0) {
                     gateway[i].retry_cnt[btn_idx]--;
@@ -763,10 +936,12 @@ static void handle_node_retry_rate_limited(void) {
                     uint8_t switch_id = (gateway[i].data_to_send[btn_idx] >> 4) & 0x0f;
                     uint8_t switch_state = gateway[i].data_to_send[btn_idx] & 0x0f;
                     
-                    // Xác định mức ưu tiên
+                    // Adaptive priority based on network size and retry count
                     uint8_t priority = RETRY_PRIORITY_NORMAL;
                     if (gateway[i].retry_cnt[btn_idx] == 0) {
                         priority = RETRY_PRIORITY_HIGH;  // Lần thử cuối
+                    } else if (number_of_node > 50) {
+                        priority = RETRY_PRIORITY_LOW;   // Large network = lower priority
                     }
                     
                     // Xếp hàng thay vì gửi ngay
@@ -913,4 +1088,172 @@ static void handle_mesh_set_cronjob(const char* json_data, size_t length)
         oxii_mqtt_publish_mesh_confirm_tid(gateway[0].addr, TID_SYSTEM_CRONJOB_SET, 0);
     }
 }
+
+// ============== HÀM SMART RETRY CHO MESH COMMANDS ==============
+typedef enum {
+    SMART_RETRY_TYPE_ON_ALL = 1,
+    SMART_RETRY_TYPE_OFF_ALL = 2,
+    SMART_RETRY_TYPE_ONOFF_SET = 3,
+    SMART_RETRY_TYPE_LABEL_SET = 4
+} smart_retry_type_t;
+
+static struct {
+    smart_retry_type_t type;
+    uint8_t expected_state;
+    uint16_t target_addr;       // Cho ONOFF_SET và LABEL_SET
+    uint8_t switch_id;          // Cho ONOFF_SET
+    uint8_t switch_state;       // Cho ONOFF_SET
+    uint8_t label;              // Cho LABEL_SET  
+    uint8_t button_id;          // Cho LABEL_SET
+    uint32_t check_timestamp;
+    bool active;
+    uint8_t check_count;
+} smart_retry_command = {0, 0, 0, 0, 0, 0, 0, 0, false, 0};
+
+static void schedule_smart_retry_all_command(uint8_t target_state, uint32_t delay_ms)
+{
+    smart_retry_command.type = (target_state == 0xFF) ? SMART_RETRY_TYPE_ON_ALL : SMART_RETRY_TYPE_OFF_ALL;
+    smart_retry_command.expected_state = target_state;
+    smart_retry_command.check_timestamp = pdTICKS_TO_MS(xTaskGetTickCount()) + delay_ms;
+    smart_retry_command.active = true;
+    smart_retry_command.check_count = 0;
+    
+    ESP_LOGI(TAG, "📅 Scheduled smart retry check in %lu ms for %s", 
+            delay_ms, (target_state == 0xFF) ? "ON ALL" : "OFF ALL");
+}
+
+static void schedule_smart_retry_onoff_set(uint16_t addr, uint8_t switch_id, uint8_t switch_state, uint32_t delay_ms)
+{
+    smart_retry_command.type = SMART_RETRY_TYPE_ONOFF_SET;
+    smart_retry_command.target_addr = addr;
+    smart_retry_command.switch_id = switch_id;
+    smart_retry_command.switch_state = switch_state;
+    smart_retry_command.check_timestamp = pdTICKS_TO_MS(xTaskGetTickCount()) + delay_ms;
+    smart_retry_command.active = true;
+    smart_retry_command.check_count = 0;
+    
+    ESP_LOGI(TAG, "📅 Scheduled smart retry check in %lu ms for ONOFF_SET node %d", delay_ms, addr);
+}
+
+static void schedule_smart_retry_label_set(uint16_t addr, uint8_t label, uint8_t button_id, uint32_t delay_ms)
+{
+    smart_retry_command.type = SMART_RETRY_TYPE_LABEL_SET;
+    smart_retry_command.target_addr = addr;
+    smart_retry_command.label = label;
+    smart_retry_command.button_id = button_id;
+    smart_retry_command.check_timestamp = pdTICKS_TO_MS(xTaskGetTickCount()) + delay_ms;
+    smart_retry_command.active = true;
+    smart_retry_command.check_count = 0;
+    
+    ESP_LOGI(TAG, "📅 Scheduled smart retry check in %lu ms for LABEL_SET node %d", delay_ms, addr);
+}
+
+static void process_smart_retry_command(void)
+{
+    if (!smart_retry_command.active) return;
+    
+    uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
+    
+    // Chưa đến thời gian check
+    if (current_time < smart_retry_command.check_timestamp) {
+        return;
+    }
+    
+    bool needs_retry = false;
+    smart_retry_command.check_count++;
+    
+    // Xử lý theo loại command
+    switch (smart_retry_command.type) {
+        case SMART_RETRY_TYPE_ON_ALL:
+        case SMART_RETRY_TYPE_OFF_ALL: {
+            // Check tất cả nodes có sync với expected state không
+            uint8_t expected_buttons = (smart_retry_command.expected_state == 0xFF) ? 0x0F : 0x00;
+            uint8_t unsynced_count = 0;
+            
+            for (size_t i = 1; i < number_of_node; i++) {
+                if (!gateway[i].is_alive) continue;
+                
+                uint8_t current_buttons = gateway[i].button_state & 0x0F;
+                if (current_buttons != expected_buttons) {
+                    ESP_LOGD(TAG, "📍 Node %d chưa sync (có: 0x%02X, cần: 0x%02X)", 
+                            gateway[i].addr, current_buttons, expected_buttons);
+                    unsynced_count++;
+                    needs_retry = true;
+                }
+            }
+            
+            if (needs_retry && smart_retry_command.check_count < 3) {
+                ESP_LOGW(TAG, "🔄 %d nodes chưa sync - retry %s lần %d/3", 
+                        unsynced_count, 
+                        (smart_retry_command.type == SMART_RETRY_TYPE_ON_ALL) ? "ON ALL" : "OFF ALL",
+                        smart_retry_command.check_count);
+                
+                if (smart_retry_command.type == SMART_RETRY_TYPE_ON_ALL) {
+                    oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_ON_ALL, OXII_MESH_GROUP_ADDR_ALL);
+                } else {
+                    oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_OFF_ALL, OXII_MESH_GROUP_ADDR_ALL);
+                }
+            }
+            break;
+        }
+        
+        case SMART_RETRY_TYPE_ONOFF_SET: {
+            // Check node cụ thể có sync với switch state không
+            int8_t node_idx = tid_check_mesh_node_exist(smart_retry_command.target_addr);
+            if (node_idx > 0 && gateway[node_idx].is_alive) {
+                uint8_t current_state = gateway[node_idx].button_state & 0x0F;
+                uint8_t expected_state = smart_retry_command.switch_state;
+                
+                // Check từng bit của switch được điều khiển
+                for (uint8_t btn_idx = 0; btn_idx < 4; btn_idx++) {
+                    if ((smart_retry_command.switch_id >> btn_idx) & 0x01) {
+                        uint8_t current_bit = (current_state >> btn_idx) & 0x01;
+                        uint8_t expected_bit = (expected_state >> btn_idx) & 0x01;
+                        if (current_bit != expected_bit) {
+                            needs_retry = true;
+                            break;
+                        }
+                    }
+                }
+                
+                if (needs_retry && smart_retry_command.check_count < 3) {
+                    ESP_LOGW(TAG, "🔄 Node %d chưa sync ONOFF_SET - retry lần %d/3", 
+                            smart_retry_command.target_addr, smart_retry_command.check_count);
+                    oxii_mesh_tid_control_onoff_set(smart_retry_command.target_addr, 
+                                                    smart_retry_command.switch_id, 
+                                                    smart_retry_command.switch_state);
+                }
+            }
+            break;
+        }
+        
+        case SMART_RETRY_TYPE_LABEL_SET: {
+            // LABEL_SET không có response để check, chỉ retry blind
+            if (smart_retry_command.check_count < 3) {
+                ESP_LOGW(TAG, "🔄 Retry LABEL_SET node %d - lần %d/3", 
+                        smart_retry_command.target_addr, smart_retry_command.check_count);
+                oxii_mesh_tid_control_onoff_label_set(smart_retry_command.target_addr, 
+                                                     smart_retry_command.label, 
+                                                     smart_retry_command.button_id);
+                needs_retry = true; // Luôn retry để chắc chắn
+            }
+            break;
+        }
+    }
+    
+    // Xử lý kết quả
+    if (!needs_retry) {
+        ESP_LOGI(TAG, "✅ Smart retry thành công sau %d checks", smart_retry_command.check_count);
+        smart_retry_command.active = false;
+    } else if (smart_retry_command.check_count >= 3) {
+        ESP_LOGW(TAG, "⚠️ Smart retry timeout sau 3 checks");
+        smart_retry_command.active = false;
+    } else {
+        // Schedule check tiếp theo sau 2 giây
+        smart_retry_command.check_timestamp = current_time + 2000;
+        ESP_LOGI(TAG, "📅 Retry sent - check tiếp theo sau 2s (%d/3)", smart_retry_command.check_count);
+    }
+}
+
+
 

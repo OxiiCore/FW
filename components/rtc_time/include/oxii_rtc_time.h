@@ -36,6 +36,11 @@ struct tm oxii_rtc_time_get_current(void);
 bool oxii_rtc_time_get_timestamp(time_t *now);
 void oxii_rtc_time_set_timestamp(time_t now);
 
+// SNTP status and retry functions
+bool oxii_rtc_time_is_sntp_synced(void);
+void oxii_rtc_time_sntp_retry(void);
+void oxii_rtc_time_print_status(void);
+
 
 #ifdef __cplusplus
 }

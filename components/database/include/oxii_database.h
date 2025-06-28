@@ -39,16 +39,16 @@ extern "C" {
 // Chứa danh sách các node
 // Chỉ có Gateway mới truy xuất
 typedef struct {
-    uint8_t num_of_node;     // Số lượng node
-    uint8_t role[20];
-    uint16_t addr[20];           // Địa chỉ Unicast
+    uint8_t num_of_node;         // Số lượng node
+    uint8_t role[100];           // Mở rộng từ 20 lên 100 nodes
+    uint16_t addr[100];          // Địa chỉ Unicast - mở rộng từ 20 lên 100
 } oxii_database_node_of_gateway_t;
       
 
 /* Type define ---------------------------------------------------------------- */
 typedef struct {
-    char serial_number[20];
-    char password[10];
+    char serial_number[30];
+    char password[30];
     uint16_t hw_version;
     uint16_t common_version;
 } oxii_device_info_t;

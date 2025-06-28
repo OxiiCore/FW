@@ -1,0 +1,104 @@
+sequenceDiagram
+    participant Node
+    participant BLEMesh  
+    participant Gateway
+    participant Database
+    participant MQTT
+    participant MobileApp
+
+    Note over Node, MQTT: 💓 LUỒNG ALIVE NODE VÀ GATEWAY
+
+    %% === Node Alive Reporting ===
+    Note over Node, Gateway: 📡 Node Báo cáo Alive định kỳ
+    
+    loop Mỗi 3-9 phút (adaptive interval)
+        Node->>Node: Tính adaptive alive interval<br/>Base: 5 phút, Min: 3 phút, Max: 9 phút
+        
+        Node->>Node: Kiểm tra counter<br/>check_alive_cnt++ và gửi nếu đủ
+        
+        Node->>BLEMesh: oxii_mesh_tid_system_report_alive()<br/>TID_SYSTEM_ALIVE + role + button_state
+        
+        BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>Message: [0x80, 0x00, role, btn_state]
+        
+        Gateway->>Gateway: handle_system_alive()<br/>Gọi check_alive_node()
+        
+        alt Node đã tồn tại
+            Gateway->>Gateway: Cập nhật node hiện có<br/>is_alive=true, last_alive_time=now
+            
+            alt Button state thay đổi
+                Gateway->>MQTT: Publish switch status<br/>Topic: mesh_control
+            end
+        else Node mới
+            Gateway->>Gateway: Thêm node mới vào array<br/>number_of_node++
+            
+            Gateway->>Database: save_node_list_to_database()<br/>Lưu danh sách mới vào flash
+            
+            Gateway->>MQTT: Publish node list update<br/>Topic: mesh_list_node_info
+            
+            Gateway->>MQTT: Publish new node switch status<br/>Topic: mesh_control
+        end
+    end
+
+    %% === Gateway Health Monitoring ===
+    Note over Gateway, MQTT: 🏥 Gateway Giám sát sức khỏe Nodes
+    
+    loop Mỗi 7.5 phút
+        Gateway->>Gateway: app_process_timer_check_nodes()<br/>Kiểm tra timeout tất cả nodes
+        
+        loop Cho mỗi node
+            Gateway->>Gateway: Tính elapsed time<br/>So sánh với timeout 30 phút
+            
+            alt Node timeout > 30 phút
+                Gateway->>Gateway: Tăng timeout_cnt<br/>Nếu timeout_cnt > 1 thì remove
+                
+                Gateway->>Gateway: app_remove_mesh_node()<br/>🚨 GỠ NODE KHỎI MẠNG
+                
+                Note right of Gateway: ➡️ Chuyển sang luồng Remove
+            else Node trở lại online
+                Gateway->>Gateway: Reset timeout và mark alive<br/>is_alive=true, timeout_cnt=0
+            end
+        end
+        
+        Gateway->>Gateway: Cập nhật network health score<br/>Tính % nodes online
+    end
+
+    Note over Node, MQTT: 🗑️ LUỒNG GỠ NODE KHỎI DANH SÁCH
+
+    %% === Remove Node - Timeout Based ===
+    Note over Gateway, MQTT: ⏰ Gỡ Node do Timeout
+    
+    Gateway->>Gateway: app_remove_mesh_node(addr)<br/>Tìm node index trong array
+    
+    Gateway->>Gateway: Dịch chuyển array elements<br/>number_of_node--
+    
+    Gateway->>Database: save_node_list_to_database()<br/>🚨 LƯU VĨNH VIỄN vào flash
+    
+    Gateway->>MQTT: tid_update_list_node_to_mqtt()<br/>Publish danh sách sau remove
+    
+    Note right of MQTT: ⚠️ Node bị xóa vĩnh viễn!<br/>Gateway reboot sẽ không khôi phục
+
+    %% === Remove Node - Manual ===
+    Note over Node, MQTT: 🔧 Gỡ Node thủ công (Hard Reset)
+    
+    Node->>BLEMesh: oxii_mesh_tid_mesh_remove_addr()<br/>TID_MESH_REMOVE_ADDR
+    
+    BLEMesh->>Gateway: Nhận request remove từ node
+    
+    Gateway->>Gateway: Process remove request<br/>Gọi app_remove_mesh_node()
+    
+    Note right of Gateway: Cùng quy trình remove như timeout<br/>Xóa, lưu flash, sync MQTT
+
+    %% === Mobile App Monitoring ===
+    Note over MobileApp, MQTT: 📱 Mobile App theo dõi
+    
+    MQTT->>MobileApp: mesh_list_node_info updates<br/>Danh sách nodes và trạng thái
+    
+    MobileApp->>MobileApp: Hiển thị node status<br/>Online/Offline, health score
+    
+    alt Node bị remove
+        MobileApp->>MobileApp: Thông báo disconnect<br/>Node đã bị gỡ khỏi mạng
+    end
+
+    Note over Node, MQTT: 📊 Key Logs và Events
+    
+    Note over Gateway: Log Messages:<br/>💓 Node alive reports<br/>⚠️ Node timeout warnings<br/>🚨 Node removal events<br/>📋 Network status updates 

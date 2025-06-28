@@ -98,6 +98,12 @@ static int8_t add_mesh_node(const oxii_ble_mesh_node_info_t *node_info)
     gateway[number_of_node] = *node_info;
     number_of_node++;
 
+    ESP_LOGW("MESH_DISCOVERY", "🆕 Node mới tham gia: Addr=%d, Role=%d, Total=%d nodes", 
+             node_info->addr, node_info->role, number_of_node);
+
+    // Lưu danh sách node vào flash database khi có node mới
+    save_node_list_to_database();
+
     // Cập nhật lên MQTT
     tid_update_list_node_to_mqtt();
 
@@ -122,14 +128,23 @@ int8_t tid_check_mesh_node_exist(uint16_t addr)
 void tid_update_list_node_to_mqtt(void)
 {
     ESP_LOGI("Gateway", "Số lượng node trong mạng===============");
+    uint8_t alive_count = 0;
     for (uint8_t i = 0; i < number_of_node; i++) {
-        ESP_LOGI("->", "%d. Addr: %d - %s", i+1, gateway[i].addr, 
-            gateway[i].role == 1 ? "Gateway" :
-            gateway[i].role == 2 ? "Sub Gateway" : "Node");
+        const char* role_str = gateway[i].role == 1 ? "Gateway" :
+                              gateway[i].role == 2 ? "Sub Gateway" : "Node";
+        const char* status_str = gateway[i].is_alive ? "ONLINE" : "OFFLINE";
+        
+        ESP_LOGI("->", "%d. Addr: %d - %s [%s]", i+1, gateway[i].addr, role_str, status_str);
+        
+        if (gateway[i].is_alive) {
+            alive_count++;
+        }
     }
-    ESP_LOGI("====", "===============================");
+    ESP_LOGI("====", "Total: %d nodes (%d online, %d offline) ============", 
+             number_of_node, alive_count, number_of_node - alive_count);
 
     if (!is_mqtt_connected) {
+        ESP_LOGW("Gateway", "⚠️ MQTT chưa connected - bỏ qua gửi node list");
         return;
     }
 
@@ -162,6 +177,7 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
     // Đồng bộ trạng thái nút nhấn lên MQTT
     int8_t is_node_exist = check_mesh_node_exist(msg->addr); 
     if (is_node_exist > -1) {
+        // Node đã tồn tại trong danh sách - cập nhật thông tin
         // Phân tích button response để xác định nút nào đã phản hồi
         uint8_t response_button_mask = (msg->data[2] >> 4) & 0x0f;
         uint8_t response_state = msg->data[2] & 0x0f;
@@ -177,7 +193,7 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
                     if (expected_state == actual_state) {
                         // State đúng -> stop retry
                         gateway[is_node_exist].retry_cnt[btn_idx] = 0;
-                        ESP_LOGI("TID_HANDLER0", "✅ Nút %d node %d: state OK, stop retry", 
+                        ESP_LOGI("TID_HANDLER0", "🟢 Nút %d node %d: state OK, stop retry", 
                                 btn_idx + 1, msg->addr);
                     }
                 }
@@ -186,15 +202,20 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
         
         gateway[is_node_exist].timeout_cnt = 0;
         gateway[is_node_exist].button_state = msg->data[2];
+        
+        // Direct MQTT publishing
         oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);  
-        // ESP_LOGI("TID_HANDLER1", "✅ Nút %u node %u: state OK, stop retry", 
-        //                         msg->data[2], msg->addr);
         
     } else {
+        // Node không tồn tại trong danh sách - thêm lại vào danh sách
+        ESP_LOGW("TID_HANDLER", "🔄 Node %d đã bị xóa, thêm lại vào danh sách với trạng thái 0x%02X", 
+                 msg->addr, msg->data[2]);
+        
+        // Thêm node vào lại danh sách và cập nhật trạng thái hiện tại
         check_alive_node(msg, msg->data[2]);
-        oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);
-        // ESP_LOGI("TID_HANDLER", "❌ Nút %u node %u: state OK, stop retry", 
-        //                         msg->data[2], msg->addr);
+        
+        // MQTT status đã được publish trong add_mesh_node, không cần publish lại
+        ESP_LOGI("TID_HANDLER", "✅ Node %d đã được thêm lại vào danh sách thành công", msg->addr);
     }
 }
 

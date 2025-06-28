@@ -128,4 +128,4 @@ sequenceDiagram
         Note right of MQTT: 📊 Update danh sách node<br/>khi có thay đổi network
     end
     
-    Note over Timer, MQTT: 🎯 Adaptive System V2: <br/>• Node alive: 60-120s interval (adaptive)<br/>• Gateway timeout: 90-200s (network-aware)<br/>• Threshold: 5 nodes = large network<br/>• Auto-scale: +20s per 5 nodes<br/>• Health bonus/penalty: ±15-30s<br/>• Node disconnect: 4×timeout = 6-13 phút 
+    Note over Timer, MQTT: 🎯 Adaptive System V3: <br/>• Node alive: 3-9 phút interval (adaptive)<br/>• Gateway timeout: 30 phút cố định<br/>• Threshold: 10 nodes = large network, 30 nodes = very large<br/>• Auto-scale: +30s per 5 nodes<br/>• Network size: Lên đến 100 nodes<br/>• Node disconnect: 1×timeout = 30 phút<br/>• Emergency mode: 1 phút khi có network issues 

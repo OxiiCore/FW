@@ -95,6 +95,8 @@ void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop);
 // Đẩy trạng thái nút nhấn của mạng Mesh
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff);
 
+
+
 // Đẩy trạng thái của Switch
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status);
 

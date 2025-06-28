@@ -243,42 +243,42 @@ static void oxii_voice_handler_task(void *args)
                     break;
                     
                 case VOICE_MAP_ID_BAT_DEN:
-                    ESP_LOGI(TAG, "🎤 Voice: Bật đèn (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "💡 Voice: Bật đèn (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_LIGHT_LABEL, true, voice_cmd.score);
                     break;
                     
                 case VOICE_MAP_ID_TAT_DEN:
-                    ESP_LOGI(TAG, "🎤 Voice: Tắt đèn (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "💡 Voice: Tắt đèn (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_LIGHT_LABEL, false, voice_cmd.score);
                     break;
                     
                 case VOICE_MAP_ID_BAT_TIVI:
-                    ESP_LOGI(TAG, "🎤 Voice: Bật TV (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "📺 Voice: Bật TV (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_TELEVISION_LABEL, true, voice_cmd.score);
                     break;
                     
                 case VOICE_MAP_ID_TAT_TIVI:
-                    ESP_LOGI(TAG, "🎤 Voice: Tắt TV (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "📺 Voice: Tắt TV (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_TELEVISION_LABEL, false, voice_cmd.score);
                     break;
                     
                 case VOICE_MAP_ID_BAT_DIEU_HOA:
-                    ESP_LOGI(TAG, "❄️ Voice: Bật điều hòa (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "🌡️ Voice: Bật điều hòa (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_CONDITIONER_LABEL, true, voice_cmd.score);
                     break;
                     
                 case VOICE_MAP_ID_TAT_DIEU_HOA:
-                    ESP_LOGI(TAG, "❄️ Voice: Tắt điều hòa (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "🌡️ Voice: Tắt điều hòa (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_CONDITIONER_LABEL, false, voice_cmd.score);
                     break;
 
                 case VOICE_MAP_ID_BAT_QUAT:
-                    ESP_LOGI(TAG, "💨 Voice: Bật quạt (Score: %d)", voice_cmd.score);
+                    ESP_LOGI(TAG, "🌪️ Voice: Bật quạt (Score: %d)", voice_cmd.score);
                     process_voice_by_label(CTRL_FAN_LABEL, true, voice_cmd.score);
                     break;
 
                 case VOICE_MAP_ID_TAT_QUAT:
-                    ESP_LOGI(TAG, "💨 Voice: Tắt quạt (Score: %d)", voice_cmd.score);   
+                    ESP_LOGI(TAG, "🌪️ Voice: Tắt quạt (Score: %d)", voice_cmd.score);   
                     process_voice_by_label(CTRL_FAN_LABEL, false, voice_cmd.score);
                     break;
 

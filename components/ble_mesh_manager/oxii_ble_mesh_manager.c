@@ -524,7 +524,7 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
                                                     OXII_MESH_MODEL_ID_SERVER,
                                                     OXII_MESH_GROUP_ADDR_ALL);
         }
-        ble_mesh_tx_queue = xQueueCreate(255, sizeof(ble_mesh_tx_rx_msg_t));
+        ble_mesh_tx_queue = xQueueCreate(64, sizeof(ble_mesh_tx_rx_msg_t));
         xTaskCreatePinnedToCore(ble_mesh_tx_task, 
                                 "ble_mesh_tx_task", 
                                 4*1024, NULL, 15, NULL, 1);

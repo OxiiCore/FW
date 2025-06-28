@@ -37,6 +37,7 @@ static int oxii_parse_to_child_topic(const char *topic,
 static int oxii_parse_json_switch_data(const char *data, size_t len);
 
 
+
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data)
 {
     esp_mqtt_event_handle_t event = event_data;
@@ -128,7 +129,6 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
     oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));    
 }
 
-
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
 {
     char topic[65] = {0};
@@ -137,9 +137,9 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     // Lấy timestamp đã đồng bộ SNTP
     time_t timestamp;
     if (!oxii_rtc_time_get_timestamp(&timestamp)) {
-        // Fallback nếu chưa đồng bộ SNTP
-        timestamp = time(NULL);
-        ESP_LOGW(TAG, "SNTP chưa đồng bộ, sử dụng system time");
+        // SNTP chưa đồng bộ - sử dụng tick count trực tiếp (milliseconds từ boot)
+        timestamp = pdTICKS_TO_MS(xTaskGetTickCount());
+        // ESP_LOGW(TAG, "⚠️ SNTP chưa đồng bộ, sử dụng tick count: %lld ms từ boot", (long long)timestamp);
     }
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
@@ -148,12 +148,14 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     if (mqtt_connected) {
         ESP_LOGI("Gửi lên MQTT", "%s", data);
         esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
-        vTaskDelay(100 / portTICK_PERIOD_MS);
+        
+        // Adaptive delay based on network load
+        uint32_t delay_ms = 50; // Base delay giảm từ 100ms xuống 50ms
+        vTaskDelay(pdMS_TO_TICKS(delay_ms));
     }
     char address_str[15] = {0};                 
     sprintf(address_str, "Addr: %d", addr);
     oxii_common_print_button_state(onoff, address_str);    
-    // oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));                         
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)

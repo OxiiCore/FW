@@ -16,6 +16,7 @@
 #include "oxii_version.h"
 #include "oxii_button_led.h"
 #include "oxii_app_mpack_data.h"
+#include "oxii_network_config.h"
 
 #if defined(OXII_SUPPORT_VOICE)
 #include "oxii_voice.h"
