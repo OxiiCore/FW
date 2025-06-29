@@ -50,6 +50,9 @@ oxii_button_command_t oxii_button_led_get_command(void);
 // Đồng bộ từng nút với giá trị on/off của nó
 void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state, bool is_action_switch);
 
+// Đồng bộ nhiều nút cùng lúc (tối ưu cho voice control)
+void oxii_button_led_set_command_combined(uint8_t button_id_mask, uint8_t button_state_mask, bool is_action_switch);
+
 /** Công tắc V4
 * Hiển thị cả 3 màu 1 lúc
 * Thiết bị chưa được Onboard, vẫn sử dụng bật tắt bình thường.

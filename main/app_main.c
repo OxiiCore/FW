@@ -209,16 +209,33 @@ static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score)
 {
     // Tối đa 4 nút nhấn nên có mảng button_id
     uint8_t button_array[4] = {0};
+    uint8_t button_state_combined = 0;
+    uint8_t button_id_combined = 0;
+    bool has_any_button = false;
 
     oxii_voice_find_button_by_label(label, button_array);
     for (uint8_t i = 0; i < 4; i++) {
         if (button_array[i] == 1 && i < oxii_button_led_get_max_button()) {
             oxii_button_led_set_switch_state(i+1, turn_on ? 1 : 0);
-            oxii_button_led_set_command(i, turn_on ? 1 : 0, true);
+            
+            // Tổng hợp button state thay vì gửi từng cái riêng lẻ
+            button_id_combined |= (1 << i);           // Set bit cho button ID
+            if (turn_on) {
+                button_state_combined |= (1 << i);    // Set bit cho button state
+            }
+            has_any_button = true;
+            
             vTaskDelay(50 / portTICK_PERIOD_MS);
             ESP_LOGI(TAG, "Voice: %s %d - Button %d (Score: %d)", 
                      turn_on ? "Bật" : "Tắt", label, i+1, score);
         }
+    }
+    
+    // Chỉ gửi 1 lần MQTT message duy nhất cho tất cả buttons cùng label
+    if (has_any_button) {
+        oxii_button_led_set_command_combined(button_id_combined, button_state_combined, true);
+        ESP_LOGI(TAG, "🎤 Voice combined: Label %d, ButtonID=0x%02X, State=0x%02X", 
+                label, button_id_combined, button_state_combined);
     }
 }
 

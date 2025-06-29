@@ -104,6 +104,23 @@ void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state, bool 
     }
 }
 
+void oxii_switch_uart_set_command_combined(uint8_t button_id_mask, uint8_t button_state_mask, bool is_action_switch)
+{
+    if (xSemaphoreTake(touch_semaphore, pdMS_TO_TICKS(5000)) == pdTRUE) {
+        // Tạo combined button command từ voice (tối ưu cho multiple buttons cùng label)
+        touch_command.action = is_action_switch ? OXII_BUTTON_ACTION_SWITCH : OXII_BUTTON_ACTION_NONE;
+        touch_command.button_id = button_id_mask;      // Mask các button được thay đổi
+        touch_command.button_state = button_state_mask; // State mới cho các button
+        
+        ESP_LOGI(TAG, "🎤 Voice combined command: ButtonMask=0x%02X, StateMask=0x%02X", 
+                button_id_mask, button_state_mask);
+        
+        xSemaphoreGive(touch_semaphore);
+    } else {
+        ESP_LOGW(TAG, "Failed to set combined button command - semaphore timeout");
+    }
+}
+
 void oxii_switch_uart_get_switch_state(void)
 {
     char command[32] = "[GET_IO,1]";

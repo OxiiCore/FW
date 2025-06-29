@@ -40,6 +40,17 @@ void oxii_button_led_set_command(uint8_t button_id, uint8_t button_state, bool i
 #endif
 }
 
+void oxii_button_led_set_command_combined(uint8_t button_id_mask, uint8_t button_state_mask, bool is_action_switch)
+{
+#if defined(OXII_SOCKET_M2_V1)
+    // TODO: Implement for socket if needed
+    (void)button_id_mask;
+    (void)button_state_mask;
+#elif defined(OXII_SWITCH_V4)
+    oxii_switch_uart_set_command_combined(button_id_mask, button_state_mask, is_action_switch);
+#endif
+}
+
 void oxii_button_led_set_switch_state(uint8_t button_id, uint8_t button_state)
 {
 #if defined(OXII_SOCKET_M2_V1)

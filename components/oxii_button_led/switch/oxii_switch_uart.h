@@ -41,6 +41,10 @@ oxii_button_command_t oxii_switch_uart_get_command(void);
 
 // Đồng bộ 1 nút với giá trị on/off của nó
 void oxii_switch_uart_set_command(uint8_t button_id, uint8_t button_state, bool is_action_switch);
+
+// Đồng bộ nhiều nút cùng lúc (tối ưu cho voice control)
+void oxii_switch_uart_set_command_combined(uint8_t button_id_mask, uint8_t button_state_mask, bool is_action_switch);
+
 void oxii_led_rgb_set_color(oxii_led_rgb_color_t color);
 void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state);
 void oxii_switch_uart_lock(bool is_lock);

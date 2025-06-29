@@ -1,4 +1,11 @@
 #include "handle_tid.h"
+#include "oxii_app_gateway.h"
+#include "oxii_ble_mesh_manager.h"
+#include "oxii_mqtt_manager.h"
+#include "oxii_rtc_time.h"
+#include "oxii_common.h"
+#include "oxii_database.h"
+#include "oxii_network_quality.h"
 
 static int8_t add_mesh_node(const oxii_ble_mesh_node_info_t *node_info);
 
@@ -33,6 +40,154 @@ static struct {
     uint16_t addr;
     int8_t idx;
 } node_cache = {0, -1};
+
+// MQTT Batching để tránh spam cho cùng 1 node
+static struct {
+    uint16_t addr;
+    uint8_t button_state;
+    uint32_t last_publish_time;
+    bool pending;
+} mqtt_batch = {0, 0, 0, false};
+
+#define MQTT_BATCH_DELAY_MS  500  // Batch MQTT messages trong 500ms
+
+// ✅ Cải thiện: Multi-node batching với operation context
+typedef struct {
+    uint16_t addr;
+    uint8_t button_state;
+    uint32_t timestamp;
+} mqtt_batch_item_t;
+
+static struct {
+    mqtt_batch_item_t items[10];  // Hỗ trợ tối đa 10 nodes cùng lúc
+    uint8_t count;
+    uint32_t operation_start_time;
+    bool operation_active;
+} mqtt_multi_batch = {0};
+
+#define MQTT_MULTI_BATCH_DELAY_MS  800   // Tăng lên 800ms để bắt sequential operations
+#define MQTT_OPERATION_TIMEOUT_MS  2000  // Timeout cho 1 operation
+
+static void publish_batched_mqtt_if_needed(void)
+{
+    if (mqtt_batch.pending) {
+        uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
+        if (current_time - mqtt_batch.last_publish_time >= MQTT_BATCH_DELAY_MS) {
+            oxii_mqtt_publish_mesh_switch_status(mqtt_batch.addr, mqtt_batch.button_state);
+            ESP_LOGI("TID_BATCH", "📤 Batched MQTT: Node %d, Final State=0x%02X (after %lu ms)", 
+                    mqtt_batch.addr, mqtt_batch.button_state, 
+                    current_time - mqtt_batch.last_publish_time);
+            mqtt_batch.pending = false;
+        }
+    }
+}
+
+// ✅ Cải thiện: Multi-node batch processing
+static void publish_multi_batch_if_needed(void)
+{
+    if (!mqtt_multi_batch.operation_active || mqtt_multi_batch.count == 0) {
+        return;
+    }
+    
+    uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
+    uint32_t operation_elapsed = current_time - mqtt_multi_batch.operation_start_time;
+    
+    // Publish nếu timeout hoặc đã đủ delay
+    if (operation_elapsed >= MQTT_MULTI_BATCH_DELAY_MS || 
+        operation_elapsed >= MQTT_OPERATION_TIMEOUT_MS) {
+        
+        ESP_LOGI("TID_MULTI_BATCH", "📦 Multi-batch MQTT: %d nodes after %lu ms", 
+                mqtt_multi_batch.count, operation_elapsed);
+        
+        for (uint8_t i = 0; i < mqtt_multi_batch.count; i++) {
+            oxii_mqtt_publish_mesh_switch_status(mqtt_multi_batch.items[i].addr, 
+                                                 mqtt_multi_batch.items[i].button_state);
+            ESP_LOGI("TID_MULTI_BATCH", "  ├── Node %d: State=0x%02X", 
+                    mqtt_multi_batch.items[i].addr, mqtt_multi_batch.items[i].button_state);
+        }
+        
+        // Reset multi-batch
+        mqtt_multi_batch.count = 0;
+        mqtt_multi_batch.operation_active = false;
+    }
+}
+
+// ✅ Cải thiện: Smart batching với multi-node support
+static void schedule_smart_mqtt_batch(uint16_t addr, uint8_t button_state)
+{
+    uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
+    
+    // Detect nếu đây là part của 1 operation (nhiều nodes cùng thời điểm)
+    bool is_part_of_operation = false;
+    if (mqtt_multi_batch.operation_active) {
+        uint32_t operation_elapsed = current_time - mqtt_multi_batch.operation_start_time;
+        if (operation_elapsed <= MQTT_OPERATION_TIMEOUT_MS) {
+            is_part_of_operation = true;
+        }
+    }
+    
+    if (is_part_of_operation || mqtt_multi_batch.count > 0) {
+        // ✅ Multi-node operation mode
+        
+        // Tìm node đã tồn tại trong batch
+        int8_t existing_idx = -1;
+        for (uint8_t i = 0; i < mqtt_multi_batch.count; i++) {
+            if (mqtt_multi_batch.items[i].addr == addr) {
+                existing_idx = i;
+                break;
+            }
+        }
+        
+        if (existing_idx >= 0) {
+            // Update existing node state
+            mqtt_multi_batch.items[existing_idx].button_state = button_state;
+            mqtt_multi_batch.items[existing_idx].timestamp = current_time;
+            ESP_LOGD("TID_MULTI_BATCH", "🔄 Update in batch: Node %d, State=0x%02X", addr, button_state);
+        } else if (mqtt_multi_batch.count < 10) {
+            // Add new node to batch
+            mqtt_multi_batch.items[mqtt_multi_batch.count].addr = addr;
+            mqtt_multi_batch.items[mqtt_multi_batch.count].button_state = button_state;
+            mqtt_multi_batch.items[mqtt_multi_batch.count].timestamp = current_time;
+            mqtt_multi_batch.count++;
+            ESP_LOGD("TID_MULTI_BATCH", "➕ Add to batch: Node %d, State=0x%02X (total=%d)", 
+                    addr, button_state, mqtt_multi_batch.count);
+        }
+        
+        // Start operation if not active
+        if (!mqtt_multi_batch.operation_active) {
+            mqtt_multi_batch.operation_start_time = current_time;
+            mqtt_multi_batch.operation_active = true;
+            ESP_LOGI("TID_MULTI_BATCH", "🚀 Start multi-batch operation");
+        }
+        
+    } else {
+        // ✅ Single node mode (fallback to original logic)
+        if (mqtt_batch.pending && mqtt_batch.addr == addr) {
+            // Cùng node - update state và reset timer
+            mqtt_batch.button_state = button_state;
+            mqtt_batch.last_publish_time = current_time;
+            // ESP_LOGD("TID_BATCH", "🔄 Single batch update: Node %d, State=0x%02X", addr, button_state);
+        } else {
+            // Publish previous nếu khác node
+            if (mqtt_batch.pending) {
+                oxii_mqtt_publish_mesh_switch_status(mqtt_batch.addr, mqtt_batch.button_state);
+                // ESP_LOGI("TID_BATCH", "📤 Single publish previous: Node %d", mqtt_batch.addr);
+            }
+            
+            // Start new single batch
+            mqtt_batch.addr = addr;
+            mqtt_batch.button_state = button_state;
+            mqtt_batch.last_publish_time = current_time;
+            mqtt_batch.pending = true;
+            // ESP_LOGD("TID_BATCH", "🆕 New single batch: Node %d, State=0x%02X", addr, button_state);
+        }
+    }
+}
+
+static void schedule_batched_mqtt(uint16_t addr, uint8_t button_state)
+{
+    schedule_smart_mqtt_batch(addr, button_state);
+}
 
 static void check_alive_node(ble_mesh_tx_rx_msg_t *node, uint8_t btn_state)
 {
@@ -174,6 +329,9 @@ void handle_timestamp_get(ble_mesh_tx_rx_msg_t *msg)
 
 void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
 {
+    // ✅ Record mesh node RSSI sample cho network quality
+    oxii_network_quality_add_mesh_rssi_sample(msg->rssi);
+    
     // Đồng bộ trạng thái nút nhấn lên MQTT
     int8_t is_node_exist = check_mesh_node_exist(msg->addr); 
     if (is_node_exist > -1) {
@@ -195,6 +353,9 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
                         gateway[is_node_exist].retry_cnt[btn_idx] = 0;
                         ESP_LOGI("TID_HANDLER0", "🟢 Nút %d node %d: state OK, stop retry", 
                                 btn_idx + 1, msg->addr);
+                        
+                        // ✅ Record successful mesh command cho network quality
+                        oxii_network_quality_record_mesh_command(true, 500); // Estimate 500ms response time
                     }
                 }
             }
@@ -203,8 +364,8 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
         gateway[is_node_exist].timeout_cnt = 0;
         gateway[is_node_exist].button_state = msg->data[2];
         
-        // Direct MQTT publishing
-        oxii_mqtt_publish_mesh_switch_status(msg->addr, msg->data[2]);  
+        // ✅ Sử dụng batched MQTT thay vì direct publishing
+        schedule_batched_mqtt(msg->addr, msg->data[2]);
         
     } else {
         // Node không tồn tại trong danh sách - thêm lại vào danh sách
@@ -214,8 +375,8 @@ void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg)
         // Thêm node vào lại danh sách và cập nhật trạng thái hiện tại
         check_alive_node(msg, msg->data[2]);
         
-        // MQTT status đã được publish trong add_mesh_node, không cần publish lại
-        ESP_LOGI("TID_HANDLER", "✅ Node %d đã được thêm lại vào danh sách thành công", msg->addr);
+        // ❌ KHÔNG publish MQTT ở đây vì add_mesh_node() đã publish rồi
+        ESP_LOGI("TID_HANDLER", "✅ Node %d đã được thêm lại vào danh sách (MQTT đã được gửi bởi add_mesh_node)", msg->addr);
     }
 }
 
@@ -277,21 +438,32 @@ bool process_tid_message(ble_mesh_tx_rx_msg_t *msg)
     }
     
     uint8_t tid = msg->data[0];
-    uint8_t is_ack = msg->data[1];
-
-    // Xử lý các TID đặc biệt
-    if (tid == TID_CTRL_ONOFF_LABEL_SET || tid == TID_SYSTEM_CRONJOB_SET) {
-        if (is_ack == OXII_MESH_FLAG_CONFRM_ACK) {
-            oxii_mqtt_publish_mesh_confirm_tid(msg->addr, tid, 0);
-        }
-        return true;
+    
+    // Cache optimization - check if this is the same TID as before
+    static uint8_t last_tid = 0xFF;
+    static tid_handler_t cached_handler = NULL;
+    
+    tid_handler_t handler;
+    if (tid == last_tid && cached_handler != NULL) {
+        handler = cached_handler;
+    } else {
+        handler = get_tid_handler(tid);
+        last_tid = tid;
+        cached_handler = handler;
     }
     
-    tid_handler_t handler = get_tid_handler(tid);
     if (handler) {
         handler(msg);
         return true;
     }
     
     return false;
+}
+
+// ===== Public function để xử lý batched MQTT =====
+
+void tid_process_batched_mqtt(void)
+{
+    publish_batched_mqtt_if_needed();      // Xử lý single-node batches
+    publish_multi_batch_if_needed();       // Xử lý multi-node operation batches
 }

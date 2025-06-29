@@ -18,6 +18,7 @@
 #include "oxii_button_led.h"
 #include "oxii_app_mpack_data.h"
 #include "oxii_network_config.h"
+#include "oxii_network_quality.h"
 
 #ifdef __cplusplus
 extern "C" {

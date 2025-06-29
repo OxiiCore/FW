@@ -27,6 +27,9 @@ void tid_check_alive_node(ble_mesh_tx_rx_msg_t *node, uint8_t btn_state);
 int8_t tid_check_mesh_node_exist(uint16_t addr);
 void tid_update_list_node_to_mqtt(void);
 
+// Hàm xử lý batched MQTT để tránh spam (hỗ trợ single-node và multi-node operations)
+void tid_process_batched_mqtt(void);
+
 // Khai báo extern để truy cập các biến từ app_gateway
 extern oxii_ble_mesh_node_info_t gateway[MAX_DEVICE_ON_BLE_MESH];
 extern uint8_t number_of_node;

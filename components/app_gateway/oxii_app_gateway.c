@@ -273,6 +273,9 @@ void oxii_app_gateway_task(void *args)
     oxii_rtc_time_init(true);
     oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_GATEWAY);
 
+    // ✅ Khởi tạo Network Quality Assessment
+    oxii_network_quality_init();
+
     cronjob_semaphore = xSemaphoreCreateMutex();
     xSemaphoreGive(cronjob_semaphore);
 
@@ -354,6 +357,17 @@ void oxii_app_gateway_task(void *args)
             button_cmd.button_id = btn_tmp.button_id;
             button_cmd.button_state = btn_tmp.button_state;
             gateway[0].button_state = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
+            
+            // Phân biệt voice combined vs single button press
+            uint8_t button_count = __builtin_popcount(button_cmd.button_id);
+            if (button_count > 1) {
+                ESP_LOGI(TAG, "🎤 Voice combined MQTT: %d buttons, ID=0x%02X, State=0x%02X, Final=0x%02X", 
+                        button_count, button_cmd.button_id, button_cmd.button_state, gateway[0].button_state);
+            } else {
+                ESP_LOGD(TAG, "👆 Single button MQTT: Button %d, State=%d, Final=0x%02X", 
+                        button_cmd.button_id, button_cmd.button_state & 0x01, gateway[0].button_state);
+            }
+            
             oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
         } else if (btn_tmp.action == OXII_BUTTON_ACTION_HARD_RESET) {
             ESP_LOGW(TAG, "Yêu cầu hard reset -> khôi phục cài đặt mặc định");
@@ -435,6 +449,45 @@ void oxii_app_gateway_task(void *args)
             }
         }
 
+        // ✅ Network Quality Assessment mỗi 30 giây  
+        static uint32_t network_quality_tick = 0;
+        if (pdTICKS_TO_MS(xTaskGetTickCount()) - network_quality_tick > 30000) {  // 30s
+            network_quality_tick = pdTICKS_TO_MS(xTaskGetTickCount());
+            
+            // Cập nhật metrics từ hệ thống hiện tại
+            oxii_wifi_ap_info_t wifi_info = oxii_wifi_manager_get_info_ap();
+            oxii_network_quality_set_wifi_metrics(wifi_info.rssi, wifi_info.ip[0] != 0);
+            
+            // Tính toán mesh metrics
+            uint8_t nodes_online = 0;
+            // uint32_t total_response_time = 0;  // Future use
+            // uint8_t response_count = 0;        // Future use
+            
+            for (size_t i = 1; i < number_of_node; i++) {
+                if (gateway[i].is_alive) {
+                    nodes_online++;
+                }
+            }
+            
+            // Estimate success rate từ retry statistics
+            uint8_t success_rate = 85; // Placeholder - có thể tính từ retry rates
+            uint16_t avg_response_ms = 800; // Placeholder - có thể track actual response times
+            
+            oxii_network_quality_set_mesh_metrics(nodes_online, number_of_node - 1, 
+                                                 avg_response_ms, success_rate);
+            
+            // Cập nhật assessment
+            oxii_network_quality_update();
+            
+            // In report mỗi 5 phút (10 cycles * 30s = 300s)
+            static uint8_t quality_report_cycles = 0;
+            quality_report_cycles++;
+            if (quality_report_cycles >= 10) {
+                quality_report_cycles = 0;
+                oxii_network_quality_print_report();
+            }
+        }
+
         // Nhận dữ liệu từ BLE mesh
         if (xQueueReceive(mesh_msg_queue, &node_rx_msg, pdMS_TO_TICKS(10))) {
             if (node_rx_msg.role == OXII_BLE_MESH_ROLE_MOBILE_APP) {
@@ -453,7 +506,8 @@ void oxii_app_gateway_task(void *args)
         // Xử lý smart retry cho mesh commands
         process_smart_retry_command();
 
-
+        // Xử lý pending MQTT batches để tránh spam
+        tid_process_batched_mqtt();
     }
 }
 
@@ -936,6 +990,11 @@ static void handle_node_retry_rate_limited(void) {
                     uint8_t switch_id = (gateway[i].data_to_send[btn_idx] >> 4) & 0x0f;
                     uint8_t switch_state = gateway[i].data_to_send[btn_idx] & 0x0f;
                     
+                    // ✅ Track failed command khi hết retry
+                    if (gateway[i].retry_cnt[btn_idx] == 0) {
+                        oxii_network_quality_record_mesh_command(false, 2000); // Failed after retries
+                    }
+                    
                     // Adaptive priority based on network size and retry count
                     uint8_t priority = RETRY_PRIORITY_NORMAL;
                     if (gateway[i].retry_cnt[btn_idx] == 0) {
@@ -944,7 +1003,7 @@ static void handle_node_retry_rate_limited(void) {
                         priority = RETRY_PRIORITY_LOW;   // Large network = lower priority
                     }
                     
-                    // Xếp hàng thay vì gửi ngay
+                    // Xếp hàng thay vì gửi ngay với adaptive priority
                     enqueue_retry(gateway[i].addr, switch_id, switch_state, priority);
                     
                     ESP_LOGD(TAG, "🎯 Xếp hàng retry: Node %d, Nút %d (còn lại: %d)", 
