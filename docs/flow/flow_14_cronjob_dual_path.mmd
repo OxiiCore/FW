@@ -1,0 +1,177 @@
+graph TD
+    A["🚀 Khởi động hệ thống"] --> B["📊 Khởi tạo RTC Time"]
+    B --> C{{"Device Role?"}}
+    
+    %% Gateway Time Setup
+    C -->|Gateway| D["🌐 Gateway RTC Setup"]
+    D --> E["📶 WiFi Connected?"]
+    E -->|Yes| F["⏰ SNTP Sync với vn.pool.ntp.org"]
+    E -->|No| G["⏰ Use local RTC time"]
+    F --> H["✅ Gateway time synced"]
+    G --> H
+    
+    %% Node Time Setup  
+    C -->|Node| I["📡 Node RTC Setup"]
+    I --> J["⏰ Use local RTC time"]
+    J --> K["🔄 Start Node Cronjob Timer (31s)"]
+    
+    %% Cronjob Configuration Flow - Dual Path
+    H --> L["📱 Mobile App Config"]
+    K --> L
+    L --> M{{"Communication Path?"}}
+    
+    %% MQTT Path
+    M -->|MQTT| N["📡 MQTT: TID_SETTING"]
+    N --> O["🏠 Gateway nhận config via MQTT"]
+    
+    %% GATT Proxy Path
+    M -->|GATT Proxy| P["🔗 BLE GATT Connection"]
+    P --> Q["📡 Gateway nhận config via GATT"]
+    
+    %% Common Processing
+    O --> R{{"Target Address?"}}
+    Q --> R
+    
+    %% Gateway Local Cronjob
+    R -->|Gateway| S["💾 Store Gateway cronjob"]
+    S --> T["📝 Save to Gateway database"]
+    
+    %% Node Cronjob via Mesh
+    R -->|Node| U["🌐 Send via BLE Mesh"]
+    U --> V["📡 Node nhận cronjob"]
+    V --> W["💾 Store Node cronjob"]
+    W --> X["📝 Save to Node database"]
+    X --> Y["✅ Confirm to Gateway"]
+    
+    %% Response Paths
+    Y --> Z{{"Original Path?"}}
+    Z -->|MQTT| AA["📡 Confirm to Mobile App via MQTT"]
+    Z -->|GATT| BB["🔗 Confirm to Mobile App via GATT"]
+    
+    T --> Z
+    
+    %% Cronjob Execution Loops
+    AA --> CC["🔄 Gateway Timer (30s)"]
+    BB --> CC
+    CC --> DD["⏰ Get current time"]
+    DD --> EE["🔍 Check cronjob matches"]
+    
+    EE --> FF{{"Cronjob Match?"}}
+    FF -->|Yes| GG["🎮 Execute Gateway action"]
+    FF -->|No| HH["⏳ Wait next cycle"]
+    HH --> CC
+    
+    GG --> II{{"Mobile App Connected?"}}
+    II -->|MQTT| JJ["📡 Publish to MQTT"]
+    II -->|GATT| KK["🔗 Send via GATT Proxy"]
+    II -->|Both| LL["📡 Publish to MQTT + GATT"]
+    JJ --> CC
+    KK --> CC
+    LL --> CC
+    
+    %% Node Execution Loop
+    K --> MM["🔄 Node Timer (31s)"]
+    MM --> NN["⏰ Get current time"]
+    NN --> OO["🔄 Time synced?"]
+    
+    OO -->|No| PP["📡 Request time from Gateway"]
+    PP --> QQ["🌐 Gateway respond with timestamp"]
+    QQ --> RR["⏰ Update Node RTC"]
+    RR --> SS["✅ Time synced"]
+    
+    OO -->|Yes| SS
+    SS --> TT["🔍 Check cronjob matches"]
+    
+    TT --> UU{{"Cronjob Match?"}}
+    UU -->|Yes| VV["🎮 Execute Node action"]
+    UU -->|No| WW["⏳ Wait next cycle"]
+    WW --> MM
+    
+    %% Node Action Types
+    VV --> XX{{"Action Type?"}}
+    XX -->|Switch Control| YY["💡 Update switch state"]
+    XX -->|IR Command| ZZ["📺 Send IR signal"]
+    XX -->|Custom| AAA["⚙️ Execute custom action"]
+    
+    YY --> BBB["📡 Sync state to Gateway"]
+    ZZ --> BBB
+    AAA --> BBB
+    
+    BBB --> CCC["🌐 Gateway update node status"]
+    CCC --> DDD{{"Mobile App Connected?"}}
+    DDD -->|MQTT| EEE["📡 Publish to MQTT"]
+    DDD -->|GATT| FFF["🔗 Send via GATT Proxy"]
+    DDD -->|Both| GGG["📡 Publish to MQTT + GATT"]
+    EEE --> MM
+    FFF --> MM
+    GGG --> MM
+    
+    %% Error Handling
+    OO -->|Sync Failed| HHH["⚠️ Increment retry counter"]
+    HHH --> III["⏱️ Exponential backoff"]
+    III --> JJJ["🔄 Retry after delay"]
+    JJJ --> PP
+    
+    UU -->|Execution Failed| KKK["⚠️ Log error"]
+    KKK --> LLL["📝 Mark as failed"]
+    LLL --> MM
+    
+    %% Mobile App Monitoring - Dual Path
+    MMM["📱 Mobile App Request"] --> NNN{{"Request Path?"}}
+    
+    %% MQTT Monitoring
+    NNN -->|MQTT| OOO["📡 MQTT: CRONJOB_STATUS"]
+    OOO --> PPP["🏠 Gateway nhận request via MQTT"]
+    
+    %% GATT Monitoring
+    NNN -->|GATT| QQQ["🔗 GATT: CRONJOB_STATUS"]
+    QQQ --> RRR["🏠 Gateway nhận request via GATT"]
+    
+    %% Common Processing
+    PPP --> SSS["🌐 Query all nodes"]
+    RRR --> SSS
+    SSS --> TTT["📡 Collect responses"]
+    TTT --> UUU["📱 Send aggregated status"]
+    UUU --> VVV{{"Response Path?"}}
+    VVV -->|MQTT| WWW["📡 Send via MQTT"]
+    VVV -->|GATT| XXX["🔗 Send via GATT"]
+    VVV -->|Both| YYY["📡 Send via MQTT + GATT"]
+    WWW --> ZZZ["✅ Mobile App display"]
+    XXX --> ZZZ
+    YYY --> ZZZ
+    
+    %% Real-time Updates
+    CCC --> AAAA["🔄 Real-time Status Updates"]
+    AAAA --> BBBB{{"Update Path?"}}
+    BBBB -->|MQTT| CCCC["📡 Publish to MQTT"]
+    BBBB -->|GATT| DDDD["🔗 Send via GATT"]
+    BBBB -->|Both| EEEE["📡 Publish to MQTT + GATT"]
+    
+    %% Connection Management
+    FFFF["🔗 GATT Connection Management"] --> GGGG{{"Connection Status?"}}
+    GGGG -->|Connected| HHHH["✅ Enable GATT Proxy Mode"]
+    GGGG -->|Disconnected| IIII["❌ Disable GATT Proxy Mode"]
+    HHHH --> JJJJ["🔄 Monitor connection"]
+    IIII --> KKKK["🔄 Attempt reconnection"]
+    JJJJ --> GGGG
+    KKKK --> GGGG
+    
+    %% Styling
+    classDef gateway fill:#e1f5fe,stroke:#01579b
+    classDef node fill:#f3e5f5,stroke:#4a148c
+    classDef time fill:#fff3e0,stroke:#e65100
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef mqtt fill:#fce4ec,stroke:#c2185b
+    classDef gatt fill:#e8eaf6,stroke:#3f51b5
+    classDef action fill:#e3f2fd,stroke:#1976d2
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class D,E,F,G,H gateway
+    class I,J,K,V,W,X node
+    class B,DD,NN,OO,PP,QQ,RR,SS time
+    class U,BBB,CCC,SSS mesh
+    class N,O,AA,JJ,LL,EEE,GGG,OOO,PPP,WWW,CCCC,EEEE mqtt
+    class P,Q,BB,KK,FFF,QQQ,RRR,XXX,DDDD gatt
+    class GG,VV,YY,ZZ,AAA action
+    class HHH,III,JJJ,KKK,LLL error
+``` 

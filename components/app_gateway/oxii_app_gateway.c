@@ -26,7 +26,6 @@ static void handle_mqtt_connected(void);
 static void handle_mqtt_disconnected(void);
 static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
-static void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
 // ============== ĐỊNH NGHĨA CHO RATE LIMITING ==============
 #define MAX_RETRY_PER_SECOND    50  // Tăng từ 30 lên 50 để handle burst traffic
@@ -132,7 +131,7 @@ static uint32_t calculate_adaptive_timeout(uint8_t network_size, uint8_t health_
         gateway_network_monitor.is_large_network_mode = true;
         if (OXII_NETWORK_TIMING_DEBUG) {
             ESP_LOGI(TAG, "🌐 Large network mode: %lu ms fixed timeout (size=%d, health=%d)", 
-                    base_timeout, network_size, health_score);
+                base_timeout, network_size, health_score);
         }
     } else {
         gateway_network_monitor.is_large_network_mode = false;
@@ -194,6 +193,8 @@ static SemaphoreHandle_t cronjob_semaphore = NULL;
 oxii_button_label_group_t btn_label_group;
 
 // ============== TRIỂN KHAI CÁC HÀM ==============
+
+void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
 // Helper function để lưu danh sách node vào flash database  
 void save_node_list_to_database(void)
@@ -283,6 +284,17 @@ void oxii_app_gateway_task(void *args)
 
     // Đọc Cronjob
     oxii_cronjob_get_list_from_database(cronjob_list);
+    
+    // ✅ Debug: In danh sách cronjob sau khi đọc từ database
+    ESP_LOGI(TAG, "📋 Danh sách cronjob sau khi đọc từ database:");
+    for (size_t i = 0; i < OXII_CRONJOB_MAX_LENGTH; i++) {
+        if (cronjob_list[i].schedule.enable) {
+            ESP_LOGI(TAG, "  [%zu] Index=%d, Enable=%d, Time=%02d/%02d %02d:%02d", 
+                    i, cronjob_list[i].index, cronjob_list[i].schedule.enable,
+                    cronjob_list[i].schedule.month, cronjob_list[i].schedule.day,
+                    cronjob_list[i].schedule.hour, cronjob_list[i].schedule.minute);
+        }
+    }
 
     // Khôi phục danh sách nodes từ flash database trước
     oxii_database_node_of_gateway_t db_list = oxii_database_read_mesh_node_list();
@@ -742,6 +754,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             if (oxii_parse_json_mesh_tid_setting_data(json_string, length, &tid_data)) {
                 // Nếu gửi cho gateway
                 if (tid_data.addr == gateway[0].addr) {
+                    // ✅ Sử dụng hàm từ handle_tid.h
                     handle_mesh_set_cronjob((const char*)tid_data.cmd, tid_data.cmd_length);
                 } else {
                     oxii_mesh_tid_mesh_send_cmd_from_mqtt(tid_data.addr, TID_SYSTEM_CRONJOB_SET, 
@@ -758,6 +771,8 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
 
 static void app_cronjob_task(void *args)
 {
+    ESP_LOGI(TAG, "⏰ Cronjob task đã khởi động");
+    
     // SNTP monitoring variables
     static uint8_t sntp_check_cycles = 0;
     static uint8_t sntp_retry_count = 0;
@@ -767,6 +782,14 @@ static void app_cronjob_task(void *args)
     while (1)
     {
         vTaskDelay(10000 / portTICK_PERIOD_MS);  
+        
+        // ✅ Debug: In log mỗi 10 giây để kiểm tra task chạy
+        static uint8_t debug_cycles = 0;
+        debug_cycles++;
+        if (debug_cycles >= 6) { // Mỗi phút
+            debug_cycles = 0;
+            ESP_LOGI(TAG, "⏰ Cronjob task đang chạy - kiểm tra cronjob...");
+        }
 
         // =============== SNTP MONITORING SECTION ===============
         sntp_check_cycles++;
@@ -803,18 +826,33 @@ static void app_cronjob_task(void *args)
         // =============== CRONJOB EXECUTION SECTION ===============
         if (xSemaphoreTake(cronjob_semaphore, portMAX_DELAY) == pdTRUE) {
             struct tm time_info = oxii_rtc_time_get_current();
+            
+            // ✅ Debug: In thời gian hiện tại
+            ESP_LOGI(TAG, "⏰ Cronjob check - Thời gian hiện tại: %02d/%02d %02d:%02d:%02d", 
+                    time_info.tm_mon + 1, time_info.tm_mday, 
+                    time_info.tm_hour, time_info.tm_min, time_info.tm_sec);
+            
             for (size_t i = 0; i < OXII_CRONJOB_MAX_LENGTH; i++) {
-                if (oxii_cronjob_check_time(&cronjob_list[i], time_info)) {
-                    ESP_LOGI(TAG, "⏰ Thực thi cronjob %zu", i);
-                    for (size_t j = 0; j < 4; j++) {
-                        if (cronjob_list[i].buttons[j].enable) {
-                            if (cronjob_list[i].buttons[j].state) {
-                                gateway[0].button_state |= (1 << j);
-                            } else {
-                                gateway[0].button_state &= ~(1 << j);
+                // ✅ Debug: Kiểm tra từng cronjob
+                if (cronjob_list[i].schedule.enable) {
+                    ESP_LOGI(TAG, "🔍 Cronjob %zu: Enable=%d, Time=%02d/%02d %02d:%02d", 
+                            i, cronjob_list[i].schedule.enable,
+                            cronjob_list[i].schedule.month, cronjob_list[i].schedule.day,
+                            cronjob_list[i].schedule.hour, cronjob_list[i].schedule.minute);
+                    
+                    if (oxii_cronjob_check_time(&cronjob_list[i], time_info)) {
+                        ESP_LOGI(TAG, "⏰ Thực thi cronjob %zu", i);
+                        for (size_t j = 0; j < 4; j++) {
+                            if (cronjob_list[i].buttons[j].enable) {
+                                if (cronjob_list[i].buttons[j].state) {
+                                    gateway[0].button_state |= (1 << j);
+                                } else {
+                                    gateway[0].button_state &= ~(1 << j);
+                                }
+                                oxii_button_led_set_switch_state(j+1, cronjob_list[i].buttons[j].state);
+                                oxii_mqtt_publish_switch_status(j+1, cronjob_list[i].buttons[j].state);
+                                vTaskDelay(pdMS_TO_TICKS(50));
                             }
-                            oxii_button_led_set_switch_state(j+1, cronjob_list[i].buttons[j].state);
-                            oxii_mqtt_publish_switch_status(j+1, cronjob_list[i].buttons[j].state);
                         }
                     }
                 }
@@ -1084,6 +1122,7 @@ static void handle_mqtt_connected(void)
     // Chỉ bật Cronjob khi đã kết nối
     if (!app_flags.is_cronjob_started) {                                  
         app_flags.is_cronjob_started = true;
+        ESP_LOGI(TAG, "🚀 Khởi động cronjob task");
         xTaskCreatePinnedToCore(app_cronjob_task, 
                         "app_cronjob_task", 
                         1024*3, NULL, 5, NULL, 1);
@@ -1123,30 +1162,7 @@ static void handle_lock_touch(uint8_t value)
     oxii_mqtt_publish_switch_lock(value);
 }
 
-static void handle_mesh_set_cronjob(const char* json_data, size_t length)
-{
-    oxii_cron_job_t new_cronjob = {0};
-    bool ret = oxii_cronjob_parse_from_json(json_data, length, &new_cronjob);
-    
-    if (ret) {
-        oxii_print_cronjob_data(&new_cronjob);
-        
-        if (new_cronjob.action == 3) {  // Lệnh xóa
-            new_cronjob.schedule.enable = 0;
-        }
-        
-        if (xSemaphoreTake(cronjob_semaphore, portMAX_DELAY) == pdTRUE) {
-            oxii_cronjob_add_to_list(cronjob_list, &new_cronjob);
-            oxii_cronjob_write_list_to_database(cronjob_list);
-            xSemaphoreGive(cronjob_semaphore);
-        }
-        
-        ESP_LOGI(TAG, "📅 Cronjob %s: idx=%d", 
-                new_cronjob.action == 3 ? "DELETED" : "SET", new_cronjob.index);
-        
-        oxii_mqtt_publish_mesh_confirm_tid(gateway[0].addr, TID_SYSTEM_CRONJOB_SET, 0);
-    }
-}
+
 
 // ============== HÀM SMART RETRY CHO MESH COMMANDS ==============
 typedef enum {
@@ -1314,5 +1330,41 @@ static void process_smart_retry_command(void)
     }
 }
 
-
+// ✅ Implementation của handle_mesh_set_cronjob
+void handle_mesh_set_cronjob(const char* json_data, size_t length)
+{
+    oxii_cron_job_t new_cronjob = {0};
+    bool ret = oxii_cronjob_parse_from_json(json_data, length, &new_cronjob);
+    
+    if (ret) {
+        oxii_print_cronjob_data(&new_cronjob);
+        
+        // ✅ Xử lý action đúng cách
+        if (new_cronjob.action == 3) {  // Lệnh xóa
+            new_cronjob.schedule.enable = 0;
+            ESP_LOGI(TAG, "🗑️ Xóa cronjob index %d", new_cronjob.index);
+        } else {
+            ESP_LOGI(TAG, "✅ Thêm/sửa cronjob index %d", new_cronjob.index);
+        }
+    
+        if (cronjob_semaphore && xSemaphoreTake(cronjob_semaphore, portMAX_DELAY) == pdTRUE) {
+            bool add_result = oxii_cronjob_add_to_list(cronjob_list, &new_cronjob);
+            if (add_result) {
+                oxii_cronjob_write_list_to_database(cronjob_list);
+                ESP_LOGI(TAG, "💾 Đã lưu cronjob vào database");
+            } else {
+                ESP_LOGW(TAG, "❌ Không thể thêm cronjob vào list");
+            }
+            xSemaphoreGive(cronjob_semaphore);
+        }
+        
+        ESP_LOGI(TAG, "📅 Cronjob %s: idx=%d, enable=%d", 
+                new_cronjob.action == 3 ? "DELETED" : "SET", 
+                new_cronjob.index, new_cronjob.schedule.enable);
+        
+        oxii_mqtt_publish_mesh_confirm_tid(gateway[0].addr, TID_SYSTEM_CRONJOB_SET, 0);
+    } else {
+        ESP_LOGE(TAG, "❌ Parse cronjob JSON thất bại");
+    }
+}
 

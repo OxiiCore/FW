@@ -149,9 +149,9 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
         ESP_LOGI("Gửi lên MQTT", "%s", data);
         esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
         
-        // Adaptive delay based on network load
-        uint32_t delay_ms = 50; // Base delay giảm từ 100ms xuống 50ms
-        vTaskDelay(pdMS_TO_TICKS(delay_ms));
+        // // Adaptive delay based on network load
+        // uint32_t delay_ms = 10; // Base delay giảm từ 100ms xuống 50ms
+        // vTaskDelay(pdMS_TO_TICKS(delay_ms));
     }
     char address_str[15] = {0};                 
     sprintf(address_str, "Addr: %d", addr);

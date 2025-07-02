@@ -1,0 +1,117 @@
+graph TD
+    A["🚀 Khởi động hệ thống"] --> B["📊 Khởi tạo RTC Time"]
+    B --> C{{"Device Role?"}}
+    
+    %% Gateway Time Setup
+    C -->|Gateway| D["🌐 Gateway RTC Setup"]
+    D --> E["📶 WiFi Connected?"]
+    E -->|Yes| F["⏰ SNTP Sync với vn.pool.ntp.org"]
+    E -->|No| G["⏰ Use local RTC time"]
+    F --> H["✅ Gateway time synced"]
+    G --> H
+    
+    %% Node Time Setup  
+    C -->|Node| I["📡 Node RTC Setup"]
+    I --> J["⏰ Use local RTC time"]
+    J --> K["🔄 Start Node Cronjob Timer (31s)"]
+    
+    %% Cronjob Configuration Flow
+    H --> L["📱 Mobile App Config"]
+    K --> L
+    L --> M["📡 MQTT: TID_SETTING"]
+    M --> N["🏠 Gateway nhận config"]
+    N --> O{{"Target Address?"}}
+    
+    %% Gateway Local Cronjob
+    O -->|Gateway| P["💾 Store Gateway cronjob"]
+    P --> Q["📝 Save to Gateway database"]
+    
+    %% Node Cronjob via Mesh
+    O -->|Node| R["🌐 Send via BLE Mesh"]
+    R --> S["📡 Node nhận cronjob"]
+    S --> T["💾 Store Node cronjob"]
+    T --> U["📝 Save to Node database"]
+    U --> V["✅ Confirm to Gateway"]
+    V --> W["📱 Confirm to Mobile App"]
+    
+    %% Cronjob Execution Loops
+    Q --> X["🔄 Gateway Timer (30s)"]
+    W --> X
+    X --> Y["⏰ Get current time"]
+    Y --> Z["🔍 Check cronjob matches"]
+    
+    Z --> AA{{"Cronjob Match?"}}
+    AA -->|Yes| BB["🎮 Execute Gateway action"]
+    AA -->|No| CC["⏳ Wait next cycle"]
+    CC --> X
+    
+    BB --> DD["📡 Publish to MQTT"]
+    DD --> X
+    
+    %% Node Execution Loop
+    K --> EE["🔄 Node Timer (31s)"]
+    EE --> FF["⏰ Get current time"]
+    FF --> GG["🔄 Time synced?"]
+    
+    GG -->|No| HH["📡 Request time from Gateway"]
+    HH --> II["🌐 Gateway respond with timestamp"]
+    II --> JJ["⏰ Update Node RTC"]
+    JJ --> KK["✅ Time synced"]
+    
+    GG -->|Yes| KK
+    KK --> LL["🔍 Check cronjob matches"]
+    
+    LL --> MM{{"Cronjob Match?"}}
+    MM -->|Yes| NN["🎮 Execute Node action"]
+    MM -->|No| OO["⏳ Wait next cycle"]
+    OO --> EE
+    
+    %% Node Action Types
+    NN --> PP{{"Action Type?"}}
+    PP -->|Switch Control| QQ["💡 Update switch state"]
+    PP -->|IR Command| RR["📺 Send IR signal"]
+    PP -->|Custom| SS["⚙️ Execute custom action"]
+    
+    QQ --> TT["📡 Sync state to Gateway"]
+    RR --> TT
+    SS --> TT
+    
+    TT --> UU["🌐 Gateway update node status"]
+    UU --> VV["📡 Publish to MQTT"]
+    VV --> EE
+    
+    %% Error Handling
+    GG -->|Sync Failed| WW["⚠️ Increment retry counter"]
+    WW --> XX["⏱️ Exponential backoff"]
+    XX --> YY["🔄 Retry after delay"]
+    YY --> HH
+    
+    MM -->|Execution Failed| ZZ["⚠️ Log error"]
+    ZZ --> AAA["📝 Mark as failed"]
+    AAA --> EE
+    
+    %% Mobile App Monitoring
+    BBB["📱 Mobile App Request"] --> CCC["📡 MQTT: CRONJOB_STATUS"]
+    CCC --> DDD["🏠 Gateway nhận request"]
+    DDD --> EEE["🌐 Query all nodes"]
+    EEE --> FFF["📡 Collect responses"]
+    FFF --> GGG["📱 Send aggregated status"]
+    GGG --> HHH["✅ Mobile App display"]
+    
+    %% Styling
+    classDef gateway fill:#e1f5fe,stroke:#01579b
+    classDef node fill:#f3e5f5,stroke:#4a148c
+    classDef time fill:#fff3e0,stroke:#e65100
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef mqtt fill:#fce4ec,stroke:#c2185b
+    classDef action fill:#e3f2fd,stroke:#1976d2
+    classDef error fill:#ffebee,stroke:#d32f2f
+    
+    class D,E,F,G,H gateway
+    class I,J,K,S,T,U,V node
+    class B,Y,FF,GG,HH,II,JJ,KK time
+    class R,TT,UU,EEE mesh
+    class M,CCC,DDD,FFF,GGG mqtt
+    class BB,NN,QQ,RR,SS action
+    class WW,XX,YY,ZZ,AAA error
+``` 

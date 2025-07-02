@@ -1,11 +1,12 @@
 #include "handle_tid.h"
-#include "oxii_app_gateway.h"
 #include "oxii_ble_mesh_manager.h"
 #include "oxii_mqtt_manager.h"
 #include "oxii_rtc_time.h"
 #include "oxii_common.h"
 #include "oxii_database.h"
 #include "oxii_network_quality.h"
+#include "oxii_mqtt_manager.h"
+
 
 static int8_t add_mesh_node(const oxii_ble_mesh_node_info_t *node_info);
 
@@ -31,6 +32,7 @@ static const tid_handler_map_t tid_handler_map[] = {
     {TID_CTRL_ONOFF_SYNC, handle_onoff_sync},
     {TID_SYSTEM_DEVICE_INFO, handle_device_info},
     {TID_CTRL_ONOFF_LABEL_SYNC, handle_onoff_label_sync},
+    {TID_SYSTEM_CRONJOB_SET, handle_cronjob_set},
 };
 
 #define TID_HANDLER_MAP_SIZE (sizeof(tid_handler_map) / sizeof(tid_handler_map[0]))
@@ -412,6 +414,57 @@ void handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg)
         }
         oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
     }
+}
+
+// ✅ NEW: Handle cronjob set commands from mobile app via BLE mesh
+void handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg)
+{
+    ESP_LOGI("TID_HANDLER", "🔍 DEBUG: Nhận cronjob msg từ node %d, length=%d", msg->addr, msg->length);
+    
+    // Debug: In ra dữ liệu nhận được
+    ESP_LOGI("TID_HANDLER", "🔍 DEBUG: Data nhận được:");
+    for (int i = 0; i < msg->length && i < 10; i++) {
+        ESP_LOGI("TID_HANDLER", "  data[%d] = 0x%02X", i, msg->data[i]);
+    }
+    
+    // Kiểm tra FLAG để phân biệt loại message
+    if (msg->length == 2 && msg->data[1] == OXII_MESH_FLAG_CONFRM_ACK) {
+        // Đây là confirmation message từ Node
+        ESP_LOGI("TID_HANDLER", "✅ Nhận confirmation cronjob từ node %d", msg->addr);
+        
+        // ✅ GỬI CONFIRMATION LÊN MQTT ĐỂ BÁO CHO MOBILE APP
+        oxii_mqtt_publish_mesh_confirm_tid(msg->addr, TID_SYSTEM_CRONJOB_SET, 0);
+        
+        ESP_LOGI("TID_HANDLER", "📱 Đã gửi confirmation lên MQTT cho Mobile App");
+        return;
+    }
+    
+    if (msg->length < 3) {
+        ESP_LOGW("TID_HANDLER", "❌ Gói tin TID_SYSTEM_CRONJOB_SET quá ngắn: length=%d (cần >= 3)", msg->length);
+        return;
+    }
+
+    // Đây là cronjob data message - xử lý JSON
+    // Extract JSON data from message (skip TID and FLAG bytes)
+    char buffer[200] = {0};
+    size_t json_length = msg->length - 2;
+    
+    if (json_length > sizeof(buffer) - 1) {
+        ESP_LOGE("TID_HANDLER", "❌ Cronjob data quá dài: %zu bytes", json_length);
+        return;
+    }
+
+    // Copy JSON data
+    for (size_t i = 2; i < msg->length; i++) {
+        buffer[i-2] = msg->data[i];
+    }
+    buffer[json_length] = '\0';
+
+    ESP_LOGI("TID_HANDLER", "📅 Nhận cronjob data từ node %d: %s", msg->addr, buffer);
+    
+    // Reuse existing handle_mesh_set_cronjob function from app_gateway
+    extern void handle_mesh_set_cronjob(const char* json_data, size_t length);
+    handle_mesh_set_cronjob(buffer, json_length);
 }
 
 // ===== Bảng ánh xạ TID với các handler tương ứng =====

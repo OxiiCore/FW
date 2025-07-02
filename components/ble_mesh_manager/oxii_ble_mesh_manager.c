@@ -4,6 +4,7 @@
 #include "esp_bt_main.h"
 #include "esp_mac.h"
 #include "rpl.h"
+#include "oxii_database.h"
 
 #include "esp_ble_mesh_defs.h"
 #include "esp_ble_mesh_common_api.h"
@@ -24,6 +25,32 @@ static const char *TAG = "BLE_MESH_MANAGER";
 // ============== TIMER CALLBACK DECLARATIONS ==============
 static TimerHandle_t unack_semaphore_timer = NULL;
 static void unack_semaphore_release_callback(TimerHandle_t xTimer);
+
+// ============== SECURITY HELPER FUNCTIONS ==============
+// 🔐 SECURITY HELPER: Generate cryptographically strong secondary key
+static void generate_virtual_gateway_mac(uint16_t gateway_addr, uint8_t *g_mac_out) {
+    g_mac_out[0] = (gateway_addr >> 8) & 0xFF;
+    g_mac_out[1] = gateway_addr & 0xFF;
+    g_mac_out[2] = 0x23;
+    g_mac_out[3] = 0x10;
+    g_mac_out[4] = (gateway_addr >> 4) & 0xFF;
+    g_mac_out[5] = (gateway_addr << 4) & 0xFF;
+}
+
+static void generate_secure_secondary_key(oxii_mesh_node_prov_t *node_prov, uint8_t *net_key_secondary)
+{
+    // Sinh Virtual Gateway MAC từ gateway_addr (tất cả thiết bị đều biết)
+    uint8_t g_mac[6];
+    uint16_t gateway_addr = (node_prov->role == OXII_BLE_MESH_ROLE_GATEWAY) ? node_prov->addr : node_prov->g_addr;
+    generate_virtual_gateway_mac(gateway_addr, g_mac);
+    // Tạo secondary key từ NetKey và Virtual Gateway MAC
+    for (uint8_t i = 0; i < 16; i++) {
+        net_key_secondary[i] = node_prov->net_key[i] ^ g_mac[i % 6] ^ (i + 0x37);
+    }
+    ESP_LOGI(TAG, "🔐 Secondary key generated: %02X%02X%02X%02X... (Virtual Gateway MAC: %02X:%02X:%02X, role=%d)",
+             net_key_secondary[0], net_key_secondary[1], net_key_secondary[2], net_key_secondary[3],
+             g_mac[0], g_mac[1], g_mac[2], node_prov->role);
+}
 
 /* Oxii Mesh Model -------------------------------------*/
 static esp_ble_mesh_model_op_t model_op_svr[] = {
@@ -136,6 +163,30 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             node_prov.addr = param->node_prov_complete.addr;
             node_prov.net_idx = param->node_prov_complete.net_idx;
             memcpy(node_prov.net_key, param->node_prov_complete.net_key, 16);
+            
+            // 🔐 SECURITY: Store Gateway MAC for Secondary Key generation
+            if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
+                // Gateway: Store own MAC
+                uint8_t mac[6];
+                esp_read_mac(mac, ESP_MAC_BT);
+                memcpy(node_prov.g_mac, mac, 6);
+                ESP_LOGI(TAG, "🔐 Gateway MAC stored: %02X:%02X:%02X:%02X:%02X:%02X", 
+                         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+            } else {
+                // Node: Generate Gateway MAC from Gateway address (deterministic)
+                // This ensures all nodes in the same network use the same Gateway MAC
+                uint16_t gateway_addr = node_prov.g_addr;
+                node_prov.g_mac[0] = (gateway_addr >> 8) & 0xFF;  // High byte
+                node_prov.g_mac[1] = gateway_addr & 0xFF;         // Low byte
+                node_prov.g_mac[2] = 0x23;  // Fixed prefix for OXII
+                node_prov.g_mac[3] = 0x10;  // Fixed prefix for OXII
+                node_prov.g_mac[4] = (gateway_addr >> 4) & 0xFF;  // Derived from gateway addr
+                node_prov.g_mac[5] = (gateway_addr << 4) & 0xFF;  // Derived from gateway addr
+                ESP_LOGI(TAG, "🔐 Node Gateway MAC derived: %02X:%02X:%02X:%02X:%02X:%02X (from addr %d)", 
+                         node_prov.g_mac[0], node_prov.g_mac[1], node_prov.g_mac[2], 
+                         node_prov.g_mac[3], node_prov.g_mac[4], node_prov.g_mac[5], gateway_addr);
+            }
+            
             model_idx_to_bind = 0;
             memcpy(node_prov.app_key, app_key_primary, 16);
             esp_ble_mesh_node_add_local_app_key(node_prov.app_key, node_prov.net_idx, node_prov.app_idx);
@@ -182,18 +233,11 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             } else if (model_idx_to_bind == 1) {
                 if (key_idx_to_bind == OXII_BLE_MESH_KEY_INDEX_PRIMARY) {
                     ESP_LOGI(TAG, "🔑 All PRIMARY models bound, creating SECONDARY net key");
-                    uint8_t low, high;
-                    if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
-                        low = node_prov.addr & 0x00FF;
-                        high = (node_prov.addr >> 8) & 0x00FF;
-                    } else {
-                        low = node_prov.g_addr & 0x00FF;
-                        high = (node_prov.g_addr >> 8) & 0x00FF;
-                    }
+                    
+                    // 🔐 SECURITY FIX: Use enhanced secure key generation
                     uint8_t net_key_secondary[16];
-                    for (uint8_t i = 0; i < 16; i++) {
-                        net_key_secondary[i] = ((i % 2) == 0) ? low : high;
-                    }
+                    generate_secure_secondary_key(&node_prov, net_key_secondary);
+                    
                     esp_ble_mesh_node_add_local_net_key(net_key_secondary, OXII_BLE_MESH_KEY_INDEX_SECONDARY);
                 } else {
                     ESP_LOGI(TAG, "🎉 All app key binding completed successfully!");

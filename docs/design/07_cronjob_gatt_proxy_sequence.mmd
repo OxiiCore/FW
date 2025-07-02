@@ -1,0 +1,171 @@
+sequenceDiagram
+    participant MobileApp as Mobile App
+    participant BLEProxy as BLE GATT Proxy
+    participant Gateway as ESP32 Gateway
+    participant BLEMesh as BLE Mesh Network
+    participant Node as ESP32 Node
+    participant NodeTimer as Node Cronjob Timer
+    participant NodeRTC as Node RTC Time
+    participant NodeHardware as Node Hardware (Switch/LED)
+    
+    Note over MobileApp, NodeHardware: 🕐 Luồng Hẹn Giờ Qua GATT Proxy (BLE Trực Tiếp) - Sequence Diagram
+    
+    %% === Kết nối BLE GATT Proxy ===
+    Note over MobileApp, Gateway: 🔗 Kết Nối BLE GATT Proxy
+    
+    MobileApp->>+BLEProxy: BLE GATT Connection<br/>Connect to Gateway's GATT Proxy<br/>Service: Mesh Proxy (0x1828)
+    
+    BLEProxy->>+Gateway: GATT Connection Event<br/>ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT<br/>Handle connection established
+    
+    Gateway->>Gateway: oxii_ble_gap_event_handler()<br/>→ is_send_to_mobile = true<br/>→ Enable BLE proxy mode
+    
+    Gateway-->>MobileApp: ✅ GATT Connection Established
+    
+    %% === Cấu hình cronjob qua GATT Proxy ===
+    Note over MobileApp, NodeHardware: ⚙️ Cấu Hình Cronjob Qua GATT Proxy
+    
+    MobileApp->>BLEProxy: Write BLE Characteristic<br/>Data In (0x2ADB)<br/>TID Command: [TID_SYSTEM_CRONJOB_SET, FLAG, cronjob_data]
+    
+    %% === GATT Proxy chuyển thành BLE Mesh message ===
+    BLEProxy->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>OXII_MESH_MODEL_OP_DATA_RAW<br/>từ GATT Proxy
+    
+    Gateway->>Gateway: oxii_ble_mesh_callback()<br/>→ Queue to mesh_msg_queue<br/>→ Process TID command
+    
+    alt Target = Gateway (Self Control)
+        Gateway->>Gateway: gateway[0].addr == target<br/>→ handle_mesh_set_cronjob()<br/>→ oxii_cronjob_parse_from_json()
+        Gateway->>Gateway: xSemaphoreTake(cronjob_semaphore)<br/>Lock cronjob list
+        Gateway->>Gateway: oxii_cronjob_add_to_list(cronjob_list, &new_cronjob)<br/>Add/Update cronjob
+        Gateway->>Gateway: oxii_cronjob_write_list_to_database(cronjob_list)<br/>Persist to NVS
+        Gateway->>Gateway: xSemaphoreGive(cronjob_semaphore)<br/>Unlock
+        
+        Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>GATT Proxy response<br/>TID_SYSTEM_CRONJOB_CONFIRM
+        
+        BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Confirmation: {"status":"success"}
+        
+    else Target = Node (Mesh Control)
+        Gateway->>BLEMesh: oxii_mesh_tid_mesh_send_cmd_from_gatt()<br/>TID_SYSTEM_CRONJOB_SET + cronjob_data<br/>Addr: specific_node
+        
+        BLEMesh->>Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_CRONJOB_SET + JSON payload
+        
+        Node->>Node: node_handle_cronjob_set(msg)<br/>Extract buffer từ msg->data[2:]
+        Node->>Node: handle_mesh_set_cronjob(buffer, length)<br/>Parse JSON thành oxii_cron_job_t
+        Node->>Node: xSemaphoreTake(cronjob_semaphore)<br/>Lock cronjob list
+        Node->>Node: oxii_cronjob_add_to_list(cronjob_list, &new_cronjob)<br/>Add/Update cronjob
+        Node->>Node: oxii_cronjob_write_list_to_database(cronjob_list)<br/>Persist to NVS
+        Node->>Node: xSemaphoreGive(cronjob_semaphore)<br/>Unlock
+        
+        Node->>BLEMesh: oxii_mesh_tid_system_confirm_ack(GATEWAY_ADDR, TID)<br/>Confirm to Gateway
+        BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_CRONJOB_CONFIRM
+        
+        Gateway->>Gateway: handle_cronjob_confirm()<br/>Process confirmation
+        Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>GATT Proxy response<br/>TID_SYSTEM_CRONJOB_CONFIRM
+        
+        BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Confirmation: {"status":"success","node":addr}
+    end
+    
+    %% === Node cronjob execution (same as MQTT path) ===
+    Note over MobileApp, NodeHardware: 🔄 Node Cronjob Execution Loop (GATT Path)
+    
+    loop Every 31 seconds
+        NodeTimer->>NodeRTC: oxii_rtc_time_get_timestamp()<br/>Get current local time
+        
+        NodeRTC-->>NodeTimer: Current timestamp
+        
+        NodeTimer->>NodeTimer: Check if time synced<br/>Compare with last sync time
+        
+        alt Time not synced (first boot or long offline)
+            NodeTimer->>BLEMesh: oxii_mesh_tid_system_timestamp_get()<br/>TID_SYSTEM_TIMESTAMP_GET
+            BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_TIMESTAMP_GET
+            
+            Gateway->>Gateway: oxii_rtc_time_get_timestamp()<br/>Get accurate time
+            Gateway-->>Gateway: Current timestamp
+            
+            Gateway->>BLEMesh: oxii_mesh_tid_system_timestamp_set()<br/>TID_SYSTEM_TIMESTAMP_SET + timestamp
+            BLEMesh->>Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_TIMESTAMP_SET
+            
+            Node->>NodeRTC: oxii_rtc_time_set_timestamp(timestamp)<br/>Sync local time
+            NodeRTC-->>Node: ✅ Time synced
+        end
+        
+        NodeTimer->>NodeTimer: oxii_cronjob_check_and_execute()<br/>Check all cronjobs in list
+        
+        alt Cronjob match found
+            NodeTimer->>NodeTimer: Parse cronjob data<br/>Extract action type and parameters
+            
+            alt Action = Switch Control
+                NodeTimer->>NodeHardware: oxii_button_led_set_switch_state()<br/>Execute switch action
+                NodeHardware-->>NodeTimer: ✅ Switch state updated
+                
+                NodeTimer->>BLEMesh: oxii_mesh_tid_control_onoff_sync()<br/>TID_CTRL_ONOFF_SYNC<br/>Sync new state to Gateway
+                BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_CTRL_ONOFF_SYNC
+                
+                Gateway->>Gateway: handle_onoff_sync()<br/>Update node status in gateway array
+                
+                %% === GATT Proxy notification for real-time updates ===
+                alt GATT Proxy connected
+                    Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>Real-time status update<br/>TID_CTRL_ONOFF_SYNC
+                    BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Status: {"tid":1,"cmd":state,"adr":addr}
+                end
+                
+            else Action = IR Command
+                NodeTimer->>NodeHardware: oxii_ir_remote_send_command()<br/>Send IR signal
+                NodeHardware-->>NodeTimer: ✅ IR command sent
+                
+            else Action = Custom Command
+                NodeTimer->>NodeHardware: Execute custom action<br/>Based on cronjob type
+                NodeHardware-->>NodeTimer: ✅ Custom action completed
+            end
+            
+            NodeTimer->>NodeTimer: Mark cronjob as executed<br/>Update last execution time
+        end
+    end
+    
+    %% === Mobile App monitoring via GATT Proxy ===
+    Note over MobileApp, NodeHardware: 📱 Mobile App Monitoring Qua GATT Proxy
+    
+    MobileApp->>BLEProxy: Write BLE Characteristic<br/>Data In (0x2ADB)<br/>TID Command: [TID_SYSTEM_CRONJOB_GET, FLAG, 0x00]
+    
+    BLEProxy->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>OXII_MESH_MODEL_OP_DATA_RAW<br/>TID_SYSTEM_CRONJOB_GET
+    
+    Gateway->>Gateway: oxii_ble_mesh_callback()<br/>→ Process cronjob status request
+    
+    Gateway->>BLEMesh: oxii_mesh_tid_system_cronjob_get()<br/>TID_SYSTEM_CRONJOB_GET to all nodes
+    BLEMesh->>Node: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_CRONJOB_GET
+    
+    Node->>Node: node_handle_cronjob_get()<br/>Read local cronjob list
+    Node->>BLEMesh: oxii_mesh_tid_system_cronjob_status()<br/>TID_SYSTEM_CRONJOB_STATUS + cronjob data
+    BLEMesh->>Gateway: ESP_BLE_MESH_MODEL_OPERATION_EVT<br/>TID_SYSTEM_CRONJOB_STATUS
+    
+    Gateway->>Gateway: Collect all node responses<br/>Aggregate cronjob status
+    Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>Send aggregated status
+    BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Cronjob status: {complete_network_overview}
+    
+    %% === Real-time status updates via GATT Proxy ===
+    Note over MobileApp, NodeHardware: 🔄 Real-time Status Updates
+    
+    loop Continuous monitoring
+        Gateway->>Gateway: Monitor node status changes<br/>Button state, alive status, etc.
+        
+        alt Status change detected
+            Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>Real-time status update<br/>Various TID commands
+            BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Status update
+        end
+    end
+    
+    %% === Error handling for GATT Proxy ===
+    Note over MobileApp, NodeHardware: ⚠️ Error Handling GATT Proxy
+    
+    alt GATT connection lost
+        BLEProxy->>Gateway: ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT<br/>Connection lost event
+        Gateway->>Gateway: oxii_ble_gap_event_handler()<br/>→ is_send_to_mobile = false<br/>→ Disable BLE proxy mode
+        
+        MobileApp->>BLEProxy: Attempt reconnection<br/>Retry GATT connection
+        BLEProxy->>Gateway: New GATT connection<br/>Re-establish proxy mode
+    end
+    
+    alt Cronjob execution failed via GATT
+        Gateway->>BLEProxy: oxii_ble_mesh_send_data_to_mobile()<br/>Error notification<br/>TID_SYSTEM_ERROR
+        BLEProxy->>MobileApp: BLE Characteristic Notification<br/>Data Out (0x2ADC)<br/>Error: {"error":"execution_failed"}
+    end
+    
+    Note over MobileApp, NodeHardware: ✅ Hoàn thành luồng hẹn giờ qua GATT Proxy 

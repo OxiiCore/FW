@@ -15,6 +15,8 @@ void handle_timestamp_get(ble_mesh_tx_rx_msg_t *msg);
 void handle_onoff_sync(ble_mesh_tx_rx_msg_t *msg);
 void handle_device_info(ble_mesh_tx_rx_msg_t *msg);
 void handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg);
+void handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg);
+void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
 // Hàm lấy handler từ TID
 tid_handler_t get_tid_handler(uint8_t tid);

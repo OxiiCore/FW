@@ -1,0 +1,172 @@
+graph TD
+    A["🚀 ESP32 Boot"] --> B["📊 Database Init"]
+    B --> C["📖 Read Onboard Process"]
+    C --> D{{"Onboard Status?"}}
+    
+    %% === NONE Status - Start Onboarding ===
+    D -->|NONE| E["🔧 Start Onboarding Mode"]
+    E --> F["📡 BLE Manager Init"]
+    F --> G["📢 Start BLE Advertising"]
+    G --> H["📱 Mobile App Discovery"]
+    H --> I["🔗 BLE GATT Connection"]
+    
+    %% === Device Info Exchange ===
+    I --> J["📋 Device Info Exchange"]
+    J --> K["📱 GET_DEVICE_INFO Request"]
+    K --> L["🔧 Get Button Count"]
+    L --> M["📊 Format Device Info"]
+    M --> N["📱 Send Device Info Response"]
+    N --> O["📋 Device Info: 72040BEB07E903000000"]
+    
+    %% === WiFi Configuration ===
+    O --> P["📶 WiFi Configuration"]
+    P --> Q["📱 GET_WIFI_LIST Request"]
+    Q --> R["🔍 WiFi Scan Start"]
+    R --> S["📡 Get WiFi Networks"]
+    S --> T["📱 Send WiFi List"]
+    T --> U["👤 User Select WiFi"]
+    U --> V["🔑 Enter WiFi Password"]
+    V --> W["📱 SET_WIFI Command"]
+    
+    W --> X["🔧 Configure WiFi"]
+    X --> Y["📡 Connect to WiFi"]
+    Y --> Z{{"WiFi Connected?"}}
+    Z -->|Yes| AA["✅ WiFi Status: OK"]
+    Z -->|No| BB["❌ WiFi Status: FAILED"]
+    BB --> CC["🔄 Retry WiFi Config"]
+    CC --> U
+    
+    %% === Role Configuration ===
+    AA --> DD["🌐 Role Configuration"]
+    DD --> EE["👤 User Select Role"]
+    EE --> FF{{"Device Role?"}}
+    FF -->|Gateway| GG["🏠 Set Gateway Mode"]
+    FF -->|Node| HH["📡 Set Node Mode"]
+    
+    GG --> II["📝 Save Role: GATEWAY"]
+    HH --> JJ["📝 Save Role: NODE"]
+    II --> KK["📝 Save Unicast Address"]
+    JJ --> KK
+    
+    %% === User ID Configuration ===
+    KK --> LL["👤 User ID Configuration"]
+    LL --> MM["👤 Enter User ID"]
+    MM --> NN["📝 Save User ID"]
+    NN --> OO["✅ User ID Saved"]
+    
+    %% === Complete Configuration ===
+    OO --> PP["✅ Complete Configuration"]
+    PP --> QQ["📱 SET_END Command"]
+    QQ --> RR["📝 Save Onboard Process: PROVISIONING"]
+    RR --> SS["🔄 ESP32 Restart"]
+    
+    %% === Restart with Provisioning ===
+    SS --> TT["🔄 ESP32 Boot (Provisioning)"]
+    TT --> UU["📖 Read Onboard Process"]
+    UU --> VV["📊 Status: PROVISIONING"]
+    VV --> WW["🌐 BLE Mesh Init"]
+    WW --> XX["📋 Create Device UUID"]
+    XX --> YY["📝 Register Provisioning Callbacks"]
+    YY --> ZZ["📢 Start Mesh Advertising"]
+    ZZ --> AAA["📱 Mobile App Provisioning"]
+    
+    %% === BLE Mesh Provisioning ===
+    AAA --> BBB["🤝 BLE Mesh Provisioning"]
+    BBB --> CCC["🔑 Receive Network Key"]
+    CCC --> DDD["🔑 Receive App Key"]
+    DDD --> EEE["📍 Assign Unicast Address"]
+    EEE --> FFF["🔑 Add PRIMARY App Key"]
+    FFF --> GGG["🔗 Bind Models with PRIMARY Key"]
+    GGG --> HHH["🔑 Create SECONDARY Net Key"]
+    HHH --> III["🔑 Add SECONDARY Net Key"]
+    III --> JJJ["🔑 Add SECONDARY App Key"]
+    JJJ --> KKK["🔗 Bind Models with SECONDARY Key"]
+    
+    %% === Save Provisioning Data ===
+    KKK --> LLL["💾 Save Provisioning Data"]
+    LLL --> MMM["📝 Save Onboard Process: CFG_MESH_DONE"]
+    MMM --> NNN["📝 Save Mesh Node Provisioning"]
+    NNN --> OOO["🔄 ESP32 Restart"]
+    
+    %% === Final Restart with Mesh Ready ===
+    OOO --> PPP["🔄 ESP32 Boot (Mesh Ready)"]
+    PPP --> QQQ["📖 Read Onboard Process"]
+    QQQ --> RRR["📊 Status: CFG_MESH_DONE"]
+    RRR --> SSS["📖 Read Mesh Node Provisioning"]
+    SSS --> TTT{{"Device Role?"}}
+    
+    %% === Gateway Mode Setup ===
+    TTT -->|Gateway| UUU["🏠 Gateway Mode Setup"]
+    UUU --> VVV["🌐 BLE Mesh Init (Gateway)"]
+    VVV --> WWW["🔗 Enable GATT Proxy"]
+    WWW --> XXX["🚀 Start Gateway Task"]
+    XXX --> YYY["📶 WiFi Manager Init"]
+    YYY --> ZZZ["📡 MQTT Manager Init"]
+    ZZZ --> AAAA["📡 MQTT Connect"]
+    AAAA --> BBBB["📡 Publish Provisioning Status"]
+    BBBB --> CCCC["📡 Publish Gateway Role"]
+    CCCC --> DDDD["✅ Gateway Ready"]
+    
+    %% === Node Mode Setup ===
+    TTT -->|Node| EEEE["📡 Node Mode Setup"]
+    EEEE --> FFFF["🌐 BLE Mesh Init (Node)"]
+    FFFF --> GGGG["❌ Disable GATT Proxy"]
+    GGGG --> HHHH["🚀 Start Node Task"]
+    HHHH --> IIII["📡 Subscribe to Mesh Groups"]
+    IIII --> JJJJ["✅ Node Ready"]
+    
+    %% === Mobile App Final Steps ===
+    DDDD --> KKKK["📱 Mobile App Final Steps"]
+    JJJJ --> KKKK
+    KKKK --> LLLL{{"Device Role?"}}
+    LLLL -->|Gateway| MMMM["📡 Subscribe to MQTT Topics"]
+    LLLL -->|Node| NNNN["🌐 BLE Mesh Communication"]
+    MMMM --> OOOO["📱 Monitor Device Status"]
+    NNNN --> OOOO
+    OOOO --> PPPP["✅ Add to App Dashboard"]
+    PPPP --> QQQQ["🎉 Onboarding Complete"]
+    
+    %% === Error Handling ===
+    RRRR["❌ Error Recovery"] --> SSSS{{"Error Type?"}}
+    SSSS -->|BLE Connection Lost| TTTT["🔄 Reconnect BLE"]
+    SSSS -->|WiFi Failed| UUUU["🔄 Retry WiFi"]
+    SSSS -->|Provisioning Failed| VVVV["🔄 Retry Provisioning"]
+    SSSS -->|Mesh Init Failed| WWWW["🔄 Restart Mesh"]
+    
+    TTTT --> I
+    UUUU --> U
+    VVVV --> AAA
+    WWWW --> WW
+    
+    %% === Hard Reset Path ===
+    D -->|Other| XXXX["🔴 Hard Reset Mode"]
+    XXXX --> YYYY["⏱️ LED Indicator Pattern"]
+    YYYY --> ZZZZ["🗑️ Factory Reset"]
+    ZZZZ --> AAAAA["🔄 ESP32 Restart"]
+    AAAAA --> B
+    
+    %% === Already Provisioned ===
+    D -->|CFG_MESH_DONE| BBBBB["✅ Already Provisioned"]
+    BBBBB --> SSS
+    BBBBB --> TTT
+    
+    %% Styling
+    classDef mobile fill:#e8eaf6,stroke:#3f51b5
+    classDef ble fill:#e1f5fe,stroke:#0277bd
+    classDef wifi fill:#fff3e0,stroke:#ef6c00
+    classDef mesh fill:#e8f5e8,stroke:#2e7d32
+    classDef gateway fill:#f3e5f5,stroke:#7b1fa2
+    classDef node fill:#fce4ec,stroke:#c2185b
+    classDef database fill:#e0f2f1,stroke:#00695c
+    classDef error fill:#ffebee,stroke:#d32f2f
+    classDef config fill:#fff8e1,stroke:#f57f17
+    
+    class H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,AA,BB,CC mobile
+    class F,G,DD,EE,FF,GG,HH,II,JJ,KK,LL,MM,NN,OO,PP,QQ,RR,SS ble
+    class P,Q,R,S,T,U,V,W,X,Y,Z,AA,BB,CC wifi
+    class WW,XX,YY,ZZ,AAA,BBB,CCC,DDD,EEE,FFF,GGG,HHH,III,JJJ,KKK,LLL,MMM,NNN,OOO mesh
+    class UUU,VVV,WWW,XXX,YYY,ZZZ,AAAA,BBBB,CCCC,DDDD gateway
+    class EEEE,FFFF,GGGG,HHHH,IIII,JJJJ node
+    class B,C,D,RR,SS,TT,UU,VV,WW,XX,YY,ZZ,AAA,BBB,CCC,DDD,EEE,FFF,GGG,HHH,III,JJJ,KKK,LLL,MMM,NNN,OOO,PPP,QQQ,RRR,SSS,TTT database
+    class RRRR,SSSS,TTTT,UUUU,VVVV,WWWW error
+    class XXXX,YYYY,ZZZZ,AAAAA config 

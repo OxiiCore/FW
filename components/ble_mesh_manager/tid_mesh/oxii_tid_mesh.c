@@ -23,6 +23,8 @@ void oxii_mesh_tid_mesh_send_cmd_from_mqtt(uint16_t addr, uint8_t tid, uint8_t *
         data[i+2] = buffer[i];
     }
     
+    ESP_LOGI("TID_MESH", "🔍 DEBUG: Gửi cronjob đến node %d, TID=0x%02X, length=%d", addr, tid, length + 2);
+    
     oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, length + 2);
 }

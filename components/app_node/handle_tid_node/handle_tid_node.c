@@ -175,12 +175,22 @@ static void handle_mesh_set_cronjob(const char* json_data, size_t length)
 
 void node_handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg)
 {
+    ESP_LOGI(TAG, "🔍 DEBUG: Node nhận cronjob msg, length=%d", msg->length);
+    
+    // Debug: In ra dữ liệu nhận được
+    ESP_LOGI(TAG, "🔍 DEBUG: Data nhận được:");
+    for (int i = 0; i < msg->length && i < 20; i++) {
+        ESP_LOGI(TAG, "  data[%d] = 0x%02X ('%c')", i, msg->data[i], 
+                (msg->data[i] >= 32 && msg->data[i] <= 126) ? msg->data[i] : '?');
+    }
+    
     char buffer[200] = {};
 
     for (size_t i = 2; i < msg->length; i++) {
         buffer[i-2] = msg->data[i];
     }
     
+    ESP_LOGI(TAG, "📅 Node xử lý cronjob JSON: %s", buffer);
     handle_mesh_set_cronjob(buffer, msg->length - 2);
 }
 

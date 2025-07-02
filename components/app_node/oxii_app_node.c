@@ -327,7 +327,7 @@ static uint32_t calculate_adaptive_alive_interval(uint16_t node_addr, uint8_t es
             base_interval = ALIVE_MAX_INTERVAL;
         }
         
-        // Staggered timing based on node address to spread load  
+        // Staggered timing based on node address to spread load
         uint32_t stagger_offset = (node_addr * 1000) % STAGGER_RANGE_MS;
         base_interval += stagger_offset;
         

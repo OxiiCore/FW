@@ -90,6 +90,7 @@ typedef struct  {
     uint8_t  app_key[16];       /* AppKey */
     uint16_t addr;              /* Địa chỉ thiết bị */
     uint16_t g_addr;            /* Địa chỉ của gateway */
+    uint8_t  g_mac[6];          /* MAC address của gateway - cho Secondary Key generation */
     oxii_ble_mesh_role_t role;  /* Vai trò của thiết bị */
 } oxii_mesh_node_prov_t;      
 
