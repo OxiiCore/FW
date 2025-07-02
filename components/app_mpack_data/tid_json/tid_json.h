@@ -14,9 +14,9 @@ extern "C" {
 // Còn khác TID khác chỉ có 1 Address
 typedef struct {
     uint8_t tid;
-    uint16_t addr[20];  // Danh sách địa chỉ, tối đa 20
-    uint8_t cmd[20];    // Danh sách lệnh, tối đa 20 lệnh (mỗi lệnh 1 byte)
-    uint8_t count;      // Số lượng phần tử thực tế
+    uint16_t addr[100];  // Danh sách địa chỉ, tối đa 100 nodes
+    uint8_t cmd[100];    // Danh sách lệnh, tối đa 100 lệnh (mỗi lệnh 1 byte)
+    uint8_t count;       // Số lượng phần tử thực tế
 } oxii_mqtt_mesh_tid_onoff_t;
 
 typedef struct {

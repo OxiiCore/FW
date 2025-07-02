@@ -45,7 +45,7 @@ bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_
         return false;
     }
 
-    char json_str[200] = {0};  // Tăng buffer size để chứa nhiều dữ liệu hơn
+    char json_str[1024] = {0};  // Tăng buffer size để chứa 100 nodes
     size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
     memcpy(json_str, data, copy_len);
     json_str[copy_len] = '\0';
@@ -85,8 +85,8 @@ bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_
     }
 
     int adr_size = cJSON_GetArraySize(adr_array);
-    if (adr_size > 20) { 
-        ESP_LOGW(TAG, "⚠️ Số lượng phần tử địa chỉ vượt quá giới hạn");
+    if (adr_size > 100) { 
+        ESP_LOGW(TAG, "⚠️ Số lượng phần tử địa chỉ vượt quá giới hạn (max 100)");
         cJSON_Delete(root);
         return false;
     }
@@ -130,7 +130,7 @@ bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len,
         return false;
     }
 
-    char json_str[200] = {0};  // Tăng buffer size để chứa nhiều dữ liệu hơn
+    char json_str[1024] = {0};  // Tăng buffer size để chứa 100 nodes
     size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
     memcpy(json_str, data, copy_len);
     json_str[copy_len] = '\0';
@@ -181,7 +181,7 @@ bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len,
     if (cJSON_IsArray(cmd_obj)) {
         // Định dạng cũ - cmd là mảng số
         int cmd_count = cJSON_GetArraySize(cmd_obj);
-        if (cmd_count > 200) cmd_count = 200; // Giới hạn số lệnh
+        if (cmd_count > 200) cmd_count = 200; // Giới hạn số lệnh (giữ nguyên vì cmd có thể dài)
         tid_data->cmd_length = cmd_count;
 
         for (int i = 0; i < cmd_count; i++) {

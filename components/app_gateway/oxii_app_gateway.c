@@ -675,7 +675,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             }
             
             // Publish gateway status immediately
-            oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
+            // oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
             
             ESP_LOGI(TAG, "✅ ON ALL sent to %d nodes (smart retry scheduled)", number_of_node - 1);
             break;
@@ -697,7 +697,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             }
             
             // Publish gateway status immediately
-            oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
+            // oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
             
             ESP_LOGI(TAG, "✅ OFF ALL sent to %d nodes (smart retry scheduled)", number_of_node - 1);
             break;
@@ -994,7 +994,12 @@ static void process_rate_limited_retry(void) {
                     retry_item.priority);
             
             // Delay nhỏ giữa các retry
-            vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(20, 40)));
+            uint32_t base_delay = 50;  // 50ms cơ bản
+            uint32_t addr_offset = (node_prov.addr % 20) * 10;  // 0-190ms tùy địa chỉ node
+            uint32_t random_jitter = oxii_common_random_int_range(0, 30);  // 0-30ms ngẫu nhiên
+
+            uint32_t total_delay = base_delay + addr_offset + random_jitter;
+            vTaskDelay(pdMS_TO_TICKS(total_delay));
         }
     }
 }
