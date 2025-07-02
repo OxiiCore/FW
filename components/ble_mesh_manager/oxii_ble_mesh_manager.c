@@ -508,10 +508,10 @@ static void ble_mesh_tx_task(void *arg)
 
 static void oxii_ble_gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
 {
-    if (event == ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT) {
-        ESP_LOGI(TAG, "📱 GATT proxy connection params updated -> reset seq_number");
-        bt_mesh_rpl_reset_single(1, true);
-    }
+    // if (event == ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT) {
+    //     ESP_LOGI(TAG, "📱 GATT proxy connection params updated -> reset seq_number");
+    //     bt_mesh_rpl_reset_single(1, true);
+    // }
 }
 
 void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)

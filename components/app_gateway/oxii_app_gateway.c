@@ -675,7 +675,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             }
             
             // Publish gateway status immediately
-            // oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
+            oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
             
             ESP_LOGI(TAG, "✅ ON ALL sent to %d nodes (smart retry scheduled)", number_of_node - 1);
             break;
@@ -697,7 +697,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             }
             
             // Publish gateway status immediately
-            // oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
+            oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
             
             ESP_LOGI(TAG, "✅ OFF ALL sent to %d nodes (smart retry scheduled)", number_of_node - 1);
             break;
@@ -1329,9 +1329,9 @@ static void process_smart_retry_command(void)
         ESP_LOGW(TAG, "⚠️ Smart retry timeout sau 3 checks");
         smart_retry_command.active = false;
     } else {
-        // Schedule check tiếp theo sau 2 giây
-        smart_retry_command.check_timestamp = current_time + 2000;
-        ESP_LOGI(TAG, "📅 Retry sent - check tiếp theo sau 2s (%d/3)", smart_retry_command.check_count);
+        // Schedule check tiếp theo sau 1 giây
+        smart_retry_command.check_timestamp = current_time + 1000;
+        ESP_LOGI(TAG, "📅 Retry sent - check tiếp theo sau 1s (%d/3)", smart_retry_command.check_count);
     }
 }
 

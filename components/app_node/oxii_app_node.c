@@ -79,7 +79,7 @@ static void node_sync_button_to_gateway(void)
     
     if (!node_flags.is_sync_btn) {
         // 🌐 Network-aware adaptive delay sử dụng config mới
-        uint32_t base_delay = 4000;  // Base 4s cho sync
+        uint32_t base_delay = 2000;  // Base 4s cho sync
         uint32_t network_factor = 1000;  // Default factor
         
         // Scale delay dựa trên network size thresholds
