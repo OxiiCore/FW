@@ -503,7 +503,6 @@ void oxii_app_gateway_task(void *args)
         // Nhận dữ liệu từ BLE mesh
         if (xQueueReceive(mesh_msg_queue, &node_rx_msg, pdMS_TO_TICKS(10))) {
             if (node_rx_msg.role == OXII_BLE_MESH_ROLE_MOBILE_APP) {
-                // ✅ Bỏ comment để xử lý lệnh từ mobile app
                 app_parse_mesh_json_data((char *)node_rx_msg.data, node_rx_msg.length);
             } else {
                 if (!process_tid_message(&node_rx_msg)) {
@@ -666,7 +665,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_ON_ALL, OXII_MESH_GROUP_ADDR_ALL);
             
             // Schedule smart retry check sau 2 giây
-            schedule_smart_retry_all_command(0xFF, 2000); // 0xFF = ON ALL
+            schedule_smart_retry_all_command(0xFF, 1000); // 0xFF = ON ALL
             
             gateway[0].button_state |= 0x0F;
             for (size_t j = 1; j <= oxii_button_led_get_max_button(); j++) {
@@ -688,7 +687,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_OFF_ALL, OXII_MESH_GROUP_ADDR_ALL);
             
             // Schedule smart retry check sau 2 giây
-            schedule_smart_retry_all_command(0x00, 2000); // 0x00 = OFF ALL
+            schedule_smart_retry_all_command(0x00, 1000); // 0x00 = OFF ALL
             
             gateway[0].button_state &= 0xF0;
             for (size_t j = 1; j <= oxii_button_led_get_max_button(); j++) {
