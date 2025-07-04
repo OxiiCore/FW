@@ -154,6 +154,22 @@ static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
     switch (event)
     {
         case ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT:
+            // Print thông tin về địa chỉ node, role
+            ESP_LOGI(TAG, "Thông tin node:");
+            ESP_LOGI(TAG, "   Địa chỉ: %d", param->node_prov_complete.addr);
+            ESP_LOGI(TAG, "   Role: %d (%s)", node_prov.role,
+                     node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY ? "GATEWAY" :
+                     node_prov.role == OXII_BLE_MESH_ROLE_NODE ? "NODE" :
+                     node_prov.role == OXII_BLE_MESH_ROLE_SUB_GATEWAY ? "SUB_GATEWAY" :
+                     node_prov.role == OXII_BLE_MESH_ROLE_MOBILE_APP ? "MOBILE_APP" : "UNKNOWN");
+
+            if (param->node_prov_complete.addr == 1) {
+                ESP_LOGW(TAG, "❌ Địa chỉ node_prov.addr == 1. Onboard thất bại!");
+                oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
+                vTaskDelay(200 / portTICK_PERIOD_MS);
+                esp_restart();
+                return;
+            }
             if (onboard == OXII_ONBOARD_PROCESS_CFG_MESH_DONE) {
                 if (node_prov.role == OXII_BLE_MESH_ROLE_GATEWAY) {
                     esp_ble_mesh_proxy_gatt_enable();
@@ -508,10 +524,10 @@ static void ble_mesh_tx_task(void *arg)
 
 static void oxii_ble_gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
 {
-    // if (event == ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT) {
-    //     ESP_LOGI(TAG, "📱 GATT proxy connection params updated -> reset seq_number");
-    //     bt_mesh_rpl_reset_single(1, true);
-    // }
+    if (event == ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT) {
+        ESP_LOGI(TAG, "📱 GATT proxy connection params updated -> reset seq_number");
+        bt_mesh_rpl_reset_single(1, true);
+    }
 }
 
 void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
@@ -524,6 +540,17 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
     // Gọi từ đầu vì khi mesh_init sẽ gọi callback oxii_ble_mesh_provisioning_cb
     // ngay lặp tức nếu đã provisioned
     onboard = ob_process;
+
+    // Nếu bắt đầu quá trình onboard (provisioning mới), xóa sạch thông tin mesh cũ
+    if (ob_process == OXII_ONBOARD_PROCESS_PROVISIONING) {
+        oxii_mesh_node_prov_t node_prov = {0};
+        node_prov.role = oxii_database_read_mesh_node_prov().role;
+        node_prov.g_addr = oxii_database_read_mesh_node_prov().g_addr;
+        oxii_database_erase_mesh_core();
+        oxii_database_reset_default();
+        oxii_database_write_mesh_node_prov(node_prov);
+        ESP_LOGW(TAG, "🗑️ Đã xóa thông tin mesh cũ!");
+    }
 
     esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
     esp_bt_controller_init(&bt_cfg);

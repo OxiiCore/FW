@@ -118,7 +118,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
 
     switch (event_id) {
         case OXII_GATT_CFG_CMD_EVT_SET_WIFI:
-            ESP_LOGI(TAG, "OXII_GATT_CFG_CMD_EVT_SET_WIFI: %s - %s", evt_data->data1, evt_data->data2);
+            ESP_LOGW(TAG, "OXII_GATT_CFG_CMD_EVT_SET_WIFI: %s - %s", evt_data->data1, evt_data->data2);
             wifi_config_t *wifi_config = (wifi_config_t *)malloc(sizeof(wifi_config_t));
             if (wifi_config == NULL) {
                 return;
@@ -139,7 +139,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
 
         case OXII_GATT_CFG_CMD_EVT_SET_GATEWAY:
             // 1,0 -> Gateway - Sẽ kết nối wifi để lên server
-            ESP_LOGI(TAG, "Cấu hình BLE mesh role: %s", evt_data->data1);
+            ESP_LOGW(TAG, "Cấu hình BLE mesh role: %s", evt_data->data1);
             int role_id;
             int unicast;
             sscanf(evt_data->data1, "%d,%d", &role_id, &unicast);
@@ -154,21 +154,21 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             break;
 
         case OXII_GATT_CFG_CMD_EVT_SET_USER_ID:
-            ESP_LOGI(TAG, "Lưu giá trị user ID: %s", evt_data->data1);
+            ESP_LOGW(TAG, "Lưu giá trị user ID: %s", evt_data->data1);
             oxii_database_write_user_id(atoi(evt_data->data1));
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_USER_OK);
             break;
 
         case OXII_GATT_CFG_CMD_EVT_SET_END:
             // Kết thúc cấu hình -> ESP32 sẽ reset để cho tiến trình mới chạy
-            ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
+            ESP_LOGW(TAG, "Tiến hành restart thiết bị....");
             oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_PROVISIONING);
             vTaskDelay(50 / portTICK_PERIOD_MS);
             esp_restart();
             break;
 
         case OXII_GATT_CFG_CMD_EVT_RESET_DONE:
-            ESP_LOGI(TAG, "Tiến hành restart thiết bị....");
+            ESP_LOGW(TAG, "Tiến hành restart thiết bị....");
             oxii_database_reset_default();
             oxii_database_write_is_hard_rst(OXII_HARD_RST_NONE);
             oxii_gatt_config_cmd_response(OXII_BLE_CMD_RESP_RESET_OK);
@@ -178,6 +178,7 @@ void oxii_gatt_event_loop_handler(void* handler_args, esp_event_base_t base, int
             break;
 
         case OXII_GATT_CFG_CMD_EVT_GET_INFO: {
+            ESP_LOGW(TAG, "Lấy thông tin thiết bị");
             // 72040BEB07E903000000
             // Byte1: 0x70 - button 111 101
             // byte2: 0x04 - hw_ver
