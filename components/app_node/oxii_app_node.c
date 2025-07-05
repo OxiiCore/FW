@@ -113,6 +113,10 @@ void oxii_app_node_task(void *args)
     // Read data from database
     oxii_cronjob_get_list_from_database(cronjob_list);
     node_prov = oxii_database_read_mesh_node_prov();
+    // Print node_prov
+    ESP_LOGW(TAG, "Node prov: %d", node_prov.addr);
+    ESP_LOGW(TAG, "Node role: %d", node_prov.role);
+    ESP_LOGW(TAG, "Node g_addr: %d", node_prov.g_addr);
 
     vTaskDelay(pdMS_TO_TICKS(1500));
     node_flags.btn_label_group = oxii_database_read_btn_label_group();

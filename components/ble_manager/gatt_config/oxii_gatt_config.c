@@ -113,6 +113,7 @@ void oxii_gatt_config_callback(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_i
             break;
 
         case ESP_GATTS_CONNECT_EVT: // Khi client (mobile app) kết nối với device
+            ESP_LOGW(TAG, "Kết nối với client");
             // Cập nhật thông số kết nối
             //esp_ble_conn_update_params_t conn_params;
             //memcpy(conn_params.bda, param->connect.remote_bda, sizeof(esp_bd_addr_t));

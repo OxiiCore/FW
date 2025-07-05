@@ -77,15 +77,6 @@ static void oxii_ble_gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if
 
     // Khi start service thành công, mới được cấu hình quảng bá
     if (event == ESP_GATTS_START_EVT) {
-        // gatt_count++;
-        // if (gatt_count == 1) {
-        //     // Register CONTROL GATT profile
-        //     ESP_LOGI(TAG, "Đăng ký profile CONTROL");
-        //     esp_ble_gatts_app_register(OXII_BLE_GATT_PROFILE_CONTROL);
-        // } else if (gatt_count == 2){
-        //     ESP_LOGI(TAG, "Cấu hình phát gói tin quảng bá");
-        //     esp_ble_gap_config_adv_data(&config_adv_data);
-        // }
         ESP_LOGI(TAG, "Cấu hình phát gói tin quảng bá");
         esp_ble_gap_config_adv_data(&config_adv_data);
     } else if (event == ESP_GATTS_DISCONNECT_EVT) {

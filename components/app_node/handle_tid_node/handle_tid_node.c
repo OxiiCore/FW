@@ -135,7 +135,7 @@ void node_handle_timestamp_set(ble_mesh_tx_rx_msg_t *msg)
     oxii_rtc_time_get_current();
     node_flags.is_sync_timestamp = true;
     
-    ESP_LOGI(TAG, "Timestamp đã được đặt, bật cronjob check");
+    ESP_LOGW(TAG, "Timestamp đã được đặt, bật cronjob check");
     // Chỉ bật Cronjob khi đã lấy được timestamp
     xTaskCreatePinnedToCore(node_cronjob_task, 
                     "node_cronjob_task", 
