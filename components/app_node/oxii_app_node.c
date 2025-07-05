@@ -68,57 +68,24 @@ static struct {
 } network_health = {0, 15, 0, false, 0};  // Start with estimated 15 nodes cho mạng trung bình
 
 // ============== CÁC HÀM INLINE TỐI ƯU ==============
-// 🔥 OPTIMIZED: Tối ưu xử lý button sync cho mạng lớn (30 nodes)
+// 🔥 TỐI ƯU: Tối ưu xử lý đồng bộ button cho mạng lớn (30 nodes)
 static void node_sync_button_to_gateway(void)
 {
-    // Skip nếu network đang bận hoặc có vấn đề
-    if (network_health.consecutive_timeouts > 3) {
-        ESP_LOGD(TAG, "🚫 Skip sync - network issues (timeouts=%d)", network_health.consecutive_timeouts);
-        return;
-    }
-    
     if (!node_flags.is_sync_btn) {
-        // 🌐 Network-aware adaptive delay sử dụng config mới
-        uint32_t base_delay = 2000;  // Base 4s cho sync
-        uint32_t network_factor = 1000;  // Default factor
+        uint32_t final_delay = oxii_common_random_int_range(1000, 2000);
+
+        uint32_t current_time = xTaskGetTickCount();
+        static uint32_t last_sync_time = 0;
         
-        // Scale delay dựa trên network size thresholds
-        if (network_health.estimated_network_size > OXII_VERY_LARGE_NETWORK_THRESHOLD) {
-            network_factor = network_health.estimated_network_size * 300;  // +300ms per node cho mạng rất lớn
-        } else if (network_health.estimated_network_size > OXII_LARGE_NETWORK_THRESHOLD) {
-            network_factor = network_health.estimated_network_size * 200;  // +200ms per node cho mạng lớn
-        }
-        
-        // Node address based staggering để spread load
-        uint32_t max_stagger_nodes = (OXII_MAX_NETWORK_SIZE > 50) ? 50 : OXII_MAX_NETWORK_SIZE;
-        uint32_t node_stagger = (node_prov.addr % max_stagger_nodes) * 100;  // Stagger based on max nodes
-        
-        uint32_t adaptive_delay = base_delay + network_factor + node_stagger;
-        uint32_t random_range = adaptive_delay / 4;  // ±25% jitter
-        uint32_t final_delay = oxii_common_random_int_range(
-            adaptive_delay - random_range, 
-            adaptive_delay + random_range
-        );
-        
-        // Cap maximum delay based on network size
-        uint32_t max_delay = (network_health.estimated_network_size > OXII_LARGE_NETWORK_THRESHOLD) ? 30000 : 15000;
-        if (final_delay > max_delay) final_delay = max_delay;
-        
-        if ((xTaskGetTickCount() - node_flags.last_rx_tick) > pdMS_TO_TICKS(final_delay)) {
-            // 📊 Rate limiting: Không sync quá 1 lần trong 10s
-            static uint32_t last_sync_time = 0;
-            uint32_t current_time = xTaskGetTickCount();
+        if ((current_time - last_sync_time) > pdMS_TO_TICKS(final_delay)) {
+            ESP_LOGD(TAG, "🔄 Đồng bộ button (độ trễ=%lums, kích thước mạng=%d, địa chỉ=%d)", 
+                    final_delay, network_health.estimated_network_size, node_prov.addr);
             
-            if ((current_time - last_sync_time) > pdMS_TO_TICKS(10000)) {
-                ESP_LOGD(TAG, "🔄 Button sync (delay=%lums, net_size=%d, addr=%d)", 
-                        final_delay, network_health.estimated_network_size, node_prov.addr);
-                
-                oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
-                                                button_cmd.button_id, 
-                                                button_cmd.button_state);
-                node_flags.is_sync_btn = true;
-                last_sync_time = current_time;
-            }
+            oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
+                                            button_cmd.button_id, 
+                                            button_cmd.button_state);
+            node_flags.is_sync_btn = true;
+            last_sync_time = current_time;
         }
     }
 }
@@ -171,6 +138,14 @@ void oxii_app_node_task(void *args)
              timer_interval, adaptive_interval);
     xTimerStart(operation_timer, 0);
     
+    // 🚀 IMMEDIATE TIMESTAMP SYNC: Request timestamp ngay khi node boot
+    // để đảm bảo cronjob có thời gian chính xác từ đầu
+    ESP_LOGI(TAG, "⏰ Request immediate timestamp sync sau khi node khởi động");
+    vTaskDelay(pdMS_TO_TICKS(2000));  // Đợi mesh network ổn định
+    
+    uint8_t initial_data = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
+    oxii_mesh_tid_system_get_timestamp(OXII_MESH_GATEWAY_G_ADDR, node_prov.role, initial_data);
+    
     printf("Địa chỉ trong mạng mesh: %d ==============\r\n", node_prov.addr);
 
     ble_mesh_tx_rx_msg_t node_rx_msg;
@@ -201,8 +176,8 @@ void oxii_app_node_task(void *args)
         static uint32_t last_sync_check = 0;
         uint32_t current_time = xTaskGetTickCount();
         
-        // Chỉ check sync mỗi 2s để giảm CPU overhead
-        if ((current_time - last_sync_check) > pdMS_TO_TICKS(2000)) {
+        // Chỉ check sync mỗi 1s để giảm CPU overhead
+        if ((current_time - last_sync_check) > pdMS_TO_TICKS(1000)) {
             node_sync_button_to_gateway();
             last_sync_check = current_time;
         }
@@ -245,11 +220,21 @@ void oxii_app_node_task(void *args)
 
 static void node_operation_interval_timer_process(void)
 {
-    // Đồng bộ thời gian
+    // Đồng bộ thời gian với retry counter để tránh spam
     if (!node_flags.is_sync_timestamp) {
-        uint8_t data = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
-        ESP_LOGW(TAG, "Chưa lấy được timestamp; Yêu cầu lại!");
-        oxii_mesh_tid_system_get_timestamp(OXII_MESH_GATEWAY_G_ADDR, node_prov.role, data);
+        static uint32_t timestamp_retry_count = 0;
+        static uint32_t last_timestamp_request = 0;
+        uint32_t current_time = xTaskGetTickCount();
+        
+        // Chỉ retry mỗi 5s và tối đa 10 lần
+        if ((current_time - last_timestamp_request) > pdMS_TO_TICKS(5000) && timestamp_retry_count < 10) {
+            uint8_t data = (button_cmd.button_id << 4) | (button_cmd.button_state & 0x0f);
+            ESP_LOGW(TAG, "⏰ Chưa lấy được timestamp; Yêu cầu lại! (retry %lu/10)", timestamp_retry_count + 1);
+            oxii_mesh_tid_system_get_timestamp(OXII_MESH_GATEWAY_G_ADDR, node_prov.role, data);
+            
+            timestamp_retry_count++;
+            last_timestamp_request = current_time;
+        }
         return;
     }
 
@@ -301,8 +286,7 @@ void node_cronjob_task(void *args)
             }
             xSemaphoreGive(cronjob_semaphore);
         }
-
-        vTaskDelay(31000 / portTICK_PERIOD_MS);       
+     
     }
 }
 

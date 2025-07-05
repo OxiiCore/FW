@@ -775,30 +775,24 @@ static void app_cronjob_task(void *args)
     // SNTP monitoring variables
     static uint8_t sntp_check_cycles = 0;
     static uint8_t sntp_retry_count = 0;
-    const uint8_t SNTP_CHECK_PERIOD = 6;    // Check mỗi 6 cycles (6 minutes)
     const uint8_t SNTP_MAX_RETRIES = 3;     // Tối đa 3 retry attempts
     
     while (1)
     {
-        vTaskDelay(10000 / portTICK_PERIOD_MS);  
+        vTaskDelay(30000 / portTICK_PERIOD_MS);  // Đồng bộ với Node 31s - chu kỳ 30s để lệch tối đa 30s
         
-        // ✅ Debug: In log mỗi 10 giây để kiểm tra task chạy
-        static uint8_t debug_cycles = 0;
-        debug_cycles++;
-        if (debug_cycles >= 6) { // Mỗi phút
-            debug_cycles = 0;
-            ESP_LOGI(TAG, "⏰ Cronjob task đang chạy - kiểm tra cronjob...");
-        }
+        // ✅ Debug: In log mỗi 30 giây để kiểm tra task chạy
+        ESP_LOGI(TAG, "⏰ Gateway cronjob task đang chạy - kiểm tra cronjob...");
 
         // =============== SNTP MONITORING SECTION ===============
         sntp_check_cycles++;
-        if (sntp_check_cycles >= SNTP_CHECK_PERIOD) {
+        if (sntp_check_cycles >= 2) { // Check mỗi 2 cycles = 1 phút (30s x 2)
             sntp_check_cycles = 0;
             
             // Check SNTP status
             if (!oxii_rtc_time_is_sntp_synced() && sntp_retry_count < SNTP_MAX_RETRIES) {
-                ESP_LOGW(TAG, "⚠️ SNTP chưa sync sau %d phút, retry lần %d/%d", 
-                        SNTP_CHECK_PERIOD, sntp_retry_count + 1, SNTP_MAX_RETRIES);
+                ESP_LOGW(TAG, "⚠️ SNTP chưa sync sau 1 phút, retry lần %d/%d", 
+                        sntp_retry_count + 1, SNTP_MAX_RETRIES);
                 
                 oxii_rtc_time_sntp_retry();
                 sntp_retry_count++;
@@ -812,10 +806,10 @@ static void app_cronjob_task(void *args)
                     sntp_retry_count = 0;
                 }
                 
-                // Print periodic status (mỗi 30 phút)
+                // Print periodic status (mỗi 15 phút)
                 static uint8_t status_print_cycles = 0;
                 status_print_cycles++;
-                if (status_print_cycles >= 5) { // 5 * 6 minutes = 30 minutes
+                if (status_print_cycles >= 30) { // 30 * 30s = 15 phút
                     status_print_cycles = 0;
                     oxii_rtc_time_print_status();
                 }
@@ -859,7 +853,7 @@ static void app_cronjob_task(void *args)
             xSemaphoreGive(cronjob_semaphore);
         }
 
-        vTaskDelay(52000 / portTICK_PERIOD_MS);       
+        // Đã loại bỏ delay kép thứ 2 - giờ chỉ còn 30s/cycle đồng bộ với Node 31s
     }
 }
 

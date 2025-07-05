@@ -204,20 +204,30 @@ char* oxii_cronjob_convert_to_json(const oxii_cron_job_t *job)
     return json_string;
 }
 
-// Kiểm tra cronjob đã tới thời gian thực thi chưa
+// Kiểm tra cronjob đã tới thời gian thực thi chưa với độ chính xác giây
 bool oxii_cronjob_check_time(oxii_cron_job_t *job, struct tm time_info)
 {
     if (!job->action || !job->schedule.enable) {
         return false;
     }
 
+    // Chỉ trigger trong 31s đầu của phút để đảm bảo lệch tối đa 31s
+    // Điều này phù hợp với chu kỳ Gateway 30s và Node 31s
+    if (time_info.tm_sec > 31) {
+        return false;
+    }
+
     if (job->schedule.day) {
+        // Lịch một lần theo ngày cụ thể
         if (time_info.tm_hour == job->schedule.hour && 
             time_info.tm_min == job->schedule.minute) {
             // tm_mon bắt đầu từ số 0 nên phải +1
             if (job->schedule.month == (time_info.tm_mon+1) &&
                 job->schedule.day == time_info.tm_mday) {
-                job->schedule.enable = 0;
+                job->schedule.enable = 0;  // Disable sau khi thực hiện
+                ESP_LOGI("CRONJOB", "✅ One-time cronjob triggered: %02d/%02d %02d:%02d:%02d", 
+                        job->schedule.month, job->schedule.day, 
+                        time_info.tm_hour, time_info.tm_min, time_info.tm_sec);
                 return true;
             }
         }
@@ -228,6 +238,8 @@ bool oxii_cronjob_check_time(oxii_cron_job_t *job, struct tm time_info)
             if (job->schedule.week_days[j] && j == time_info.tm_wday) {
                 if (time_info.tm_hour == job->schedule.hour && 
                     time_info.tm_min == job->schedule.minute) {
+                    ESP_LOGI("CRONJOB", "✅ Weekly cronjob triggered: Day %zu, %02d:%02d:%02d", 
+                            j, time_info.tm_hour, time_info.tm_min, time_info.tm_sec);
                     return true;
                 }
             }

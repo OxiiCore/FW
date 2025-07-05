@@ -78,8 +78,8 @@ static bool is_duplicate_node_command(uint8_t tid, uint16_t addr, uint8_t state)
 // Smart response với staggered timing để tránh collision
 static void smart_node_response(uint8_t button_id, uint8_t button_state) {
     // Tính delay dựa trên node address để tránh collision
-    uint32_t base_delay = 50;  // 50ms cơ bản cho mọi node
-    uint32_t random_jitter = oxii_common_random_int_range(0, 100);  // 0-72ms jitter ngẫu nhiên
+    uint32_t base_delay = 20;  // 20ms cơ bản cho mọi node
+    uint32_t random_jitter = oxii_common_random_int_range(0, 100);  // 0-100ms jitter ngẫu nhiên
     
     uint32_t total_delay = base_delay + random_jitter;
     
@@ -87,6 +87,7 @@ static void smart_node_response(uint8_t button_id, uint8_t button_state) {
     vTaskDelay(pdMS_TO_TICKS(total_delay));
     
     oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, button_id, button_state);
+    ESP_LOGI(TAG, "🔄 Đã gửi lệnh đồng bộ button %d với trạng thái %d", button_id, button_state);
 }
 
 // ===== Định nghĩa các hàm xử lý cho từng TID =====
