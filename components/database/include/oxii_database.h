@@ -146,6 +146,9 @@ void oxii_database_write_warranty_active(bool warranty_active);
 
 void oxii_database_erase_mesh_core(void);
 
+// 🗑️ MESH CLEANUP: Xóa TOÀN BỘ thông tin mesh (AppKey, NetKey, Secondary keys, Unicast...)
+void oxii_database_erase_all_mesh_data(void);
+
 esp_err_t oxii_database_read_blob(const char* name_space, const char* key, void* data);
 void oxii_database_write_blob(const char* name_space, const char* key, void* data_store, size_t data_size);
 

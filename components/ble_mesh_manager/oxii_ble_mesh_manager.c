@@ -546,10 +546,10 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
         oxii_mesh_node_prov_t node_prov = {0};
         node_prov.role = oxii_database_read_mesh_node_prov().role;
         node_prov.g_addr = oxii_database_read_mesh_node_prov().g_addr;
-        oxii_database_erase_mesh_core();
+        oxii_database_erase_all_mesh_data();
         oxii_database_reset_default();
         oxii_database_write_mesh_node_prov(node_prov);
-        ESP_LOGW(TAG, "🗑️ Đã xóa thông tin mesh cũ!");
+        ESP_LOGW(TAG, "🗑️ Đã xóa toàn bộ thông tin mesh cũ!");
     }
 
     esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);

@@ -226,3 +226,49 @@ void oxii_database_erase_mesh_core(void)
     nvs_commit(nvs_handle);
     nvs_close(nvs_handle);
 }
+
+// 🗑️ MESH CLEANUP: Xóa TOÀN BỘ thông tin mesh bao gồm:
+// - AppKey, NetKey, Secondary NetKey, Secondary AppKey  
+// - Unicast address, Gateway address
+// - Provisioning data và network state
+// - ESP-IDF BLE Mesh core data
+void oxii_database_erase_all_mesh_data(void)
+{
+    ESP_LOGW("DATABASE", "🗑️ Bắt đầu xóa TOÀN BỘ mesh data...");
+    
+    // 1. Xóa ESP-IDF BLE Mesh core data (internal keys, addresses, RPL...)
+    oxii_database_erase_mesh_core();
+    ESP_LOGI("DATABASE", "✅ Đã xóa mesh_core namespace");
+    
+    // 2. Xóa mesh provisioning data (NetKey, AppKey, addresses...)
+    nvs_handle nvs_handle;
+    
+    // Xóa từ DEVICE_GENERAL namespace
+    ESP_ERROR_CHECK(nvs_open(OXII_DATABASE_NAME_SPACE_GENERAL, NVS_READWRITE, &nvs_handle));
+    nvs_erase_key(nvs_handle, OXII_DATABASE_KEY_MESH_NODE_PROV);  // Xóa thông tin provisioning
+    nvs_commit(nvs_handle);
+    nvs_close(nvs_handle);
+    ESP_LOGI("DATABASE", "✅ Đã xóa mesh node provisioning data");
+    
+    // 3. Xóa mesh network data từ ONBOARD namespace  
+    ESP_ERROR_CHECK(nvs_open(OXII_DATABASE_NAME_SPACE_ONBOARD, NVS_READWRITE, &nvs_handle));
+    nvs_erase_key(nvs_handle, OXII_DATABASE_KEY_LIST_MESH_NODE);      // Xóa danh sách nodes
+    nvs_erase_key(nvs_handle, OXII_DATABASE_KEY_ONBOARD_PROCESS);     // Reset onboard process
+    nvs_erase_key(nvs_handle, OXII_DATABASE_KEY_ONBOARD_MESH_ROLE);   // Xóa mesh role
+    nvs_commit(nvs_handle);
+    nvs_close(nvs_handle);
+    ESP_LOGI("DATABASE", "✅ Đã xóa mesh network và onboard data");
+    
+    // 4. Reset onboard process về NONE
+    oxii_database_write_onboard_process(OXII_ONBOARD_PROCESS_NONE);
+    
+    // 5. Reset mesh node provisioning struct
+    oxii_mesh_node_prov_t empty_prov = {0};
+    oxii_database_write_mesh_node_prov(empty_prov);
+    
+    // 6. Reset mesh node list
+    oxii_database_node_of_gateway_t empty_list = {0};
+    oxii_database_write_mesh_node_list(empty_list);
+    
+    ESP_LOGW("DATABASE", "🎉 Đã xóa TOÀN BỘ mesh data! Device sẵn sàng cho onboard mới.");
+}
