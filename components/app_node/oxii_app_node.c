@@ -105,7 +105,7 @@ void oxii_app_node_task(void *args)
     oxii_ble_mesh_queue_init(mesh_msg_queue);
 
     oxii_rtc_time_init(false);
-    oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_MESH_NODE);
+    oxii_button_led_set_led_indicator(OXII_LED_INDICATOR_OFF);
 
     cronjob_semaphore = xSemaphoreCreateMutex();
     xSemaphoreGive(cronjob_semaphore);

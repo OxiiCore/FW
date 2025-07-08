@@ -20,17 +20,24 @@ sequenceDiagram
     
     ESP32->>ESP32: oxii_button_led_init()<br/>oxii_radio_event_init()
     ESP32->>ESP32: esp_event_loop_create_default()
+    ESP32->>ESP32: oxii_onboard_process()<br/>→ Start onboarding mode
     
     %% === BLE Advertising ===
     Note over MobileApp, ESP32: 📡 BLE Advertising & Discovery
     
+    ESP32->>WiFi: oxii_wifi_manager_init()<br/>Initialize WiFi for scanning
     ESP32->>BLEConfig: oxii_ble_manager_init(serial_number)
-    BLEConfig->>BLEConfig: esp_ble_gap_config_adv_data()<br/>Service UUID: 0xAB12
+    BLEConfig->>BLEConfig: esp_ble_gap_set_device_name()<br/>Device Name: SMT-{serial}
+    BLEConfig->>BLEConfig: esp_ble_gap_config_adv_data()<br/>Service UUID: 0x12AB
     BLEConfig->>BLEConfig: esp_ble_gap_start_advertising()
-    BLEConfig-->>MobileApp: 📢 BLE Advertisement<br/>Device Name: SMT-{serial}-M2
+    BLEConfig-->>MobileApp: 📢 BLE Advertisement<br/>Config Service: 0x12AB
+    
+    ESP32->>WiFi: oxii_wifi_manager_scan()
+    WiFi-->>ESP32: WiFi scan completed
+    ESP32->>BLEConfig: oxii_ble_manager_update_wifi_list()<br/>Prepare SSID list
     
     MobileApp->>MobileApp: 🔍 Scan for BLE devices
-    MobileApp->>MobileApp: 📋 Filter OXII devices<br/>Service UUID: 0xAB12
+    MobileApp->>MobileApp: 📋 Filter OXII devices<br/>Service UUID: 0x12AB
     
     %% === BLE Connection ===
     Note over MobileApp, ESP32: 🔗 BLE Connection
@@ -44,79 +51,78 @@ sequenceDiagram
     %% === Device Information Exchange ===
     Note over MobileApp, ESP32: 📋 Thông Tin Thiết Bị
     
-    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: GET_DEVICE_INFO
+    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: "_INFOR:OK"
     BLEConfig->>ESP32: oxii_gatt_config_callback()<br/>→ OXII_GATT_CFG_CMD_EVT_GET_INFO
     
-    ESP32->>ESP32: oxii_button_led_get_max_button()<br/>Get button count
-    ESP32->>ESP32: Format device info:<br/>[buttons][hw_ver][fw_ver][common_ver][model][warranty]
+    ESP32->>ESP32: oxii_button_led_get_max_button()<br/>Get button count and create mask
+    ESP32->>ESP32: Format device info:<br/>[button_mask][hw_ver][fw_ver][common_ver][model][warranty]
+    Note right of ESP32: Example format explanation:<br/>• Byte 0: Button mask (e.g., 0x70 for buttons 4,5,6,7)<br/>• Byte 1: HW_VERSION (0x04)<br/>• Bytes 2-3: COMMON_VERSION high,low<br/>• Bytes 4-5: COMMON_VERSION high,low<br/>• Byte 6: Model (0x0E = 14)<br/>• Bytes 7-9: Warranty (0x000000)
     
-    ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>Device info: 72040BEB07E903000000
-    BLEConfig-->>MobileApp: Read Characteristic<br/>Device info response
+    ESP32->>ESP32: oxii_common_hex_to_str()<br/>Convert to hex string
+    ESP32->>BLEConfig: oxii_gatt_config_cmd_response(hex_string)<br/>Send formatted device info
+    BLEConfig-->>MobileApp: Read Characteristic<br/>Device info hex string
     
     %% === WiFi Configuration ===
     Note over MobileApp, ESP32: 📶 Cấu Hình WiFi
     
-    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: GET_WIFI_LIST
-    BLEConfig->>ESP32: oxii_gatt_config_callback()<br/>→ WiFi scan request
-    
-    ESP32->>WiFi: esp_wifi_scan_start()<br/>Scan for available networks
-    WiFi-->>ESP32: WiFi scan results
-    
-    ESP32->>BLEConfig: oxii_ble_manager_update_wifi_list()<br/>Send SSID list
-    BLEConfig-->>MobileApp: Read Characteristic<br/>WiFi SSID list
+    MobileApp->>BLEConfig: Read Characteristic<br/>Get WiFi SSID list
+    BLEConfig-->>MobileApp: Pre-scanned WiFi networks
     
     MobileApp->>MobileApp: 👤 User selects WiFi network
-    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: SET_WIFI<br/>SSID: "MyWiFi", Password: "12345678"
+    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: "_UWF:{ssid}\x06{password}"
     
     BLEConfig->>ESP32: oxii_gatt_config_callback()<br/>→ OXII_GATT_CFG_CMD_EVT_SET_WIFI
     
+    ESP32->>ESP32: Parse SSID and password from command
     ESP32->>ESP32: esp_wifi_set_config(WIFI_IF_STA, wifi_config)
     ESP32->>WiFi: esp_wifi_connect()
     WiFi-->>ESP32: WiFi connection result
     
     alt WiFi Connected Successfully
-        ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>OXII_BLE_CMD_RESP_WIFI_OK
+        ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>"Wifi_OK"
         BLEConfig-->>MobileApp: Read Characteristic<br/>WiFi status: OK
     else WiFi Connection Failed
-        ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>OXII_BLE_CMD_RESP_WIFI_FALSE
+        ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>"Wifi_FALSE"
         BLEConfig-->>MobileApp: Read Characteristic<br/>WiFi status: FAILED
+        Note over MobileApp: User can retry WiFi config
     end
     
     %% === Role Configuration ===
     Note over MobileApp, ESP32: 🌐 Cấu Hình Vai Trò Mesh
     
     MobileApp->>MobileApp: 👤 User selects device role<br/>Gateway or Node
-    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: SET_GATEWAY<br/>Role: 1 (Gateway), Unicast: 1000
+    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: "_SGW:{role_id},{unicast}"<br/>Example: "_SGW:1,1000" (Gateway)
     
     BLEConfig->>ESP32: oxii_gatt_config_callback()<br/>→ OXII_GATT_CFG_CMD_EVT_SET_GATEWAY
     
-    ESP32->>ESP32: Parse role_id, unicast<br/>role_id = 1 (Gateway), unicast = 1000
+    ESP32->>ESP32: sscanf(data, "%d,%d", &role_id, &unicast)<br/>Parse role and unicast address
+    ESP32->>ESP32: Create oxii_mesh_node_prov_t struct<br/>Set role and g_addr (for nodes)
     ESP32->>Database: oxii_database_write_mesh_node_prov()<br/>Save role configuration
     
-    ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>OXII_BLE_CMD_RESP_GATEWAY_OK
+    ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>"Gateway_OK"
     BLEConfig-->>MobileApp: Read Characteristic<br/>Role status: OK
     
     %% === User ID Configuration ===
     Note over MobileApp, ESP32: 👤 Cấu Hình User ID
     
     MobileApp->>MobileApp: 👤 User enters User ID
-    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: SET_USER_ID<br/>User ID: "12345"
+    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: "_AID:{user_id}"<br/>Example: "_AID:12345"
     
     BLEConfig->>ESP32: oxii_gatt_config_callback()<br/>→ OXII_GATT_CFG_CMD_EVT_SET_USER_ID
     
-    ESP32->>Database: oxii_database_write_user_id(12345)
-    ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>OXII_BLE_CMD_RESP_USER_OK
+    ESP32->>Database: oxii_database_write_user_id(atoi(user_id))
+    ESP32->>BLEConfig: oxii_gatt_config_cmd_response()<br/>"User_OK"
     BLEConfig-->>MobileApp: Read Characteristic<br/>User ID status: OK
     
     %% === Complete Configuration ===
     Note over MobileApp, ESP32: ✅ Hoàn Thành Cấu Hình
     
-    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: SET_END<br/>Complete configuration
+    MobileApp->>BLEConfig: Write Characteristic<br/>CMD: "_END" (Complete configuration)
     BLEConfig->>ESP32: oxii_gatt_config_callback()<br/>→ OXII_GATT_CFG_CMD_EVT_SET_END
     
     ESP32->>Database: oxii_database_write_onboard_process()<br/>OXII_ONBOARD_PROCESS_PROVISIONING
     ESP32->>ESP32: vTaskDelay(50ms)
-    ESP32->>ESP32: esp_restart()<br/>Restart with new configuration
+    ESP32->>ESP32: esp_restart()<br/>Restart with provisioning mode
     
     %% === Restart with Provisioning ===
     Note over ESP32, Mesh: 🔄 Khởi Động Lại Với Provisioning
@@ -124,14 +130,18 @@ sequenceDiagram
     ESP32->>Database: oxii_database_read_onboard_process()
     Database-->>ESP32: OXII_ONBOARD_PROCESS_PROVISIONING
     
+    ESP32->>ESP32: oxii_coexistence_init()<br/>Initialize WiFi-BLE coexistence
     ESP32->>Mesh: oxii_ble_mesh_init(serial_number, PROVISIONING)
-    Mesh->>Mesh: esp_ble_mesh_init()<br/>Initialize BLE Mesh stack
     
+    Note right of Mesh: Clear old mesh data during provisioning:<br/>• oxii_database_erase_all_mesh_data()<br/>• oxii_database_reset_default()<br/>• Keep only role and g_addr
+    
+    Mesh->>Mesh: esp_ble_mesh_init()<br/>Initialize BLE Mesh stack
     Mesh->>Mesh: Create device UUID from MAC<br/>dev_uuid[10:16] = MAC address
     Mesh->>Mesh: esp_ble_mesh_register_prov_callback()<br/>Register provisioning callbacks
+    Mesh->>Mesh: esp_ble_mesh_register_custom_model_callback()<br/>Register custom models
     
     Mesh->>Mesh: esp_ble_mesh_set_unprovisioned_device_name()<br/>"SMT-{serial}-M2"
-    Mesh->>Mesh: esp_ble_mesh_node_prov_enable()<br/>Enable provisioning
+    Mesh->>Mesh: esp_ble_mesh_node_prov_enable()<br/>Enable ADV + GATT provisioning
     
     Mesh-->>MobileApp: 📢 BLE Mesh Advertisement<br/>Unprovisioned device
     
@@ -141,21 +151,63 @@ sequenceDiagram
     MobileApp->>Mesh: Provisioning Request<br/>Network Key, App Key, Unicast Address
     Mesh->>Mesh: ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT<br/>Provisioning completed
     
-    Mesh->>Mesh: node_prov.addr = param->addr<br/>Save assigned unicast address
-    Mesh->>Mesh: node_prov.net_idx = param->net_idx<br/>Save network index
-    Mesh->>Mesh: memcpy(node_prov.net_key, param->net_key, 16)<br/>Save network key
+    %% === Provisioning Validation ===
+    alt Valid Unicast Address
+        Mesh->>Mesh: if (addr != 1) → Continue
+        Mesh->>Mesh: node_prov.addr = param->addr<br/>Save assigned unicast address
+        Mesh->>Mesh: node_prov.net_idx = param->net_idx<br/>Save network index
+        Mesh->>Mesh: memcpy(node_prov.net_key, param->net_key, 16)<br/>Save network key
+    else Invalid Address (addr == 1)
+        Mesh->>Database: oxii_database_write_onboard_process()<br/>OXII_ONBOARD_PROCESS_NONE
+        Mesh->>Mesh: esp_restart()<br/>Reset to start over
+    end
     
+    %% === Gateway MAC Storage for Security ===
+    Note over Mesh: 🔐 Gateway MAC Storage cho Secondary Key
+    
+    alt Device Role = Gateway
+        Mesh->>Mesh: esp_read_mac(mac, ESP_MAC_BT)<br/>Read own MAC address
+        Mesh->>Mesh: memcpy(node_prov.g_mac, mac, 6)<br/>Store gateway MAC
+    else Device Role = Node
+        Mesh->>Mesh: generate_virtual_gateway_mac()<br/>Create deterministic MAC from g_addr
+        Note right of Mesh: Virtual MAC generation:<br/>• mac[0] = (g_addr >> 8) & 0xFF<br/>• mac[1] = g_addr & 0xFF<br/>• mac[2-3] = 0x23, 0x10 (OXII prefix)<br/>• mac[4-5] = derived from g_addr
+    end
+    
+    %% === App Key Binding Process ===
+    Note over Mesh: 🔑 App Key Binding Process
+    
+    Mesh->>Mesh: memcpy(node_prov.app_key, app_key_primary, 16)<br/>Set PRIMARY app key
     Mesh->>Mesh: esp_ble_mesh_node_add_local_app_key()<br/>Add PRIMARY app key
-    Mesh->>Mesh: esp_ble_mesh_node_bind_app_key_to_local_model()<br/>Bind models with PRIMARY key
     
-    Mesh->>Mesh: Create SECONDARY net key<br/>Based on unicast address pattern
+    Mesh->>Mesh: ESP_BLE_MESH_NODE_ADD_LOCAL_APP_KEY_COMP_EVT<br/>PRIMARY key added
+    Mesh->>Mesh: esp_ble_mesh_node_bind_app_key_to_local_model()<br/>Bind Generic User Property Server
+    
+    Mesh->>Mesh: ESP_BLE_MESH_NODE_BIND_APP_KEY_TO_MODEL_COMP_EVT<br/>Model 0 bound
+    Mesh->>Mesh: esp_ble_mesh_node_bind_app_key_to_local_model()<br/>Bind OXII Server Model (PRIMARY)
+    
+    Mesh->>Mesh: ESP_BLE_MESH_NODE_BIND_APP_KEY_TO_MODEL_COMP_EVT<br/>Model 1 bound with PRIMARY
+    
+    %% === Secondary Key Generation ===
+    Note over Mesh: 🔐 Secondary Key Generation (Enhanced Security)
+    
+    Mesh->>Mesh: generate_secure_secondary_key()<br/>Create SECONDARY net key
+    Note right of Mesh: Enhanced secure key generation:<br/>• Generate virtual gateway MAC<br/>• XOR: net_key[i] ^ g_mac[i%6] ^ (i+0x37)<br/>• More secure than old pattern-based method
+    
     Mesh->>Mesh: esp_ble_mesh_node_add_local_net_key()<br/>Add SECONDARY net key
+    Mesh->>Mesh: ESP_BLE_MESH_NODE_ADD_LOCAL_NET_KEY_COMP_EVT<br/>SECONDARY net key added
+    
     Mesh->>Mesh: esp_ble_mesh_node_add_local_app_key()<br/>Add SECONDARY app key
-    Mesh->>Mesh: esp_ble_mesh_node_bind_app_key_to_local_model()<br/>Bind models with SECONDARY key
+    Mesh->>Mesh: esp_ble_mesh_node_bind_app_key_to_local_model()<br/>Bind OXII Server (SECONDARY)
+    Mesh->>Mesh: esp_ble_mesh_node_bind_app_key_to_local_model()<br/>Bind OXII Client (SECONDARY)
+    
+    Mesh->>Mesh: ESP_BLE_MESH_NODE_BIND_APP_KEY_TO_MODEL_COMP_EVT<br/>All SECONDARY models bound
+    
+    %% === Save Provisioning Data ===
+    Note over Mesh, Database: 💾 Save Provisioning Data
     
     Mesh->>Database: oxii_database_write_onboard_process()<br/>OXII_ONBOARD_PROCESS_CFG_MESH_DONE
-    Mesh->>Database: oxii_database_write_mesh_node_prov()<br/>Save provisioning data
-    Mesh->>Mesh: esp_restart()<br/>Restart with mesh configuration
+    Mesh->>Database: oxii_database_write_mesh_node_prov()<br/>Save complete provisioning data
+    Mesh->>Mesh: esp_restart()<br/>Restart with mesh ready
     
     %% === Final Restart with Mesh Ready ===
     Note over ESP32, MQTT: 🎉 Khởi Động Cuối Cùng
@@ -164,14 +216,19 @@ sequenceDiagram
     Database-->>ESP32: OXII_ONBOARD_PROCESS_CFG_MESH_DONE
     
     ESP32->>Database: oxii_database_read_mesh_node_prov()
-    Database-->>ESP32: node_prov.role = GATEWAY, node_prov.addr = 1000
+    Database-->>ESP32: Complete node_prov data
     
     ESP32->>Mesh: oxii_ble_mesh_init(serial_number, CFG_MESH_DONE)
     Mesh->>Mesh: esp_ble_mesh_init()<br/>Initialize with saved config
-    Mesh->>Mesh: esp_ble_mesh_proxy_gatt_enable()<br/>Enable GATT Proxy (Gateway only)
+    Mesh->>Mesh: esp_ble_mesh_client_model_init()<br/>Initialize custom client model
+    Mesh->>Mesh: esp_ble_gatt_set_local_mtu(128)<br/>Set GATT MTU
     
     alt Device Role = Gateway
-        ESP32->>ESP32: xTaskCreatePinnedToCore(oxii_app_gateway_task)<br/>Start Gateway task
+        Mesh->>Mesh: bt_mesh_set_device_name()<br/>"SMT-{serial}-{addr}"
+        Mesh->>Mesh: esp_ble_mesh_proxy_gatt_enable()<br/>Enable GATT Proxy
+        Mesh->>Mesh: esp_ble_mesh_model_subscribe_group_addr()<br/>Subscribe to OXII_MESH_GATEWAY_G_ADDR
+        
+        ESP32->>ESP32: xTaskCreatePinnedToCore(oxii_app_gateway_task)<br/>Start Gateway task on core 1
         ESP32->>WiFi: oxii_wifi_manager_init()<br/>Initialize WiFi manager
         ESP32->>MQTT: oxii_mqtt_manager_init()<br/>Initialize MQTT manager
         ESP32->>MQTT: oxii_mqtt_manager_start()<br/>Connect to MQTT broker
@@ -181,9 +238,17 @@ sequenceDiagram
         ESP32->>MQTT: oxii_mqtt_publish_mesh_confirm_role()<br/>Publish gateway role
         
     else Device Role = Node
-        ESP32->>ESP32: xTaskCreatePinnedToCore(oxii_app_node_task)<br/>Start Node task
-        ESP32->>Mesh: esp_ble_mesh_proxy_gatt_disable()<br/>Disable GATT Proxy for Node
+        Mesh->>Mesh: esp_ble_mesh_proxy_gatt_disable()<br/>Disable GATT Proxy for Node
+        Mesh->>Mesh: esp_ble_mesh_model_subscribe_group_addr()<br/>Subscribe to OXII_MESH_GROUP_ADDR_ALL
+        
+        ESP32->>ESP32: xTaskCreatePinnedToCore(oxii_app_node_task)<br/>Start Node task on core 1
     end
+    
+    %% === Initialize Mesh Communication ===
+    Note over Mesh: 📡 Initialize Mesh Communication
+    
+    Mesh->>Mesh: xQueueCreate(64, sizeof(ble_mesh_tx_rx_msg_t))<br/>Create TX queue
+    Mesh->>Mesh: xTaskCreatePinnedToCore(ble_mesh_tx_task)<br/>Start mesh TX task on core 1
     
     %% === Mobile App Final Confirmation ===
     Note over MobileApp, ESP32: 📱 Xác Nhận Cuối Cùng
@@ -193,9 +258,21 @@ sequenceDiagram
         MQTT-->>MobileApp: Device status updates<br/>Provisioning confirmed, Role confirmed
         
     else Node Mode
-        MobileApp->>Mesh: BLE Mesh communication<br/>Direct node control
+        MobileApp->>Mesh: BLE Mesh communication<br/>Direct node control via GATT Proxy
     end
     
     MobileApp->>MobileApp: ✅ Add device to dashboard<br/>Device onboarding complete
+    
+    %% === Error Handling Scenarios ===
+    Note over MobileApp, ESP32: ⚠️ Error Handling
+    
+    rect rgb(255, 240, 240)
+        Note over ESP32: Error Recovery Mechanisms:
+        Note over ESP32: • WiFi connection timeout → Retry
+        Note over ESP32: • Provisioning failure → Reset to NONE
+        Note over ESP32: • Invalid unicast address → Restart
+        Note over ESP32: • Mesh initialization failure → Factory reset
+        Note over ESP32: • GATT connection lost → Re-enable advertising
+    end
     
     Note over MobileApp, MQTT: 🎉 Hoàn thành luồng thêm thiết bị! 

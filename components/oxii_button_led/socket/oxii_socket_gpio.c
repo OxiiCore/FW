@@ -238,6 +238,8 @@ void oxii_socket_gpio_start_blink(oxii_led_indicator_t indicator)
 {
     switch (indicator) {
         case OXII_LED_INDICATOR_OFF:
+            gpio_set_level(OXII_SOCKET_1_LED_RED, 1);
+            gpio_set_level(OXII_SOCKET_1_LED_BLUE, 1); 
             is_blink = false;
             break;
         case OXII_LED_INDICATOR_ONBOARD_NONE:
