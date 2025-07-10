@@ -15,6 +15,8 @@
 #include "esp_ble_mesh_generic_model_api.h"
 #include "esp_ble_mesh_local_data_operation_api.h"
 
+#include "oxii_ble_manager.h"
+
 #include "esp_gap_ble_api.h"
 #include "esp_gatts_api.h"
 #include "esp_gatt_common_api.h"
@@ -146,6 +148,20 @@ void oxii_ble_mesh_handle_disconnect_event(uint16_t handle, uint8_t reason)
     if (reason == 0x13) { // Đứt kết nối từ moible app
         is_send_to_mobile = false;
     }
+}
+
+// Callback này gọi trong stack: host\bluedroid\hci\hci_layer.c
+void oxii_ble_mesh_handle_bt_error(void) {
+    ESP_LOGE("BT", "HCI timeout detected, resetting...");
+    
+    // // Reset bluetooth nếu có lỗi
+    // if (reset_bluetooth_bluedroid() != ESP_OK) {
+    //     ESP_LOGE("BT", "Failed to reset Bluetooth");
+    //     // Restart toàn bộ hệ thống nếu cần
+    //     esp_restart();
+    // }
+
+    oxii_ble_manager_reset_bt_controller_only();
 }
 
 static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,

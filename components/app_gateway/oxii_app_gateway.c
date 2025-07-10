@@ -2,6 +2,7 @@
 #include "handle_tid.h"
 #include "oxii_network_config.h"
 #include "esp_heap_caps.h"
+#include "oxii_ble_manager.h"
 
 #if defined(OXII_SUPPORT_VOICE)
 #include "oxii_voice.h"
@@ -26,6 +27,9 @@ static void handle_mqtt_connected(void);
 static void handle_mqtt_disconnected(void);
 static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
+
+// ============== CÁC HÀM HỖ TRỢ SỰ KIỆN BLUETOOTH ==============
+static void bluetooth_monitor_task(void *args);
 
 // ============== ĐỊNH NGHĨA CHO RATE LIMITING ==============
 #define MAX_RETRY_PER_SECOND    50  // Tăng từ 30 lên 50 để handle burst traffic
@@ -119,6 +123,19 @@ static struct {
     bool is_large_network_mode;
     uint8_t network_health_score;  // 0-100
 } gateway_network_monitor = {1, 0, GATEWAY_TIME_TO_CHECK_ALIVE, false, 100};
+
+
+// Monitor task
+void bluetooth_monitor_task(void *pvParameters) {
+    while (1) {
+        if (!oxii_ble_manager_is_bluetooth_healthy()) {
+            ESP_LOGW("MONITOR", "Bluetooth unhealthy detected");
+            oxii_ble_manager_reset_bt_controller_only();
+        }
+        
+        vTaskDelay(pdMS_TO_TICKS(2000)); // Check mỗi 2 giây
+    }
+}
 
 // Tính timeout cố định 30 phút theo yêu cầu (đơn giản hóa)
 static uint32_t calculate_adaptive_timeout(uint8_t network_size, uint8_t health_score)
@@ -295,6 +312,9 @@ void oxii_app_gateway_task(void *args)
                     cronjob_list[i].schedule.hour, cronjob_list[i].schedule.minute);
         }
     }
+
+    // Tạo monitor task
+    xTaskCreatePinnedToCore(bluetooth_monitor_task, "bt_monitor", 4096, NULL, 5, NULL, 1);
 
     // Khôi phục danh sách nodes từ flash database trước
     oxii_database_node_of_gateway_t db_list = oxii_database_read_mesh_node_list();

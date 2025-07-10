@@ -254,3 +254,44 @@ void oxii_ble_manager_update_wifi_list(char *ssid, uint16_t actual_size)
 {
     oxii_gatt_config_update_wifi_list(ssid, actual_size);
 }
+
+esp_err_t oxii_ble_manager_reset_bt_controller_only(void) {
+    esp_err_t ret;
+    
+    ESP_LOGI(TAG, "Resetting BT Controller only...");
+    
+    // 1. Disable controller
+    ret = esp_bt_controller_disable();
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "Controller disable failed: %s", esp_err_to_name(ret));
+    }
+    
+    // 2. Delay ngắn
+    vTaskDelay(pdMS_TO_TICKS(100));
+    
+    // 3. Enable lại controller
+    ret = esp_bt_controller_enable(ESP_BT_MODE_BTDM);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Controller enable failed: %s", esp_err_to_name(ret));
+        return ret;
+    }
+    
+    ESP_LOGI(TAG, "BT Controller reset completed!");
+    return ESP_OK;
+}
+
+bool oxii_ble_manager_is_bluetooth_healthy(void) {
+    // Kiểm tra trạng thái controller
+    if (esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_ENABLED) {
+        ESP_LOGW(TAG, "BT Controller not enabled");
+        return false;
+    }
+    
+    // Kiểm tra trạng thái Bluedroid
+    if (esp_bluedroid_get_status() != ESP_BLUEDROID_STATUS_ENABLED) {
+        ESP_LOGW(TAG, "Bluedroid not enabled");
+        return false;
+    }
+    
+    return true;
+}

@@ -8,6 +8,7 @@ idf_component_register(
     REQUIRES
         freertos
         ble_mesh_manager 
+        ble_manager
         database
         rtc_time
         oxii_common

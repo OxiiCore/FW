@@ -10,6 +10,8 @@ extern "C" {
 
 /* Exported functions --------------------------------------------------------*/
 void oxii_ble_manager_init(char *serial_number);
+esp_err_t oxii_ble_manager_reset_bt_controller_only(void);
+bool oxii_ble_manager_is_bluetooth_healthy(void);
 
 
 void oxii_ble_manager_update_wifi_list(char *ssid, uint16_t actual_size);
