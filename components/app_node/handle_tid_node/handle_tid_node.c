@@ -78,8 +78,8 @@ static bool is_duplicate_node_command(uint8_t tid, uint16_t addr, uint8_t state)
 // Smart response với staggered timing để tránh collision
 static void smart_node_response(uint8_t button_id, uint8_t button_state) {
     // Tính delay dựa trên node address để tránh collision
-    uint32_t base_delay = 20;  // 20ms cơ bản cho mọi node
-    uint32_t random_jitter = oxii_common_random_int_range(0, 100);  // 0-100ms jitter ngẫu nhiên
+    uint32_t base_delay = 30;  // 30ms cơ bản cho mọi node
+    uint32_t random_jitter = oxii_common_random_int_range(0, 300);  // 0-300ms jitter ngẫu nhiên
     
     uint32_t total_delay = base_delay + random_jitter;
     
@@ -272,7 +272,7 @@ void node_handle_onoff_all(ble_mesh_tx_rx_msg_t *msg)
     // Thiết lập tất cả các nút
     for (size_t i = 1; i <= oxii_button_led_get_max_button(); i++) {
         oxii_button_led_set_switch_state(i, state);
-        vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(30,40)));
+        vTaskDelay(pdMS_TO_TICKS(30));
     }
     
     button_cmd.button_state = state ? 0x0f : 0x00;

@@ -72,7 +72,7 @@ static struct {
 static void node_sync_button_to_gateway(void)
 {
     if (!node_flags.is_sync_btn) {
-        uint32_t final_delay = oxii_common_random_int_range(1000, 2000);
+        uint32_t final_delay = oxii_common_random_int_range(1000, 3000);
 
         uint32_t current_time = xTaskGetTickCount();
         static uint32_t last_sync_time = 0;
@@ -180,8 +180,8 @@ void oxii_app_node_task(void *args)
         static uint32_t last_sync_check = 0;
         uint32_t current_time = xTaskGetTickCount();
         
-        // Chỉ check sync mỗi 1s để giảm CPU overhead
-        if ((current_time - last_sync_check) > pdMS_TO_TICKS(1000)) {
+        // Chỉ check sync mỗi 5s để giảm CPU overhead
+        if ((current_time - last_sync_check) > pdMS_TO_TICKS(5000)) {
             node_sync_button_to_gateway();
             last_sync_check = current_time;
         }

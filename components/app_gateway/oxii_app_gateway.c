@@ -30,6 +30,7 @@ static void handle_lock_touch(uint8_t value);
 
 // ============== CÁC HÀM HỖ TRỢ SỰ KIỆN BLUETOOTH ==============
 static void bluetooth_monitor_task(void *args);
+static void send_mesh_command_with_limit(uint16_t addr, uint8_t label, uint8_t state);
 
 // ============== ĐỊNH NGHĨA CHO RATE LIMITING ==============
 #define MAX_RETRY_PER_SECOND    50  // Tăng từ 30 lên 50 để handle burst traffic
@@ -74,6 +75,7 @@ static void schedule_smart_retry_all_command(uint8_t target_state, uint32_t dela
 static void schedule_smart_retry_onoff_set(uint16_t addr, uint8_t switch_id, uint8_t switch_state, uint32_t delay_ms);
 static void schedule_smart_retry_label_set(uint16_t addr, uint8_t label, uint8_t button_id, uint32_t delay_ms);
 static void process_smart_retry_command(void);
+static void schedule_smart_retry_label_sync(uint16_t addr, uint8_t label, uint8_t state, uint32_t delay_ms);
 
 
 
@@ -126,7 +128,7 @@ static struct {
 
 
 // Monitor task
-void bluetooth_monitor_task(void *pvParameters) {
+static void bluetooth_monitor_task(void *pvParameters) {
     while (1) {
         if (!oxii_ble_manager_is_bluetooth_healthy()) {
             ESP_LOGW("MONITOR", "Bluetooth unhealthy detected");
@@ -642,6 +644,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
 
     switch (ret) {
         case TID_CTRL_ONOFF_SET: {
+            ESP_LOGW(TAG, "🔄 Nhận lệnh điều khiển ONOFF SET");
             oxii_mqtt_mesh_tid_onoff_t tid_data = {0};
             if (tid_json_parse_onoff_data(json_string, length, &tid_data)) {
                 for (size_t i = 0; i < tid_data.count; i++) {
@@ -679,7 +682,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
             break;
         }
         case TID_CTRL_ONOFF_ON_ALL: {
-            ESP_LOGI(TAG, "🟢 Executing ON ALL command");
+            ESP_LOGW(TAG, "🟢 Executing ON ALL command");
             
             // Gửi group command 1 lần với enhanced transmission
             oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_ON_ALL, OXII_MESH_GROUP_ADDR_ALL);
@@ -701,7 +704,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
         }
             
         case TID_CTRL_ONOFF_OFF_ALL: {
-            ESP_LOGI(TAG, "🔴 Executing OFF ALL command");
+            ESP_LOGW(TAG, "🔴 Executing OFF ALL command");
             
             // Gửi group command 1 lần với enhanced transmission
             oxii_mesh_tid_control_onoff_on_off_all(TID_CTRL_ONOFF_OFF_ALL, OXII_MESH_GROUP_ADDR_ALL);
@@ -723,18 +726,21 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
         }
 
         case TID_CTRL_ONOFF_LABEL_SYNC: {
+            ESP_LOGW(TAG, "🔄 Nhận lệnh đồng bộ label sync");
             oxii_mqtt_mesh_tid_setting_t tid_data = {0};
             if (oxii_parse_json_mesh_tid_setting_data(json_string, length, &tid_data)) {
                 uint8_t label = tid_data.cmd[0];
                 uint8_t state = tid_data.cmd[1];
-                oxii_mesh_tid_control_onoff_label_sync(OXII_MESH_LABEL_GROUP_ADDR(label), label, state);
-                vTaskDelay(pdMS_TO_TICKS(oxii_common_random_int_range(120, 150)));
-                oxii_mesh_tid_control_onoff_label_sync(OXII_MESH_LABEL_GROUP_ADDR(label), label, state);
+                
+                // Gửi lệnh 1 lần với rate limiting và schedule smart retry
+                send_mesh_command_with_limit(OXII_MESH_LABEL_GROUP_ADDR(label), label, state);
+                schedule_smart_retry_label_sync(OXII_MESH_LABEL_GROUP_ADDR(label), label, state, 5000);
             } 
             break;
         }
 
         case TID_CTRL_ONOFF_LABEL_SET: {
+            ESP_LOGW(TAG, "🔄 Nhận lệnh đồng bộ label set");
             oxii_mqtt_mesh_tid_setting_t tid_data = {0};
             if (oxii_parse_json_mesh_tid_setting_data(json_string, length, &tid_data)) {
                 // Nếu gửi cho gateway
@@ -762,7 +768,7 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
                     
                     // Gửi lệnh 1 lần và schedule smart retry  
                     oxii_mesh_tid_control_onoff_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1]);
-                    schedule_smart_retry_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1], 1500);
+                    schedule_smart_retry_label_set(tid_data.addr, tid_data.cmd[0], tid_data.cmd[1], 5000);
                 }
             }
             break;
@@ -1187,7 +1193,8 @@ typedef enum {
     SMART_RETRY_TYPE_ON_ALL = 1,
     SMART_RETRY_TYPE_OFF_ALL = 2,
     SMART_RETRY_TYPE_ONOFF_SET = 3,
-    SMART_RETRY_TYPE_LABEL_SET = 4
+    SMART_RETRY_TYPE_LABEL_SET = 4,
+    SMART_RETRY_TYPE_LABEL_SYNC = 5
 } smart_retry_type_t;
 
 static struct {
@@ -1241,6 +1248,20 @@ static void schedule_smart_retry_label_set(uint16_t addr, uint8_t label, uint8_t
     ESP_LOGI(TAG, "📅 Scheduled smart retry check in %lu ms for LABEL_SET node %d", delay_ms, addr);
 }
 
+static void schedule_smart_retry_label_sync(uint16_t addr, uint8_t label, uint8_t state, uint32_t delay_ms)
+{
+    smart_retry_command.type = SMART_RETRY_TYPE_LABEL_SYNC;
+    smart_retry_command.target_addr = addr;
+    smart_retry_command.label = label;
+    smart_retry_command.switch_state = state;
+    smart_retry_command.check_timestamp = pdTICKS_TO_MS(xTaskGetTickCount()) + delay_ms;
+    smart_retry_command.active = true;
+    smart_retry_command.check_count = 0;
+    
+    ESP_LOGI(TAG, "📅 Scheduled smart retry check in %lu ms for LABEL_SYNC (label=%d, state=%d)", 
+            delay_ms, label, state);
+}
+
 static void process_smart_retry_command(void)
 {
     if (!smart_retry_command.active) return;
@@ -1275,8 +1296,8 @@ static void process_smart_retry_command(void)
                 }
             }
             
-            if (needs_retry && smart_retry_command.check_count < 3) {
-                ESP_LOGW(TAG, "🔄 %d nodes chưa sync - retry %s lần %d/3", 
+            if (needs_retry && smart_retry_command.check_count < 2) {
+                ESP_LOGW(TAG, "🔄 %d nodes chưa sync - retry %s lần %d/2", 
                         unsynced_count, 
                         (smart_retry_command.type == SMART_RETRY_TYPE_ON_ALL) ? "ON ALL" : "OFF ALL",
                         smart_retry_command.check_count);
@@ -1332,19 +1353,62 @@ static void process_smart_retry_command(void)
             }
             break;
         }
+        
+        case SMART_RETRY_TYPE_LABEL_SYNC: {
+            // Check tất cả nodes có label này
+            uint8_t unsynced_count = 0;
+            
+            for (size_t i = 1; i < number_of_node; i++) {
+                if (!gateway[i].is_alive) continue;
+                
+                // Kiểm tra node có nút nào được gán label này không
+                bool has_label = false;
+                uint8_t expected_state = 0;
+                
+                for (size_t btn = 0; btn < 4; btn++) {
+                    if (btn_label_group.btn_label[btn] == smart_retry_command.label) {
+                        has_label = true;
+                        if (smart_retry_command.switch_state) {
+                            expected_state |= (1 << btn);
+                        }
+                    }
+                }
+                
+                if (has_label) {
+                    uint8_t current_state = gateway[i].button_state & 0x0F;
+                    if (current_state != expected_state) {
+                        ESP_LOGD(TAG, "📍 Node %d chưa sync label %d (có: 0x%02X, cần: 0x%02X)", 
+                                gateway[i].addr, smart_retry_command.label, current_state, expected_state);
+                        unsynced_count++;
+                        needs_retry = true;
+                    }
+                }
+            }
+            
+            if (needs_retry && smart_retry_command.check_count < 2) {
+                ESP_LOGW(TAG, "🔄 %d nodes chưa sync label %d - retry lần %d/2", 
+                        unsynced_count, smart_retry_command.label, smart_retry_command.check_count);
+                
+                // Sử dụng rate limiting khi gửi retry
+                send_mesh_command_with_limit(smart_retry_command.target_addr,
+                                          smart_retry_command.label,
+                                          smart_retry_command.switch_state);
+            }
+            break;
+        }
     }
     
     // Xử lý kết quả
     if (!needs_retry) {
         ESP_LOGI(TAG, "✅ Smart retry thành công sau %d checks", smart_retry_command.check_count);
         smart_retry_command.active = false;
-    } else if (smart_retry_command.check_count >= 3) {
-        ESP_LOGW(TAG, "⚠️ Smart retry timeout sau 3 checks");
+    } else if (smart_retry_command.check_count >= 2) {
+        ESP_LOGW(TAG, "⚠️ Smart retry timeout sau 2 checks");
         smart_retry_command.active = false;
     } else {
         // Schedule check tiếp theo sau 1 giây
-        smart_retry_command.check_timestamp = current_time + 1000;
-        ESP_LOGI(TAG, "📅 Retry sent - check tiếp theo sau 1s (%d/3)", smart_retry_command.check_count);
+        smart_retry_command.check_timestamp = current_time + 5000;
+        ESP_LOGI(TAG, "📅 Retry sent - check tiếp theo sau 2s (%d/2)", smart_retry_command.check_count);
     }
 }
 
@@ -1384,5 +1448,49 @@ void handle_mesh_set_cronjob(const char* json_data, size_t length)
     } else {
         ESP_LOGE(TAG, "❌ Parse cronjob JSON thất bại");
     }
+}
+
+// Thêm rate limiting cho mesh commands
+#define MESH_CMD_TOKEN_MAX      10  // Số token tối đa
+#define MESH_CMD_REFILL_MS     100  // Thời gian refill token (100ms = 10 cmd/s)
+
+static struct {
+    uint8_t tokens;
+    uint32_t last_refill;
+} mesh_cmd_limiter = {
+    .tokens = MESH_CMD_TOKEN_MAX,
+    .last_refill = 0
+};
+
+static bool consume_mesh_cmd_token(void) {
+    uint32_t now = pdTICKS_TO_MS(xTaskGetTickCount());
+    
+    // Refill tokens theo thời gian
+    uint32_t time_passed = now - mesh_cmd_limiter.last_refill;
+    uint8_t tokens_to_add = time_passed / MESH_CMD_REFILL_MS;
+    
+    if (tokens_to_add > 0) {
+        mesh_cmd_limiter.tokens = MIN(MESH_CMD_TOKEN_MAX, 
+                                    mesh_cmd_limiter.tokens + tokens_to_add);
+        mesh_cmd_limiter.last_refill = now;
+    }
+    
+    // Tiêu thụ token nếu có
+    if (mesh_cmd_limiter.tokens > 0) {
+        mesh_cmd_limiter.tokens--;
+        return true;
+    }
+    
+    return false;
+}
+
+// Wrap hàm gửi mesh command với rate limiting
+static void send_mesh_command_with_limit(uint16_t addr, uint8_t label, uint8_t state) {
+    if (!consume_mesh_cmd_token()) {
+        ESP_LOGW(TAG, "🚫 Rate limit - đợi token...");
+        vTaskDelay(pdMS_TO_TICKS(MESH_CMD_REFILL_MS));
+    }
+    
+    oxii_mesh_tid_control_onoff_label_sync(addr, label, state);
 }
 

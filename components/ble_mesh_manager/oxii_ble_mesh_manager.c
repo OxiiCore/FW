@@ -161,7 +161,9 @@ void oxii_ble_mesh_handle_bt_error(void) {
     //     esp_restart();
     // }
 
-    oxii_ble_manager_reset_bt_controller_only();
+    // oxii_ble_manager_reset_bt_controller_only();
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+    esp_restart();
 }
 
 static void oxii_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
