@@ -25,6 +25,7 @@ extern struct {
     bool is_timer_done;
     bool is_sync_device_info;
     bool is_sync_btn;
+    bool is_init_wifi_mqtt;
     uint32_t last_rx_tick;
     oxii_button_label_group_t btn_label_group;
 } node_flags;
@@ -43,7 +44,8 @@ static const node_tid_handler_map_t node_tid_handler_map[] = {
     {TID_CTRL_ONOFF_LABEL_SYNC, node_handle_onoff_label_sync},
     {TID_CTRL_ONOFF_LABEL_SET, node_handle_onoff_label_set},
     {TID_CTRL_ONOFF_ON_ALL, node_handle_onoff_all},
-    {TID_CTRL_ONOFF_OFF_ALL, node_handle_onoff_all}
+    {TID_CTRL_ONOFF_OFF_ALL, node_handle_onoff_all},
+    {TID_CTRL_WIFI_WAKEUP, node_handle_wifi_wakeup}
 };
 
 #define NODE_TID_HANDLER_MAP_SIZE (sizeof(node_tid_handler_map) / sizeof(node_tid_handler_map[0]))
@@ -283,6 +285,15 @@ void node_handle_onoff_all(ble_mesh_tx_rx_msg_t *msg)
     
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
+}
+
+void node_handle_wifi_wakeup(ble_mesh_tx_rx_msg_t *msg)
+{
+    uint8_t wifi_wakeup = msg->data[2];
+    ESP_LOGI(TAG, "🔄 Nhận lệnh Wifi Wakeup: %d", wifi_wakeup);
+    if (wifi_wakeup) {
+        node_flags.is_init_wifi_mqtt = true;
+    }
 }
 
 // ===== Hàm get handler và process message =====

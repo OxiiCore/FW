@@ -17,6 +17,7 @@ void node_handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg);
 void node_handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg);
 void node_handle_onoff_label_set(ble_mesh_tx_rx_msg_t *msg);
 void node_handle_onoff_all(ble_mesh_tx_rx_msg_t *msg);
+void node_handle_wifi_wakeup(ble_mesh_tx_rx_msg_t *msg);
 
 // Hàm lấy handler từ TID
 node_tid_handler_t node_get_tid_handler(uint8_t tid);

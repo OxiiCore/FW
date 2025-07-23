@@ -26,6 +26,12 @@ typedef struct {
     uint8_t cmd_length; 
 } oxii_mqtt_mesh_tid_setting_t;
 
+//Nội dung data: {"d":{"adr":"4649","wifi_wakeUp":1}}
+typedef struct {
+    uint16_t addr;      // Địa chỉ nhận
+    uint8_t wifi_wakeup; 
+} oxii_mqtt_mesh_wifi_wakeup_t;
+
 // Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
 int tid_json_get_tid_code(const char* json_str, size_t length);
 
@@ -42,6 +48,16 @@ bool tid_json_parse_onoff_data(const char *data, size_t len, oxii_mqtt_mesh_tid_
 // }
 bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len, 
                                             oxii_mqtt_mesh_tid_setting_t *tid_data);
+
+// Lấy nội dung theo định dạng: 
+// {
+//   "d": {
+//     "adr": 65535,
+//     "wifi_wakeUp": 1
+//   }
+// }
+bool oxii_parse_json_mesh_wifi_wakeup_data(const char *data, size_t len, 
+                                            oxii_mqtt_mesh_wifi_wakeup_t *wifi_wakeup_data);
 #ifdef __cplusplus
 }
 #endif

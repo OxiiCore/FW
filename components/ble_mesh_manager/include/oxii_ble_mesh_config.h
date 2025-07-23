@@ -70,6 +70,7 @@ typedef enum {
     TID_CTRL_RESTORE_MODE_SYNC     = 7,     // Đồng bộ trạng thái khôi phục
     TID_CTRL_ONOFF_LABEL_SET       = 8,     // Cài đặt on/off theo label
     TID_CTRL_ONOFF_LABEL_SYNC      = 9,     // Đồng bộ trạng thái theo label
+    TID_CTRL_WIFI_WAKEUP           = 10,    // Gửi lệnh Wifi Wakeup tới node
 
     TID_CONTROL_MAX                 = 0x3F,
 } oxii_tid_control_t;

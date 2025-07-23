@@ -29,6 +29,10 @@ static void handle_mqtt_disconnected(void);
 static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
 static void handle_ota_update(oxii_mqtt_event_data_t* evt_payload);
+static void handle_mesh_wifi_wakeup(oxii_mqtt_event_data_t* evt_payload);
+
+// ============== CÁC HÀM HỖ TRỢ SỰ KIỆN WIFI WAKEUP ==============
+static void oxii_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup);
 
 // ============== CÁC HÀM HỖ TRỢ SỰ KIỆN BLUETOOTH ==============
 static void bluetooth_monitor_task(void *args);
@@ -1125,6 +1129,13 @@ static void app_mqtt_event_handler(void* handler_args,
             break;
         }
 
+        // ============== SỰ KIỆN WIFI WAKEUP ==============
+        case OXII_MQTT_EVT_MESH_WIFI_WAKEUP: {
+            oxii_mqtt_event_data_t* evt_payload = (oxii_mqtt_event_data_t*)event_data;
+            handle_mesh_wifi_wakeup(evt_payload);
+            break;
+        }
+
         // ============== SỰ KIỆN QUẢN LÝ MESH ==============
         case OXII_MQTT_EVT_MESH_GET_LIST_NODE:
             tid_update_list_node_to_mqtt();
@@ -1222,6 +1233,27 @@ static void handle_ota_update(oxii_mqtt_event_data_t* evt_payload)
     }
 }
 
+static void handle_mesh_wifi_wakeup(oxii_mqtt_event_data_t* evt_payload)
+{
+    ESP_LOGW(TAG, "🔄 Nhận lệnh Wifi Wakeup");
+    // Parse Wifi Wakeup command với format JSON 
+    oxii_mqtt_mesh_wifi_wakeup_t wifi_wakeup_data = {0};
+    if (oxii_parse_json_mesh_wifi_wakeup_data((char*)evt_payload->data, evt_payload->len, &wifi_wakeup_data)) {
+        ESP_LOGI(TAG, "🔄 Nhận lệnh Wifi Wakeup: %d", wifi_wakeup_data.wifi_wakeup);
+    }   
+    // TODO: Xử lý lệnh Wifi Wakeup
+    if (wifi_wakeup_data.wifi_wakeup) {
+        oxii_wifi_wakeup(wifi_wakeup_data.addr, wifi_wakeup_data.wifi_wakeup);
+    }
+}
+
+static void oxii_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup)
+{
+    ESP_LOGI(TAG, "🔄 Wifi Wakeup: %d", addr);
+    
+    // Thông báo địa chỉ node được wakeup wifi qua Mesh
+    oxii_mesh_tid_control_wifi_wakeup(addr, wifi_wakeup);
+}
 
 
 // ============== HÀM SMART RETRY CHO MESH COMMANDS ==============

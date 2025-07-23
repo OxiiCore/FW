@@ -101,6 +101,13 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     memcpy(evt_payload.data, event->data, event->data_len);
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_OTA_UPDATE,
                                         &evt_payload, sizeof(size_t) + event->data_len, portMAX_DELAY);
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_WIFI_WAKEUP) == 0) {
+                    // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
+                    oxii_mqtt_event_data_t evt_payload = {0};
+                    evt_payload.len = event->data_len;
+                    memcpy(evt_payload.data, event->data, event->data_len);
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_WIFI_WAKEUP,
+                                        &evt_payload, sizeof(size_t) + event->data_len, portMAX_DELAY);
                 }
                 else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
                     // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý

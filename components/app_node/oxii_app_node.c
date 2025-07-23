@@ -23,12 +23,20 @@ static void node_operation_interval_timer_process(void);
 static uint32_t calculate_adaptive_alive_interval(uint16_t node_addr, uint8_t estimated_network_size);
 static uint8_t get_adaptive_alive_counter(void);
 
+static void app_node_init_wifi_mqtt_task(void *args);
+static void app_node_mqtt_event_handler(void* handler_args,
+                                        esp_event_base_t base,
+                                        int32_t event_id, 
+                                        void* event_data);
+static void app_node_handle_ota_update(oxii_mqtt_event_data_t* evt_payload);
+
 // ============== BIẾN QUẢN LÝ TRẠNG THÁI HỆ THỐNG ==============
 struct {
     bool is_sync_timestamp;
     bool is_timer_done;
     bool is_sync_device_info;
     bool is_sync_btn;
+    bool is_init_wifi_mqtt;
     uint32_t last_rx_tick;
     oxii_button_label_group_t btn_label_group;
 } node_flags = {0};
@@ -141,6 +149,7 @@ void oxii_app_node_task(void *args)
     ESP_LOGI(TAG, "🎯 Timer created: interval=%lu ms (adaptive=%lu ms)", 
              timer_interval, adaptive_interval);
     xTimerStart(operation_timer, 0);
+
     
     // 🚀 IMMEDIATE TIMESTAMP SYNC: Request timestamp ngay khi node boot
     // để đảm bảo cronjob có thời gian chính xác từ đầu
@@ -218,6 +227,14 @@ void oxii_app_node_task(void *args)
                 // Gateway có thể gửi network size info trong một số TID messages
                 // Điều này giúp node estimate network size để adjust behavior
             }
+        }
+
+        // Khởi tạo wifi và mqtt nếu có lệnh Wifi Wakeup
+        if (node_flags.is_init_wifi_mqtt) {
+            node_flags.is_init_wifi_mqtt = false;
+            xTaskCreatePinnedToCore(app_node_init_wifi_mqtt_task, 
+                                    "app_node_init_wifi_mqtt_task", 
+                                    1024*6, NULL, 5, NULL, 1);
         }
     }
 }
@@ -364,5 +381,148 @@ static uint8_t get_adaptive_alive_counter(void)
     return CHECK_ALIVE_COUNTER;  // Default (3 cycles)
 }
 
+// Khởi tạo wifi và mqtt
+static void app_node_init_wifi_mqtt_task(void *args)
+{
+    bool is_init_sntp = false;
+    esp_event_loop_handle_t shared_loop = NULL;
+    // Tạo loop để quản lý sự kiện từ MQTT broker
+    esp_event_loop_args_t loop_args = {
+            .queue_size = 10,
+            .task_name = "mqtt_event_loop",
+            .task_priority = uxTaskPriorityGet(NULL),
+            .task_stack_size = 4*1024,
+            .task_core_id = 1
+    };
+    esp_event_loop_create(&loop_args, &shared_loop);
+    esp_event_handler_register_with(shared_loop, OXII_MQTT_EVENTS,
+                                    ESP_EVENT_ANY_ID,
+                                    app_node_mqtt_event_handler, NULL);
+    oxii_wifi_manager_init();
+    EventBits_t ux_bit;
+    ux_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_STARTED_BIT, 
+                                                    pdFALSE,
+                                                    pdTRUE,
+                                                    portMAX_DELAY);
+    if (ux_bit & OXII_RADIO_EVT_WIFI_STARTED_BIT) {
+        esp_wifi_connect();
+    }
+    
+    while (1) 
+    {
+        ux_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT,
+                                            pdTRUE,
+                                            pdTRUE,
+                                            pdMS_TO_TICKS(5000)       
+                                        );
+        
+        if (ux_bit & OXII_RADIO_EVT_WIFI_DISCONNECTED_BIT) {
+            ESP_LOGW(TAG, "Mất kết nối WiFi");
+            esp_wifi_connect();
+            vTaskDelay(pdMS_TO_TICKS(5000));
+        }
 
+        ux_bit = oxii_radio_event_wait_bits(OXII_RADIO_EVT_WIFI_GOT_IP_BIT,
+                                            pdTRUE,
+                                            pdTRUE,
+                                            pdMS_TO_TICKS(10000)        
+                                        );
+        if (ux_bit & OXII_RADIO_EVT_WIFI_GOT_IP_BIT) {
+            if (!is_init_sntp) {
+                is_init_sntp = true;
+                ESP_LOGW(TAG, "Khởi tạo SNTP và MQTT khi có IP");
+                oxii_rtc_time_sntp_init();
+                vTaskDelay(pdMS_TO_TICKS(1000));
+                oxii_mqtt_manager_init(device_info->serial_number, shared_loop);
+            }
+        } 
+        
+    }
+}
+
+// ============== TRIỂN KHAI CÁC HÀM HỖ TRỢ SỰ KIỆN MQTT ==============
+static void app_node_mqtt_event_handler(void* handler_args,
+                                        esp_event_base_t base,
+                                        int32_t event_id, 
+                                        void* event_data)
+{
+    switch (event_id)
+    {
+        // ============== SỰ KIỆN KẾT NỐI ==============
+        case OXII_MQTT_EVT_CONNECTED: {
+            ESP_LOGI(TAG, "🟢 MQTT Connected - Services started");
+            oxii_ota_init();
+            break;
+        }
+
+        // ============== SỰ KIỆN NGẮT KẾT NỐI ==============
+        case OXII_MQTT_EVT_DISCONNECTED: {
+            ESP_LOGW(TAG, "🔴 MQTT Disconnected - Reset sync flags");
+            break;
+        }
+
+        // ============== SỰ KIỆN ĐIỀU KHIỂN THIẾT BỊ ==============
+        case OXII_MQTT_EVT_SWITCH_CONTROL: {
+            ESP_LOGI(TAG, "🟢 MQTT Switch Control");
+            break;
+        }
+
+        // ============== SỰ KIỆN KHÓA/MỞ CẢM ỨNG ==============
+        case OXII_MQTT_EVT_LOCK_TOUCH: {
+            ESP_LOGI(TAG, "🟢 MQTT Lock Touch");
+            break;
+        }
+
+        // ============== SỰ KIỆN OTA UPDATE ==============
+        case OXII_MQTT_EVT_OTA_UPDATE: {
+            oxii_mqtt_event_data_t* evt_payload = (oxii_mqtt_event_data_t*)event_data;
+            app_node_handle_ota_update(evt_payload);
+            break;
+        }
+
+        // ============== SỰ KIỆN QUẢN LÝ MESH ==============
+        case OXII_MQTT_EVT_MESH_GET_LIST_NODE:
+            ESP_LOGI(TAG, "🟢 MQTT Get List Node");
+            break;
+
+        case OXII_MQTT_EVT_MESH_COMMAND_TID: {
+            ESP_LOGI(TAG, "🟢 MQTT Command TID");
+            break;
+        }
+
+        // ============== SỰ KIỆN KHÔNG SỬ DỤNG/DỰ TRỮ ==============
+        case OXII_MQTT_EVT_SWITCH_WAKEUP:
+        case OXII_MQTT_EVT_WIFI_REPEATER:
+            ESP_LOGD(TAG, "📢 Sự kiện MQTT không sử dụng: %ld", event_id);
+            break;
+
+        default:
+            ESP_LOGW(TAG, "❓ Sự kiện MQTT không xác định: %ld", event_id);
+            break;
+    }
+}
+
+static void app_node_handle_ota_update(oxii_mqtt_event_data_t* evt_payload)
+{
+    ESP_LOGW(TAG, "🔄 Nhận lệnh OTA update");
+    // Parse OTA command với format JSON 
+    char esp_url[256] = {0};
+    char mcu_url[256] = {0};
+    char mcu2_url[256] = {0};
+    char esp_md5[64] = {0};
+    char mcu_md5[64] = {0};
+    char mcu2_md5[64] = {0};
+    
+    if (oxii_ota_parse_command((char*)evt_payload->data, esp_url, mcu_url, mcu2_url, 
+                                    esp_md5, mcu_md5, mcu2_md5)) {
+        if (oxii_ota_check_condition(esp_url, mcu_url, mcu2_url, esp_md5, mcu_md5, mcu2_md5)) {
+            
+            oxii_ota_create_ota_task();
+        }else {
+            ESP_LOGE(TAG, "❌ Kiểm tra điều kiện OTA thất bại");
+        }
+    } else {
+        ESP_LOGE(TAG, "❌ Không thể parse OTA command");
+    }
+}
 

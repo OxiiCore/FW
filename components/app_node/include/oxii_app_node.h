@@ -9,6 +9,10 @@
 #include "freertos/queue.h"
 
 #include "oxii_common.h"
+#include "oxii_radio_event.h"
+#include "oxii_wifi_manager.h"
+#include "oxii_mqtt_manager.h"
+#include "oxii_ota_manager.h"
 #include "oxii_database.h"
 #include "oxii_rtc_time.h"
 #include "oxii_ble_mesh_manager.h"

@@ -11,8 +11,12 @@ idf_component_register(
         database 
         rtc_time
         oxii_common
+        mqtt_manager
+        radio_event
+        wifi_manager
         app_mpack_data
         oxii_version
         oxii_voice
         oxii_button_led
+        ota_manager
 ) 

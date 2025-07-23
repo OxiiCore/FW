@@ -224,3 +224,58 @@ bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len,
     cJSON_Delete(root);
     return true;
 }
+//  DATA: {"d":{"adr":"4649","wifi_wakeUp":1}}
+bool oxii_parse_json_mesh_wifi_wakeup_data(const char *data, size_t len, 
+                                            oxii_mqtt_mesh_wifi_wakeup_t *wifi_wakeup_data)
+{
+    if (!data || !wifi_wakeup_data || len == 0) {
+        ESP_LOGW(TAG, "Dữ liệu JSON rỗng hoặc tham số không hợp lệ");
+        return false;
+    }
+
+    char json_str[1024] = {0};  // Tăng buffer size để chứa 100 nodes
+    size_t copy_len = len < sizeof(json_str) - 1 ? len : sizeof(json_str) - 1;
+    memcpy(json_str, data, copy_len);
+    json_str[copy_len] = '\0';
+
+    cJSON *root = cJSON_Parse(json_str);
+    if (!root) {
+        ESP_LOGE(TAG, "❌ JSON parse failed");  
+        return false;
+    }
+
+    cJSON *d_obj = cJSON_GetObjectItem(root, "d");
+    cJSON *target_obj = NULL;
+    
+    if (d_obj != NULL && cJSON_IsObject(d_obj)) {
+        // Trường hợp có trường "d" 
+        target_obj = d_obj;
+    } else {
+        // Trường hợp không có trường "d"
+        target_obj = root;
+    }
+
+    // Parse địa chỉ
+    cJSON *adr_obj = cJSON_GetObjectItem(target_obj, "adr");
+    if (adr_obj && (cJSON_IsString(adr_obj) || cJSON_IsNumber(adr_obj))) {
+        int adr_value = cJSON_IsString(adr_obj) ? atoi(adr_obj->valuestring) : adr_obj->valueint;
+        wifi_wakeup_data->addr = (uint16_t)adr_value;
+    } else {
+        ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải số");
+        cJSON_Delete(root);
+        return false;
+    }
+
+    // Parse wifi_wakeup
+    cJSON *wifi_wakeup_obj = cJSON_GetObjectItem(target_obj, "wifi_wakeUp");
+    if (wifi_wakeup_obj && cJSON_IsNumber(wifi_wakeup_obj)) {
+        wifi_wakeup_data->wifi_wakeup = (uint8_t)wifi_wakeup_obj->valueint;
+    } else {
+        ESP_LOGW(TAG, "⚠️ Không có 'wifi_wakeUp' hoặc không phải số");
+        cJSON_Delete(root);
+        return false;
+    }
+
+    cJSON_Delete(root);
+    return true;
+}

@@ -41,6 +41,8 @@ extern "C" {
 #define OXII_MQTT_TOPIC_VERSION_FW          "f_version"
 #define OXII_MQTT_TOPIC_UPDATE_MODEL        "model"
 
+#define OXII_MQTT_TOPIC_MESH_WIFI_WAKEUP    "bleMeshWifiWakeUp"
+
 
 // AWS MQTT Configuration
 // Đây là END-POINT của STG, bản PRODUCT sẽ khác
@@ -86,6 +88,7 @@ typedef enum {
     OXII_MQTT_EVT_IR_CONFIG,            // Server gửi cấu hình IR (dữ liệu phức tạp)
     OXII_MQTT_EVT_IR_SEND,              // Server gửi lệnh IR đơn giản (IRsend)
     OXII_MQTT_EVT_OTA_UPDATE,           // Server gửi lệnh OTA update
+    OXII_MQTT_EVT_MESH_WIFI_WAKEUP,     // Server gửi lệnh Wifi Wakeup
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
     OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
     OXII_MQTT_EVT_MESH_TID_ONOFF,       // Server gửi lệnh điều khiển

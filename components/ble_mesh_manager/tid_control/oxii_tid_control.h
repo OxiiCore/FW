@@ -34,6 +34,9 @@ void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, uint8_t label, uint8_
 // Gửi lệnh cài đặt bật/tắt theo nhãn 
 void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t btn_id);
 
+// Gửi lệnh Wifi Wakeup tới node
+void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup);
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

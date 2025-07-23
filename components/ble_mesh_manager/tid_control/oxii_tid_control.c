@@ -39,6 +39,15 @@ void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
 }
 
+// Gửi lệnh Wifi Wakeup tới node
+void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup)
+{
+    uint8_t data[] = {TID_CTRL_WIFI_WAKEUP, OXII_MESH_FLAG_UNACK, wifi_wakeup};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
+
 /***************************************************************
  *                      DÀNH CHO NODE
  * ************************************************************/
