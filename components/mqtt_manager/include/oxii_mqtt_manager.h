@@ -36,6 +36,11 @@ extern "C" {
 #define OXII_MQTT_TOPIC_MESH_CONTROL        "bleMeshControl"     // Gửi lệnh TID lên server
 #define OXII_MQTT_TOPIC_MESH_CONFIRM_PROV   "provisioning_mesh"
 
+#define OXII_MQTT_TOPIC_OTA_UPDATE          "UF" // Update Firmware
+#define OXII_MQTT_TOPIC_PROGRESS_UPDATE_FW  "processUpdateFirmware"
+#define OXII_MQTT_TOPIC_VERSION_FW          "f_version"
+#define OXII_MQTT_TOPIC_UPDATE_MODEL        "model"
+
 
 // AWS MQTT Configuration
 // Đây là END-POINT của STG, bản PRODUCT sẽ khác
@@ -66,7 +71,7 @@ typedef struct {
 
 typedef struct {
     size_t len;
-    uint8_t data[256];
+    uint8_t data[700];
 } oxii_mqtt_event_data_t;
 
 ESP_EVENT_DECLARE_BASE(OXII_MQTT_EVENTS);
@@ -80,6 +85,7 @@ typedef enum {
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
     OXII_MQTT_EVT_IR_CONFIG,            // Server gửi cấu hình IR (dữ liệu phức tạp)
     OXII_MQTT_EVT_IR_SEND,              // Server gửi lệnh IR đơn giản (IRsend)
+    OXII_MQTT_EVT_OTA_UPDATE,           // Server gửi lệnh OTA update
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
     OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
     OXII_MQTT_EVT_MESH_TID_ONOFF,       // Server gửi lệnh điều khiển
@@ -94,7 +100,6 @@ void oxii_mqtt_manager_init(char *client_id, esp_event_loop_handle_t evt_loop);
 
 // Đẩy trạng thái nút nhấn của mạng Mesh
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff);
-
 
 
 // Đẩy trạng thái của Switch
@@ -137,6 +142,15 @@ void oxii_mqtt_publish_mesh_list_node_info(char *net_key, char *app_key, time_t 
 
 void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
                                     int32_t value, uint16_t addr);
+
+// Đẩy trạng thái OTA
+void oxii_mqtt_publish_state_update_firmware(char *data_send);
+
+// Đẩy thông tin version firmware
+void oxii_mqtt_publish_version_firmware(uint16_t hardver, uint16_t commonVer, uint16_t firmver, uint16_t mcuFirmver, uint16_t mcu2Firmver);
+
+// Đẩy thông tin model
+void oxii_mqtt_publish_model(uint8_t localId, uint8_t model);
 
 /**
  * @brief Parse JSON string chứa dữ liệu IR config

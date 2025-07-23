@@ -8,6 +8,9 @@
 extern "C" {
 #endif
 
+#define VOICE_RES_PIN       GPIO_NUM_21
+#define VOICE_MD_PIN        GPIO_NUM_19
+
 // Enum cho các MapID của voice command
 typedef enum {
     VOICE_MAP_ID_TRIGGER = -1,  // trigger: ô xi, ô xy...
@@ -58,6 +61,55 @@ void oxii_voice_sync_button_labels(uint8_t *btn_labels);
 
 // Hàm tìm button theo label từ cache
 void oxii_voice_find_button_by_label(uint8_t target_label, uint8_t *array);
+
+// Hàm khởi tạo pin
+void oxii_voice_pin_init(void);
+
+// Hàm khởi tạo pin
+void oxii_voice_pin_deinit(void);
+
+// Hàm vào chế độ boot
+void oxii_voice_boot_mode_entry(void);
+
+// Hàm thoát chế độ boot
+void oxii_mcu_voice_boot_mode_release(bool status);
+
+// Hàm xóa dữ liệu UART
+void oxii_voice_uart_flush_input(void);
+
+// Hàm đồng bộ
+bool oxii_voice_synchonous(void);
+
+// Hàm hỏi thông tin
+bool oxii_voice_inquiry(void);
+
+// Hàm thay đổi baud rate
+bool oxii_voice_change_baud(uint32_t baud);
+
+// Hàm thay đổi baud rate
+void oxii_voice_change_to(uint32_t baud, bool status);
+
+// Hàm lấy signature
+bool oxii_voice_get_signature(void);
+
+// Hàm lấy area info
+bool oxii_voice_get_area_info(void);
+
+// Hàm xóa command
+bool oxii_voice_erase_command(void);
+
+// Hàm kiểm tra dữ liệu
+bool oxii_voice_check_data(void);
+
+// Hàm gửi command
+bool oxii_voice_command_send_data(void);
+
+
+
+// Hàm thoát chế độ boot
+void oxii_voice_boot_mode_release(bool status);
+
+uint8_t oxii_voice_checksum(uint8_t* buf, uint16_t length);
 
 #ifdef __cplusplus
 }

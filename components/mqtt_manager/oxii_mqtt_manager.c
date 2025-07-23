@@ -94,8 +94,14 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_GET_LIST_NODE) == 0) {
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_GET_LIST_NODE,
                                         NULL, 0, portMAX_DELAY);
-                } 
-                // Mới thêm
+                } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_OTA_UPDATE) == 0) {
+                    // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
+                    oxii_mqtt_event_data_t evt_payload = {0};
+                    evt_payload.len = event->data_len;
+                    memcpy(evt_payload.data, event->data, event->data_len);
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_OTA_UPDATE,
+                                        &evt_payload, sizeof(size_t) + event->data_len, portMAX_DELAY);
+                }
                 else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
                     // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
                     oxii_mqtt_event_data_t evt_payload = {0};
@@ -254,8 +260,38 @@ void oxii_mqtt_publish_mesh_tid_msg(char *net_key, char *app_key, uint8_t tid,
     sprintf(data, "{\"d\":{\"net_key\":\"%s\",\"app_key\":\"%s\",\"tid\":%d,\"val\":%ld,\"node\":%d}}",
                     net_key, app_key, tid, value, addr);
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_SMARTHIZ);
-    printf(data);
-    printf("\r\n");
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
+void oxii_mqtt_publish_state_update_firmware(char *data_send)
+{
+    char topic[65] = {0};
+    char data[150] = {0};
+
+    sprintf(data, "{\"d\":%s}", data_send);
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_PROGRESS_UPDATE_FW, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
+void oxii_mqtt_publish_version_firmware(uint16_t hardver, uint16_t commonVer, uint16_t firmver, uint16_t mcuFirmver, uint16_t mcu2Firmver)
+{
+    char topic[65] = {0};
+    char data[250] = {0};
+
+    sprintf((char*)data,"{\"d\":{\"seriNumber\":\"%s\",\"hardwareVerOfFirm\":\"%d\",\"commonVer\":\"%d\",\"firmwareVersion\":\"%d\",\"mcuFirmVer\":\"%d\",\"mcu2Firmver\":\"%d\"}}",
+            device_serial, hardver, commonVer, firmver, mcuFirmver, mcu2Firmver);
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_VERSION_FW, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
+void oxii_mqtt_publish_model(uint8_t localId, uint8_t model)
+{
+    char topic[65] = {0};
+    char data[150] = {0};
+
+    sprintf(data, "{\"d\":%d}", model);
+    oxii_mqtt_create_publish_topic(device_serial, localId, OXII_MQTT_TOPIC_UPDATE_MODEL, topic, OXII_MQTT_VERSION_SMARTHIZ);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
@@ -369,6 +405,7 @@ static int oxii_parse_to_child_topic(const char *topic,
 
     int part_index = 0;
     size_t start = 0;
+    bool is_short_format = false;
 
     for (size_t i = 0; i <= topic_len; ++i) {
         if (i == topic_len || topic[i] == '/') {
@@ -383,24 +420,37 @@ static int oxii_parse_to_child_topic(const char *topic,
                         info->device_id[len] = '\0';
                     }
                     break;
-                case 4: // phải là "CP" hoặc "CC"
-                    if (len != 2) {
-                        return -2; // Độ dài không hợp lệ
+                case 4: // Có thể là "CP"/"CC" hoặc func_name (trong format ngắn)
+                    if (len == 2 && segment[0] == 'C') {
+                        if (segment[1] == 'C') {
+                            return 1; // Return ngay nếu là CC
+                        }
+                        if (segment[1] == 'P') {
+                            // Format dài: d/device_id/.../CP/cp_id/func_name
+                            break;
+                        }
                     }
-                    if (segment[0] == 'C' && segment[1] == 'C') {
-                        return 1; // Return ngay nếu là CC
-                    }
-                    if (!(segment[0] == 'C' && segment[1] == 'P')) {
-                        return -2; // Không phải CP, bỏ qua
+                    // Format ngắn: d/device_id/s/version/func_name
+                    if (len < sizeof(info->func_name)) {
+                        memcpy(info->func_name, segment, len);
+                        info->func_name[len] = '\0';
+                        is_short_format = true;
                     }
                     break;
-                case 5: // cp_id
+                case 5: // cp_id (chỉ trong format dài) hoặc func_name (trong format ngắn)
+                    if (is_short_format) {
+                        // Đã xử lý func_name ở case 4
+                        break;
+                    }
                     if (len < sizeof(info->cp_id)) {
                         memcpy(info->cp_id, segment, len);
                         info->cp_id[len] = '\0';
                     }
                     break;
-                case 6: // func_name
+                case 6: // func_name (chỉ trong format dài)
+                    if (is_short_format) {
+                        break;
+                    }
                     if (len < sizeof(info->func_name)) {
                         memcpy(info->func_name, segment, len);
                         info->func_name[len] = '\0';
@@ -416,8 +466,13 @@ static int oxii_parse_to_child_topic(const char *topic,
     }
 
     // Kiểm tra các phần bắt buộc đã được gán
-    if (info->device_id[0] == '\0' || info->cp_id[0] == '\0' || info->func_name[0] == '\0') {
+    if (info->device_id[0] == '\0' || info->func_name[0] == '\0') {
         return -3; // Thiếu phần cần thiết
+    }
+
+    // Trong format ngắn, cp_id có thể rỗng
+    if (!is_short_format && info->cp_id[0] == '\0') {
+        return -3; // Thiếu cp_id trong format dài
     }
 
     return 0;

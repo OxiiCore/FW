@@ -272,3 +272,4 @@ void oxii_database_erase_all_mesh_data(void)
     
     ESP_LOGW("DATABASE", "🎉 Đã xóa TOÀN BỘ mesh data! Device sẵn sàng cho onboard mới.");
 }
+

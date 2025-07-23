@@ -3,6 +3,7 @@
 #include "oxii_network_config.h"
 #include "esp_heap_caps.h"
 #include "oxii_ble_manager.h"
+#include "oxii_ota_manager.h"
 
 #if defined(OXII_SUPPORT_VOICE)
 #include "oxii_voice.h"
@@ -27,6 +28,7 @@ static void handle_mqtt_connected(void);
 static void handle_mqtt_disconnected(void);
 static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
+static void handle_ota_update(oxii_mqtt_event_data_t* evt_payload);
 
 // ============== CÁC HÀM HỖ TRỢ SỰ KIỆN BLUETOOTH ==============
 static void bluetooth_monitor_task(void *args);
@@ -1092,9 +1094,11 @@ static void app_mqtt_event_handler(void* handler_args,
         // ============== SỰ KIỆN KẾT NỐI ==============
         case OXII_MQTT_EVT_CONNECTED: {
             handle_mqtt_connected();
+            oxii_ota_init();
             break;
         }
 
+        // ============== SỰ KIỆN NGẮT KẾT NỐI ==============
         case OXII_MQTT_EVT_DISCONNECTED: {
             handle_mqtt_disconnected();
             break;
@@ -1107,9 +1111,17 @@ static void app_mqtt_event_handler(void* handler_args,
             break;
         }
 
+        // ============== SỰ KIỆN KHÓA/MỞ CẢM ỨNG ==============
         case OXII_MQTT_EVT_LOCK_TOUCH: {
             uint8_t value = *((uint8_t *)event_data);
             handle_lock_touch(value);
+            break;
+        }
+
+        // ============== SỰ KIỆN OTA UPDATE ==============
+        case OXII_MQTT_EVT_OTA_UPDATE: {
+            oxii_mqtt_event_data_t* evt_payload = (oxii_mqtt_event_data_t*)event_data;
+            handle_ota_update(evt_payload);
             break;
         }
 
@@ -1184,6 +1196,30 @@ static void handle_lock_touch(uint8_t value)
 {
     oxii_button_led_lock((bool)value);
     oxii_mqtt_publish_switch_lock(value);
+}
+
+static void handle_ota_update(oxii_mqtt_event_data_t* evt_payload)
+{
+    ESP_LOGW(TAG, "🔄 Nhận lệnh OTA update");
+    // Parse OTA command với format JSON 
+    char esp_url[256] = {0};
+    char mcu_url[256] = {0};
+    char mcu2_url[256] = {0};
+    char esp_md5[64] = {0};
+    char mcu_md5[64] = {0};
+    char mcu2_md5[64] = {0};
+    
+    if (oxii_ota_parse_command((char*)evt_payload->data, esp_url, mcu_url, mcu2_url, 
+                                    esp_md5, mcu_md5, mcu2_md5)) {
+        if (oxii_ota_check_condition(esp_url, mcu_url, mcu2_url, esp_md5, mcu_md5, mcu2_md5)) {
+            
+            oxii_ota_create_ota_task();
+        }else {
+            ESP_LOGE(TAG, "❌ Kiểm tra điều kiện OTA thất bại");
+        }
+    } else {
+        ESP_LOGE(TAG, "❌ Không thể parse OTA command");
+    }
 }
 
 

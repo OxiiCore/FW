@@ -1,5 +1,6 @@
 #include "oxii_voice.h"
 #include "driver/uart.h"
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -153,7 +154,7 @@ void oxii_voice_init(void)
                  GPIO_NUM_17,
                  UART_PIN_NO_CHANGE,
                  UART_PIN_NO_CHANGE);
-    xTaskCreatePinnedToCore(uart_voice_rx_task, "uart_voice_rx_task", 3*1024, NULL, 5, NULL, 1);
+    xTaskCreatePinnedToCore(uart_voice_rx_task, "uart_voice_rx_task", 3*1024, NULL, 4, NULL, 1);
 }
 
 void oxii_voice_get_ra_info(void)
@@ -168,6 +169,53 @@ void oxii_voice_send_data(char *data, size_t len)
     }
 }
 
+bool oxii_voice_receive_ok(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut, uint16_t lenExpect)
+{
+    uint16_t timeOutCount = 1000;
+    bool ret;
+    ret = true;
+    uint16_t len = 0;
+
+    /* ---- Store the received data ---- */
+    while (len < lenExpect)
+    {
+        uart_get_buffered_data_len(UART_NUM_1, (size_t*)&len);
+        vTaskDelay(3/portTICK_PERIOD_MS);
+        timeOutCount--;
+
+        if (timeOutCount == 0)
+        {
+            len = uart_read_bytes(UART_NUM_1, bufout, bufsize, 0);
+            ESP_LOGE(TAG, "Timeout Recsize: len %d, time %d\n", len, timeOutCount);
+            return false;
+        }
+    }
+    
+    len = uart_read_bytes(UART_NUM_1, bufout, bufsize, 0);
+    // log_buf_mcuRsp(bufout, len);
+
+    if (len != lenExpect) return false;
+
+    //0-sod, 1-lenH, 2- lenL, 3-RSPCOM, 4..., SUM, ETX
+    if (bufout[0] != 0x81 || bufout[len - 1] != 0x03) return false;
+
+    uint8_t cks = oxii_voice_checksum(bufout + 1, len - 3);
+    cks = cks + bufout[len - 2];
+    if (cks != 0) return false;
+
+    *lenCoreBslOut = ((uint16_t)bufout[1] << 8) + bufout[2];
+    return (ret);
+}
+
+uint8_t oxii_voice_checksum(uint8_t* buf, uint16_t length)
+{
+    uint8_t cks = 0;
+    for (uint16_t i = 0; i < length; i++)
+    {
+        cks += buf[i];
+    }
+    return (uint8_t)cks;
+}
 // Hàm để app_main lấy voice command đã parse
 bool oxii_voice_get_command(oxii_voice_command_t *cmd, uint32_t timeout_ms)
 {
@@ -198,4 +246,159 @@ void oxii_voice_find_button_by_label(uint8_t target_label, uint8_t *array)
             array[i] = 1;
         }
     }
+}
+
+// Hàm khởi tạo pin
+void oxii_voice_pin_init(void)
+{
+    gpio_config_t io_conf = {0};
+    io_conf.intr_type = GPIO_INTR_DISABLE;
+    io_conf.mode = GPIO_MODE_OUTPUT;
+    io_conf.pin_bit_mask = (1ULL << VOICE_RES_PIN) | (1ULL << VOICE_MD_PIN);
+    io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
+    gpio_config(&io_conf);    
+    gpio_set_level(VOICE_MD_PIN, 1);
+    gpio_set_level(VOICE_RES_PIN, 1);
+    ESP_LOGW(TAG, "🔄 Voice pin init");
+}
+
+// Hàm hủy khởi tạo pin
+void oxii_voice_pin_deinit(void)
+{
+    gpio_reset_pin(VOICE_RES_PIN);
+    gpio_reset_pin(VOICE_MD_PIN);
+    ESP_LOGW(TAG, "🔄 Voice pin deinit");
+}
+
+// Hàm vào chế độ boot
+void oxii_voice_boot_mode_entry(void)
+{
+    ESP_LOGW(TAG, "🔄 Voice boot mode entry");
+    gpio_set_level(VOICE_MD_PIN, 0);
+    gpio_set_level(VOICE_RES_PIN, 0);
+    vTaskDelay(10/portTICK_PERIOD_MS); 
+    gpio_set_level(VOICE_RES_PIN, 1);           /* RES# = 1 */
+    vTaskDelay(10/portTICK_PERIOD_MS);
+}
+
+// Hàm thoát chế độ boot
+void oxii_mcu_voice_boot_mode_release(bool status)
+{
+    ESP_LOGW(TAG, "🔄 Voice boot mode release");
+    gpio_set_level(VOICE_MD_PIN, 1);            /* MD = high : single chip mode */
+    gpio_set_level(VOICE_RES_PIN, 0);           /* RES# = 0 */
+    vTaskDelay(10/portTICK_PERIOD_MS);          /* Wait for 10ms over */
+    gpio_set_level(VOICE_RES_PIN, 1);           /* RES# = 1 */
+}
+
+// Hàm xóa dữ liệu UART
+void oxii_voice_uart_flush_input(void)
+{
+    uart_flush_input(UART_NUM_1);
+}
+
+// Hàm đồng bộ
+bool oxii_voice_synchonous(void)
+{
+    oxii_voice_boot_mode_entry();
+    oxii_voice_uart_flush_input();
+    ESP_LOGW(TAG, "Synchonous Prepare...");
+    vTaskDelay(100/portTICK_PERIOD_MS);
+    return true;
+}
+
+// Hàm hỏi thông tin
+bool oxii_voice_inquiry(void)
+{
+    ESP_LOGW(TAG, "🔄 Voice inquiry");
+    uint8_t fr[6] = {0x01, 0x00, 0x01, 0x00, 0xFF, 0x03};
+    oxii_voice_send_data((char*)fr, 6);
+    uart_wait_tx_done(UART_NUM_1, 10/portTICK_PERIOD_MS);
+    
+    uint8_t buf[7] = {0xFF};
+    uint16_t lenCore;
+    if (oxii_voice_receive_ok((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+
+    if (buf[3] == 0x00 && buf[4] == 0x00) return true;
+    else return false;
+}
+
+// Hàm thay đổi baud rate
+bool oxii_voice_change_baud(uint32_t baud)
+{
+    uint8_t fr[10] = {0x01, 0x00, 0x05, 0x34, 0x00, 0x00, 0x25, 0x80, 0x22, 0x03};
+    fr[4] = baud >> 24;
+    fr[5] = baud >> 16;
+    fr[6] = baud >> 8;
+    fr[7] = baud;
+    fr[8] = 0 - oxii_voice_checksum(&fr[1], 7);
+    oxii_voice_send_data((char*)fr, 10);
+    uart_wait_tx_done(UART_NUM_1, 10/portTICK_PERIOD_MS);
+
+    uint8_t buf[7] = {0xFF};
+    uint16_t lenCore;
+    if (oxii_voice_receive_ok((uint8_t*)buf, 7, &lenCore, 7) == false) return false;
+
+    if (buf[3] == 0x34 && buf[4] == 0x00) return true;
+    else return false;
+}
+
+void oxii_voice_change_to(uint32_t baud, bool status)
+{
+    vTaskDelay(52/portTICK_PERIOD_MS);          /* Wait for 52ms over */
+    uart_set_baudrate(UART_NUM_1, baud);
+}
+
+bool oxii_voice_get_signature(void)
+{
+    uint8_t fr[6] = {0x01, 0x00, 0x01, 0x3A, 0xC5, 0x03};
+    oxii_voice_send_data((char*)fr, 6);
+    uart_wait_tx_done(UART_NUM_1, 10/portTICK_PERIOD_MS);
+
+    uint8_t buf[18] = {0xFF};
+    uint16_t lenCore;
+    if (oxii_voice_receive_ok((uint8_t*)buf, 18, &lenCore, 18) == false) return false;
+
+    if (buf[3] == 0x3A) 
+    {
+        ESP_LOGW(TAG, "🔄 Voice get signature");
+        return true;
+    }
+    else return false;
+}
+
+bool oxii_voice_get_area_info(void)
+{
+    // Implementation if needed
+    return true;
+}
+
+bool oxii_voice_erase_command(void)
+{
+    // Implementation if needed
+    return true;
+}
+
+bool oxii_voice_command_send_data(void)
+{
+    // Implementation if needed
+    return true;
+}
+
+bool oxii_voice_check_data(void)
+{
+    // Implementation if needed
+    return true;
+}
+
+
+void oxii_voice_boot_mode_release(bool status)
+{
+    uart_flush_input(UART_NUM_1);
+
+    oxii_voice_change_to(115200, false);
+    
+    oxii_mcu_voice_boot_mode_release(status);
+    oxii_voice_pin_deinit();
 }

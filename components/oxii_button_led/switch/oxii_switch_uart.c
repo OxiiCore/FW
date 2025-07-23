@@ -474,7 +474,7 @@ static void oxii_process_touch_command(const oxii_touch_data_t* cmd)
                     // Đặt bit
                     touch_command.button_state |= (1 << bit_pos);
                 }
-                ESP_LOGI(TAG, "Nút nhấn %d trạng thái %d", cmd->value1, cmd->value2);
+                ESP_LOGI(TAG, "👆 Nút nhấn %d trạng thái %d", cmd->value1, cmd->value2);
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_LOCK_TOUCH) == 0) {
                 touch_command.is_lock = cmd->value1;
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_RESTORE_MODE) == 0) {

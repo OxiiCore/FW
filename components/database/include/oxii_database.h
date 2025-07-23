@@ -12,7 +12,7 @@ extern "C" {
 #define OXII_DATABASE_NAME_SPACE_GENERAL    "DEVICE_GENARAL"
 
 #define OXII_DATABASE_KEY_OLD_DEVICE_INFO   "InfoIdPassword"    // lấy theo kiểu cũ, để đẩy vào kiểu mới
-#define OXII_DATABASE_KEY_NEW_DEVICE_INFO   "DEVICE_INFO"
+#define OXII_DATABASE_KEY_NEW_DEVICE_INFO   "DEVICE_INFO"       // lấy theo kiểu mới
 
 #define OXII_DATABASE_KEY_USER_ID           "USER_ID"           // 16-bit
 #define OXII_DATABASE_KEY_HARD_RST          "HARD_RST"          // hard reset
@@ -30,9 +30,12 @@ extern "C" {
 #define OXII_DATABASE_NAME_SPACE_CRONJOB    "CRONJOB"           // Space này chứa danh sách cronjob của thiết bị
                                                                 // Hiện tại tối đa 10 cronjob
                                                                 // Key là index của cronjob (CRONJOB_0, CRONJOB_1, ...)
-#define OXII_DATABASE_KEY_BTN_LABEL_GROUP   "LABEL_GROUP"      // Chứa label và group của nút nhấn
+#define OXII_DATABASE_KEY_BTN_LABEL_GROUP   "LABEL_GROUP"       // Chứa label và group của nút nhấn
 
-
+#define OXII_DATABASE_NAME_VERSION_FW_OLD   "VERSION_FW_OLD"
+#define OXII_DATABASE_NAME_VERSION_FW_ESP   "VERSION_FW_ESP"
+#define OXII_DATABASE_NAME_CONFIRM_END_OTA  "CONFIRM_END_OTA"
+#define OXII_DATABASE_KEY_UPDATE_FW_OLD     "UPDATE_FW"
 
 
 

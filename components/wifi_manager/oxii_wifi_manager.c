@@ -109,6 +109,8 @@ void oxii_wifi_manager_init(void)
                                 NULL);
     // Start WiFi
     esp_wifi_start();
+    
+    ESP_LOGW(TAG, "Khởi tạo WiFi thành công");
 }
 
 void oxii_wifi_manager_scan(void)

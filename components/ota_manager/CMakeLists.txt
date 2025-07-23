@@ -1,0 +1,20 @@
+idf_component_register(
+    SRCS 
+        "oxii_ota_manager.c"
+    INCLUDE_DIRS 
+        "include"
+    REQUIRES
+        log
+        mqtt
+        esp_http_client
+        esp-tls
+        app_update
+        json
+        esp_system
+        esp_partition
+        mbedtls
+        oxii_version
+        database
+        mqtt_manager
+        oxii_voice
+) 
