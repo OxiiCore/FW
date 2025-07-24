@@ -762,10 +762,10 @@ static void app_parse_mesh_json_data(char *json_string, size_t length)
                         oxii_ble_mesh_sync_model_group_subscriptions(btn_label_group.btn_label, ARRAY_SIZE(btn_label_group.btn_label));
                         
                         
- #if defined(OXII_SUPPORT_VOICE)
+                        #if defined(OXII_SUPPORT_VOICE)
                         // Đồng bộ button labels cho voice
                         oxii_voice_sync_button_labels(btn_label_group.btn_label);
-#endif
+                        #endif
                         
                         ESP_LOGI(TAG, "Cập nhật nhãn %d cho nút %d", tid_data.cmd[0], tid_data.cmd[1]);
                     }

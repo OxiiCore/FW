@@ -33,6 +33,7 @@ static const tid_handler_map_t tid_handler_map[] = {
     {TID_SYSTEM_DEVICE_INFO, handle_device_info},
     {TID_CTRL_ONOFF_LABEL_SYNC, handle_onoff_label_sync},
     {TID_SYSTEM_CRONJOB_SET, handle_cronjob_set},
+    {TID_CTRL_ONOFF_LABEL_SET, handle_onoff_label_set},
 };
 
 #define TID_HANDLER_MAP_SIZE (sizeof(tid_handler_map) / sizeof(tid_handler_map[0]))
@@ -465,6 +466,13 @@ void handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg)
     // Reuse existing handle_mesh_set_cronjob function from app_gateway
     extern void handle_mesh_set_cronjob(const char* json_data, size_t length);
     handle_mesh_set_cronjob(buffer, json_length);
+}
+
+void handle_onoff_label_set(ble_mesh_tx_rx_msg_t *msg)
+{
+    ESP_LOGI("TID_HANDLER", "🔍 DEBUG: Nhận lệnh onoff label set từ node %d, length=%d", msg->addr, msg->length);  
+
+    oxii_mqtt_publish_mesh_confirm_tid(msg->addr, TID_CTRL_ONOFF_LABEL_SET, 0);
 }
 
 // ===== Bảng ánh xạ TID với các handler tương ứng =====
