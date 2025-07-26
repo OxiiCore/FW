@@ -34,7 +34,7 @@ static const tid_handler_map_t tid_handler_map[] = {
     {TID_CTRL_ONOFF_LABEL_SYNC, handle_onoff_label_sync},
     {TID_SYSTEM_CRONJOB_SET, handle_cronjob_set},
     {TID_CTRL_ONOFF_LABEL_SET, handle_onoff_label_set},
-    {TID_CTRL_ONOFF_GROUP_SET, handle_onoff_group_sync},
+    {TID_CTRL_ONOFF_GROUP_SYNC, handle_onoff_group_sync},
 };
 
 #define TID_HANDLER_MAP_SIZE (sizeof(tid_handler_map) / sizeof(tid_handler_map[0]))
@@ -483,15 +483,19 @@ void handle_onoff_group_sync(ble_mesh_tx_rx_msg_t *msg)
         uint16_t group = (msg->data[2] << 8) | msg->data[3];
         uint8_t state = msg->data[4];
         
-        for (size_t i = 0; i < oxii_button_led_get_max_button(); ++i) {
-            if (btn_label_group.btn_group[i] == group) {
-                // Cập nhật trạng thái của nút nhấn theo nhãn
-                oxii_button_led_set_switch_state(i + 1, state);
-                gateway[0].button_state &= ~(0x01 << i); // Xóa bit cũ
-                gateway[0].button_state |= (state << i); // Đặt bit mới
-                vTaskDelay(pdMS_TO_TICKS(30));
+        // Tìm trong btn_label_group.btn_group
+        for (size_t i = 0; i < 4; ++i) {
+            for (size_t j = 0; j < 4; ++j) {
+                if (btn_label_group.btn_group[i][j] == group) {
+                    // Cập nhật trạng thái của nút nhấn theo group
+                    oxii_button_led_set_switch_state(i + 1, state);
+                    gateway[0].button_state &= ~(0x01 << i); // Xóa bit cũ
+                    gateway[0].button_state |= (state << i); // Đặt bit mới
+                    vTaskDelay(pdMS_TO_TICKS(30));
+                }
             }
         }
+
         oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
     }
 }

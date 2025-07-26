@@ -26,7 +26,7 @@ void oxii_database_reset_default(void)
     oxii_database_write_mesh_node_list(list);
     oxii_button_label_group_t btn_label_group = {
         .btn_label = {1, 1, 1, 1},       // Nhãn nút mặc định là đèn
-        .btn_group = {0, 0, 0, 0},       // Nhóm nút
+        .btn_group = {{0,0,0,0}, {0,0,0,0}, {0,0,0,0}, {0,0,0,0}},       // Nhóm nút
     };
     oxii_database_write_btn_label_group(btn_label_group);
 }

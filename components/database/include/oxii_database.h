@@ -112,7 +112,7 @@ typedef struct {
 // HOT_COLD_SHOWER_LABEL   = 5,     // Nước nóng lạnh
 typedef struct {
     uint8_t btn_label[4];      // Chứa label của nút
-    uint16_t btn_group[16];     // Chứa group của nút tối đa 16 group
+    uint16_t btn_group[4][4];  // Chứa group của nút tối đa 16 group
 } oxii_button_label_group_t;
 
 void oxii_database_init(void);

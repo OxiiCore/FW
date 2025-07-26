@@ -35,7 +35,7 @@ void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, uint8_t label, uint8_
 void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t btn_id);
 
 // Gửi lệnh bật/tắt theo group
-void oxii_mesh_tid_control_onoff_group_set(uint16_t addr, uint16_t group, uint8_t state);
+void oxii_mesh_tid_control_onoff_group_sync(uint16_t addr, uint16_t group, uint8_t state);
 
 // Gửi lệnh Wifi Wakeup tới node
 void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup);
