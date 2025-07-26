@@ -620,21 +620,45 @@ void oxii_ble_mesh_init(char *device_name, oxii_onboard_process_t ob_process)
     }
 }
 
-void oxii_ble_mesh_subcribe_group_addr(uint16_t group_addr)
+void oxii_ble_mesh_subcribe_group_addr(uint16_t addr, uint16_t group_addr)
 {
     esp_ble_mesh_model_subscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
                                             OXII_MESH_MODEL_ID_SERVER,
                                             group_addr);
 }
 
+void oxii_ble_mesh_unsubcribe_group_addr(uint16_t addr, uint16_t group_addr)
+{
+    esp_ble_mesh_model_unsubscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
+                                            OXII_MESH_MODEL_ID_SERVER,
+                                            group_addr);
+}
+
 void oxii_ble_mesh_print_subcribed_to_group(void)
 {
+    ESP_LOGI("Group đã Sub", "=== CURRENT SUBSCRIPTIONS ===");
     for (size_t i = 0; i < ARRAY_SIZE(oxii_models[0].groups); i++) {
         if (oxii_models[0].groups[i] == 0) {
             continue;;
         }
-        ESP_LOGI("Group đã Sub", "%d: 0x%04X", i+1, oxii_models[0].groups[i]);
+        
+        // 🔍 DEBUG: Phân loại group types
+        uint16_t group = oxii_models[0].groups[i];
+        const char* type = "UNKNOWN";
+        
+        if (group == OXII_MESH_GATEWAY_G_ADDR) {
+            type = "GATEWAY";
+        } else if (group == OXII_MESH_GROUP_ADDR_ALL) {
+            type = "BROADCAST";
+        } else if (group >= 0xC001 && group <= 0xC010) {
+            type = "LABEL-BASED";
+        } else if (group >= 0xC011 && group <= 0xCFFF) {
+            type = "CUSTOM-GROUP";
+        }
+        
+        ESP_LOGI("Group đã Sub", "%d: 0x%04X (%s)", i+1, group, type);
     }
+    ESP_LOGI("Group đã Sub", "=== END SUBSCRIPTIONS ===");
 }
 
 // Group subscription cache để tăng tốc lookup
@@ -647,15 +671,39 @@ static struct {
 // Optimized group check với caching
 static bool is_in_desired_list(uint16_t group, const uint8_t *desired, size_t desired_count) 
 {
+    // 🔧 FIX: Force invalidate cache each call to handle content changes
+    group_cache.dirty = true;
+    
+    // 🔧 FIX: Rebuild cache with duplicate handling
     // Update cache nếu cần
     if (group_cache.dirty || group_cache.count != desired_count) {
         group_cache.count = 0;
         for (size_t i = 0; i < desired_count && i < 16; ++i) {
             if (desired[i] != 0) {
-                group_cache.cached_groups[group_cache.count++] = OXII_MESH_LABEL_GROUP_ADDR(desired[i]);
+                uint16_t target_group = OXII_MESH_LABEL_GROUP_ADDR(desired[i]);
+                
+                // Check if already in cache to avoid duplicates
+                bool already_cached = false;
+                for (uint8_t j = 0; j < group_cache.count; ++j) {
+                    if (group_cache.cached_groups[j] == target_group) {
+                        already_cached = true;
+                        break;
+                    }
+                }
+                
+                // Only add if not already cached
+                if (!already_cached) {
+                    group_cache.cached_groups[group_cache.count++] = target_group;
+                }
             }
         }
         group_cache.dirty = false;
+        ESP_LOGI(TAG, "🔍 DEBUG: Cache rebuilt - count=%d, groups=[0x%04X,0x%04X,0x%04X,0x%04X]", 
+                 group_cache.count, 
+                 group_cache.count > 0 ? group_cache.cached_groups[0] : 0,
+                 group_cache.count > 1 ? group_cache.cached_groups[1] : 0,
+                 group_cache.count > 2 ? group_cache.cached_groups[2] : 0,
+                 group_cache.count > 3 ? group_cache.cached_groups[3] : 0);
     }
     
     // Fast lookup trong cache
@@ -670,24 +718,29 @@ static bool is_in_desired_list(uint16_t group, const uint8_t *desired, size_t de
 // Hàm chính: đồng bộ danh sách subscribe
 void oxii_ble_mesh_sync_model_group_subscriptions(const uint8_t *desired_list, size_t desired_count) 
 {
+    
     // 1. Unsubscribe các group hiện có nhưng không nằm trong desired_list
     for (int i = 0; i < ARRAY_SIZE(oxii_models[0].groups); ++i) {
         uint16_t current = oxii_models[0].groups[i];
         if (current == 0 || current == OXII_MESH_GATEWAY_G_ADDR || current == OXII_MESH_GROUP_ADDR_ALL) {
-            // Bỏ qua các group đặc biệt
+            // 🔧 DEBUG: Bỏ qua các group đặc biệt
+            // ESP_LOGI(TAG, "🔒 PROTECTED: Group 0x%04X preserved (special/gateway/broadcast)", current);
             continue;
         }
 
-        if (!is_in_desired_list(current, desired_list, desired_count)) {
-            esp_err_t err = esp_ble_mesh_model_unsubscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
-                                                                        OXII_MESH_MODEL_ID_SERVER,
-                                                                        current);
-            if (err == ESP_OK) {
-                ESP_LOGI(TAG, "Unsubscribed 0x%04X", current);
-            } else {
-                ESP_LOGE(TAG, "Failed to unsubscribe 0x%04X", current);
-            }
-        }
+        // bool should_keep = is_in_desired_list(current, desired_list, desired_count);
+        // ESP_LOGI(TAG, "🔍 DEBUG: Group 0x%04X - should_keep=%s", current, should_keep ? "YES" : "NO");
+        
+        // if (!should_keep) {
+        //     esp_err_t err = esp_ble_mesh_model_unsubscribe_group_addr(node_prov.addr, CID_SMARTHIZ,
+        //                                                                 OXII_MESH_MODEL_ID_SERVER,
+        //                                                                 current);
+        //     if (err == ESP_OK) {
+        //         ESP_LOGI(TAG, "Unsubscribed 0x%04X", current);
+        //     } else {
+        //         ESP_LOGE(TAG, "Failed to unsubscribe 0x%04X", current);
+        //     }
+        // }
     }
 
     // 2. Subcribe các group trong desired_list nếu chưa có
@@ -710,9 +763,9 @@ void oxii_ble_mesh_sync_model_group_subscriptions(const uint8_t *desired_list, s
             }
         }
     }
+    
     oxii_ble_mesh_print_subcribed_to_group();
 }
-
 
 void oxii_ble_mesh_queue_init(QueueHandle_t queue)
 {

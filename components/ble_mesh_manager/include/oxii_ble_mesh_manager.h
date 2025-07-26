@@ -54,10 +54,14 @@ void oxii_ble_mesh_client_send_data(uint8_t key_idx, uint16_t addr, uint32_t opc
 void oxii_ble_mesh_send_data_to_mobile(uint8_t *data, uint16_t length);
 
 // Subcribe địa chỉ nhóm (Group Address) cho một Node trong mạng BLE Mesh
-void oxii_ble_mesh_subcribe_group_addr(uint16_t group_addr);
+void oxii_ble_mesh_subcribe_group_addr(uint16_t addr, uint16_t group_addr);
+
+// Unsubcribe địa chỉ nhóm (Group Address) cho một Node trong mạng BLE Mesh
+void oxii_ble_mesh_unsubcribe_group_addr(uint16_t addr, uint16_t group_addr);
 
 // Đồng bộ hóa các địa chỉ nhóm (Group Addresses) mà Model Server đã đăng ký
 void oxii_ble_mesh_sync_model_group_subscriptions(const uint8_t *desired_list, size_t desired_count);
+
 void oxii_ble_mesh_print_subcribed_to_group(void);
 
 char* oxii_ble_node_info_to_json_string(oxii_ble_mesh_node_info_t *nodes, size_t num_nodes);

@@ -32,6 +32,20 @@ typedef struct {
     uint8_t wifi_wakeup; 
 } oxii_mqtt_mesh_wifi_wakeup_t;
 
+// Nội dung data: {"d":{"adr":5133,"property":"bleMesh_configGroup","info":{"act":1,"lid":[1],"group":49152}}}
+typedef struct {
+    uint16_t addr;      // Địa chỉ nhận
+    char property[32];  // Tên property
+    uint8_t act;        // Trạng thái (cho bleMesh_configGroup)
+    uint8_t lid[4];    // Danh sách ID (cho bleMesh_configGroup)
+    uint16_t group;     // Group (cho bleMesh_configGroup)
+    // Thêm cho group_bleMesh
+    uint8_t t;
+    uint16_t u;
+    uint8_t v;
+} oxii_mqtt_mesh_info_t;
+
+
 // Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
 int tid_json_get_tid_code(const char* json_str, size_t length);
 
@@ -58,6 +72,17 @@ bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len,
 // }
 bool oxii_parse_json_mesh_wifi_wakeup_data(const char *data, size_t len, 
                                             oxii_mqtt_mesh_wifi_wakeup_t *wifi_wakeup_data);
+
+// Lấy nội dung theo định dạng: 
+// {
+//   "d": {
+//     "adr": 5133,
+//     "property": "bleMesh_configGroup",
+//     "info": {"act":1,"lid":[1],"group":49152}
+//   }
+// }
+bool oxii_parse_json_mesh_info_data(const char *data, size_t len, 
+                                    oxii_mqtt_mesh_info_t *mesh_info_data);
 #ifdef __cplusplus
 }
 #endif

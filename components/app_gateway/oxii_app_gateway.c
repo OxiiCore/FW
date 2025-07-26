@@ -30,6 +30,7 @@ static void handle_switch_control(uint8_t value);
 static void handle_lock_touch(uint8_t value);
 static void handle_ota_update(oxii_mqtt_event_data_t* evt_payload);
 static void handle_mesh_wifi_wakeup(oxii_mqtt_event_data_t* evt_payload);
+static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload);
 
 // ============== CÁC HÀM HỖ TRỢ SỰ KIỆN WIFI WAKEUP ==============
 static void oxii_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup);
@@ -383,7 +384,6 @@ void oxii_app_gateway_task(void *args)
     btn_label_group = oxii_database_read_btn_label_group();
     oxii_ble_mesh_sync_model_group_subscriptions(btn_label_group.btn_label, 
                                             oxii_button_led_get_max_button());
-
 
     ble_mesh_tx_rx_msg_t node_rx_msg;
     check_alive_tick = pdTICKS_TO_MS(xTaskGetTickCount());
@@ -1136,6 +1136,13 @@ static void app_mqtt_event_handler(void* handler_args,
             break;
         }
 
+        // ============== SỰ KIỆN MESH INFO ==============
+        case OXII_MQTT_EVT_MESH_INFO: {
+            oxii_mqtt_event_data_t* evt_payload = (oxii_mqtt_event_data_t*)event_data;
+            handle_mesh_info(evt_payload);
+            break;
+        }
+
         // ============== SỰ KIỆN QUẢN LÝ MESH ==============
         case OXII_MQTT_EVT_MESH_GET_LIST_NODE:
             tid_update_list_node_to_mqtt();
@@ -1253,6 +1260,63 @@ static void oxii_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup)
     
     // Thông báo địa chỉ node được wakeup wifi qua Mesh
     oxii_mesh_tid_control_wifi_wakeup(addr, wifi_wakeup);
+}
+
+static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
+{
+    ESP_LOGW(TAG, "🔄 Nhận lệnh Mesh Info");
+    oxii_mqtt_mesh_info_t mesh_info_data = {0};
+    if (oxii_parse_json_mesh_info_data((char*)evt_payload->data, evt_payload->len, &mesh_info_data)) {
+        ESP_LOGI(TAG, "🔄 Nhận lệnh Mesh Info: %s", mesh_info_data.property);
+    }
+    // Xử lý lệnh group (bleMesh_configGroup)
+    if (strcmp(mesh_info_data.property, "bleMesh_configGroup") == 0) {
+        if (mesh_info_data.act) { // Add group
+            for (int i = 0; i < 4 && mesh_info_data.lid[i] != 0; ++i) {
+                if (mesh_info_data.addr == gateway[0].addr) {
+                    // Cập nhật group cho nút
+                    uint8_t btn_id = mesh_info_data.lid[i];
+                    if (btn_id > 0 && btn_id <= oxii_button_led_get_max_button()) {
+                        // Thêm group cho nút
+                        btn_label_group.btn_group[btn_id - 1] = mesh_info_data.group;
+                    }
+                    oxii_database_write_btn_label_group(btn_label_group);
+                    oxii_mqtt_publish_mesh_confirm_group(mesh_info_data.addr, mesh_info_data.group, 1);
+                    oxii_ble_mesh_subcribe_group_addr(mesh_info_data.addr, mesh_info_data.group);
+                    oxii_ble_mesh_sync_model_group_subscriptions(btn_label_group.btn_label, 
+                                                                oxii_button_led_get_max_button());
+                    ESP_LOGI(TAG, "[GROUP] Thêm nút %d: addr=%d vào group %d", btn_id, mesh_info_data.addr, mesh_info_data.group);
+                } else {
+                    // Gửi lệnh mesh xuống node khác
+                    ESP_LOGI(TAG, "[GROUP] Gửi lệnh group tới node: addr=%d lid=%d group=%d", mesh_info_data.addr, mesh_info_data.lid[i], mesh_info_data.group);
+                }
+            }
+        } else { // Remove group
+            for (int i = 0; i < 4 && mesh_info_data.lid[i] != 0; ++i) {
+                if (mesh_info_data.addr == gateway[0].addr) {
+                    // Xóa group cho nút
+                    uint8_t btn_id = mesh_info_data.lid[i];
+                    if (btn_id > 0 && btn_id <= oxii_button_led_get_max_button()) {
+                        // Xóa group khỏi nút
+                        btn_label_group.btn_group[btn_id - 1] = 0;
+                    }
+                    oxii_database_write_btn_label_group(btn_label_group);
+                    oxii_mqtt_publish_mesh_confirm_group(mesh_info_data.addr, mesh_info_data.group, 1);
+                    oxii_ble_mesh_unsubcribe_group_addr(mesh_info_data.addr, mesh_info_data.group);
+                    oxii_ble_mesh_sync_model_group_subscriptions(btn_label_group.btn_label, 
+                                                                oxii_button_led_get_max_button());
+                    ESP_LOGI(TAG, "[GROUP] Xóa nút local: addr=%d lid=%d khỏi group %d", mesh_info_data.addr, btn_id, mesh_info_data.group);
+                } else {
+                    // Gửi lệnh mesh xuống node khác
+                    ESP_LOGI(TAG, "[GROUP] Gửi lệnh xóa group tới node: addr=%d lid=%d group=%d", mesh_info_data.addr, mesh_info_data.lid[i], mesh_info_data.group);
+                }
+            }
+        }
+    }
+    else if (strcmp(mesh_info_data.property, "group_bleMesh") == 0) {
+        ESP_LOGI(TAG, "[GROUP] Nhận lệnh group (group_bleMesh): %d", mesh_info_data.u);
+        oxii_mesh_tid_control_onoff_group_set(mesh_info_data.u, mesh_info_data.u, mesh_info_data.v);
+    }
 }
 
 

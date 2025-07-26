@@ -109,6 +109,14 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_WIFI_WAKEUP,
                                         &evt_payload, sizeof(size_t) + event->data_len, portMAX_DELAY);
                 }
+                else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_INFO) == 0) {
+                    // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
+                    oxii_mqtt_event_data_t evt_payload = {0};
+                    evt_payload.len = event->data_len;
+                    memcpy(evt_payload.data, event->data, event->data_len);
+                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_MESH_INFO,
+                                        &evt_payload, sizeof(size_t) + event->data_len, portMAX_DELAY);
+                }
                 else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_MESH_CONTROL) == 0) {
                     // Đẩy nguyên chuỗi Json String ra bên ngoài xử lý
                     oxii_mqtt_event_data_t evt_payload = {0};
@@ -140,6 +148,18 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
     sprintf(data, "{\"d\":{\"tid\":%d,\"confirm\":%d,\"adr\":%d}}", tid, confirm, addr);
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
     oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));    
+}
+
+void oxii_mqtt_publish_mesh_confirm_group(uint16_t addr, uint16_t group, uint8_t confirm)
+{
+    char topic[65] = {0};
+    char data[128] = {0};
+
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_INFO, topic, OXII_MQTT_VERSION_OXII);
+    sprintf(data, "{\"d\":{\"group\":%d,\"status\":%d,\"adr\":%d},\"property\":\"bleMesh_configGroup\"}", group, confirm, addr);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));    
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
 }
 
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)

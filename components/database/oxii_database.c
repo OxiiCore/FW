@@ -146,11 +146,21 @@ oxii_button_label_group_t oxii_database_read_btn_label_group(void)
 {
     oxii_button_label_group_t btn_label_g = {0};
 
-    oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_BTN_LABEL_GROUP, &btn_label_g);
+    esp_err_t err = oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_BTN_LABEL_GROUP, &btn_label_g);
 
+    if (err != ESP_OK) {
+        // Nếu chưa có dữ liệu, trả về mặc định (đã zeroed)
+        btn_label_g.btn_label[0] = 1;
+        btn_label_g.btn_label[1] = 1;
+        btn_label_g.btn_label[2] = 1;
+        btn_label_g.btn_label[3] = 1;
+        oxii_database_write_btn_label_group(btn_label_g);
+        return btn_label_g;
+    }
+
+    // Nếu dữ liệu hợp lệ nhưng chưa có nhãn nào, cũng set mặc định
     if (!btn_label_g.btn_label[0] && !btn_label_g.btn_label[1] &&
-        !btn_label_g.btn_label[2] && !btn_label_g.btn_label[3] ) {
-        // Nếu chưa có nhãn nào được đặt, thì đặt nhãn mặc định là đèn
+        !btn_label_g.btn_label[2] && !btn_label_g.btn_label[3]) {
         btn_label_g.btn_label[0] = 1;
         btn_label_g.btn_label[1] = 1;
         btn_label_g.btn_label[2] = 1;
@@ -159,6 +169,7 @@ oxii_button_label_group_t oxii_database_read_btn_label_group(void)
     }
     return btn_label_g;
 }
+
 void oxii_database_write_btn_label_group(oxii_button_label_group_t btn_label_g)
 {
     oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_ONBOARD, OXII_DATABASE_KEY_BTN_LABEL_GROUP, &btn_label_g, sizeof(btn_label_g));

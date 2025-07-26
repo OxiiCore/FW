@@ -42,6 +42,7 @@ extern "C" {
 #define OXII_MQTT_TOPIC_UPDATE_MODEL        "model"
 
 #define OXII_MQTT_TOPIC_MESH_WIFI_WAKEUP    "bleMeshWifiWakeUp"
+#define OXII_MQTT_TOPIC_MESH_INFO           "bleMeshInfo"
 
 
 // AWS MQTT Configuration
@@ -89,6 +90,7 @@ typedef enum {
     OXII_MQTT_EVT_IR_SEND,              // Server gửi lệnh IR đơn giản (IRsend)
     OXII_MQTT_EVT_OTA_UPDATE,           // Server gửi lệnh OTA update
     OXII_MQTT_EVT_MESH_WIFI_WAKEUP,     // Server gửi lệnh Wifi Wakeup
+    OXII_MQTT_EVT_MESH_INFO,            // Server gửi thông tin mạng mesh
     OXII_MQTT_EVT_MESH_GET_LIST_NODE,   // BE yêu cầu gửi danh sách các node trong mạng mesh
     OXII_MQTT_EVT_MESH_SET_CRONJOB,     // BE yêu cầu gửi danh sách các cronjob trong mạng mesh
     OXII_MQTT_EVT_MESH_TID_ONOFF,       // Server gửi lệnh điều khiển
@@ -128,6 +130,9 @@ void oxii_mqtt_publish_device_info(char *sn, char *hw_version,
 
 // Gateway gửi xác nhận rằng Node đã nhận được nội dung TID lên MQTT
 void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t confirm);
+
+// Gateway gửi xác nhận rằng Node đã nhận được nội dung group lên MQTT
+void oxii_mqtt_publish_mesh_confirm_group(uint16_t addr, uint16_t group, uint8_t confirm);
 
 // Xác nhận thiết bị đang hoạt động
 void oxii_mqtt_publish_confirm_alive(void);
