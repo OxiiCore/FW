@@ -661,59 +661,59 @@ void oxii_ble_mesh_print_subcribed_to_group(void)
     ESP_LOGI("Group đã Sub", "=== END SUBSCRIPTIONS ===");
 }
 
-// Group subscription cache để tăng tốc lookup
-static struct {
-    uint16_t cached_groups[16];
-    uint8_t count;
-    bool dirty;
-} group_cache = {0};
+// // Group subscription cache để tăng tốc lookup
+// static struct {
+//     uint16_t cached_groups[16];
+//     uint8_t count;
+//     bool dirty;
+// } group_cache = {0};
 
-// Optimized group check với caching
-static bool is_in_desired_list(uint16_t group, const uint8_t *desired, size_t desired_count) 
-{
-    // 🔧 FIX: Force invalidate cache each call to handle content changes
-    group_cache.dirty = true;
+// // Optimized group check với caching
+// static bool is_in_desired_list(uint16_t group, const uint8_t *desired, size_t desired_count) 
+// {
+//     // 🔧 FIX: Force invalidate cache each call to handle content changes
+//     group_cache.dirty = true;
     
-    // 🔧 FIX: Rebuild cache with duplicate handling
-    // Update cache nếu cần
-    if (group_cache.dirty || group_cache.count != desired_count) {
-        group_cache.count = 0;
-        for (size_t i = 0; i < desired_count && i < 16; ++i) {
-            if (desired[i] != 0) {
-                uint16_t target_group = OXII_MESH_LABEL_GROUP_ADDR(desired[i]);
+//     // 🔧 FIX: Rebuild cache with duplicate handling
+//     // Update cache nếu cần
+//     if (group_cache.dirty || group_cache.count != desired_count) {
+//         group_cache.count = 0;
+//         for (size_t i = 0; i < desired_count && i < 16; ++i) {
+//             if (desired[i] != 0) {
+//                 uint16_t target_group = OXII_MESH_LABEL_GROUP_ADDR(desired[i]);
                 
-                // Check if already in cache to avoid duplicates
-                bool already_cached = false;
-                for (uint8_t j = 0; j < group_cache.count; ++j) {
-                    if (group_cache.cached_groups[j] == target_group) {
-                        already_cached = true;
-                        break;
-                    }
-                }
+//                 // Check if already in cache to avoid duplicates
+//                 bool already_cached = false;
+//                 for (uint8_t j = 0; j < group_cache.count; ++j) {
+//                     if (group_cache.cached_groups[j] == target_group) {
+//                         already_cached = true;
+//                         break;
+//                     }
+//                 }
                 
-                // Only add if not already cached
-                if (!already_cached) {
-                    group_cache.cached_groups[group_cache.count++] = target_group;
-                }
-            }
-        }
-        group_cache.dirty = false;
-        ESP_LOGI(TAG, "🔍 DEBUG: Cache rebuilt - count=%d, groups=[0x%04X,0x%04X,0x%04X,0x%04X]", 
-                 group_cache.count, 
-                 group_cache.count > 0 ? group_cache.cached_groups[0] : 0,
-                 group_cache.count > 1 ? group_cache.cached_groups[1] : 0,
-                 group_cache.count > 2 ? group_cache.cached_groups[2] : 0,
-                 group_cache.count > 3 ? group_cache.cached_groups[3] : 0);
-    }
+//                 // Only add if not already cached
+//                 if (!already_cached) {
+//                     group_cache.cached_groups[group_cache.count++] = target_group;
+//                 }
+//             }
+//         }
+//         group_cache.dirty = false;
+//         ESP_LOGI(TAG, "🔍 DEBUG: Cache rebuilt - count=%d, groups=[0x%04X,0x%04X,0x%04X,0x%04X]", 
+//                  group_cache.count, 
+//                  group_cache.count > 0 ? group_cache.cached_groups[0] : 0,
+//                  group_cache.count > 1 ? group_cache.cached_groups[1] : 0,
+//                  group_cache.count > 2 ? group_cache.cached_groups[2] : 0,
+//                  group_cache.count > 3 ? group_cache.cached_groups[3] : 0);
+//     }
     
-    // Fast lookup trong cache
-    for (uint8_t i = 0; i < group_cache.count; ++i) {
-        if (group_cache.cached_groups[i] == group) {
-            return true;
-        }
-    }
-    return false;
-}
+//     // Fast lookup trong cache
+//     for (uint8_t i = 0; i < group_cache.count; ++i) {
+//         if (group_cache.cached_groups[i] == group) {
+//             return true;
+//         }
+//     }
+//     return false;
+// }
 
 // Hàm chính: đồng bộ danh sách subscribe
 void oxii_ble_mesh_sync_model_group_subscriptions(const uint8_t *desired_list, size_t desired_count) 

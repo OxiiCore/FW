@@ -351,6 +351,7 @@ void node_handle_onoff_group_set(ble_mesh_tx_rx_msg_t *msg)
         if (lid[0] <= oxii_button_led_get_max_button()) {
             for (size_t i = 0; i < 4 && lid[i] != 0; ++i) {
                 // Tìm slot trống để thêm group
+                bool slot_found = false;
                 for (size_t j = 0; j < 4; ++j) {    
                     if (node_flags.btn_label_group.btn_group[lid[i] - 1][j] == 0) {
                         node_flags.btn_label_group.btn_group[lid[i] - 1][j] = group;
@@ -359,9 +360,17 @@ void node_handle_onoff_group_set(ble_mesh_tx_rx_msg_t *msg)
                         oxii_ble_mesh_sync_model_group_subscriptions(node_flags.btn_label_group.btn_label, 
                                                                     oxii_button_led_get_max_button());
                         ESP_LOGI(TAG, "[GROUP] Thêm nút %d: addr=%d vào group %d", lid[i], msg->addr, group);   
+                        slot_found = true;
                         break;
                     }
                 }   
+                
+                // ✅ BÁO LỖI KHI KHÔNG CÓ SLOT TRỐNG
+                if (!slot_found) {
+                    ESP_LOGW(TAG, "❌ [GROUP] Lỗi: Nút %d đã đầy 4 group, không thể thêm group %d", 
+                            lid[i], group);
+                    return;
+                }
             }
             
         } else {

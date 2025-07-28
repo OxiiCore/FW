@@ -1275,6 +1275,7 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
             for (int i = 0; i < 4 && mesh_info_data.lid[i] != 0; ++i) {
                 if (mesh_info_data.addr == gateway[0].addr) {
                    // Tìm slot trống để thêm group
+                   bool slot_found = false;
                    for (int j = 0; j < 4; ++j) {
                         if (btn_label_group.btn_group[mesh_info_data.lid[i] - 1][j] == 0) {
                             btn_label_group.btn_group[mesh_info_data.lid[i] - 1][j] = mesh_info_data.group;
@@ -1284,8 +1285,16 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
                             oxii_ble_mesh_sync_model_group_subscriptions(btn_label_group.btn_label, 
                                                                 oxii_button_led_get_max_button());
                             ESP_LOGI(TAG, "[GROUP] Thêm nút %d: addr=%d vào group %d", mesh_info_data.lid[i], mesh_info_data.addr, mesh_info_data.group);
+                            slot_found = true;
                             break;
                         }
+                   }
+                   
+                   // ✅ BÁO LỖI KHI KHÔNG CÓ SLOT TRỐNG
+                   if (!slot_found) {
+                       ESP_LOGW(TAG, "❌ [GROUP] Lỗi: Nút %d đã đầy 4 group, không thể thêm group %d", 
+                               mesh_info_data.lid[i], mesh_info_data.group);
+                       return;
                    }
                 }
             }
@@ -1315,7 +1324,9 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
                         }
                     }
                 } 
-                // Gửi lệnh mesh xuống node khác
+            }
+            // Gửi lệnh mesh xuống node khác
+            if (mesh_info_data.addr != gateway[0].addr) {
                 ESP_LOGI(TAG, "[GROUP] Gửi lệnh xóa group tới node: addr=%d group=%d lid=%s", mesh_info_data.addr, mesh_info_data.group, mesh_info_data.lid);
                 oxii_mesh_tid_control_onoff_group_set(mesh_info_data.addr, mesh_info_data.group, mesh_info_data.act, mesh_info_data.lid);
             }
@@ -1323,6 +1334,8 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
     }
     else if (strcmp(mesh_info_data.property, "group_bleMesh") == 0) {
         ESP_LOGI(TAG, "[GROUP] Nhận lệnh group (group_bleMesh): %d", mesh_info_data.u);
+        oxii_mesh_tid_control_onoff_group_sync(mesh_info_data.u, mesh_info_data.u, mesh_info_data.v);
+        vTaskDelay(pdMS_TO_TICKS(1000));
         oxii_mesh_tid_control_onoff_group_sync(mesh_info_data.u, mesh_info_data.u, mesh_info_data.v);
     }
 }
