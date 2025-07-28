@@ -1287,11 +1287,12 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
                             break;
                         }
                    }
-                } else {
-                    // Gửi lệnh mesh xuống node khác
-                    ESP_LOGI(TAG, "[GROUP] Gửi lệnh group tới node: addr=%d lid=%d group=%d", mesh_info_data.addr, mesh_info_data.lid[i], mesh_info_data.group);
-                    
                 }
+            }
+            // Gửi lệnh mesh xuống node khác
+            if (mesh_info_data.addr != gateway[0].addr) {
+                ESP_LOGI(TAG, "[GROUP] Gửi lệnh group tới node: addr=%d group=%d lid=%s", mesh_info_data.addr, mesh_info_data.group, mesh_info_data.lid);
+                oxii_mesh_tid_control_onoff_group_set(mesh_info_data.addr, mesh_info_data.group, mesh_info_data.act, mesh_info_data.lid);
             }
         } else { // Remove group
             for (int i = 0; i < 4 && mesh_info_data.lid[i] != 0; ++i) {
@@ -1313,10 +1314,10 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
                             }
                         }
                     }
-                } else {
-                    // Gửi lệnh mesh xuống node khác
-                    ESP_LOGI(TAG, "[GROUP] Gửi lệnh xóa group tới node: addr=%d lid=%d group=%d", mesh_info_data.addr, mesh_info_data.lid[i], mesh_info_data.group);
-                }
+                } 
+                // Gửi lệnh mesh xuống node khác
+                ESP_LOGI(TAG, "[GROUP] Gửi lệnh xóa group tới node: addr=%d group=%d lid=%s", mesh_info_data.addr, mesh_info_data.group, mesh_info_data.lid);
+                oxii_mesh_tid_control_onoff_group_set(mesh_info_data.addr, mesh_info_data.group, mesh_info_data.act, mesh_info_data.lid);
             }
         }
     }

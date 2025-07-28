@@ -30,6 +30,15 @@ void oxii_mesh_tid_control_onoff_label_sync(uint16_t addr, uint8_t label, uint8_
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
 }
 
+// Gửi lệnh cài đặt bật/tắt theo nhãn 
+void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t btn_id)
+{
+    uint8_t data[] = {TID_CTRL_ONOFF_LABEL_SET, OXII_MESH_FLAG_ACK, label, btn_id};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
+
 // Gửi lệnh bật/tắt theo group
 void oxii_mesh_tid_control_onoff_group_sync(uint16_t addr, uint16_t group, uint8_t state)
 {
@@ -39,10 +48,10 @@ void oxii_mesh_tid_control_onoff_group_sync(uint16_t addr, uint16_t group, uint8
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
 }
 
-// Gửi lệnh cài đặt bật/tắt theo nhãn 
-void oxii_mesh_tid_control_onoff_label_set(uint16_t addr, uint8_t label, uint8_t btn_id)
+// Gửi lệnh cài đặt bật tắt theo group
+void oxii_mesh_tid_control_onoff_group_set(uint16_t addr, uint16_t group, uint8_t act, uint8_t* lid)
 {
-    uint8_t data[] = {TID_CTRL_ONOFF_LABEL_SET, OXII_MESH_FLAG_ACK, label, btn_id};
+    uint8_t data[] = {TID_CTRL_ONOFF_GROUP_SET, OXII_MESH_FLAG_ACK, group >> 8, group & 0xff, act, lid[0], lid[1], lid[2], lid[3]};
     
     oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));

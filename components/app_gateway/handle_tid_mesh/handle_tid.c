@@ -35,6 +35,7 @@ static const tid_handler_map_t tid_handler_map[] = {
     {TID_SYSTEM_CRONJOB_SET, handle_cronjob_set},
     {TID_CTRL_ONOFF_LABEL_SET, handle_onoff_label_set},
     {TID_CTRL_ONOFF_GROUP_SYNC, handle_onoff_group_sync},
+    {TID_CTRL_ONOFF_GROUP_SET, handle_onoff_group_set}
 };
 
 #define TID_HANDLER_MAP_SIZE (sizeof(tid_handler_map) / sizeof(tid_handler_map[0]))
@@ -499,6 +500,13 @@ void handle_onoff_group_sync(ble_mesh_tx_rx_msg_t *msg)
         oxii_mqtt_publish_mesh_switch_status(gateway[0].addr, gateway[0].button_state);
     }
 }
+
+void handle_onoff_group_set(ble_mesh_tx_rx_msg_t *msg)
+{
+    ESP_LOGI("TID_HANDLER", "🔍 DEBUG: Nhận lệnh onoff group set từ node %d, length=%d", msg->addr, msg->length);
+    oxii_mqtt_publish_mesh_confirm_group(msg->addr, msg->data[2] << 8 | msg->data[3], 1);   
+}
+
 
 
 

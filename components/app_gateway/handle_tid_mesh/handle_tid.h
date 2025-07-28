@@ -18,6 +18,7 @@ void handle_onoff_label_sync(ble_mesh_tx_rx_msg_t *msg);
 void handle_cronjob_set(ble_mesh_tx_rx_msg_t *msg);
 void handle_onoff_label_set(ble_mesh_tx_rx_msg_t *msg);
 void handle_onoff_group_sync(ble_mesh_tx_rx_msg_t *msg);
+void handle_onoff_group_set(ble_mesh_tx_rx_msg_t *msg);
 void handle_mesh_set_cronjob(const char* json_data, size_t length);
 
 // Hàm lấy handler từ TID
