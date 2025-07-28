@@ -257,7 +257,7 @@ static void app_process_timer_check_nodes(void)
                 ESP_LOGW(TAG, "Node %d không hoạt động. Gỡ ra khỏi mạng", gateway[i].addr);
                 
                 app_remove_mesh_node(gateway[i].addr);
-                }
+            }
         } else if (elapsed <= timeout_threshold && !gateway[i].is_alive) {
                 gateway[i].is_alive = true;
             gateway[i].timeout_cnt = 0;

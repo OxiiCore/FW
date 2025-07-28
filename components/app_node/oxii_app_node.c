@@ -256,7 +256,6 @@ static void node_operation_interval_timer_process(void)
             timestamp_retry_count++;
             last_timestamp_request = current_time;
         }
-        return;
     }
 
     // 🔥 MỚI: Báo cáo alive thích ứng với thời gian nhận biết mạng
