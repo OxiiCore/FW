@@ -73,6 +73,7 @@ typedef enum {
     TID_CTRL_WIFI_WAKEUP           = 10,    // Gửi lệnh Wifi Wakeup tới node
     TID_CTRL_ONOFF_GROUP_SYNC      = 11,    // Đồng bộ trạng thái theo group
     TID_CTRL_ONOFF_GROUP_SET       = 12,    // Cài đặt bật tắt theo group
+    TID_CTRL_ONOFF_GROUP_SYNC_ELEMENT = 22,    // Đồng bộ trạng thái theo các element được chỉ định trong group
 
     TID_CONTROL_MAX                 = 0x3F,
 } oxii_tid_control_t;

@@ -9,7 +9,7 @@
 
 #if defined(OXII_SOCKET_M2_V1)
 #define HW_VERSION                  2
-#define COMMON_VERSION              4009
+#define COMMON_VERSION              4010
 #define DEFAULT_COMMON_VERSION      2004
 #define DEFAULT_MAIN_VERSION        2004
 #define DEFAULT_TOUCH_VERSION       1
@@ -19,7 +19,7 @@
 #elif defined(OXII_SWITCH_V4)
 #define OXII_SUPPORT_VOICE          1
 #define HW_VERSION                  4
-#define COMMON_VERSION              4009
+#define COMMON_VERSION              4010
 #define DEFAULT_COMMON_VERSION      2004
 #define DEFAULT_MAIN_VERSION        2004
 #define DEFAULT_TOUCH_VERSION       1

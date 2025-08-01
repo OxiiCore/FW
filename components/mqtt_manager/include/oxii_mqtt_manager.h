@@ -83,6 +83,7 @@ typedef enum {
     OXII_MQTT_EVT_CONNECTED,
     OXII_MQTT_EVT_DISCONNECTED,
     OXII_MQTT_EVT_SWITCH_CONTROL,
+    OXII_MQTT_EVT_SWITCH_CONTROL_ELEMENT,
     OXII_MQTT_EVT_LOCK_TOUCH,   
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater

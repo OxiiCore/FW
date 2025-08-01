@@ -78,12 +78,20 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             } else if (ret == 0) {              
                 if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH) == 0) {
                     int8_t d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
-                    if (d < - 1) {
-                        break;
+                    // if (d < - 1) break;
+                    uint8_t data = 0;
+                    if (topic_info.cp_id[0] == '2' && topic_info.cp_id[1] == '2') {
+                        data = d;
+                        ESP_LOGI(TAG, "Dữ liệu nhận được: dx=0x%02X, data=0x%02X", d, data);
+                        esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_CONTROL,
+                                            &data, sizeof(data), portMAX_DELAY);
                     }
-                    uint8_t data = ((topic_info.cp_id[0] - '0') << 4) | (d &0x0f);
-                    esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_CONTROL,
-                                        &data, sizeof(data), portMAX_DELAY);
+                    else {
+                        data = ((topic_info.cp_id[0] - '0') << 4) | (d &0x0f);
+                        ESP_LOGI(TAG, "Dữ liệu nhận được: dy=0x%02X, data=0x%02X", d, data);
+                        esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_CONTROL_ELEMENT,
+                                            &data, sizeof(data), portMAX_DELAY);
+                    }
                 } else if (strcmp(topic_info.func_name, OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH) == 0) {
                     int8_t d = oxii_parse_json_switch_data(event->data, (size_t)event->data_len);
                     if (d < - 1) {

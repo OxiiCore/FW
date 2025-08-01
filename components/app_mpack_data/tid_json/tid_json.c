@@ -163,20 +163,32 @@ bool oxii_parse_json_mesh_tid_setting_data(const char *data, size_t len,
 
     // Parse địa chỉ
     cJSON *adr_obj = cJSON_GetObjectItem(target_obj, "adr");
-    if (!adr_obj || !cJSON_IsNumber(adr_obj)) {
-        ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải số");
+    if (adr_obj && (cJSON_IsString(adr_obj) || cJSON_IsNumber(adr_obj))) {
+        int adr_value = cJSON_IsString(adr_obj) ? atoi(adr_obj->valuestring) : adr_obj->valueint;
+        tid_data->addr = (uint16_t)adr_value;
+    } else {
+        ESP_LOGW(TAG, "⚠️ Không có 'adr' hoặc không phải số/chuỗi");
         cJSON_Delete(root);
         return false;
     }
-    tid_data->addr = (uint16_t)adr_obj->valueint;
 
     // Parse cmd - có thể là mảng hoặc object
     cJSON *cmd_obj = cJSON_GetObjectItem(target_obj, "cmd");
     if (!cmd_obj) {
         ESP_LOGW(TAG, "⚠️ Không có trường 'cmd'");
-        cJSON_Delete(root);
-        return false;
+        cJSON *level_obj = cJSON_GetObjectItem(target_obj, "level");
+        if (level_obj && cJSON_IsNumber(level_obj)) {
+            tid_data->cmd[0] = (uint8_t)level_obj->valueint;
+            tid_data->cmd_length = 1;
+            cJSON_Delete(root);
+            return true;
+        } else {
+            ESP_LOGW(TAG, "⚠️ Không có trường 'level' hoặc không phải số");
+            cJSON_Delete(root);
+            return false;
+        }
     }
+    
 
     if (cJSON_IsArray(cmd_obj)) {
         // Định dạng cũ - cmd là mảng số
@@ -365,6 +377,35 @@ bool oxii_parse_json_mesh_info_data(const char *data, size_t len,
             mesh_info_data->t = (t_obj && cJSON_IsNumber(t_obj)) ? (uint8_t)t_obj->valueint : 0;
             mesh_info_data->u = (u_obj && cJSON_IsNumber(u_obj)) ? (uint16_t)u_obj->valueint : 0;
             mesh_info_data->v = (v_obj && cJSON_IsNumber(v_obj)) ? (uint8_t)v_obj->valueint : 0;
+        }
+        else if (strcmp(mesh_info_data->property, "bleMesh_connectMulti") == 0) {
+            // Parse act
+            cJSON *act_obj = cJSON_GetObjectItem(info_obj, "act");
+            if (act_obj && cJSON_IsNumber(act_obj)) {
+                mesh_info_data->act = (uint8_t)act_obj->valueint;
+            } else {
+                ESP_LOGW(TAG, "⚠️ Không có 'act' hoặc không phải số");
+                cJSON_Delete(root);
+                return false;
+            }
+            // Parse id
+            cJSON *id_obj = cJSON_GetObjectItem(info_obj, "id");
+            if (id_obj && cJSON_IsNumber(id_obj)) {
+                mesh_info_data->lid[0] = (uint8_t)id_obj->valueint;
+            } else {
+                ESP_LOGW(TAG, "⚠️ Không có 'id' hoặc không phải số");
+                cJSON_Delete(root);
+                return false;
+            }
+            // Parse key
+            cJSON *key_obj = cJSON_GetObjectItem(info_obj, "key");
+            if (key_obj && cJSON_IsNumber(key_obj)) {
+                mesh_info_data->group = (uint16_t)key_obj->valueint;
+            } else {
+                ESP_LOGW(TAG, "⚠️ Không có 'key' hoặc không phải số");
+                cJSON_Delete(root);
+                return false;
+            }
         }
     }
 
