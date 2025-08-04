@@ -82,13 +82,13 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
                     uint8_t data = 0;
                     if (topic_info.cp_id[0] == '2' && topic_info.cp_id[1] == '2') {
                         data = d;
-                        ESP_LOGI(TAG, "Dữ liệu nhận được: dx=0x%02X, data=0x%02X", d, data);
+                        ESP_LOGW(TAG, "-->> Dữ liệu nhận được: dn=0x%02X, data=0x%02X", d, data);
                         esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_CONTROL,
                                             &data, sizeof(data), portMAX_DELAY);
                     }
                     else {
                         data = ((topic_info.cp_id[0] - '0') << 4) | (d &0x0f);
-                        ESP_LOGI(TAG, "Dữ liệu nhận được: dy=0x%02X, data=0x%02X", d, data);
+                        ESP_LOGW(TAG, "-->> Dữ liệu nhận được: dg=0x%02X, data=0x%02X", d, data);
                         esp_event_post_to(mqtt_event_loop, OXII_MQTT_EVENTS, OXII_MQTT_EVT_SWITCH_CONTROL_ELEMENT,
                                             &data, sizeof(data), portMAX_DELAY);
                     }
@@ -170,6 +170,18 @@ void oxii_mqtt_publish_mesh_confirm_group(uint16_t addr, uint16_t group, uint8_t
     ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
 }
 
+void oxii_mqtt_publish_mesh_confirm_connect_multi(uint16_t addr, uint16_t group, uint8_t confirm)
+{
+    char topic[65] = {0};
+    char data[128] = {0};
+    
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_INFO, topic, OXII_MQTT_VERSION_OXII);
+    sprintf(data, "{\"d\":{\"group\":%d,\"status\":%d,\"adr\":%d},\"property\":\"bleMesh_connectMulti\"}", group, confirm, addr);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+    oxii_ble_mesh_send_data_to_mobile((uint8_t *)data, strlen(data));    
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
+}
+
 void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
 {
     char topic[65] = {0};
@@ -177,11 +189,13 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
 
     // Lấy timestamp đã đồng bộ SNTP
     time_t timestamp;
-    if (!oxii_rtc_time_get_timestamp(&timestamp)) {
-        // SNTP chưa đồng bộ - sử dụng tick count trực tiếp (milliseconds từ boot)
-        timestamp = pdTICKS_TO_MS(xTaskGetTickCount());
-        // ESP_LOGW(TAG, "⚠️ SNTP chưa đồng bộ, sử dụng tick count: %lld ms từ boot", (long long)timestamp);
-    }
+    // if (!oxii_rtc_time_get_timestamp(&timestamp)) {
+    //     // SNTP chưa đồng bộ - sử dụng tick count trực tiếp (milliseconds từ boot)
+    //     timestamp = pdTICKS_TO_MS(xTaskGetTickCount());
+    //     // ESP_LOGW(TAG, "⚠️ SNTP chưa đồng bộ, sử dụng tick count: %lld ms từ boot", (long long)timestamp);
+    // }
+
+    timestamp = pdTICKS_TO_MS(xTaskGetTickCount());
 
     oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_MESH_CONTROL, topic, OXII_MQTT_VERSION_OXII);
     sprintf(data, "{\"d\":{\"tid\":1,\"cmd\":%d,\"adr\":%d,\"time\":%lld}}", onoff, addr, (long long)timestamp);
@@ -194,6 +208,7 @@ void oxii_mqtt_publish_mesh_switch_status(uint16_t addr, uint8_t onoff)
     char address_str[15] = {0};                 
     sprintf(address_str, "Addr: %d", addr);
     oxii_common_print_button_state(onoff, address_str);    
+    
 }
 
 void oxii_mqtt_publish_switch_status(uint8_t id, uint8_t status)

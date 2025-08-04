@@ -135,6 +135,8 @@ void oxii_mqtt_publish_mesh_confirm_tid(uint16_t addr, uint8_t tid, uint8_t conf
 // Gateway gửi xác nhận rằng Node đã nhận được nội dung group lên MQTT
 void oxii_mqtt_publish_mesh_confirm_group(uint16_t addr, uint16_t group, uint8_t confirm);
 
+void oxii_mqtt_publish_mesh_confirm_connect_multi(uint16_t addr, uint16_t group, uint8_t confirm);
+
 // Xác nhận thiết bị đang hoạt động
 void oxii_mqtt_publish_confirm_alive(void);
 

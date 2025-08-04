@@ -40,6 +40,9 @@ void oxii_mesh_tid_control_onoff_group_sync(uint16_t addr, uint16_t group, uint8
 // Gửi lệnh cài đặt bật tắt theo group
 void oxii_mesh_tid_control_onoff_group_set(uint16_t addr, uint16_t group, uint8_t act, uint8_t* lid);
 
+// Gửi lệnh cài đặt bật tắt theo liên kết đa thiết bị
+void oxii_mesh_tid_control_onoff_group_set_linked_device(uint16_t addr, uint16_t group, uint8_t act, uint8_t* lid);
+
 // Gửi lệnh Wifi Wakeup tới node
 void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup);
 

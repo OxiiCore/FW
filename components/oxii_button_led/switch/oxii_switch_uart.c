@@ -134,14 +134,31 @@ uint8_t oxii_switch_uart_get_max_switch(void)
 
 void oxii_switch_uart_set_switch_state(uint8_t switch_id, uint8_t switch_state)
 {
+    char command[32];
+
     if (switch_id > number_of_switch) {
+        ESP_LOGW(TAG, "Invalid switch_id: %d (max: %d)", switch_id, number_of_switch);
         return;
     }
-    
-    char command[32];
 
     snprintf(command, sizeof(command), "[CP,%s,%d:%d:0]", OXII_TAG_SWITCH_WRITE, switch_id, switch_state);
     uart_write_bytes(OXII_UART_TOUCH_PORT, command, strlen(command));
+
+    uint8_t bit_pos = switch_id - 1;
+    touch_command.button_id |= (1 << bit_pos);
+    if (switch_state == 0) {
+        // Xóa bít
+        touch_command.button_state &= ~(1 << bit_pos);
+    } else {
+        // Đặt bit
+        touch_command.button_state |= (1 << bit_pos);
+    }
+
+    touch_command.btn_id = switch_id;
+    touch_command.btn_state = switch_state;
+
+    // print button_id and button_state
+    ESP_LOGI(TAG, "button_id: %d, button_state: %d", touch_command.button_id, touch_command.button_state);
 }
 
 void oxii_switch_uart_blink_back_light(bool is_blink)
@@ -475,6 +492,8 @@ static void oxii_process_touch_command(const oxii_touch_data_t* cmd)
                     touch_command.button_state |= (1 << bit_pos);
                 }
                 ESP_LOGI(TAG, "👆 Nút nhấn %d trạng thái %d", cmd->value1, cmd->value2);
+                touch_command.btn_id = cmd->value1;
+                touch_command.btn_state = cmd->value2;
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_LOCK_TOUCH) == 0) {
                 touch_command.is_lock = cmd->value1;
             } else if (strcmp(cmd->device, OXII_TAG_SWITCH_RESTORE_MODE) == 0) {

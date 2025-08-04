@@ -26,6 +26,9 @@ extern "C" {
 
 #define OXII_MESH_LABEL_GROUP_ADDR(g)   ((0xC000) + (g))
 
+#define OXII_MESH_GROUP_ADDR_LINKED_DEVICE 0xC15C // 49500
+#define OXII_MESH_GROUP_ADDR_DEVICE_CONTROL 0xC012 // 49501
+
 // OXII MESH Model Opcodes
 // Op code chia thành 2 mã chính:
 // Op code Raw data -> những data không được nén, sử dụng ngay
@@ -73,6 +76,7 @@ typedef enum {
     TID_CTRL_WIFI_WAKEUP           = 10,    // Gửi lệnh Wifi Wakeup tới node
     TID_CTRL_ONOFF_GROUP_SYNC      = 11,    // Đồng bộ trạng thái theo group
     TID_CTRL_ONOFF_GROUP_SET       = 12,    // Cài đặt bật tắt theo group
+    TID_CTRL_ONOFF_GROUP_SET_LINKED_DEVICE = 13,    // Cài đặt bật tắt theo liên kết đa thiết bị
     TID_CTRL_ONOFF_GROUP_SYNC_ELEMENT = 22,    // Đồng bộ trạng thái theo các element được chỉ định trong group
 
     TID_CONTROL_MAX                 = 0x3F,

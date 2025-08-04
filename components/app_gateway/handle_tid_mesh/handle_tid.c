@@ -35,7 +35,8 @@ static const tid_handler_map_t tid_handler_map[] = {
     {TID_SYSTEM_CRONJOB_SET, handle_cronjob_set},
     {TID_CTRL_ONOFF_LABEL_SET, handle_onoff_label_set},
     {TID_CTRL_ONOFF_GROUP_SYNC, handle_onoff_group_sync},
-    {TID_CTRL_ONOFF_GROUP_SET, handle_onoff_group_set}
+    {TID_CTRL_ONOFF_GROUP_SET, handle_onoff_group_set},
+    {TID_CTRL_ONOFF_GROUP_SET_LINKED_DEVICE, handle_onoff_group_set_linked_device},
 };
 
 #define TID_HANDLER_MAP_SIZE (sizeof(tid_handler_map) / sizeof(tid_handler_map[0]))
@@ -79,9 +80,9 @@ static void publish_batched_mqtt_if_needed(void)
         uint32_t current_time = pdTICKS_TO_MS(xTaskGetTickCount());
         if (current_time - mqtt_batch.last_publish_time >= MQTT_BATCH_DELAY_MS) {
             oxii_mqtt_publish_mesh_switch_status(mqtt_batch.addr, mqtt_batch.button_state);
-            ESP_LOGI("TID_BATCH", "📤 Batched MQTT: Node %d, Final State=0x%02X (after %lu ms)", 
-                    mqtt_batch.addr, mqtt_batch.button_state, 
-                    current_time - mqtt_batch.last_publish_time);
+            // ESP_LOGI("TID_BATCH", "📤 Batched MQTT: Node %d, Final State=0x%02X (after %lu ms)", 
+            //         mqtt_batch.addr, mqtt_batch.button_state, 
+            //         current_time - mqtt_batch.last_publish_time);
             mqtt_batch.pending = false;
         }
     }
@@ -507,7 +508,11 @@ void handle_onoff_group_set(ble_mesh_tx_rx_msg_t *msg)
     oxii_mqtt_publish_mesh_confirm_group(msg->addr, msg->data[2] << 8 | msg->data[3], 1);   
 }
 
-
+void handle_onoff_group_set_linked_device(ble_mesh_tx_rx_msg_t *msg)
+{
+    ESP_LOGI("TID_HANDLER", "🔍 DEBUG: Nhận lệnh onoff group set linked device từ node %d, length=%d", msg->addr, msg->length);
+    oxii_mqtt_publish_mesh_confirm_connect_multi(msg->addr, msg->data[2] << 8 | msg->data[3], 1);   
+}
 
 
 // ===== Bảng ánh xạ TID với các handler tương ứng =====

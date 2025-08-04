@@ -170,10 +170,27 @@ void oxii_app_node_task(void *args)
         if (btn_tmp.action == OXII_BUTTON_ACTION_SWITCH) {
             button_cmd.button_id = btn_tmp.button_id;
             button_cmd.button_state = btn_tmp.button_state;
+            button_cmd.btn_id = btn_tmp.btn_id;
+            button_cmd.btn_state = btn_tmp.btn_state;
+
+            ESP_LOGW(TAG, "button_cmd.btn_id: %d", button_cmd.btn_id);
+            ESP_LOGW(TAG, "button_cmd.btn_state: %d", button_cmd.btn_state);
+
             // Phát tới Gateway
             oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, 
                                             button_cmd.button_id, 
                                             button_cmd.button_state);
+
+            // Đồng bộ trạng thái nút nhấn cho group linked device
+            for (int i = 0; i < oxii_button_led_get_max_button(); i++) {
+                if (node_flags.btn_label_group.btn_group[button_cmd.btn_id - 1][i] != 0 \
+                    && node_flags.btn_label_group.btn_group[button_cmd.btn_id - 1][i] >= OXII_MESH_GROUP_ADDR_LINKED_DEVICE) {
+                        ESP_LOGW(TAG, "🔍 btn_label_group.btn_group[%d][%d]: %d", button_cmd.btn_id - 1, i, node_flags.btn_label_group.btn_group[button_cmd.btn_id - 1][i]);
+                        oxii_mesh_tid_control_onoff_group_sync(node_flags.btn_label_group.btn_group[button_cmd.btn_id - 1][i],
+                            node_flags.btn_label_group.btn_group[button_cmd.btn_id - 1][i], button_cmd.btn_state);
+                }
+            }
+
             check_alive_cnt = 0;
             node_flags.is_sync_btn = false;
             node_flags.last_rx_tick = xTaskGetTickCount();

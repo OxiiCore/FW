@@ -40,6 +40,8 @@ typedef struct {
     oxii_switch_wakeup_mode_t wakeup_mode;
     uint8_t button_id;      // Nút nhân nhiều nút tính từ LSB
     uint8_t button_state;   // Trạng thái của nút tính từ LSB
+    uint8_t btn_id;
+    uint8_t btn_state;
 } oxii_button_command_t;
 
 /* Exported functions ------------------------------------------------------- */

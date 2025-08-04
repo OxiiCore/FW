@@ -57,6 +57,15 @@ void oxii_mesh_tid_control_onoff_group_set(uint16_t addr, uint16_t group, uint8_
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
 }
 
+// Gửi lệnh cài đặt bật tắt theo liên kết đa thiết bị
+void oxii_mesh_tid_control_onoff_group_set_linked_device(uint16_t addr, uint16_t group, uint8_t act, uint8_t* lid)
+{
+    uint8_t data[] = {TID_CTRL_ONOFF_GROUP_SET_LINKED_DEVICE, OXII_MESH_FLAG_ACK, group >> 8, group & 0xff, act, lid[0], lid[1], lid[2], lid[3]};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
+
 // Gửi lệnh Wifi Wakeup tới node
 void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup)
 {

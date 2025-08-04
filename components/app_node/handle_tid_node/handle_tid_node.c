@@ -1,7 +1,7 @@
 #include "handle_tid_node.h"
 
 // ============== HỆ THỐNG DUPLICATE DETECTION ==============
-#define DUPLICATE_WINDOW_MS 2000
+#define DUPLICATE_WINDOW_MS 500
 #define MAX_RECENT_COMMANDS 10
 
 typedef struct {
@@ -47,7 +47,8 @@ static const node_tid_handler_map_t node_tid_handler_map[] = {
     {TID_CTRL_ONOFF_OFF_ALL, node_handle_onoff_all},
     {TID_CTRL_WIFI_WAKEUP, node_handle_wifi_wakeup},
     {TID_CTRL_ONOFF_GROUP_SYNC, node_handle_onoff_group_sync},
-    {TID_CTRL_ONOFF_GROUP_SET, node_handle_onoff_group_set}
+    {TID_CTRL_ONOFF_GROUP_SET, node_handle_onoff_group_set},
+    {TID_CTRL_ONOFF_GROUP_SET_LINKED_DEVICE, node_handle_onoff_group_set_linked_device},
 };
 
 #define NODE_TID_HANDLER_MAP_SIZE (sizeof(node_tid_handler_map) / sizeof(node_tid_handler_map[0]))
@@ -87,7 +88,7 @@ static void smart_node_response(uint8_t button_id, uint8_t button_state) {
     
     uint32_t total_delay = base_delay + random_jitter;
     
-    ESP_LOGW(TAG, "🔄 Smart response delay: %lums (addr=%d)", total_delay, node_prov.addr);
+    // ESP_LOGW(TAG, "🔄 Smart response delay: %lums (addr=%d)", total_delay, node_prov.addr);
     vTaskDelay(pdMS_TO_TICKS(total_delay));
     
     oxii_mesh_tid_control_onoff_sync(OXII_MESH_GATEWAY_G_ADDR, button_id, button_state);
@@ -100,6 +101,9 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
 {
     uint8_t button_id = (msg->data[2] >> 4) & 0x0f;
     uint8_t button_state = msg->data[2] & 0x0f;
+
+    // ESP_LOGW(TAG, "🔍 button_id: %d", button_id);
+    // ESP_LOGW(TAG, "🔍 button_state: %d", button_state);
     
     // ✅ KIỂM TRA DUPLICATE COMMAND
     if (is_duplicate_node_command(msg->data[0], msg->addr, msg->data[2])) {
@@ -107,11 +111,12 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
         return;
     }
     
+    uint8_t btn_s = 0;
     for (size_t j = 0; j < oxii_button_led_get_max_button(); j++) {
         if ((button_id >> j) & 0x01) {
-            uint8_t btn_s = (button_state >> j) & 0x01;
+            btn_s = (button_state >> j) & 0x01;
             oxii_button_led_set_switch_state(j+1, btn_s);
-            oxii_button_led_set_command(j, btn_s, false);
+            // oxii_button_led_set_command(j, btn_s, false);
             
             // Cập nhật button state trực tiếp
             if (btn_s == 0) {
@@ -126,6 +131,24 @@ void node_handle_onoff_set(ble_mesh_tx_rx_msg_t *msg)
     
     // ✅ SMART RESPONSE với staggered timing
     smart_node_response(button_cmd.button_id, button_cmd.button_state);
+
+    // Tìm Id của nút nhấn
+    uint8_t btn_id = 0;
+    for (size_t i = 0; i < oxii_button_led_get_max_button(); i++) {
+        if (button_id & (1 << i)) {
+            btn_id = i + 1;
+        }
+    }
+    
+    // Gửi lệnh đồng bộ cho group liên kết đa thiết bị
+    for (int i = 0; i < oxii_button_led_get_max_button(); i++) {
+        if (node_flags.btn_label_group.btn_group[btn_id - 1][i] != 0 \
+            && node_flags.btn_label_group.btn_group[btn_id - 1][i] >= OXII_MESH_GROUP_ADDR_LINKED_DEVICE) {
+            oxii_mesh_tid_control_onoff_group_sync(node_flags.btn_label_group.btn_group[btn_id - 1][i],
+                node_flags.btn_label_group.btn_group[btn_id - 1][i], btn_s);
+            ESP_LOGW(TAG, "🔍 btn_label_group.btn_group[%d][%d]: %d", btn_id - 1, i, node_flags.btn_label_group.btn_group[btn_id - 1][i]);
+        }
+    }
     
     node_flags.is_sync_btn = false;
     node_flags.last_rx_tick = xTaskGetTickCount();
@@ -309,6 +332,7 @@ void node_handle_onoff_group_sync(ble_mesh_tx_rx_msg_t *msg)
         for (size_t i = 0; i < 4; ++i) {
             for (size_t j = 0; j < 4; ++j) {
                 if (node_flags.btn_label_group.btn_group[i][j] == group) {
+                    ESP_LOGW(TAG, "🔍 node_flags.btn_label_group.btn_group[%d][%d]: %d", i, j, node_flags.btn_label_group.btn_group[i][j]);
                     // Cập nhật trạng thái của nút nhấn theo group
                     oxii_button_led_set_switch_state(i + 1, state);
                     button_cmd.button_state &= ~(0x01 << i); // Xóa bit cũ
@@ -387,6 +411,93 @@ void node_handle_onoff_group_set(ble_mesh_tx_rx_msg_t *msg)
                     oxii_ble_mesh_sync_model_group_subscriptions(node_flags.btn_label_group.btn_label, 
                                                                 oxii_button_led_get_max_button());
                     ESP_LOGI(TAG, "[GROUP] Xóa nút %d: addr=%d khỏi group %d", lid[i], msg->addr, group);   
+                    break;
+                }
+            }
+        }
+    }
+
+    if (is_ack == OXII_MESH_FLAG_ACK) {
+        oxii_mesh_tid_system_confirm_ack(OXII_MESH_GATEWAY_G_ADDR, msg->data[0]);
+    }
+}
+
+void node_handle_onoff_group_set_linked_device(ble_mesh_tx_rx_msg_t *msg)
+{
+    uint8_t is_ack = msg->data[1];
+    uint16_t group = (msg->data[2] << 8) | msg->data[3];
+    uint8_t act = msg->data[4];
+    uint8_t lid[4] = {0};
+    for (size_t i = 0; i < 4; i++) {
+        lid[i] = msg->data[5 + i];
+    }
+
+    if (act == 1) {    
+        // ✅ KIỂM TRA DUPLICATE COMMAND (dùng label+btn_id làm key)
+        // Unique key cho group+btn_id
+        uint8_t command_key = (group << 8) | lid[0]; 
+        if (is_duplicate_node_command(msg->data[0], msg->addr, command_key)) {
+            ESP_LOGD(TAG, "🚫 Bỏ qua lệnh duplicate group_set: Group=%d, Btn=%d", group, lid[0]);
+            return;
+        }
+        
+        if (lid[0] <= oxii_button_led_get_max_button()) {
+            for (size_t i = 0; i < 4 && lid[i] != 0; ++i) {
+                // Tìm slot trống để thêm group
+                bool slot_found = false;
+                for (size_t j = 0; j < 4; ++j) {    
+                    if (node_flags.btn_label_group.btn_group[lid[i] - 1][j] == 0) {
+                        node_flags.btn_label_group.btn_group[lid[i] - 1][j] = group;
+                        oxii_database_write_btn_label_group(node_flags.btn_label_group);
+                        oxii_ble_mesh_subcribe_group_addr(msg->addr, group);
+                        oxii_ble_mesh_sync_model_group_subscriptions(node_flags.btn_label_group.btn_label, 
+                                                                    oxii_button_led_get_max_button());
+                        ESP_LOGI(TAG, "[GROUP] Thêm nút %d: addr=%d vào group %d", lid[i], msg->addr, group);   
+                        slot_found = true;
+                        break;
+                    }
+                }   
+                
+                // ✅ BÁO LỖI KHI KHÔNG CÓ SLOT TRỐNG
+                if (!slot_found) {
+                    ESP_LOGW(TAG, "❌ [GROUP] Lỗi: Nút %d đã đầy 4 group, không thể thêm group %d", 
+                            lid[i], group);
+                    return;
+                }
+            }
+            
+        } else {
+            ESP_LOGW(TAG, "[GROUP] Nút %d không hợp lệ", lid[0]);
+        }
+    } else {
+        // Xóa nút khỏi group
+        for (size_t i = 0; i < 4 && lid[i] != 0; ++i) {
+            for (size_t j = 0; j < 4; ++j) {
+                if (node_flags.btn_label_group.btn_group[lid[i] - 1][j] == group) {
+                    // Đếm số element còn lại trong group trước khi xóa
+                    int group_count = 0;
+                    for (int btn = 0; btn < oxii_button_led_get_max_button(); ++btn) {
+                        for (int grp = 0; grp < 4; ++grp) {
+                            if (node_flags.btn_label_group.btn_group[btn][grp] == group) {
+                                group_count++;
+                            }
+                        }
+                    }
+                    
+                    node_flags.btn_label_group.btn_group[lid[i] - 1][j] = 0;
+                    oxii_database_write_btn_label_group(node_flags.btn_label_group);
+                    ESP_LOGW(TAG, "Xoa nút %d khỏi group %d", lid[i], group);
+                    
+                    // Chỉ unsubscribe khi group chỉ còn 1 element
+                    if (group_count == 2) {
+                        oxii_ble_mesh_unsubcribe_group_addr(msg->addr, group);
+                        ESP_LOGI(TAG, "[GROUP] Unsubscribe group %d vì chỉ còn 1 element", group);
+                    }
+                    
+                    oxii_ble_mesh_sync_model_group_subscriptions(node_flags.btn_label_group.btn_label, 
+                                                                oxii_button_led_get_max_button());
+                    ESP_LOGI(TAG, "[GROUP] Xóa nút %d: addr=%d khỏi group %d (còn %d elements)", 
+                             lid[i], msg->addr, group, group_count - 1);   
                     break;
                 }
             }
