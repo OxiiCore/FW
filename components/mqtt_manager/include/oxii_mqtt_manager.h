@@ -17,12 +17,15 @@ extern "C" {
 #define OXII_MQTT_TOPIC_SWITCH              "W_SWITCH"       // Write switch: off/on
 #define OXII_MQTT_TOPIC_SWITCH_LOCK_TOUCH   "lock_touch"     // Lock touch
 #define OXII_MQTT_TOPIC_SWITCH_RESTORE_MODE "STATE_MODE"     // 0: always off, 1: always on, 2: restore previous state
-#define OXII_MQTT_TOPIC_WIFI_INFO           "wifi_info"     
+#define OXII_MQTT_TOPIC_WIFI_INFO           "wifi_info" 
 #define OXII_MQTT_TOPIC_RSSI                "rssi"
 #define OXII_MQTT_TOPIC_ACTIVE_WARRANTY  	"activeUse"
 #define OXII_MQTT_TOPIC_DEVICE_INFO         "f_version"
-#define OXII_MQTT_TOPIC_IR_CONFIG           "saveNonAcIR"    // Topic đẩy các lệnh IR
 #define OXII_MQTT_TOPIC_CHECK_ALIVE         "Check_Alive"
+#define OXII_MQTT_TOPIC_SAVE_IR_AC          "saveAcIR"
+#define OXII_MQTT_TOPIC_SAVE_IR_NON_AC      "saveNonAcIR"
+#define OXII_MQTT_TOPIC_IR_SEND_NON_AC      "IRsend"
+#define OXII_MQTT_TOPIC_IR_SEND_AC          "IRhvac"
 
 // #define OXII_MQTT_TOPIC_CRONJOB_SET 	    "f_cronjob_setting"             // Topic này cho node không có ble mesh
 // #define OXII_MQTT_TOPIC_MESH_CRONJOB_SET 	"ble_mesh_f_cronjob_setting"    // Topic này cho node đã có ble mesh
@@ -55,6 +58,8 @@ typedef struct {
     char func_name[32];     // Function Name
 } oxii_mqtt_topic_info_t;
 
+// Mqtt data: {"d":{"Protocol":"SYMPHONY","Bits":12,"Data":"0xD82/FSPEED3,0xD88/FSPEED2,0xDC3/FSPEED1,0xD90/FSWING,0xD81/FPOWER","Repeat":6,"Status":1,"ModelName":"MIDEA_RM_1"}}
+// Mqtt data: {"d":{"Protocol":"SAMSUNG","Bits":32,"Data":"0xE0E09E61/KHOME,0xE0E0B44B/KEXIT,0xE0E01AE5/KBACK,0xE0E016E9/KOK,0xE0E08679/KDOWN,0xE0E0A659/KLEFT,0xE0E046B9/KRIGHT,0xE0E006F9/KUP,0xE0E058A7/KMENU,0xE0E0D02F/KVOLDW,0xE0E0E01F/KVOLUP,0xE0E008F7/KCHDW,0xE0E048B7/KCHUP,0xE0E0F00F/KMUTE,0xE0E08877/K0,0xE0E0708F/K9,0xE0E0B04F/K8,0xE0E030CF/K7,0xE0E050AF/K6,0xE0E0906F/K5,0xE0E010EF/K4,0xE0E0609F/K3,0xE0E0A05F/K2,0xE0E020DF/K1,0xE0E040BF/KPOWER","Repeat":0,"Status":1,"ModelName":"SAMSUNG_RM_00741A"}}
 typedef struct {
     char protocol[16];      // Protocol: "SONY", "NEC", etc.
     uint8_t bits;           // Number of bits: 12, 32, etc.
@@ -62,15 +67,34 @@ typedef struct {
     uint8_t repeat;         // Repeat count: 1, 2, etc.
     uint8_t status;         // Status: 0 = disable, 1 = enable
     char model_name[32];    // Model name: "SONY_RM_839"
-} oxii_ir_data_t;
+} oxii_ir_non_ac_data_t;
 
-// Struct đơn giản cho IR command từ MQTT
+// Mqtt data: {"d":{"Protocol":"SYMPHONY","Data":"0xD81","Bits":12,"Repeat":6}}
+// Mqtt data: {"d":{"Protocol":"SAMSUNG","Data":"0xE0E040BF","Bits":32,"Repeat":0}}
 typedef struct {
     char protocol[16];      // Protocol name: "SAMSUNG", "NEC", etc.
     uint32_t data;          // IR code: 0xE0E06798
     uint8_t bits;           // Number of bits: 32
     uint8_t repeat;         // Repeat count: 0, 1, 2...
-} oxii_ir_cmd_t;
+} oxii_ir_non_ac_cmd_t;
+
+// Mqtt data: {"d":{"Vendor":"DAIKIN128","Status":1,"ModelName":"DAIKIN"}}
+typedef struct {
+    char vendor[16];      // Vendor name: "DAIKIN128", "SAMSUNG", etc.
+    uint8_t status;       // Status: 0 = disable, 1 = enable
+    char model_name[32];  // Model name: "DAIKIN"
+} oxii_ir_ac_data_t;
+
+// Mqtt data: {"d":{"Vendor":"DAIKIN","Power":"On","Mode":"Cool","Temp":"24","FanSpeed":"Medium","SwingH":"Off","SwingV":"Off"}}
+typedef struct {
+    char vendor[16];      // Vendor name: "DAIKIN", "SAMSUNG", etc.
+    char power[16];       // Power: "On", "Off"
+    char mode[16];        // Mode: "Cool", "Heat", "Dry", "Fan"
+    char temp[16];        // Temperature: "24", "25", etc.
+    char fan_speed[16];   // Fan speed: "Medium", "High", etc.
+    char swing_h[16];     // Swing horizontal: "Off", "On"
+    char swing_v[16];     // Swing vertical: "Off", "On"
+} oxii_ir_ac_cmd_t;
 
 typedef struct {
     size_t len;
@@ -87,8 +111,11 @@ typedef enum {
     OXII_MQTT_EVT_LOCK_TOUCH,   
     OXII_MQTT_EVT_SWITCH_WAKEUP,        // Khởi động lại Switch luôn ON,OFF,restore trạng thái
     OXII_MQTT_EVT_WIFI_REPEATER,        // Tính năng Wifi repeater
-    OXII_MQTT_EVT_IR_CONFIG,            // Server gửi cấu hình IR (dữ liệu phức tạp)
-    OXII_MQTT_EVT_IR_SEND,              // Server gửi lệnh IR đơn giản (IRsend)
+    OXII_MQTT_EVT_IR_SAVE_NON_AC,       // Server gửi cấu hình IR non-AC
+    OXII_MQTT_EVT_IR_SAVE_AC,           // Server gửi cấu hình IR AC
+    OXII_MQTT_EVT_IR_SEND_NON_AC,       // Server gửi lệnh IR non-AC
+    OXII_MQTT_EVT_IR_SEND_AC,           // Server gửi lệnh IR AC
+    OXII_MQTT_EVT_IR_LOCAL_SETTING,     // Server gửi lệnh cài đặt IR local
     OXII_MQTT_EVT_OTA_UPDATE,           // Server gửi lệnh OTA update
     OXII_MQTT_EVT_MESH_WIFI_WAKEUP,     // Server gửi lệnh Wifi Wakeup
     OXII_MQTT_EVT_MESH_INFO,            // Server gửi thông tin mạng mesh
@@ -169,7 +196,7 @@ void oxii_mqtt_publish_model(uint8_t localId, uint8_t model);
  * @param ir_data Struct đầu ra chứa dữ liệu đã parse
  * @return true nếu parse thành công, false nếu thất bại
  */
-bool oxii_ir_data_parse(const char *json_str, oxii_ir_data_t *ir_data);
+bool oxii_ir_non_ac_data_parse(const char *json_str, oxii_ir_non_ac_data_t *ir_data);
 
 /**
  * @brief Parse JSON string từ MQTT thành ir_cmd struct đơn giản
@@ -177,8 +204,24 @@ bool oxii_ir_data_parse(const char *json_str, oxii_ir_data_t *ir_data);
  * @param ir_cmd Struct đầu ra chứa IR command đã parse
  * @return true nếu parse thành công, false nếu thất bại
  */
-bool oxii_ir_cmd_parse(const char *json_str, oxii_ir_cmd_t *ir_cmd);
+bool oxii_ir_non_ac_cmd_parse(const char *json_str, oxii_ir_non_ac_cmd_t *ir_cmd);
 
+/**
+ * @brief Parse JSON string chứa dữ liệu IR config
+ * @param json_str Chuỗi JSON đầu vào
+ * @param ir_data Struct đầu ra chứa dữ liệu đã parse
+ * @return true nếu parse thành công, false nếu thất bại
+ */
+bool oxii_ir_ac_data_parse(const char *json_str, oxii_ir_ac_data_t *ir_data);
+
+/**
+ * @brief Parse JSON string từ MQTT thành ir_cmd struct đơn giản
+ * @param json_str Chuỗi JSON đầu vào (format: {"d":{"Vendor":"DAIKIN","Power":"On","Mode":"Cool","Temp":"24","FanSpeed":"Medium","SwingH":"Off","SwingV":"Off"}})
+ * @param ir_cmd Struct đầu ra chứa IR command đã parse
+ * @return true nếu parse thành công, false nếu thất bại
+ */
+bool oxii_ir_ac_cmd_parse(const char *json_str, oxii_ir_ac_cmd_t *ir_cmd);
+    
 #ifdef __cplusplus
 }
 #endif

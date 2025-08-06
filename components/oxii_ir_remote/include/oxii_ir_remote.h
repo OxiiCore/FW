@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 // Cấu hình pin IR
-#define OXII_IR_SEND_PIN        GPIO_NUM_4
+#define OXII_IR_SEND_PIN        GPIO_NUM_12
 
 // Loại dữ liệu IR
 typedef enum {

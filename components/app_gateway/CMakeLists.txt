@@ -19,5 +19,6 @@ idf_component_register(
         oxii_version
         oxii_voice
         oxii_button_led
+        oxii_ir_remote
         ota_manager
 ) 
