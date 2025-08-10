@@ -317,3 +317,41 @@ void oxii_database_write_ir_non_ac_cfg(oxii_ir_non_ac_cfg_t cfg)
     oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_CFG, &cfg, sizeof(cfg));
 }
 
+// ===== IR AC vendor list (tối đa 10) =====
+void oxii_database_read_ir_ac_list(oxii_ir_ac_vendor_list_t *out_list)
+{
+    if (!out_list) return;
+    memset(out_list, 0, sizeof(*out_list));
+    esp_err_t err = oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_AC_LIST, out_list);
+    if (err != ESP_OK || out_list->count > OXII_MAX_IR_AC_CFG) {
+        memset(out_list, 0, sizeof(*out_list));
+    }
+}
+
+void oxii_database_write_ir_ac_list(const oxii_ir_ac_vendor_list_t *list)
+{
+    if (!list) return;
+    oxii_ir_ac_vendor_list_t tmp = *list;
+    if (tmp.count > OXII_MAX_IR_AC_CFG) tmp.count = OXII_MAX_IR_AC_CFG;
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_AC_LIST, &tmp, sizeof(tmp));
+}
+
+// ===== IR Non-AC list (tối đa 10) =====
+void oxii_database_read_ir_non_ac_list(oxii_ir_non_ac_list_t *out_list)
+{
+    if (!out_list) return;
+    memset(out_list, 0, sizeof(*out_list));
+    esp_err_t err = oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_LIST, out_list);
+    if (err != ESP_OK || out_list->count > OXII_MAX_IR_NON_AC_CFG) {
+        memset(out_list, 0, sizeof(*out_list));
+    }
+}
+
+void oxii_database_write_ir_non_ac_list(const oxii_ir_non_ac_list_t *list)
+{
+    if (!list) return;
+    oxii_ir_non_ac_list_t tmp = *list;
+    if (tmp.count > OXII_MAX_IR_NON_AC_CFG) tmp.count = OXII_MAX_IR_NON_AC_CFG;
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_LIST, &tmp, sizeof(tmp));
+}
+

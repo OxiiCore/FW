@@ -29,7 +29,13 @@ extern "C" esp_err_t oxii_ir_ac_send_std(const oxii_ir_ac_cmd_t* cmd) {
     else if (!strncasecmp(cmd->vendor, "SHARP", 5) || !strncasecmp(cmd->vendor, "SHARP_AC", 8)) proto = decode_type_t::SHARP_AC;
     else if (!strncasecmp(cmd->vendor, "TOSHIBA", 7) || !strncasecmp(cmd->vendor, "TOSHIBA_AC", 10)) proto = decode_type_t::TOSHIBA_AC;
     else if (!strncasecmp(cmd->vendor, "ELECTRA", 7) || !strncasecmp(cmd->vendor, "ELECTRA_AC", 10)) proto = decode_type_t::ELECTRA_AC;
-    
+    else if (!strncasecmp(cmd->vendor, "MIDEA", 5) || !strncasecmp(cmd->vendor, "MIDEA24", 7)) proto = decode_type_t::MIDEA;
+    else if (!strncasecmp(cmd->vendor, "MITSUBISHI", 10) || !strncasecmp(cmd->vendor, "MITSUBISHI_AC", 13)) proto = decode_type_t::MITSUBISHI_AC;
+    else if (!strncasecmp(cmd->vendor, "HITACHI", 7) || !strncasecmp(cmd->vendor, "HITACHI_AC", 10)) proto = decode_type_t::HITACHI_AC;
+    else if (!strncasecmp(cmd->vendor, "FUJITSU", 7) || !strncasecmp(cmd->vendor, "FUJITSU_AC", 10)) proto = decode_type_t::FUJITSU_AC;
+    else if (!strncasecmp(cmd->vendor, "TCL", 3) || !strncasecmp(cmd->vendor, "TCL96AC", 7)) proto = decode_type_t::TCL96AC;
+    else if (!strncasecmp(cmd->vendor, "SANYO", 5) || !strncasecmp(cmd->vendor, "SANYO_AC", 8)) proto = decode_type_t::SANYO_AC;
+
     if (proto == decode_type_t::UNKNOWN) return ESP_ERR_NOT_SUPPORTED;
 
     ac.next.protocol = proto;

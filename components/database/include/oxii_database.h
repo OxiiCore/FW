@@ -36,6 +36,9 @@ extern "C" {
 #define OXII_DATABASE_NAME_SPACE_IR          "IR_CONFIG"
 #define OXII_DATABASE_KEY_IR_AC_CFG          "IR_AC_CFG"        // Cấu hình vendor/model AC
 #define OXII_DATABASE_KEY_IR_NON_AC_CFG      "IR_NON_AC_CFG"    // Cấu hình IR Non-AC (protocol, bits, data, repeat)
+// Danh sách nhiều cấu hình IR (tối đa 10)
+#define OXII_DATABASE_KEY_IR_AC_LIST          "IR_AC_LIST"
+#define OXII_DATABASE_KEY_IR_NON_AC_LIST      "IR_NON_AC_LIST"
 
 #define OXII_DATABASE_NAME_VERSION_FW_OLD   "VERSION_FW_OLD"
 #define OXII_DATABASE_NAME_VERSION_FW_ESP   "VERSION_FW_ESP"
@@ -127,6 +130,12 @@ typedef struct {
     uint8_t status;        // 0: disable, 1: enable/selected
 } oxii_ir_ac_vendor_cfg_t;
 
+#define OXII_MAX_IR_AC_CFG      10
+typedef struct {
+    uint8_t count;                                 // Số phần tử hợp lệ trong danh sách
+    oxii_ir_ac_vendor_cfg_t items[OXII_MAX_IR_AC_CFG];
+} oxii_ir_ac_vendor_list_t;
+
 // Lưu cấu hình IR Non-AC (TV, Quạt,...)
 typedef struct {
     char protocol[16];    // Protocol: "SAMSUNG", "NEC", ...
@@ -136,6 +145,12 @@ typedef struct {
     uint8_t status;       // 0/1
     char model_name[32];  // Model nếu có
 } oxii_ir_non_ac_cfg_t;
+
+#define OXII_MAX_IR_NON_AC_CFG  10
+typedef struct {
+    uint8_t count;                                   // Số phần tử hợp lệ trong danh sách
+    oxii_ir_non_ac_cfg_t items[OXII_MAX_IR_NON_AC_CFG];
+} oxii_ir_non_ac_list_t;
 
 void oxii_database_init(void);
 void oxii_database_reset_default(void);
@@ -180,10 +195,16 @@ void oxii_database_write_blob(const char* name_space, const char* key, void* dat
 // IR AC vendor config read/write
 oxii_ir_ac_vendor_cfg_t oxii_database_read_ir_ac_cfg(void);
 void                    oxii_database_write_ir_ac_cfg(oxii_ir_ac_vendor_cfg_t cfg);
+// IR AC vendor list read/write (tối đa 10)
+void                     oxii_database_read_ir_ac_list(oxii_ir_ac_vendor_list_t *list);
+void                     oxii_database_write_ir_ac_list(const oxii_ir_ac_vendor_list_t *list);
 
 // IR Non-AC config read/write
 oxii_ir_non_ac_cfg_t   oxii_database_read_ir_non_ac_cfg(void);
 void                    oxii_database_write_ir_non_ac_cfg(oxii_ir_non_ac_cfg_t cfg);
+// IR Non-AC list read/write (tối đa 10)
+void                   oxii_database_read_ir_non_ac_list(oxii_ir_non_ac_list_t *list);
+void                   oxii_database_write_ir_non_ac_list(const oxii_ir_non_ac_list_t *list);
 
 #ifdef __cplusplus
 }

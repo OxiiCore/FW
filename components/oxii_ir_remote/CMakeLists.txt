@@ -93,6 +93,13 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     -DSEND_SHARP_AC=true
     -DSEND_TOSHIBA_AC=true
     -DSEND_ELECTRA_AC=true
+    -DSEND_MITSUBISHI_AC=true
+    -DSEND_FUJITSU_AC=true
+    -DSEND_SANYO_AC=true
+    -DSEND_TCL96AC=true
+    # Bật MIDEA để IRac switch có case MIDEA hoạt động
+    -DSEND_MIDEA=true
+    -DSEND_MIDEA24=true
 )
 
 # C++ flags với exception support (cần cho std::string)

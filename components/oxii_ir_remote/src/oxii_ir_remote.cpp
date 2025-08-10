@@ -75,9 +75,7 @@ extern "C" esp_err_t oxii_ir_remote_send(const oxii_ir_command_t *cmd)
         // Gửi theo protocol
         if (strcasecmp(cmd->protocol, "NEC") == 0) {
             ir_send->sendNEC(cmd->simple.code, cmd->simple.bits, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Samsung") == 0 ||
-                   strcasecmp(cmd->protocol, "Samsung36") == 0) {
-            // Thư viện hỗ trợ sendSAMSUNG với số bit 32/36
+        } else if (strcasecmp(cmd->protocol, "Samsung") == 0 || strcasecmp(cmd->protocol, "Samsung36") == 0) {
             ir_send->sendSAMSUNG(cmd->simple.code, cmd->simple.bits, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "LG") == 0) {
             ir_send->sendLG(cmd->simple.code, cmd->simple.bits, cmd->repeat);

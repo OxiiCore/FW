@@ -5,6 +5,7 @@
 #include "oxii_ble_manager.h"
 #include "oxii_ota_manager.h"
 #include "oxii_ir_remote.h"
+#include "oxii_database.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -391,7 +392,7 @@ void oxii_app_gateway_task(void *args)
 
     xTaskCreatePinnedToCore(app_init_wifi_mqtt_task, 
                             "app_init_wifi_mqtt_task", 
-                            1024*6, NULL, 5, NULL, 1);
+                            1024*10, NULL, 5, NULL, 1);
 
     vTaskDelay(pdMS_TO_TICKS(1500));
     
@@ -596,7 +597,7 @@ static void app_init_wifi_mqtt_task(void *args)
             .queue_size = 10,
             .task_name = "mqtt_event_loop",
             .task_priority = uxTaskPriorityGet(NULL),
-            .task_stack_size = 8*1024,
+            .task_stack_size = 12*1024,
             .task_core_id = 1
     };
     esp_event_loop_create(&loop_args, &shared_loop);
@@ -1386,15 +1387,9 @@ static void handle_ir_save_non_ac(oxii_mqtt_event_data_t* evt_payload)
     oxii_ir_non_ac_data_t ir_data = {0};
     
     if (oxii_ir_non_ac_data_parse((char*)evt_payload->data, &ir_data)) {
-        ESP_LOGI(TAG, "📺 IR Save Non-AC: Protocol=%s, Bits=%d, Model=%s", 
-                ir_data.protocol, ir_data.bits, ir_data.model_name);
-        // Tránh log chuỗi dài gây tốn stack: chỉ in 120 ký tự đầu
-        char data_preview[128] = {0};
-        strncpy(data_preview, ir_data.data, sizeof(data_preview) - 1);
-        data_preview[120] = '\0';
-        ESP_LOGI(TAG, "📺 IR Data: %.120s%s", data_preview, strlen(ir_data.data) > 120 ? "..." : "");
+        ESP_LOGI(TAG, "📺 IR Save Non-AC: Protocol=%s, Bits=%d, Model=%s", ir_data.protocol, ir_data.bits, ir_data.model_name);
         
-        // Lưu dữ liệu IR vào database
+        // Lưu dữ liệu IR vào database (danh sách tối đa 10 + bản đơn để tương thích)
         oxii_ir_non_ac_cfg_t cfg = {0};
         strncpy(cfg.protocol, ir_data.protocol, sizeof(cfg.protocol) - 1);
         cfg.bits = ir_data.bits;
@@ -1402,14 +1397,87 @@ static void handle_ir_save_non_ac(oxii_mqtt_event_data_t* evt_payload)
         cfg.repeat = ir_data.repeat;
         cfg.status = ir_data.status;
         strncpy(cfg.model_name, ir_data.model_name, sizeof(cfg.model_name) - 1);
-        oxii_database_write_ir_non_ac_cfg(cfg);
-        ESP_LOGI(TAG, "✅ IR Non-AC saved DB: protocol=%s, bits=%u, status=%u, model=%s",
+
+        // Cập nhật danh sách tối đa 10 mục (upsert theo model_name nếu có, fallback theo protocol)
+        // Lưu ý: list chứa chuỗi dài -> cấp phát trên heap để tránh tràn stack của task MQTT
+        oxii_ir_non_ac_list_t *list = (oxii_ir_non_ac_list_t*)malloc(sizeof(oxii_ir_non_ac_list_t));
+        if (!list) {
+            ESP_LOGE(TAG, "❌ Không đủ bộ nhớ để xử lý IR Non-AC list");
+            oxii_mqtt_publish_ir_save_non_ac_confirm(cfg.model_name, cfg.protocol, 0);
+            free(list);
+            return;
+        }
+        memset(list, 0, sizeof(*list));
+        oxii_database_read_ir_non_ac_list(list);
+        int match_idx = -1;
+        bool has_model = (cfg.model_name[0] != '\0');
+        for (uint8_t i = 0; i < list->count; i++) {
+            if (has_model) {
+                if (strncmp(list->items[i].model_name, cfg.model_name, sizeof(cfg.model_name)) == 0) { // Tìm theo model_name
+                    match_idx = (int)i;
+                    break;
+                }
+            } else {
+                if (strncmp(list->items[i].protocol, cfg.protocol, sizeof(cfg.protocol)) == 0 && list->items[i].bits == cfg.bits) {
+                    match_idx = (int)i;
+                    break;
+                }
+            }
+        }
+
+        // Nếu status == 0 thì xóa dữ liệu tương ứng trong DB và thông báo MQTT
+        if (cfg.status == 0) {
+            if (match_idx >= 0) {
+                ESP_LOGW(TAG, "🗑️ Xóa IR Non-AC tại index %d (model=%s, protocol=%s, bits=%u)",
+                         match_idx, cfg.model_name, cfg.protocol, cfg.bits);
+                // Dịch các phần tử phía sau lên một bước
+                if (match_idx < (int)(list->count - 1)) {
+                    memmove(&list->items[match_idx], &list->items[match_idx + 1],
+                            (list->count - match_idx - 1) * sizeof(list->items[0]));
+                }
+                // Giảm count và clear phần tử cuối
+                if (list->count > 0) {
+                    memset(&list->items[list->count - 1], 0, sizeof(list->items[0]));
+                    list->count--;
+                }
+                oxii_database_write_ir_non_ac_list(list);
+            } else {
+                ESP_LOGW(TAG, "⚠️ Không tìm thấy IR Non-AC để xóa (model=%s, protocol=%s, bits=%u)",
+                         cfg.model_name, cfg.protocol, cfg.bits);
+            }
+            // Publish confirm xoá (status = 0)
+            oxii_mqtt_publish_ir_save_non_ac_confirm(cfg.model_name, cfg.protocol, 1);
+            free(list);
+            return;
+        }
+
+        if (match_idx >= 0) {
+            list->items[match_idx] = cfg;
+            ESP_LOGI(TAG, "🔁 Cập nhật IR Non-AC list tại index %d", match_idx);
+        } else {
+            if (list->count < OXII_MAX_IR_NON_AC_CFG) {
+                list->items[list->count++] = cfg;
+                ESP_LOGI(TAG, "➕ Thêm IR Non-AC mới vào list, count=%u", list->count);
+            } else {
+                // Đầy danh sách -> báo thất bại lên MQTT và không ghi
+                ESP_LOGW(TAG, "❌ IR Non-AC list đã đầy (max=%d). Không lưu thêm.", OXII_MAX_IR_NON_AC_CFG);
+                oxii_mqtt_publish_ir_save_non_ac_confirm(cfg.model_name, cfg.protocol, 0);
+                free(list);
+                return;
+            }
+        }
+
+        oxii_database_write_ir_non_ac_list(list);
+        ESP_LOGI(TAG, "✅ IR Non-AC saved DB(list): protocol=%s, bits=%u, status=%u, model=%s",
                  cfg.protocol, cfg.bits, cfg.status, cfg.model_name);
         
         // Publish xác nhận lưu Non-AC
         oxii_mqtt_publish_ir_save_non_ac_confirm(cfg.model_name, cfg.protocol, cfg.status);
+        free(list);
     } else {
         ESP_LOGE(TAG, "❌ Failed to parse IR Non-AC data");
+        // Publish confirm thất bại
+        oxii_mqtt_publish_ir_save_non_ac_confirm("", "", 0);
     }
 }
 
@@ -1422,16 +1490,73 @@ static void handle_ir_save_ac(oxii_mqtt_event_data_t* evt_payload)
         ESP_LOGI(TAG, "❄️ IR Save AC: Vendor=%s, Model=%s, Status=%d", 
                 ir_data.vendor, ir_data.model_name, ir_data.status);
         
-        // Lưu thông tin AC vendor vào database
+        // Lưu thông tin AC vendor vào database (danh sách tối đa 10)
         oxii_ir_ac_vendor_cfg_t cfg = {0};
         strncpy(cfg.vendor, ir_data.vendor, sizeof(cfg.vendor) - 1);
         strncpy(cfg.model_name, ir_data.model_name, sizeof(cfg.model_name) - 1);
         cfg.status = ir_data.status;
-        oxii_database_write_ir_ac_cfg(cfg);
-        ESP_LOGI(TAG, "✅ IR AC vendor saved to DB: vendor=%s, model=%s, status=%d", cfg.vendor, cfg.model_name, cfg.status);
+
+        oxii_ir_ac_vendor_list_t *list = (oxii_ir_ac_vendor_list_t*)malloc(sizeof(oxii_ir_ac_vendor_list_t));
+        if (!list) {
+            ESP_LOGE(TAG, "❌ Không đủ bộ nhớ để xử lý IR AC list");
+            oxii_mqtt_publish_ir_save_ac_confirm(cfg.vendor, cfg.model_name, 0);
+            free(list);
+            return;
+        }
+        memset(list, 0, sizeof(*list));
+        oxii_database_read_ir_ac_list(list);
+        int match_idx = -1;
+        for (uint8_t i = 0; i < list->count; i++) {
+            if (strncmp(list->items[i].vendor, cfg.vendor, sizeof(cfg.vendor)) == 0 &&
+                strncmp(list->items[i].model_name, cfg.model_name, sizeof(cfg.model_name)) == 0) {
+                match_idx = (int)i;
+                break;
+            }
+        }
+
+        // Nếu status == 0 thì xóa dữ liệu tương ứng trong DB và thông báo MQTT
+        if (cfg.status == 0) {
+            if (match_idx >= 0) {
+                ESP_LOGW(TAG, "🗑️ Xóa IR AC tại index %d (vendor=%s, model=%s)", match_idx, cfg.vendor, cfg.model_name);
+                if (match_idx < (int)(list->count - 1)) {
+                    memmove(&list->items[match_idx], &list->items[match_idx + 1],
+                            (list->count - match_idx - 1) * sizeof(list->items[0]));
+                }
+                if (list->count > 0) {
+                    memset(&list->items[list->count - 1], 0, sizeof(list->items[0]));
+                    list->count--;
+                }
+                oxii_database_write_ir_ac_list(list);
+            } else {
+                ESP_LOGW(TAG, "⚠️ Không tìm thấy IR AC để xóa (vendor=%s, model=%s)", cfg.vendor, cfg.model_name);
+            }
+            oxii_mqtt_publish_ir_save_ac_confirm(cfg.vendor, cfg.model_name, 1);
+            free(list);
+            return;
+        }
+
+        if (match_idx >= 0) {
+            list->items[match_idx] = cfg;
+            ESP_LOGI(TAG, "🔁 Cập nhật IR AC list tại index %d", match_idx);
+        } else {
+            if (list->count < OXII_MAX_IR_AC_CFG) {
+                list->items[list->count++] = cfg;
+                ESP_LOGI(TAG, "➕ Thêm IR AC mới vào list, count=%u", list->count);
+            } else {
+                // Đầy danh sách -> báo thất bại lên MQTT và không ghi
+                ESP_LOGW(TAG, "❌ IR AC list đã đầy (max=%d). Không lưu thêm.", OXII_MAX_IR_AC_CFG);
+                oxii_mqtt_publish_ir_save_ac_confirm(cfg.vendor, cfg.model_name, 0);
+                free(list);
+                return;
+            }
+        }
+
+        oxii_database_write_ir_ac_list(list);
+        ESP_LOGI(TAG, "✅ IR AC vendor saved DB(list): vendor=%s, model=%s, status=%d", cfg.vendor, cfg.model_name, cfg.status);
         
         // Publish confirm lên MQTT
         oxii_mqtt_publish_ir_save_ac_confirm(cfg.vendor, cfg.model_name, cfg.status);
+        free(list);
     } else {
         ESP_LOGE(TAG, "❌ Failed to parse IR AC data");
         // Publish confirm thất bại
