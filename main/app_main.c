@@ -20,6 +20,7 @@
 #include "oxii_app_gateway.h"
 #include "oxii_version.h"
 #include "oxii_button_led.h"
+#include "oxii_ir_remote.h"
 
 #if defined(OXII_SUPPORT_VOICE)
 #include "oxii_voice.h"
@@ -45,6 +46,7 @@ static void oxii_coexistence_init(void);
 
 // Hàm xử lý voice command theo label
 static void process_voice_by_label(uint8_t label, bool turn_on, int16_t score);
+static void voice_send_ac(bool turn_on);
 static void oxii_voice_handler_task(void *args);
 
 #endif
@@ -76,6 +78,8 @@ void app_main(void)
 
     // Khởi tạo các peripheral ngoại vi
     oxii_button_led_init();
+    // Khởi tạo IR module sớm để voice có thể gửi IR ngay
+    oxii_ir_remote_init();
     oxii_radio_event_init();
     esp_event_loop_create_default();    // Tạo event_loop mặc định, chỉ được gọi 1 lần
 
@@ -281,12 +285,12 @@ static void oxii_voice_handler_task(void *args)
                     
                 case VOICE_MAP_ID_BAT_DIEU_HOA:
                     ESP_LOGI(TAG, "🌡️ Voice: Bật điều hòa (Score: %d)", voice_cmd.score);
-                    process_voice_by_label(CTRL_CONDITIONER_LABEL, true, voice_cmd.score);
+                    voice_send_ac(true);
                     break;
                     
                 case VOICE_MAP_ID_TAT_DIEU_HOA:
                     ESP_LOGI(TAG, "🌡️ Voice: Tắt điều hòa (Score: %d)", voice_cmd.score);
-                    process_voice_by_label(CTRL_CONDITIONER_LABEL, false, voice_cmd.score);
+                    voice_send_ac(false);
                     break;
 
                 case VOICE_MAP_ID_BAT_QUAT:
@@ -316,6 +320,41 @@ static void oxii_voice_handler_task(void *args)
              }
          }
      }
+}
+#endif
+
+#if defined(OXII_SUPPORT_VOICE)
+static void voice_send_ac(bool turn_on)
+{
+    oxii_ir_ac_cmd_t cmd; 
+    memset(&cmd, 0, sizeof(cmd));
+    // Ưu tiên dùng cấu hình AC gần nhất (MQTT) để đồng nhất vendor/mode/temp/fan
+    bool loaded_last = oxii_ir_get_last_ac_cmd(&cmd);
+    if (!loaded_last) {
+        // Fallback mặc định
+        strncpy(cmd.vendor, "ELECTRA_AC", sizeof(cmd.vendor) - 1);
+        strncpy(cmd.mode, turn_on ? "Cool" : "Auto", sizeof(cmd.mode) - 1);
+        strncpy(cmd.temp, "24", sizeof(cmd.temp) - 1);
+        strncpy(cmd.fan_speed, "Medium", sizeof(cmd.fan_speed) - 1);
+        strncpy(cmd.swing_h, "Off", sizeof(cmd.swing_h) - 1);
+        strncpy(cmd.swing_v, "Off", sizeof(cmd.swing_v) - 1);
+    }
+    strncpy(cmd.power, turn_on ? "On" : "Off", sizeof(cmd.power) - 1);
+    
+    ESP_LOGI(TAG, "🎤 Voice IR AC req: loaded_last=%d, vendor=%s, power=%s, mode=%s, temp=%s, fan=%s",
+             loaded_last, cmd.vendor, cmd.power, cmd.mode, cmd.temp, cmd.fan_speed);
+
+    esp_err_t ret = oxii_ir_ac_send_std(&cmd);
+
+    if (ret == ESP_OK) {
+        // Lưu cấu hình AC gần nhất để các lần voice tiếp theo dùng lại đúng vendor/mode/temp/fan
+        oxii_ir_set_last_ac_cmd(&cmd);
+        // Publish kết quả (source=voice)
+        oxii_mqtt_publish_ir_ac_result(&cmd);
+    } else {
+        ESP_LOGE(TAG, "🎤 IR AC failed: %s", esp_err_to_name(ret));
+        oxii_mqtt_publish_ir_ac_result(&cmd);
+    }
 }
 #endif
 

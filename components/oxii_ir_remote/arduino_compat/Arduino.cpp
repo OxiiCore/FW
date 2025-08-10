@@ -1,6 +1,9 @@
 #include "Arduino.h"
 
+#ifdef __cplusplus
+SerialMock Serial;
 extern "C" {
+#endif
 
 unsigned long millis(void) {
     return (unsigned long)(esp_timer_get_time() / 1000ULL);

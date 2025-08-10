@@ -23,6 +23,15 @@
 #ifdef __cplusplus
 #include "WString.h"
 
+// Arduino Serial mock (C++)
+struct SerialMock {
+    template<typename T>
+    void print(const T&) {}
+    template<typename T>
+    void println(const T&) {}
+};
+extern SerialMock Serial;
+
 extern "C" {
 #endif
 

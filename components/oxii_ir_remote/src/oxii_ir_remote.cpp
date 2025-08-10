@@ -8,6 +8,8 @@
 
 static const char *TAG = "OXII_IR_REMOTE";
 static IRsend *ir_send = nullptr;
+static oxii_ir_ac_cmd_t g_last_ac_cmd;
+static bool g_last_ac_cmd_valid = false;
 
 extern "C" void oxii_ir_remote_init(void)
 {
@@ -15,6 +17,19 @@ extern "C" void oxii_ir_remote_init(void)
     ir_send->begin();
     
     ESP_LOGI(TAG, "IR remote initialized - Send Pin: GPIO%d", OXII_IR_SEND_PIN);
+}
+extern "C" void oxii_ir_set_last_ac_cmd(const oxii_ir_ac_cmd_t* cmd)
+{
+    if (!cmd) return;
+    g_last_ac_cmd = *cmd;
+    g_last_ac_cmd_valid = true;
+}
+
+extern "C" bool oxii_ir_get_last_ac_cmd(oxii_ir_ac_cmd_t* out_cmd)
+{
+    if (!out_cmd || !g_last_ac_cmd_valid) return false;
+    *out_cmd = g_last_ac_cmd;
+    return true;
 }
 
 // Chuyển đổi hex string thành byte array
@@ -60,16 +75,10 @@ extern "C" esp_err_t oxii_ir_remote_send(const oxii_ir_command_t *cmd)
         // Gửi theo protocol
         if (strcasecmp(cmd->protocol, "NEC") == 0) {
             ir_send->sendNEC(cmd->simple.code, cmd->simple.bits, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Samsung") == 0) {
-            if (cmd->simple.bits == 36) {
-                // Samsung Smart TV sử dụng 36-bit protocol
-                ir_send->sendSamsung36(cmd->simple.code, cmd->simple.bits, cmd->repeat);
-            } else {
-                // Samsung TV thường sử dụng 32-bit protocol
-                ir_send->sendSAMSUNG(cmd->simple.code, cmd->simple.bits, cmd->repeat);
-            }
-        } else if (strcasecmp(cmd->protocol, "Samsung36") == 0) {
-            ir_send->sendSamsung36(cmd->simple.code, cmd->simple.bits, cmd->repeat);
+        } else if (strcasecmp(cmd->protocol, "Samsung") == 0 ||
+                   strcasecmp(cmd->protocol, "Samsung36") == 0) {
+            // Thư viện hỗ trợ sendSAMSUNG với số bit 32/36
+            ir_send->sendSAMSUNG(cmd->simple.code, cmd->simple.bits, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "LG") == 0) {
             ir_send->sendLG(cmd->simple.code, cmd->simple.bits, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "Sony") == 0) {
@@ -88,36 +97,20 @@ extern "C" esp_err_t oxii_ir_remote_send(const oxii_ir_command_t *cmd)
         }
         
     } else if (cmd->data_type == OXII_IR_DATA_TYPE_RAW) {
-        // Raw data
+        // Raw data (ưu tiên các AC phổ biến; các hãng khác dùng IRac hoặc JSON std)
         ESP_LOGI(TAG, "Raw data length: %d", cmd->raw.length);
         ESP_LOG_BUFFER_HEX(TAG, cmd->raw.data, cmd->raw.length);
-        
-        // Gửi theo protocol AC
-        if (strcasecmp(cmd->protocol, "Fujitsu") == 0) {
-            ir_send->sendFujitsuAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Daikin") == 0) {
+
+        if (strcasecmp(cmd->protocol, "Daikin") == 0) {
             ir_send->sendDaikin(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Mitsubishi") == 0) {
-            ir_send->sendMitsubishiAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "Samsung_AC") == 0) {
             ir_send->sendSamsungAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "LG_AC") == 0) {
-            // LG AC cần special handling
-            ir_send->sendLG(*(uint32_t*)cmd->raw.data, 32, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "Sharp_AC") == 0) {
             ir_send->sendSharpAc(cmd->raw.data, cmd->raw.length, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "Panasonic_AC") == 0) {
             ir_send->sendPanasonicAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Hitachi_AC") == 0) {
-            ir_send->sendHitachiAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Gree") == 0) {
-            ir_send->sendGree(cmd->raw.data, cmd->raw.length, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "Toshiba_AC") == 0) {
             ir_send->sendToshibaAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Haier_AC") == 0) {
-            ir_send->sendHaierAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
-        } else if (strcasecmp(cmd->protocol, "Whirlpool_AC") == 0) {
-            ir_send->sendWhirlpoolAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
         } else if (strcasecmp(cmd->protocol, "Electra_AC") == 0) {
             ir_send->sendElectraAC(cmd->raw.data, cmd->raw.length, cmd->repeat);
         } else {

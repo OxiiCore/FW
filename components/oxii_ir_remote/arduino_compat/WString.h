@@ -55,6 +55,11 @@ public:
     String operator+(const char* cstr) const {
         return String(str + (cstr ? cstr : ""));
     }
+    String operator+(char c) const {
+        std::string tmp = str;
+        tmp += c;
+        return String(tmp);
+    }
     
     bool operator==(const String& other) const {
         return str == other.str;
@@ -110,3 +115,17 @@ public:
         return std::atof(str.c_str());
     }
 };
+
+inline String operator+(char lhs, const String& rhs) {
+    String res;
+    res.reserve(1 + rhs.length());
+    res += lhs;
+    res += rhs;
+    return res;
+}
+
+inline String operator+(const char* lhs, const String& rhs) {
+    String res(lhs ? lhs : "");
+    res += rhs;
+    return res;
+}

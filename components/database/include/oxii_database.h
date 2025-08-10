@@ -32,6 +32,11 @@ extern "C" {
                                                                 // Key là index của cronjob (CRONJOB_0, CRONJOB_1, ...)
 #define OXII_DATABASE_KEY_BTN_LABEL_GROUP   "LABEL_GROUP"       // Chứa label và group của nút nhấn
 
+// IR config namespace & keys
+#define OXII_DATABASE_NAME_SPACE_IR          "IR_CONFIG"
+#define OXII_DATABASE_KEY_IR_AC_CFG          "IR_AC_CFG"        // Cấu hình vendor/model AC
+#define OXII_DATABASE_KEY_IR_NON_AC_CFG      "IR_NON_AC_CFG"    // Cấu hình IR Non-AC (protocol, bits, data, repeat)
+
 #define OXII_DATABASE_NAME_VERSION_FW_OLD   "VERSION_FW_OLD"
 #define OXII_DATABASE_NAME_VERSION_FW_ESP   "VERSION_FW_ESP"
 #define OXII_DATABASE_NAME_CONFIRM_END_OTA  "CONFIRM_END_OTA"
@@ -115,6 +120,23 @@ typedef struct {
     uint16_t btn_group[4][4];  // Chứa group của nút tối đa 16 group
 } oxii_button_label_group_t;
 
+// Lưu cấu hình hãng điều hòa được chọn
+typedef struct {
+    char vendor[16];       // "DAIKIN", "SAMSUNG", ... (có thể chứa alias)
+    char model_name[32];   // Tên model nếu có
+    uint8_t status;        // 0: disable, 1: enable/selected
+} oxii_ir_ac_vendor_cfg_t;
+
+// Lưu cấu hình IR Non-AC (TV, Quạt,...)
+typedef struct {
+    char protocol[16];    // Protocol: "SAMSUNG", "NEC", ...
+    uint8_t bits;         // Số bit
+    char data[512];       // Chuỗi dữ liệu các phím
+    uint8_t repeat;       // Số lần lặp
+    uint8_t status;       // 0/1
+    char model_name[32];  // Model nếu có
+} oxii_ir_non_ac_cfg_t;
+
 void oxii_database_init(void);
 void oxii_database_reset_default(void);
 
@@ -154,6 +176,14 @@ void oxii_database_erase_all_mesh_data(void);
 
 esp_err_t oxii_database_read_blob(const char* name_space, const char* key, void* data);
 void oxii_database_write_blob(const char* name_space, const char* key, void* data_store, size_t data_size);
+
+// IR AC vendor config read/write
+oxii_ir_ac_vendor_cfg_t oxii_database_read_ir_ac_cfg(void);
+void                    oxii_database_write_ir_ac_cfg(oxii_ir_ac_vendor_cfg_t cfg);
+
+// IR Non-AC config read/write
+oxii_ir_non_ac_cfg_t   oxii_database_read_ir_non_ac_cfg(void);
+void                    oxii_database_write_ir_non_ac_cfg(oxii_ir_non_ac_cfg_t cfg);
 
 #ifdef __cplusplus
 }

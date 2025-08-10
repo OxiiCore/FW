@@ -1,6 +1,7 @@
 #pragma once
 
 #include "esp_bit_defs.h"
+#include "oxii_ir_types.h"  // unify AC cmd struct across C/C++
 #include <time.h>
 
 #ifdef __cplusplus
@@ -86,15 +87,7 @@ typedef struct {
 } oxii_ir_ac_data_t;
 
 // Mqtt data: {"d":{"Vendor":"DAIKIN","Power":"On","Mode":"Cool","Temp":"24","FanSpeed":"Medium","SwingH":"Off","SwingV":"Off"}}
-typedef struct {
-    char vendor[16];      // Vendor name: "DAIKIN", "SAMSUNG", etc.
-    char power[16];       // Power: "On", "Off"
-    char mode[16];        // Mode: "Cool", "Heat", "Dry", "Fan"
-    char temp[16];        // Temperature: "24", "25", etc.
-    char fan_speed[16];   // Fan speed: "Medium", "High", etc.
-    char swing_h[16];     // Swing horizontal: "Off", "On"
-    char swing_v[16];     // Swing vertical: "Off", "On"
-} oxii_ir_ac_cmd_t;
+// oxii_ir_ac_cmd_t được định nghĩa tập trung tại oxii_ir_types.h
 
 typedef struct {
     size_t len;
@@ -221,6 +214,18 @@ bool oxii_ir_ac_data_parse(const char *json_str, oxii_ir_ac_data_t *ir_data);
  * @return true nếu parse thành công, false nếu thất bại
  */
 bool oxii_ir_ac_cmd_parse(const char *json_str, oxii_ir_ac_cmd_t *ir_cmd);
+
+// ===== IR RESULT PUBLISH API =====
+// Publish kết quả gửi IR AC (source: "voice" | "mqtt")
+void oxii_mqtt_publish_ir_ac_result(const oxii_ir_ac_cmd_t *cmd);
+// Publish kết quả gửi IR Non-AC (source: "voice" | "mqtt")
+void oxii_mqtt_publish_ir_non_ac_result(const char *protocol, uint32_t data, uint8_t bits);
+
+// Confirm lưu cấu hình IR AC
+void oxii_mqtt_publish_ir_save_ac_confirm(const char *vendor, const char *model_name, uint8_t status);
+
+// Confirm lưu cấu hình IR Non-AC
+void oxii_mqtt_publish_ir_save_non_ac_confirm(const char *model_name, const char *protocol, uint8_t status);
     
 #ifdef __cplusplus
 }

@@ -3,6 +3,8 @@ idf_component_register(
         "oxii_mqtt_manager.c"
     INCLUDE_DIRS 
         "include"
+    PRIV_REQUIRES
+        oxii_ir_remote
     REQUIRES
         log
         mqtt
@@ -11,4 +13,5 @@ idf_component_register(
         esp_system
         ble_mesh_manager
         rtc_time
+        oxii_ir_remote
 ) 

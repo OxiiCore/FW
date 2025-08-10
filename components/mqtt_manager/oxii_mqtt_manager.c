@@ -365,6 +365,69 @@ void oxii_mqtt_publish_model(uint8_t localId, uint8_t model)
     esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
 }
 
+void oxii_mqtt_publish_ir_ac_result(const oxii_ir_ac_cmd_t *cmd)
+{
+    if (!cmd) return;
+    char topic[65] = {0};
+    char data[200] = {0};
+    // Đẩy về topic smarthiz/IRhvac để app theo dõi
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_IR_SEND_AC, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    snprintf(data, sizeof(data),
+             "{\"d\":{\"Vendor\":\"%s\",\"Power\":\"%s\",\"Mode\":\"%s\",\"Temp\":\"%s\",\"FanSpeed\":\"%s\",\"SwingH\":\"%s\",\"SwingV\":\"%s\"}}",
+             cmd->vendor, cmd->power, cmd->mode, cmd->temp, cmd->fan_speed, cmd->swing_h, cmd->swing_v);
+    // in topic
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", topic);
+    // in data
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
+void oxii_mqtt_publish_ir_non_ac_result(const char *protocol, uint32_t code, uint8_t bits)
+{
+    if (!protocol) return;
+    char topic[65] = {0};
+    char data[200] = {0};
+    // Đẩy về topic smarthiz/IRsend
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_IR_SEND_NON_AC, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    snprintf(data, sizeof(data),
+             "{\"d\":{\"Protocol\":\"%s\",\"Data\":\"0x%08lX\",\"Bits\":\"%u\"}}",
+             protocol, (unsigned long)code, bits);
+    // in topic
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", topic);
+    // in data
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
+void oxii_mqtt_publish_ir_save_ac_confirm(const char *vendor, const char *model_name, uint8_t status)
+{
+    char topic[65] = {0};
+    char data[200] = {0};
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SAVE_IR_AC, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    snprintf(data, sizeof(data),
+             "{\"d\":{\"Model\":\"%s\",\"Vendor\":\"%s\",\"Status\":%u}}",
+             model_name ? model_name : "", vendor ? vendor : "", (unsigned)status);
+    // in topic
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", topic);
+    // in data
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
+void oxii_mqtt_publish_ir_save_non_ac_confirm(const char *model_name, const char *protocol, uint8_t status)
+{
+    char topic[65] = {0};
+    char data[220] = {0};
+    oxii_mqtt_create_publish_topic(device_serial, 1, OXII_MQTT_TOPIC_SAVE_IR_NON_AC, topic, OXII_MQTT_VERSION_SMARTHIZ);
+    snprintf(data, sizeof(data),
+             "{\"d\":{\"Model\":\"%s\",\"Protocol\":\"%s\",\"Status\":%u}}",
+             model_name ? model_name : "", protocol ? protocol : "", (unsigned)status);
+    // log
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", topic);
+    ESP_LOGI("Gửi lên MQTT DATA", "%s", data);
+    esp_mqtt_client_publish(mqtt_client, topic, data, strlen(data), OXII_MQTT_QoS, 0);
+}
+
 void oxii_mqtt_publish_mesh_confirm_role(char *net_key, char *app_key, uint16_t addr, uint8_t role)
 {
     char data[150] = {0};

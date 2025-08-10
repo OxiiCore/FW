@@ -44,7 +44,6 @@ static void handle_ir_save_non_ac(oxii_mqtt_event_data_t* evt_payload);
 static void handle_ir_save_ac(oxii_mqtt_event_data_t* evt_payload);
 static void handle_ir_send_non_ac(oxii_mqtt_event_data_t* evt_payload);
 static void handle_ir_send_ac(oxii_mqtt_event_data_t* evt_payload);
-static esp_err_t generate_ac_command(const oxii_ir_ac_cmd_t* ac_cmd);
 
 // ============== CÁC HÀM HỖ TRỢ SỰ KIỆN BLUETOOTH ==============
 static void bluetooth_monitor_task(void *args);
@@ -597,7 +596,7 @@ static void app_init_wifi_mqtt_task(void *args)
             .queue_size = 10,
             .task_name = "mqtt_event_loop",
             .task_priority = uxTaskPriorityGet(NULL),
-            .task_stack_size = 4*1024,
+            .task_stack_size = 8*1024,
             .task_core_id = 1
     };
     esp_event_loop_create(&loop_args, &shared_loop);
@@ -1379,6 +1378,8 @@ static void oxii_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup)
     oxii_mesh_tid_control_wifi_wakeup(addr, wifi_wakeup);
 }
 
+// MQTT data: {"d":{"Protocol":"SYMPHONY","Bits":12,"Data":"0xD82/FSPEED3,0xD88/FSPEED2,0xDC3/FSPEED1,0xD90/FSWING,0xD81/FPOWER","Repeat":6,"Status":1,"ModelName":"MIDEA_RM_1"}}
+// MQTT data: {"d":{"Protocol":"SAMSUNG","Bits":32,"Data":"0xE0E09E61/KHOME,0xE0E0B44B/KEXIT,0xE0E01AE5/KBACK,0xE0E016E9/KOK,0xE0E08679/KDOWN,0xE0E0A659/KLEFT,0xE0E046B9/KRIGHT,0xE0E006F9/KUP,0xE0E058A7/KMENU,0xE0E0D02F/KVOLDW,0xE0E0E01F/KVOLUP,0xE0E008F7/KCHDW,0xE0E048B7/KCHUP,0xE0E0F00F/KMUTE,0xE0E08877/K0,0xE0E0708F/K9,0xE0E0B04F/K8,0xE0E030CF/K7,0xE0E050AF/K6,0xE0E0906F/K5,0xE0E010EF/K4,0xE0E0609F/K3,0xE0E0A05F/K2,0xE0E020DF/K1,0xE0E040BF/KPOWER","Repeat":0,"Status":1,"ModelName":"SAMSUNG_RM_00741A"}}
 static void handle_ir_save_non_ac(oxii_mqtt_event_data_t* evt_payload)
 {
     ESP_LOGW(TAG, "🔄 Nhận lệnh IR Save Non-AC");
@@ -1387,14 +1388,26 @@ static void handle_ir_save_non_ac(oxii_mqtt_event_data_t* evt_payload)
     if (oxii_ir_non_ac_data_parse((char*)evt_payload->data, &ir_data)) {
         ESP_LOGI(TAG, "📺 IR Save Non-AC: Protocol=%s, Bits=%d, Model=%s", 
                 ir_data.protocol, ir_data.bits, ir_data.model_name);
-        ESP_LOGI(TAG, "📺 IR Data: %s", ir_data.data);
+        // Tránh log chuỗi dài gây tốn stack: chỉ in 120 ký tự đầu
+        char data_preview[128] = {0};
+        strncpy(data_preview, ir_data.data, sizeof(data_preview) - 1);
+        data_preview[120] = '\0';
+        ESP_LOGI(TAG, "📺 IR Data: %.120s%s", data_preview, strlen(ir_data.data) > 120 ? "..." : "");
         
-        // Lưu dữ liệu IR vào database hoặc flash storage
-        // TODO: Implement IR data storage
-        ESP_LOGI(TAG, "✅ IR Non-AC data saved successfully");
+        // Lưu dữ liệu IR vào database
+        oxii_ir_non_ac_cfg_t cfg = {0};
+        strncpy(cfg.protocol, ir_data.protocol, sizeof(cfg.protocol) - 1);
+        cfg.bits = ir_data.bits;
+        strncpy(cfg.data, ir_data.data, sizeof(cfg.data) - 1);
+        cfg.repeat = ir_data.repeat;
+        cfg.status = ir_data.status;
+        strncpy(cfg.model_name, ir_data.model_name, sizeof(cfg.model_name) - 1);
+        oxii_database_write_ir_non_ac_cfg(cfg);
+        ESP_LOGI(TAG, "✅ IR Non-AC saved DB: protocol=%s, bits=%u, status=%u, model=%s",
+                 cfg.protocol, cfg.bits, cfg.status, cfg.model_name);
         
-        // Có thể publish response về MQTT để confirm
-        // TODO: Publish confirmation to MQTT
+        // Publish xác nhận lưu Non-AC
+        oxii_mqtt_publish_ir_save_non_ac_confirm(cfg.model_name, cfg.protocol, cfg.status);
     } else {
         ESP_LOGE(TAG, "❌ Failed to parse IR Non-AC data");
     }
@@ -1410,13 +1423,19 @@ static void handle_ir_save_ac(oxii_mqtt_event_data_t* evt_payload)
                 ir_data.vendor, ir_data.model_name, ir_data.status);
         
         // Lưu thông tin AC vendor vào database
-        // TODO: Implement AC vendor storage
-        ESP_LOGI(TAG, "✅ IR AC data saved successfully");
+        oxii_ir_ac_vendor_cfg_t cfg = {0};
+        strncpy(cfg.vendor, ir_data.vendor, sizeof(cfg.vendor) - 1);
+        strncpy(cfg.model_name, ir_data.model_name, sizeof(cfg.model_name) - 1);
+        cfg.status = ir_data.status;
+        oxii_database_write_ir_ac_cfg(cfg);
+        ESP_LOGI(TAG, "✅ IR AC vendor saved to DB: vendor=%s, model=%s, status=%d", cfg.vendor, cfg.model_name, cfg.status);
         
-        // Có thể publish response về MQTT để confirm
-        // TODO: Publish confirmation to MQTT
+        // Publish confirm lên MQTT
+        oxii_mqtt_publish_ir_save_ac_confirm(cfg.vendor, cfg.model_name, cfg.status);
     } else {
         ESP_LOGE(TAG, "❌ Failed to parse IR AC data");
+        // Publish confirm thất bại
+        oxii_mqtt_publish_ir_save_ac_confirm("", "", 0);
     }
 }
 
@@ -1434,13 +1453,11 @@ static void handle_ir_send_non_ac(oxii_mqtt_event_data_t* evt_payload)
         
         if (ret == ESP_OK) {
             ESP_LOGI(TAG, "✅ IR command sent successfully");
-            
-            // Có thể publish response về MQTT để confirm
-            // TODO: Publish success status to MQTT
+            // Publish kết quả lên MQTT
+            oxii_mqtt_publish_ir_non_ac_result(ir_cmd.protocol, ir_cmd.data, ir_cmd.bits);
         } else {
             ESP_LOGE(TAG, "❌ Failed to send IR command: %s", esp_err_to_name(ret));
-            
-            // TODO: Publish error status to MQTT
+            oxii_mqtt_publish_ir_non_ac_result(ir_cmd.protocol, ir_cmd.data, ir_cmd.bits);
         }
     } else {
         ESP_LOGE(TAG, "❌ Failed to parse IR Non-AC command");
@@ -1458,15 +1475,20 @@ static void handle_ir_send_ac(oxii_mqtt_event_data_t* evt_payload)
         ESP_LOGI(TAG, "❄️ IR Send AC: SwingH=%s, SwingV=%s", 
                 ir_cmd.swing_h, ir_cmd.swing_v);
         
-        // Gửi AC command
-        esp_err_t ret = generate_ac_command(&ir_cmd);
-        
+        // Thử gửi bằng IRac bridge trước (đa hãng theo stdAc)
+        esp_err_t ret = oxii_ir_ac_send_std(&ir_cmd);
         if (ret == ESP_OK) {
             ESP_LOGI(TAG, "✅ AC command sent successfully");
+            // Lưu lệnh AC gần nhất để VOICE dùng lại cấu hình vendor/mode/temp/fan
+            oxii_ir_set_last_ac_cmd(&ir_cmd);
+            // Publish kết quả lên MQTT
+            oxii_mqtt_publish_ir_ac_result(&ir_cmd);
         } else if (ret == ESP_ERR_NOT_SUPPORTED) {
             ESP_LOGW(TAG, "⚠️ AC vendor '%s' not yet supported", ir_cmd.vendor);
+            oxii_mqtt_publish_ir_ac_result(&ir_cmd);
         } else {
             ESP_LOGE(TAG, "❌ Failed to send AC command: %s", esp_err_to_name(ret));
+            oxii_mqtt_publish_ir_ac_result(&ir_cmd);
         }
         
         // TODO: Publish response về MQTT để confirm
@@ -1474,159 +1496,6 @@ static void handle_ir_send_ac(oxii_mqtt_event_data_t* evt_payload)
         ESP_LOGE(TAG, "❌ Failed to parse IR AC command");
     }
 }
-
-static esp_err_t generate_ac_command(const oxii_ir_ac_cmd_t* ac_cmd)
-{
-    if (!ac_cmd) {
-        return ESP_ERR_INVALID_ARG;
-    }
-    
-    ESP_LOGI(TAG, "🔴 Generating AC command for vendor: %s", ac_cmd->vendor);
-    
-    // Daikin AC Control
-    if (strcasecmp(ac_cmd->vendor, "DAIKIN") == 0) {
-        ESP_LOGI(TAG, "🔴 Sending Daikin AC command...");
-        
-        // Example Daikin commands - trong thực tế cần generate based on parameters
-        uint8_t daikin_power_on[] = {0x11, 0xDA, 0x27, 0x00, 0xC5, 0x00, 0x00, 0xD7, 
-                                    0x11, 0xDA, 0x27, 0xF0, 0x00, 0x00, 0x00, 0x02, 0x82, 0xAA};
-        uint8_t daikin_power_off[] = {0x11, 0xDA, 0x27, 0x00, 0xC5, 0x00, 0x00, 0xD7,
-                                     0x11, 0xDA, 0x27, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x80, 0xA8};
-        
-        if (strcasecmp(ac_cmd->power, "On") == 0) {
-            return oxii_ir_send_raw("Daikin", daikin_power_on, sizeof(daikin_power_on));
-        } else if (strcasecmp(ac_cmd->power, "Off") == 0) {
-            return oxii_ir_send_raw("Daikin", daikin_power_off, sizeof(daikin_power_off));
-        }
-        
-        // TODO: Generate command based on mode, temp, fan_speed, etc.
-        return ESP_OK;
-    }
-    
-    // Samsung AC Control
-    else if (strcasecmp(ac_cmd->vendor, "SAMSUNG_AC") == 0) {
-        ESP_LOGI(TAG, "🔴 Sending Samsung AC command...");
-        
-        // Example Samsung AC codes
-        if (strcasecmp(ac_cmd->power, "On") == 0) {
-            // Samsung AC Power On command
-            return oxii_ir_send_code("Samsung", 0xA90102FE, 32);
-        } else if (strcasecmp(ac_cmd->power, "Off") == 0) {
-            // Samsung AC Power Off command  
-            return oxii_ir_send_code("Samsung", 0xA90112EE, 32);
-        }
-        
-        return ESP_OK;
-    }
-    
-    // LG AC Control
-    else if (strcasecmp(ac_cmd->vendor, "LG_AC") == 0) {
-        ESP_LOGI(TAG, "🔴 Sending LG AC command...");
-        
-        // Example LG AC codes
-        if (strcasecmp(ac_cmd->power, "On") == 0) {
-            return oxii_ir_send_code("LG", 0x8800C00F, 32);
-        } else if (strcasecmp(ac_cmd->power, "Off") == 0) {
-            return oxii_ir_send_code("LG", 0x8800C10E, 32);
-        }
-        
-        return ESP_OK;
-    }
-    
-    // Mitsubishi AC Control
-    else if (strcasecmp(ac_cmd->vendor, "MITSUBISHI_AC") == 0) {
-        ESP_LOGI(TAG, "🔴 Sending Mitsubishi AC command...");
-        
-        // Example Mitsubishi AC raw data
-        uint8_t mitsubishi_power_on[] = {0x23, 0xCB, 0x26, 0x01, 0x00, 0x20, 0x08, 0x06, 0x30, 0x45, 0x67};
-        uint8_t mitsubishi_power_off[] = {0x23, 0xCB, 0x26, 0x01, 0x00, 0x20, 0x08, 0x06, 0x00, 0x45, 0x37};
-        
-        if (strcasecmp(ac_cmd->power, "On") == 0) {
-            return oxii_ir_send_raw("Mitsubishi", mitsubishi_power_on, sizeof(mitsubishi_power_on));
-        } else if (strcasecmp(ac_cmd->power, "Off") == 0) {
-            return oxii_ir_send_raw("Mitsubishi", mitsubishi_power_off, sizeof(mitsubishi_power_off));
-        }
-        
-        return ESP_OK;
-        }
-    
-    // ELECTRA_AC AC Control - 13 bytes (104 bits) protocol
-    else if (strcasecmp(ac_cmd->vendor, "ELECTRA_AC") == 0) {
-        ESP_LOGI(TAG, "🔴 Sending Electra AC command...");
-        ESP_LOGI(TAG, "🔴 Electra - Power: %s, Mode: %s, Temp: %s", 
-                ac_cmd->power, ac_cmd->mode, ac_cmd->temp);
-        
-        // Electra AC sử dụng 13-byte raw data protocol
-        uint8_t electra_state[13] = {0};
-        
-        // Base state từ IRremoteESP8266 reset
-        electra_state[0] = 0xC3; // Fixed header
-        electra_state[11] = 0x00; // LightToggle ON để hiển thị LED display
-        
-        // Parse temperature
-        int temp = atoi(ac_cmd->temp);
-        
-        // Byte 1: Temperature(bits 0-4) + SwingV ON (bits 5-7)
-        electra_state[1] = ((temp) & 0x1F) | (0x00 << 5);
-        
-        // Byte 2: SwingH OFF (bits 5-7)  
-        electra_state[2] = (0x07 << 5); // SwingH OFF
-        
-        if (strcasecmp(ac_cmd->power, "Off") == 0) {
-            ESP_LOGI(TAG, "🔴 Electra Power OFF");
-            // Power OFF: Byte 9, bit 5 = 0
-            electra_state[9] &= ~(1 << 5); // Clear power bit
-            electra_state[6] = 0x00; // Mode auto when off
-            
-        } else {
-            ESP_LOGI(TAG, "🔴 Electra Power ON - %s %d°C", ac_cmd->mode, temp);
-            // Power ON: Byte 9, bit 5 = 1  
-            electra_state[9] |= (1 << 5); // Set power bit
-            
-            // Mode settings (Byte 6, bits 0-2)
-            if (strcasecmp(ac_cmd->mode, "Cool") == 0) {
-                electra_state[6] = 0x01; // Cool = 0b001
-            } else if (strcasecmp(ac_cmd->mode, "Heat") == 0) {
-                electra_state[6] = 0x04; // Heat = 0b100  
-            } else if (strcasecmp(ac_cmd->mode, "Dry") == 0) {
-                electra_state[6] = 0x02; // Dry = 0b010
-            } else if (strcasecmp(ac_cmd->mode, "Fan") == 0) {
-                electra_state[6] = 0x06; // Fan = 0b110
-            } else {
-                electra_state[6] = 0x00; // Auto = 0b000
-            }
-            
-            // Fan speed (Byte 4, bits 0-2)
-            if (strcasecmp(ac_cmd->fan_speed, "Low") == 0) {
-                electra_state[4] = 0x03; // Low = 0b011
-            } else if (strcasecmp(ac_cmd->fan_speed, "High") == 0) {
-                electra_state[4] = 0x01; // High = 0b001
-            } else {
-                electra_state[4] = 0x02; // Medium = 0b010 (default)
-            }
-        }
-        
-        // Calculate checksum (byte 12 = sum of bytes 0-11)
-        uint8_t checksum = 0;
-        for (int i = 0; i < 12; i++) {
-            checksum += electra_state[i];
-        }
-        electra_state[12] = checksum;
-        
-        ESP_LOGI(TAG, "🔴 Electra Raw Data (%d bytes):", sizeof(electra_state));
-        ESP_LOG_BUFFER_HEX(TAG, electra_state, sizeof(electra_state));
-        
-        // Gửi với Electra protocol
-        return oxii_ir_send_raw("Electra_AC", electra_state, sizeof(electra_state));
-    }
-    
-    // Unsupported vendor
-    else {
-        ESP_LOGW(TAG, "⚠️ AC vendor '%s' not supported yet", ac_cmd->vendor);
-        return ESP_ERR_NOT_SUPPORTED;
-    }
-}
-
 
 static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
 {

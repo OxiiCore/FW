@@ -284,3 +284,36 @@ void oxii_database_erase_all_mesh_data(void)
     ESP_LOGW("DATABASE", "🎉 Đã xóa TOÀN BỘ mesh data! Device sẵn sàng cho onboard mới.");
 }
 
+// ===== IR AC vendor cfg =====
+oxii_ir_ac_vendor_cfg_t oxii_database_read_ir_ac_cfg(void)
+{
+    oxii_ir_ac_vendor_cfg_t cfg = {0};
+    esp_err_t err = oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_AC_CFG, &cfg);
+    if (err != ESP_OK) {
+        // Chưa có, trả mặc định
+        memset(&cfg, 0, sizeof(cfg));
+    }
+    return cfg;
+}
+
+void oxii_database_write_ir_ac_cfg(oxii_ir_ac_vendor_cfg_t cfg)
+{
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_AC_CFG, &cfg, sizeof(cfg));
+}
+
+// ===== IR Non-AC cfg =====
+oxii_ir_non_ac_cfg_t oxii_database_read_ir_non_ac_cfg(void)
+{
+    oxii_ir_non_ac_cfg_t cfg = {0};
+    esp_err_t err = oxii_database_read_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_CFG, &cfg);
+    if (err != ESP_OK) {
+        memset(&cfg, 0, sizeof(cfg));
+    }
+    return cfg;
+}
+
+void oxii_database_write_ir_non_ac_cfg(oxii_ir_non_ac_cfg_t cfg)
+{
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_CFG, &cfg, sizeof(cfg));
+}
+

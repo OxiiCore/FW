@@ -6,6 +6,8 @@
 #include <string.h>
 #include "driver/gpio.h"
 #include "esp_err.h"
+// Tránh kéo cả MQTT/Event vào TU C++ của IR. Tách struct AC cmd ra file nhỏ.
+#include "oxii_ir_types.h"  // contains oxii_ir_ac_cmd_t
 
 #ifdef __cplusplus
 extern "C" {
@@ -80,6 +82,13 @@ esp_err_t oxii_ir_send_raw(const char *protocol, const uint8_t *data, uint16_t l
 
 // Gửi hex string nhanh
 esp_err_t oxii_ir_send_hex(const char *protocol, const char *hex_string);
+
+// Bridge IRac: gửi điều hòa theo chuẩn stdAc qua IRremoteESP8266 (C API)
+esp_err_t oxii_ir_ac_send_std(const oxii_ir_ac_cmd_t* cmd);
+
+// Lưu/đọc lệnh AC gần nhất (để VOICE dùng lại cùng vendor/mode/temp/fan)
+void oxii_ir_set_last_ac_cmd(const oxii_ir_ac_cmd_t* cmd);
+bool oxii_ir_get_last_ac_cmd(oxii_ir_ac_cmd_t* out_cmd);
 
 #ifdef __cplusplus
 }
