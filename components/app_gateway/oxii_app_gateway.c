@@ -1615,8 +1615,6 @@ static void handle_ir_send_ac(oxii_mqtt_event_data_t* evt_payload)
             ESP_LOGE(TAG, "❌ Failed to send AC command: %s", esp_err_to_name(ret));
             oxii_mqtt_publish_ir_ac_result(&ir_cmd);
         }
-        
-        // TODO: Publish response về MQTT để confirm
     } else {
         ESP_LOGE(TAG, "❌ Failed to parse IR AC command");
     }
@@ -1629,6 +1627,7 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
     if (oxii_parse_json_mesh_info_data((char*)evt_payload->data, evt_payload->len, &mesh_info_data)) {
         ESP_LOGI(TAG, "🔄 Nhận lệnh Mesh Info: %s", mesh_info_data.property);
     }
+
     // Xử lý lệnh group (bleMesh_configGroup)
     if (strcmp(mesh_info_data.property, "bleMesh_configGroup") == 0) {
         ESP_LOGI(TAG, "[GROUP] Nhận lệnh group (bleMesh_configGroup): %d", mesh_info_data.act);
@@ -1692,14 +1691,12 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
                 oxii_mesh_tid_control_onoff_group_set(mesh_info_data.addr, mesh_info_data.group, mesh_info_data.act, mesh_info_data.lid);
             }
         }
-    }
-    else if (strcmp(mesh_info_data.property, "group_bleMesh") == 0) {
+    } else if (strcmp(mesh_info_data.property, "group_bleMesh") == 0) {
         ESP_LOGI(TAG, "[GROUP] Nhận lệnh group (group_bleMesh): %d", mesh_info_data.u);
         oxii_mesh_tid_control_onoff_group_sync(mesh_info_data.u, mesh_info_data.u, mesh_info_data.v);
         vTaskDelay(pdMS_TO_TICKS(1000));
         oxii_mesh_tid_control_onoff_group_sync(mesh_info_data.u, mesh_info_data.u, mesh_info_data.v);
-    }
-    else if (strcmp(mesh_info_data.property, "bleMesh_connectMulti") == 0) {
+    } else if (strcmp(mesh_info_data.property, "bleMesh_connectMulti") == 0) {
         ESP_LOGI(TAG, "[CONNECT MULTI] Nhận lệnh connect multi (bleMesh_connectMulti): %d", mesh_info_data.group);
         if (mesh_info_data.act == 1) { // Add Group
             if (mesh_info_data.lid[0] <= oxii_button_led_get_max_button()) {
@@ -1773,6 +1770,22 @@ static void handle_mesh_info(oxii_mqtt_event_data_t* evt_payload)
                     oxii_mesh_tid_control_onoff_group_set_linked_device(mesh_info_data.addr, mesh_info_data.group, mesh_info_data.act, mesh_info_data.lid);
                 }
             }
+        }
+    } else if (strcmp(mesh_info_data.property, "IRhvac") == 0) {
+        oxii_mqtt_mesh_ir_hvac_t ir_hvac_data = {0};
+        if (oxii_parse_json_mesh_ir_hvac_data((char*)evt_payload->data, evt_payload->len, &ir_hvac_data)) {
+            // Gửi lệnh IR HVAC xuống node khác qua mesh
+            ESP_LOGI(TAG, "[IR HVAC] Gửi lệnh IR HVAC tới node: addr=%d vendor=%d power=%d mode=%d temp=%d fan_speed=%d swing_h=%d swing_v=%d", 
+                    (int)ir_hvac_data.addr, (int)ir_hvac_data.vendor, (int)ir_hvac_data.power, (int)ir_hvac_data.mode, (int)ir_hvac_data.temp, (int)ir_hvac_data.fan_speed, (int)ir_hvac_data.swing_h, (int)ir_hvac_data.swing_v);
+                    oxii_mesh_tid_control_ir_hvac(ir_hvac_data.addr, ir_hvac_data.vendor, ir_hvac_data.power, ir_hvac_data.mode, ir_hvac_data.temp, ir_hvac_data.fan_speed, ir_hvac_data.swing_h, ir_hvac_data.swing_v);
+        }
+    } else if (strcmp(mesh_info_data.property, "IRsend") == 0) {
+        oxii_mqtt_mesh_ir_send_t ir_send_data = {0};
+        if (oxii_parse_json_mesh_ir_send_data((char*)evt_payload->data, evt_payload->len, &ir_send_data)) {
+            // Gửi lệnh IR SEND xuống node khác qua mesh
+            ESP_LOGI(TAG, "[IR SEND] Gửi lệnh IR SEND tới node: addr=%d protocol=%d data=0x%08X bits=%d repeat=%d", 
+                    (int)ir_send_data.addr, (int)ir_send_data.protocol, (unsigned int)ir_send_data.data, (int)ir_send_data.bits, (int)ir_send_data.repeat);
+            oxii_mesh_tid_control_ir_send(ir_send_data.addr, ir_send_data.protocol, ir_send_data.data, ir_send_data.bits, ir_send_data.repeat);
         }
     }
 }

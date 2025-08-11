@@ -1,4 +1,6 @@
 #include "handle_tid_node.h"
+#include "oxii_ir_remote.h"
+#include "tid_json.h"
 
 // ============== HỆ THỐNG DUPLICATE DETECTION ==============
 #define DUPLICATE_WINDOW_MS 500
@@ -49,6 +51,8 @@ static const node_tid_handler_map_t node_tid_handler_map[] = {
     {TID_CTRL_ONOFF_GROUP_SYNC, node_handle_onoff_group_sync},
     {TID_CTRL_ONOFF_GROUP_SET, node_handle_onoff_group_set},
     {TID_CTRL_ONOFF_GROUP_SET_LINKED_DEVICE, node_handle_onoff_group_set_linked_device},
+    {TID_CTRL_IR_SEND, node_handle_ir_send},
+    {TID_CTRL_IR_HVAC, node_handle_ir_hvac},
 };
 
 #define NODE_TID_HANDLER_MAP_SIZE (sizeof(node_tid_handler_map) / sizeof(node_tid_handler_map[0]))
@@ -503,6 +507,233 @@ void node_handle_onoff_group_set_linked_device(ble_mesh_tx_rx_msg_t *msg)
             }
         }
     }
+
+    if (is_ack == OXII_MESH_FLAG_ACK) {
+        oxii_mesh_tid_system_confirm_ack(OXII_MESH_GATEWAY_G_ADDR, msg->data[0]);
+    }
+}
+
+void node_handle_ir_send(ble_mesh_tx_rx_msg_t *msg)
+{
+    uint8_t is_ack = msg->data[1];
+    uint8_t protocol = msg->data[2];
+    uint32_t data = (msg->data[3] << 24) | (msg->data[4] << 16) | (msg->data[5] << 8) | msg->data[6];
+    uint8_t bits = msg->data[7];
+    uint8_t repeat = msg->data[8];
+    oxii_ir_non_ac_cmd_t ir_cmd = {0};
+
+    ESP_LOGI(TAG, "🔄 Nhận lệnh IR SEND: Protocol=%d, Data=0x%08X, Bits=%d, Repeat=%d", 
+            (int)protocol, (unsigned int)data, (int)bits, (int)repeat);  
+
+    // Mapping từ protocol sang string tương ứng
+    switch (protocol) {
+        case PROTOCOL_SAMSUNG:
+            strncpy(ir_cmd.protocol, "SAMSUNG", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_PANASONIC:
+            strncpy(ir_cmd.protocol, "PANASONIC", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_LG:
+            strncpy(ir_cmd.protocol, "LG", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_TCL:
+            strncpy(ir_cmd.protocol, "TCL", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_TOSHIBA:
+            strncpy(ir_cmd.protocol, "TOSHIBA", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_WHIRLPOOL:
+            strncpy(ir_cmd.protocol, "WHIRLPOOL", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_GREE:
+            strncpy(ir_cmd.protocol, "GREE", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_MIDEA:
+            strncpy(ir_cmd.protocol, "MIDEA", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_FUJITSU:
+            strncpy(ir_cmd.protocol, "FUJITSU", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_HITACHI:
+            strncpy(ir_cmd.protocol, "HITACHI", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_SANYO:    
+            strncpy(ir_cmd.protocol, "SANYO", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_FUNIKI:
+            strncpy(ir_cmd.protocol, "FUNIKI", sizeof(ir_cmd.protocol));
+            break;
+        case PROTOCOL_ELECTRA:  
+            strncpy(ir_cmd.protocol, "ELECTRA", sizeof(ir_cmd.protocol));
+            break;
+        default:
+            ESP_LOGW(TAG, "❌ [IR SEND] Protocol %d không hợp lệ", protocol);
+            break;
+    }
+
+    ir_cmd.data = data;
+    ir_cmd.bits = bits;
+    ir_cmd.repeat = repeat;
+
+    // Gửi lệnh IR tới IR bridge    
+    esp_err_t ret = oxii_ir_send_code(ir_cmd.protocol, ir_cmd.data, ir_cmd.bits);
+    if (ret == ESP_OK) {
+        ESP_LOGI(TAG, "✅ IR command sent successfully");
+    } else {
+        ESP_LOGE(TAG, "❌ Failed to send IR command: %s", esp_err_to_name(ret));
+    }
+
+    if (is_ack == OXII_MESH_FLAG_ACK) {
+        oxii_mesh_tid_system_confirm_ack(OXII_MESH_GATEWAY_G_ADDR, msg->data[0]);
+    }   
+}
+
+void node_handle_ir_hvac(ble_mesh_tx_rx_msg_t *msg)
+{
+    uint8_t is_ack = msg->data[1];
+    uint8_t vendor = msg->data[2];
+    uint8_t power = msg->data[3];
+    uint8_t mode = msg->data[4];
+    uint8_t temp = msg->data[5];
+    uint8_t fan_speed = msg->data[6];
+    uint8_t swing_h = msg->data[7];
+    uint8_t swing_v = msg->data[8];
+    oxii_ir_ac_cmd_t ir_cmd = {0};
+
+    ESP_LOGI(TAG, "🔄 Nhận lệnh IR HVAC: Vendor=%d, Power=%d, Mode=%d, Temp=%d, Fan=%d, SwingH=%d, SwingV=%d", 
+            vendor, power, mode, temp, fan_speed, swing_h, swing_v);
+   
+    // Mapping từ vendor, mode, temp, fan_speed sang string tương ứng
+    switch (vendor) {
+        case VENDOR_DAIKIN:
+            strncpy(ir_cmd.vendor, "DAIKIN", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_SAMSUNG:
+            strncpy(ir_cmd.vendor, "SAMSUNG", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_PANASONIC:
+            strncpy(ir_cmd.vendor, "PANASONIC", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_LG:
+            strncpy(ir_cmd.vendor, "LG", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_TCL:
+            strncpy(ir_cmd.vendor, "TCL", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_TOSHIBA:
+            strncpy(ir_cmd.vendor, "TOSHIBA", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_WHIRLPOOL:
+            strncpy(ir_cmd.vendor, "WHIRLPOOL", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_GREE:
+            strncpy(ir_cmd.vendor, "GREE", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_MIDEA:
+            strncpy(ir_cmd.vendor, "MIDEA", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_FUJITSU:
+            strncpy(ir_cmd.vendor, "FUJITSU", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_HITACHI:    
+            strncpy(ir_cmd.vendor, "HITACHI", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_SANYO:
+            strncpy(ir_cmd.vendor, "SANYO", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_FUNIKI: 
+            strncpy(ir_cmd.vendor, "FUNIKI", sizeof(ir_cmd.vendor));
+            break;
+        case VENDOR_ELECTRA:
+            strncpy(ir_cmd.vendor, "ELECTRA", sizeof(ir_cmd.vendor));
+            break;
+        default:
+            ESP_LOGW(TAG, "❌ [IR HVAC] Vendor %d không hợp lệ", vendor);
+            break;
+    }
+
+    // Mapping từ mode sang string tương ứng
+    switch (mode) {
+        case MODE_COOL:
+            strncpy(ir_cmd.mode, "Cool", sizeof(ir_cmd.mode));
+            break;
+        case MODE_HEAT:
+            strncpy(ir_cmd.mode, "Heat", sizeof(ir_cmd.mode));
+            break;
+        case MODE_DRY:
+            strncpy(ir_cmd.mode, "Dry", sizeof(ir_cmd.mode));
+            break;
+        case MODE_FAN:
+            strncpy(ir_cmd.mode, "Fan", sizeof(ir_cmd.mode));
+            break;
+        case MODE_AUTO:
+            strncpy(ir_cmd.mode, "Auto", sizeof(ir_cmd.mode));
+            break;
+        default:
+            ESP_LOGW(TAG, "❌ [IR HVAC] Mode %d không hợp lệ", mode);
+            break;
+    }
+
+    // Mapping từ power sang string tương ứng
+    switch (power) {
+        case POWER_ON:
+            strncpy(ir_cmd.power, "On", sizeof(ir_cmd.power));
+            break;
+        case POWER_OFF:
+            strncpy(ir_cmd.power, "Off", sizeof(ir_cmd.power));
+            break;
+    }
+
+    // Mapping từ temp(nhiet do) sang string
+    char temp_str[16] = {0};
+    snprintf(temp_str, sizeof(temp_str), "%d", temp);
+    strncpy(ir_cmd.temp, temp_str, sizeof(ir_cmd.temp));
+
+    // Mapping từ fan_speed sang string tương ứng
+    switch (fan_speed) {
+        case FAN_SPEED_LOW:
+            strncpy(ir_cmd.fan_speed, "Low", sizeof(ir_cmd.fan_speed));
+            break;
+        case FAN_SPEED_MEDIUM:
+            strncpy(ir_cmd.fan_speed, "Medium", sizeof(ir_cmd.fan_speed));
+            break;
+        case FAN_SPEED_HIGH:
+            strncpy(ir_cmd.fan_speed, "High", sizeof(ir_cmd.fan_speed));
+            break;
+        default:
+            ESP_LOGW(TAG, "❌ [IR HVAC] Fan speed %d không hợp lệ", fan_speed);
+            break;
+    }
+
+    // Mapping từ swing_h sang string tương ứng
+    switch (swing_h) {
+        case SWING_H_OFF:
+            strncpy(ir_cmd.swing_h, "Off", sizeof(ir_cmd.swing_h));
+            break;
+        case SWING_H_ON:
+            strncpy(ir_cmd.swing_h, "On", sizeof(ir_cmd.swing_h));
+            break;
+    }
+
+    // Mapping từ swing_v sang string tương ứng
+    switch (swing_v) {
+        case SWING_V_OFF:
+            strncpy(ir_cmd.swing_v, "Off", sizeof(ir_cmd.swing_v));
+            break;
+        case SWING_V_ON:
+            strncpy(ir_cmd.swing_v, "On", sizeof(ir_cmd.swing_v));
+            break;
+    }
+
+    // Gửi lệnh IR AC tới IR bridge
+    esp_err_t ret = oxii_ir_ac_send_std(&ir_cmd);
+    if (ret == ESP_OK) {
+        ESP_LOGI(TAG, "✅ AC command sent successfully");
+        // Lưu lệnh AC gần nhất để VOICE dùng lại cấu hình vendor/mode/temp/fan
+        oxii_ir_set_last_ac_cmd(&ir_cmd);
+    } else {
+        ESP_LOGE(TAG, "❌ Failed to send AC command: %s", esp_err_to_name(ret));
+    }   
 
     if (is_ack == OXII_MESH_FLAG_ACK) {
         oxii_mesh_tid_system_confirm_ack(OXII_MESH_GATEWAY_G_ADDR, msg->data[0]);

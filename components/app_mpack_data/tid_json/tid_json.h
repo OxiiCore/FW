@@ -43,8 +43,120 @@ typedef struct {
     uint8_t t;
     uint16_t u;
     uint8_t v;
+    // Thêm cho IRhvac
+    char vendor[16];
+    char power[16];
+    char mode[16];
+    char temp[16];
+    char fan_speed[16];
+    char swing_h[16];
+    char swing_v[16];
+    // Thêm cho IRsend
+    char protocol[16];
+    char data[16];
+    uint8_t bits;
+    uint8_t repeat;
 } oxii_mqtt_mesh_info_t;
 
+// Cầu trúc đơn giản cho IRhvac
+typedef struct {
+    uint16_t addr;
+    uint8_t vendor;
+    uint8_t power;
+    uint8_t mode;
+    uint8_t temp;
+    uint8_t fan_speed;
+    uint8_t swing_h;
+    uint8_t swing_v;
+} oxii_mqtt_mesh_ir_hvac_t;
+
+// Cấu trúc đơn giản cho IRsend
+typedef struct {
+    uint16_t addr;
+    uint8_t protocol;
+    uint32_t data;
+    uint8_t bits;
+    uint8_t repeat;
+} oxii_mqtt_mesh_ir_send_t;
+
+// Tạo mapping từ chuỗi sang số cho vendor
+typedef enum {
+    VENDOR_UNKNOWN = 0,
+    VENDOR_DAIKIN = 1,
+    VENDOR_PANASONIC = 2,
+    VENDOR_LG = 3,
+    VENDOR_SAMSUNG = 4,
+    VENDOR_TCL = 5,
+    VENDOR_TOSHIBA = 6,
+    VENDOR_WHIRLPOOL = 7,
+    VENDOR_GREE = 8,
+    VENDOR_MIDEA = 9,
+    VENDOR_FUJITSU = 10,
+    VENDOR_HITACHI = 11,
+    VENDOR_SANYO = 12,
+    VENDOR_FUNIKI = 13,
+    VENDOR_ELECTRA = 14,
+    VENDOR_MAX = 15,
+} oxii_mqtt_mesh_ir_vendor_t;
+
+// Định nghĩa mode
+typedef enum {
+    MODE_UNKNOWN = 0,
+    MODE_COOL = 1,
+    MODE_HEAT = 2,
+    MODE_DRY = 3,
+    MODE_FAN = 4,
+    MODE_AUTO = 5,
+} oxii_mqtt_mesh_ir_mode_t;
+
+// Định nghĩa fan_speed
+typedef enum {
+    FAN_SPEED_UNKNOWN = 0,
+    FAN_SPEED_LOW = 1,
+    FAN_SPEED_MEDIUM = 2,
+    FAN_SPEED_HIGH = 3,
+} oxii_mqtt_mesh_ir_fan_speed_t;
+
+// Định nghĩa swing_h
+typedef enum {
+    SWING_H_UNKNOWN = 0,
+    SWING_H_OFF = 1,
+    SWING_H_ON = 2,
+} oxii_mqtt_mesh_ir_swing_h_t;
+
+// Định nghĩa swing_v
+typedef enum {
+    SWING_V_UNKNOWN = 0,
+    SWING_V_OFF = 1,
+    SWING_V_ON = 2,
+} oxii_mqtt_mesh_ir_swing_v_t;
+
+// Định nghĩa power
+typedef enum {
+    POWER_UNKNOWN = 0,
+    POWER_ON = 1,
+    POWER_OFF = 2,
+} oxii_mqtt_mesh_ir_power_t;
+
+
+// Định nghĩa protocol
+typedef enum {
+    PROTOCOL_UNKNOWN = 0,
+    PROTOCOL_SAMSUNG = 1,
+    PROTOCOL_PANASONIC = 2,
+    PROTOCOL_LG = 3,
+    PROTOCOL_TCL = 4,
+    PROTOCOL_TOSHIBA = 5,
+    PROTOCOL_WHIRLPOOL = 6,
+    PROTOCOL_GREE = 7,
+    PROTOCOL_MIDEA = 8,
+    PROTOCOL_FUJITSU = 9,
+    PROTOCOL_HITACHI = 10,
+    PROTOCOL_SANYO = 11,
+    PROTOCOL_FUNIKI = 12,
+    PROTOCOL_ELECTRA = 13,
+    PROTOCOL_MAX = 14,
+} oxii_mqtt_mesh_ir_protocol_t;
 
 // Nội dung data: {"tid":0,"cmd":[16,17],"addr":[184,436]}
 int tid_json_get_tid_code(const char* json_str, size_t length);
@@ -83,6 +195,12 @@ bool oxii_parse_json_mesh_wifi_wakeup_data(const char *data, size_t len,
 // }
 bool oxii_parse_json_mesh_info_data(const char *data, size_t len, 
                                     oxii_mqtt_mesh_info_t *mesh_info_data);
+
+bool oxii_parse_json_mesh_ir_hvac_data(const char *data, size_t len, oxii_mqtt_mesh_ir_hvac_t *ir_hvac_data);
+
+
+bool oxii_parse_json_mesh_ir_send_data(const char *data, size_t len, oxii_mqtt_mesh_ir_send_t *ir_send_data);
+
 #ifdef __cplusplus
 }
 #endif

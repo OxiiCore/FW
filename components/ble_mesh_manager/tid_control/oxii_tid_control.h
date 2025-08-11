@@ -46,6 +46,12 @@ void oxii_mesh_tid_control_onoff_group_set_linked_device(uint16_t addr, uint16_t
 // Gửi lệnh Wifi Wakeup tới node
 void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup);
 
+// Gửi lệnh IR SEND tới node
+void oxii_mesh_tid_control_ir_send(uint16_t addr, uint8_t protocol, uint32_t data, uint8_t bits, uint8_t repeat);
+
+// Gửi lệnh IR HVAC tới node
+void oxii_mesh_tid_control_ir_hvac(uint16_t addr, uint8_t vendor, uint8_t power, uint8_t mode, uint8_t temp, uint8_t fan_speed, uint8_t swing_h, uint8_t swing_v);
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

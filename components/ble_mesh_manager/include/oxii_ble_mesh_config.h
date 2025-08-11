@@ -78,7 +78,8 @@ typedef enum {
     TID_CTRL_ONOFF_GROUP_SET       = 12,    // Cài đặt bật tắt theo group
     TID_CTRL_ONOFF_GROUP_SET_LINKED_DEVICE = 13,    // Cài đặt bật tắt theo liên kết đa thiết bị
     TID_CTRL_ONOFF_GROUP_SYNC_ELEMENT = 22,    // Đồng bộ trạng thái theo các element được chỉ định trong group
-
+    TID_CTRL_IR_SEND                 = 23,    // Gửi lệnh IR SEND tới node
+    TID_CTRL_IR_HVAC                 = 24,    // Gửi lệnh IR HVAC tới node
     TID_CONTROL_MAX                 = 0x3F,
 } oxii_tid_control_t;
 

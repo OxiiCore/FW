@@ -1,6 +1,7 @@
 #include "oxii_app_node.h"
 #include "handle_tid_node.h"
 #include "oxii_network_config.h"
+#include "oxii_ir_remote.h"
 
 
 static const char *TAG = "APP_NODE";
@@ -125,6 +126,9 @@ void oxii_app_node_task(void *args)
     ESP_LOGW(TAG, "Node prov: %d", node_prov.addr);
     ESP_LOGW(TAG, "Node role: %d", node_prov.role);
     ESP_LOGW(TAG, "Node g_addr: %d", node_prov.g_addr);
+
+    oxii_ir_remote_init();
+    ESP_LOGI(TAG, "🔴 IR Remote initialized");
 
     vTaskDelay(pdMS_TO_TICKS(1500));
     node_flags.btn_label_group = oxii_database_read_btn_label_group();

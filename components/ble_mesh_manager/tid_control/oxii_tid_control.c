@@ -1,4 +1,5 @@
 #include "oxii_tid_control.h"
+#include "oxii_ble_mesh_config.h"
 #include "oxii_ble_mesh_manager.h"
 
 /***************************************************************
@@ -73,6 +74,24 @@ void oxii_mesh_tid_control_wifi_wakeup(uint16_t addr, uint8_t wifi_wakeup)
     
     oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
                                     OXII_MESH_MODEL_OP_DATA_RAW, data, sizeof(data));
+}
+
+// Gửi lệnh IR SEND tới node
+void oxii_mesh_tid_control_ir_send(uint16_t addr, uint8_t protocol, uint32_t data, uint8_t bits, uint8_t repeat)
+{
+    uint8_t dataBuffer[] = {TID_CTRL_IR_SEND, OXII_MESH_FLAG_UNACK, protocol, data >> 24, data >> 16, data >> 8, data, bits, repeat};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, dataBuffer, sizeof(dataBuffer));
+}
+
+// Gửi lệnh IR HVAC tới node
+void oxii_mesh_tid_control_ir_hvac(uint16_t addr, uint8_t vendor, uint8_t power, uint8_t mode, uint8_t temp, uint8_t fan_speed, uint8_t swing_h, uint8_t swing_v)
+{
+    uint8_t dataBuffer[] = {TID_CTRL_IR_HVAC, OXII_MESH_FLAG_UNACK, vendor, power, mode, temp, fan_speed, swing_h, swing_v};
+    
+    oxii_ble_mesh_client_send_data(OXII_BLE_MESH_KEY_INDEX_SECONDARY, addr, 
+                                    OXII_MESH_MODEL_OP_DATA_RAW, dataBuffer, sizeof(dataBuffer));
 }
 
 /***************************************************************
