@@ -280,6 +280,13 @@ void oxii_database_erase_all_mesh_data(void)
     // 6. Reset mesh node list
     oxii_database_node_of_gateway_t empty_list = {0};
     oxii_database_write_mesh_node_list(empty_list);
+
+    // 7. Xóa IR AC/Non-AC list trực tiếp để tránh cấp phát struct lớn trên stack
+    ESP_ERROR_CHECK(nvs_open(OXII_DATABASE_NAME_SPACE_IR, NVS_READWRITE, &nvs_handle));
+    nvs_erase_key(nvs_handle, OXII_DATABASE_KEY_IR_AC_LIST);
+    nvs_erase_key(nvs_handle, OXII_DATABASE_KEY_IR_NON_AC_LIST);
+    nvs_commit(nvs_handle);
+    nvs_close(nvs_handle);
     
     ESP_LOGW("DATABASE", "🎉 Đã xóa TOÀN BỘ mesh data! Device sẵn sàng cho onboard mới.");
 }
@@ -331,9 +338,15 @@ void oxii_database_read_ir_ac_list(oxii_ir_ac_vendor_list_t *out_list)
 void oxii_database_write_ir_ac_list(const oxii_ir_ac_vendor_list_t *list)
 {
     if (!list) return;
-    oxii_ir_ac_vendor_list_t tmp = *list;
-    if (tmp.count > OXII_MAX_IR_AC_CFG) tmp.count = OXII_MAX_IR_AC_CFG;
-    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_AC_LIST, &tmp, sizeof(tmp));
+    oxii_ir_ac_vendor_list_t *tmp = (oxii_ir_ac_vendor_list_t*)malloc(sizeof(oxii_ir_ac_vendor_list_t));
+    if (!tmp) {
+        ESP_LOGE("DATABASE", "❌ Không đủ bộ nhớ khi ghi IR AC list");
+        return;
+    }
+    memcpy(tmp, list, sizeof(*tmp));
+    if (tmp->count > OXII_MAX_IR_AC_CFG) tmp->count = OXII_MAX_IR_AC_CFG;
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_AC_LIST, tmp, sizeof(*tmp));
+    free(tmp);
 }
 
 // ===== IR Non-AC list (tối đa 10) =====
@@ -350,8 +363,14 @@ void oxii_database_read_ir_non_ac_list(oxii_ir_non_ac_list_t *out_list)
 void oxii_database_write_ir_non_ac_list(const oxii_ir_non_ac_list_t *list)
 {
     if (!list) return;
-    oxii_ir_non_ac_list_t tmp = *list;
-    if (tmp.count > OXII_MAX_IR_NON_AC_CFG) tmp.count = OXII_MAX_IR_NON_AC_CFG;
-    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_LIST, &tmp, sizeof(tmp));
+    oxii_ir_non_ac_list_t *tmp = (oxii_ir_non_ac_list_t*)malloc(sizeof(oxii_ir_non_ac_list_t));
+    if (!tmp) {
+        ESP_LOGE("DATABASE", "❌ Không đủ bộ nhớ khi ghi IR Non-AC list");
+        return;
+    }
+    memcpy(tmp, list, sizeof(*tmp));
+    if (tmp->count > OXII_MAX_IR_NON_AC_CFG) tmp->count = OXII_MAX_IR_NON_AC_CFG;
+    oxii_database_write_blob(OXII_DATABASE_NAME_SPACE_IR, OXII_DATABASE_KEY_IR_NON_AC_LIST, tmp, sizeof(*tmp));
+    free(tmp);
 }
 

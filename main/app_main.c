@@ -88,7 +88,7 @@ void app_main(void)
     // Khởi tạo voice command handler task
     xTaskCreatePinnedToCore(oxii_voice_handler_task, 
                             "oxii_voice_handler_task", 
-                            1024*3, NULL, 4, NULL, 0);
+                            1024*4, NULL, 5, NULL, 0);
 #endif
 
     if (onboard_process == OXII_ONBOARD_PROCESS_NONE) {
@@ -331,8 +331,7 @@ static void voice_send_ac(bool turn_on)
     // Ưu tiên dùng cấu hình AC gần nhất (MQTT) để đồng nhất vendor/mode/temp/fan
     bool loaded_last = oxii_ir_get_last_ac_cmd(&cmd);
     if (!loaded_last) {
-        // Fallback mặc định
-        strncpy(cmd.vendor, "ELECTRA_AC", sizeof(cmd.vendor) - 1);
+        // Không set vendor mặc định. Chỉ thiết lập các tham số chung.
         strncpy(cmd.mode, turn_on ? "Cool" : "Auto", sizeof(cmd.mode) - 1);
         strncpy(cmd.temp, "24", sizeof(cmd.temp) - 1);
         strncpy(cmd.fan_speed, "Medium", sizeof(cmd.fan_speed) - 1);
@@ -344,17 +343,46 @@ static void voice_send_ac(bool turn_on)
     ESP_LOGI(TAG, "🎤 Voice IR AC req: loaded_last=%d, vendor=%s, power=%s, mode=%s, temp=%s, fan=%s",
              loaded_last, cmd.vendor, cmd.power, cmd.mode, cmd.temp, cmd.fan_speed);
 
-    esp_err_t ret = oxii_ir_ac_send_std(&cmd);
+    // Đọc danh sách vendor AC từ flash và gửi lần lượt
+    oxii_ir_ac_vendor_list_t ac_list = {0};
+    oxii_database_read_ir_ac_list(&ac_list);
 
-    if (ret == ESP_OK) {
-        // Lưu cấu hình AC gần nhất để các lần voice tiếp theo dùng lại đúng vendor/mode/temp/fan
-        oxii_ir_set_last_ac_cmd(&cmd);
-        // Publish kết quả (source=voice)
-        oxii_mqtt_publish_ir_ac_result(&cmd);
-    } else {
-        ESP_LOGE(TAG, "🎤 IR AC failed: %s", esp_err_to_name(ret));
-        oxii_mqtt_publish_ir_ac_result(&cmd);
+    if (ac_list.count > 0) {
+        ESP_LOGI(TAG, "🎤 Voice IR AC multi-send: %u vendor(s) trong DB", ac_list.count);
+        bool any_success = false;
+        for (uint8_t i = 0; i < ac_list.count; i++) {
+            if (ac_list.items[i].status == 0) continue; // Chỉ gửi vendor đang enable
+
+            // Gán vendor theo DB và gửi
+            memset(cmd.vendor, 0, sizeof(cmd.vendor));
+            strncpy(cmd.vendor, ac_list.items[i].vendor, sizeof(cmd.vendor) - 1);
+            ESP_LOGI(TAG, "🎤 Voice IR AC -> gửi vendor: %s", cmd.vendor);
+
+            esp_err_t ret = oxii_ir_ac_send_std(&cmd);
+            if (ret == ESP_OK) {
+                any_success = true;
+                // Lưu last theo vendor cuối cùng thành công
+                oxii_ir_set_last_ac_cmd(&cmd);
+                // Publish kết quả cho từng vendor
+                oxii_mqtt_publish_ir_ac_result(&cmd);
+            } else {
+                ESP_LOGW(TAG, "🎤 IR AC (vendor=%s) failed: %s", cmd.vendor, esp_err_to_name(ret));
+                oxii_mqtt_publish_ir_ac_result(&cmd);
+            }
+
+            // Delay ngắn giữa các lần phát để tránh chồng tín hiệu
+            vTaskDelay(80 / portTICK_PERIOD_MS);
+        }
+
+        if (any_success) {
+            ESP_LOGI(TAG, "🎤 IR AC multi-send hoàn tất (ít nhất 1 thành công)");
+        } else {
+            ESP_LOGW(TAG, "🎤 IR AC multi-send: không vendor nào thành công");
+        }
+        return;
     }
+    // Không có vendor trong DB (enable) -> không gửi
+    ESP_LOGW(TAG, "🎤 Voice IR AC: không có vendor trong DB (enable) -> bỏ qua gửi");
 }
 #endif
 
