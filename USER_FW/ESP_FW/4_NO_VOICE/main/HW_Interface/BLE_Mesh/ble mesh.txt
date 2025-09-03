@@ -1,0 +1,60 @@
+
+1, Công tắc Smarthiz được khai báo sử dụng 2 Element
+	- Element thứ 1 đc khai báo gồm:
+		+ Config server model: sử dụng để cấu hình mạng mesh.
+		+ Generic level server model: sử dụng để nhận data từ các công tắc khác.
+	- Element thứ 2 đc khai báo gồm:
+		+ Generic level client model: sử dụng để gửi data đến các công tắc khác.
+		
+2, Hoạt động
+	- Tên thiết bị
+		+ Tên thiết bị được tạo bởi công thức như sau: SMT-<serial number>-M
+	- Quá trình cấp phát mạng (provisioning)
+		+ BE sẽ cung cấp các tham số sau cho mạng
+			+> Netkey: Key mã hóa cho mạng, thường mỗi tài khoản sẽ có riêng 1 Netkey, Netkey là một mảng 16 bytes.
+			+> NetIndex: chỉ số của Netkey, mỗi một Netkey sẽ tương ứng với 1 netIndex, netIndex có giá trị 2 bytes (0 -> 65535)
+			+> Appkey: Key mã hóa cho ứng dụng, thường mỗi NetKey sẽ có 1 hay nhiều Appkey, Appkey là một mảng 16 bytes.
+			+> AppIndex: chỉ số của Appkey, mỗi một Appkey sẽ tương ứng với 1 appIndex, appIndex có giá trị 2 bytes (0 -> 65535)
+			+> Devicekey: Key mã hóa cho thiết bị, thường mỗi thiết bị sẽ có riêng 1 Devicekey, Devicekey là một mảng 16 bytes. 
+			+> Unicast Address: địa chỉ của 1 node trong mạng, có giá trị 2 bytes
+	- Truyền tin trong mạng
+		+ Công tắc sử dụng model level nên sẽ có cầu trúc như sau:
+			+> Tid: mã truyền đi (được sử dụng để quy định mã lệnh truyền đi thực hiện lệnh gì,ví dụ: điều khiển công tắc 1, Tid = 1).
+			+> Level: giá trị của Tid (ví dụ: để tắt công tắc 1 thì data truyền đi như sau, Tid = 1, Level = 0).
+			+> Node: địa chỉ của công tắc cần gửi data
+	- Cách thức hoạt động
+		+ Công tắc chia node ra làm 2 loại:
+			+> Gateway Node: là node có nhiệm vụ trung chuyển data từ các node offline đến server (node này luôn online).
+			+> Normal Node: là node offline trong mạng.
+		+ Điều khiển từ server
+			+> Server gửi data qua gateway node để điểu khiển các normal node.
+			+> Cấu trúc gửi: node,tid,level
+		+ Điều khiển từ app mobile
+			+> App kết nối với bất kỳ công tắc nào trong mạng để gửi data
+			+> Cấu trúc gửi: node,tid,level
+
+3, Cách hòa mạng thông thường
+	- Công tắc được khai báo 2 element nên địa chỉ của node phải là số chẳn
+		+ Element thứ 1 là địa chỉ của node
+		+ Element thứ 2 = Element thứ 1 + 1
+	- Địa chỉ 0x0001 (1) sẽ không được sử dụng do địa chỉ này là của Provisioner (địa chỉ app mobile sử dụng)
+	- Dải địa chỉ được cấp phát cho node là từ 0x0002 -> 0x7FFF (tương đương từ 2 -> 32,767)
+	- Dải địa chị được cấp phát cho group là từ 0xC000 -> 0xFF00 (tương đương từ 49,152 -> 65,280)
+	- Dải địa chị được cấp phát cho virtual là từ 0x8000 -> 0xBFFF (tương đương từ 32,768 -> 49,151)
+	- Dải địa chị được cấp phát cho rfu là từ 0xFF00 -> 0xFFFB (tương đương từ 65,280 -> 65,531)
+	- Các địa chỉ chung
+		+ Địa chỉ của tất cả các node: 0xFFFF (65,535)
+		+ Địa chỉ của các node Relay: 0xFFFE (65,634)
+		+ Địa chỉ của các node Friends: 0xFFFD (65,633)
+		+ Địa chỉ của các node Proxy: 0xFFFC (65,632)
+
+4, Lưu ý
+	- Hiện tại công tắc đang cấu hình 1 gateway quản lý tối đa 8 thiết bị
+		+ Điạ chỉ bắt đầu chỉ node sẽ bắt đầu từ 2
+		+ Khi mới hòa mạng node sẽ được lựa chọn làm gateway node
+		+ Nếu trong mạng có nhiều hơn 1 node làm gateway thì các node gateway sẽ tự bầu chọn lại chọn 1 node có kết nối wifi khỏe nhất làm gateway
+		+ Nếu gateway node mất kết nối với server quá 2 phút thì các node trong mạng sẽ tự bầu chọn gateway mới
+		+ Chỉ gateway node mới online,còn normal node sẽ offline
+		+ Nếu normal node mất kết nối với với gateway node quá 3 phút thì node đó sẽ chuyển thành gateway node
+			
+								
