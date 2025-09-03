@@ -2264,6 +2264,8 @@ void BLE_Mesh_reportListNode()
     
     if (BLE_Mesh_checkListNode() == false) 
     {
+        // không có node nào
+        log_warning("1=============>Không có node nào");
         return;
     }
 
@@ -2289,6 +2291,8 @@ void BLE_Mesh_reportListNode()
     }
     else
     {
+        // không có node nào
+        log_warning("2=============>Không có node nào");
         return;
     }
     sprintf(bufSub,"],\"state\":[%d,", info_provision.state_gateway);
@@ -2307,6 +2311,8 @@ void BLE_Mesh_reportListNode()
     }
     else
     {
+        // không có node nào
+        log_warning("3=============>Không có node nào");
         return;
     }
     sprintf(bufSub,"],\"ttl\":[0,");
@@ -2338,12 +2344,15 @@ void BLE_Mesh_reportListNode()
     }
     else
     {
+        // không có node nào
+        log_warning("4=============>Không có node nào");
         return;
     }
     strcat(bufMain, "]}]}");
     strcat(bufMainPrintMesh, "]}]}");
 
     // Debug: kiểm tra trạng thái MQTT trước khi gửi
+    log_warning("=============>Debug MQTT trước khi gửi danh sách node:");
     log_warning("g_mqttHaveNewCertificate: %s", g_mqttHaveNewCertificate ? "true" : "false");
     log_warning("g_isMqttConnected: %s", g_isMqttConnected ? "true" : "false");
     
