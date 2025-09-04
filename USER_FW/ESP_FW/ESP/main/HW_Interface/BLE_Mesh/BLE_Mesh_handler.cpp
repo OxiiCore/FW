@@ -2106,6 +2106,15 @@ static void BLE_Mesh_markNodeSeen(uint16_t unicast)
     }
 }
 
+void BLE_Mesh_markAllNodesSeenNow()
+{
+    uint32_t now = xTaskGetTickCount();
+    for (uint8_t i = 0; i < gateway_node.total_node; i++)
+    {
+        g_last_seen_tick[i] = now;
+    }
+}
+
 bool BLE_Mesh_removeStaleNodes(uint32_t threshold_ms)
 {
     if (!(info_active.checkBleMesh && (info_provision.state_gateway == NODE_GATEWAY))) return false;
@@ -2129,6 +2138,8 @@ bool BLE_Mesh_removeStaleNodes(uint32_t threshold_ms)
                 g_last_seen_tick[j] = g_last_seen_tick[j+1];
             }
             gateway_node.total_node--;
+            // clear timestamp ở phần tử đuôi (đã bị dồn) để tránh giữ last_seen cũ
+            g_last_seen_tick[gateway_node.total_node] = 0;
             removed = true;
             // không tăng i để xét phần tử vừa dồn xuống
             continue;
@@ -2138,6 +2149,7 @@ bool BLE_Mesh_removeStaleNodes(uint32_t threshold_ms)
 
     if (removed)
     {
+        log_warning("Remove stale node -> report list node");
         BLE_Mesh_gatewayWriteNewListNode();
         BLE_Mesh_reportListNode();
     }
@@ -2264,7 +2276,7 @@ void BLE_Mesh_reportListNode()
     
     if (BLE_Mesh_checkListNode() == false) 
     {
-        return;
+        log_warning("BLE_Mesh_reportListNode ===> BLE_Mesh_checkListNode");
     }
 
     sprintf(bufMain,"{\"net_key\":\"%s\",\"app_key\":\"%s\",\"time\":%ld,\"total\":%d,\"info\":[{\"adr\":[%d,", strlen(info_provision.netKey_string) == 32 ? info_provision.netKey_string : "none", 
@@ -2289,6 +2301,8 @@ void BLE_Mesh_reportListNode()
     }
     else
     {
+        // không có node nào
+        log_warning("2. Không có node nào");
         return;
     }
     sprintf(bufSub,"],\"state\":[%d,", info_provision.state_gateway);
@@ -2307,6 +2321,8 @@ void BLE_Mesh_reportListNode()
     }
     else
     {
+        // không có node nào
+        log_warning("3. Không có node nào");
         return;
     }
     sprintf(bufSub,"],\"ttl\":[0,");
@@ -2338,12 +2354,13 @@ void BLE_Mesh_reportListNode()
     }
     else
     {
+        // không có node nào
+        log_warning("4. Không có node nào");
         return;
     }
     strcat(bufMain, "]}]}");
     strcat(bufMainPrintMesh, "]}]}");
 
-    // Debug: kiểm tra trạng thái MQTT trước khi gửi
     log_warning("g_mqttHaveNewCertificate: %s", g_mqttHaveNewCertificate ? "true" : "false");
     log_warning("g_isMqttConnected: %s", g_isMqttConnected ? "true" : "false");
     
@@ -2463,7 +2480,6 @@ void BLE_Mesh_reportListNodeOld()
     }
     
     // Debug: kiểm tra trạng thái MQTT trước khi gửi
-    log_warning("=============Debug MQTT trước khi gửi danh sách node=============");
     log_warning("g_mqttHaveNewCertificate: %s", g_mqttHaveNewCertificate ? "true" : "false");
     log_warning("g_isMqttConnected: %s", g_isMqttConnected ? "true" : "false");
     
@@ -3866,25 +3882,29 @@ static void BLE_Mesh_proc_user_set_unack(uint8_t *data, uint16_t len, bt_mesh_ms
                                 gateway_node.state_common[i].rssi_node = rssi_rev;
                                 log_info("ALIVE recv (GW) <- src:%u, ttl:%u, rssi:%u, update", src_adr, ttl_rev, rssi_rev);
                                 exists = true;
+                                // Đánh dấu last_seen ngay khi update để tránh bị xóa bởi bộ dọn stale chạy song song
+                                BLE_Mesh_markNodeSeen(src_adr);
                                 break;
                             }
                         }
 
                         if (!exists && (gateway_node.total_node < MAX_NODE_IN_ONE_MESH_LOCAL)) {
-                            gateway_node.state_common[gateway_node.total_node].ttl_node = ttl_rev;
-                            gateway_node.state_common[gateway_node.total_node].rssi_node = rssi_rev;
-                            gateway_node.state_common[gateway_node.total_node].unicast_node = src_adr;
-                            gateway_node.state_common[gateway_node.total_node].type_node = oxii_read_uint8_t(data, 1);
-                            if (len >= 3) gateway_node.state_common[gateway_node.total_node].mqtt_node = oxii_read_uint8_t(data, 2);
-                            else gateway_node.state_common[gateway_node.total_node].mqtt_node = 2;
+                            uint8_t idx = gateway_node.total_node;
+                            gateway_node.state_common[idx].ttl_node = ttl_rev;
+                            gateway_node.state_common[idx].rssi_node = rssi_rev;
+                            gateway_node.state_common[idx].unicast_node = src_adr;
+                            gateway_node.state_common[idx].type_node = oxii_read_uint8_t(data, 1);
+                            if (len >= 3) gateway_node.state_common[idx].mqtt_node = oxii_read_uint8_t(data, 2);
+                            else gateway_node.state_common[idx].mqtt_node = 2;
+                            // Set last_seen cho phần tử mới ngay khi thêm để tránh bị xóa nhầm
+                            g_last_seen_tick[idx] = xTaskGetTickCount();
                             gateway_node.total_node++;
                             log_info("ALIVE recv (GW) <- src:%u, ttl:%u, rssi:%u, NEW, total:%u", src_adr, ttl_rev, rssi_rev, gateway_node.total_node);
                             BLE_Mesh_reportListNode();
                             BLE_Mesh_gatewayWriteNewListNode();
                         }
 
-                        // đánh dấu last seen
-                        BLE_Mesh_markNodeSeen(src_adr);
+                        if (0) {}
                     }
                 }
                 break;

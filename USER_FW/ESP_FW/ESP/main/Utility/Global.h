@@ -41,20 +41,20 @@ typedef enum
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
 #define DEVICE_NAME     "SMART_SWITCH_OXII"
-#define MODEL_NAME      "VOICE_1_TOUCH_RECTANGLE_VER_4"
+#define MODEL_NAME      "VOICE_4_TOUCH_SQUARE_VER_4"
 
 /*Hardware design by SMT*/
-#define HARD_VER        (4)
-#define COMMON_VER      (3095)
-#define VER_STRING      "3.0.9.5"
-#define FIRM_VER        (3000)
+#define HARD_VER        (4) 
+#define COMMON_VER      (3096)
+#define VER_STRING      "3.0.9.6"
+#define FIRM_VER        (3001)
 
 #define MODEL_VER_4_VOICE_4_TOUCH_SQUARE            13
 #define MODEL_VER_4_VOICE_1_TOUCH_SQUARE            14
 #define MODEL_VER_4_NO_VOICE_4_TOUCH_SQUARE         15
 #define MODEL_VER_4_NO_VOICE_1_TOUCH_SQUARE         16
 
-#define MODEL_VER_NUMBER    MODEL_VER_4_VOICE_1_TOUCH_SQUARE     
+#define MODEL_VER_NUMBER    MODEL_VER_4_VOICE_4_TOUCH_SQUARE     
 
 #define CPU_CORE_0          0
 #define CPU_CORE_1          1
