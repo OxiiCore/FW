@@ -46,9 +46,9 @@ typedef enum
 #define DEVICE_NAME     "SMART_SWITCH_OXII"
 
 #ifdef MODEL_SQUARE
-#define MODEL_NAME      "VOICE_4_TOUCH_SQUARE_VER_4"
+#define MODEL_NAME      "VOICE_1_TOUCH_SQUARE_VER_4"
 #else
-#define MODEL_NAME      "VOICE_4_TOUCH_RECTANGLE_VER_4"
+#define MODEL_NAME      "VOICE_1_TOUCH_RECTANGLE_VER_4"
 #endif
 
 /*Hardware design by SMT*/
@@ -62,7 +62,7 @@ typedef enum
 #define MODEL_VER_4_NO_VOICE_4_TOUCH_SQUARE         15
 #define MODEL_VER_4_NO_VOICE_1_TOUCH_SQUARE         16
 
-#define MODEL_VER_NUMBER    MODEL_VER_4_VOICE_4_TOUCH_SQUARE     
+#define MODEL_VER_NUMBER    MODEL_VER_4_VOICE_1_TOUCH_SQUARE     
 
 #define CPU_CORE_0          0
 #define CPU_CORE_1          1
