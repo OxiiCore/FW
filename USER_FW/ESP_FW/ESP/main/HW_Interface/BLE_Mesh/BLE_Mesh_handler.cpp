@@ -2271,8 +2271,8 @@ bool BLE_Mesh_checkListNode()
 
 void BLE_Mesh_reportListNode()
 {
-    char bufMain[500] = "";
-    char bufMainPrintMesh[350];
+    char bufMain[2000] = "";
+    char bufMainPrintMesh[2000];
     
     if (BLE_Mesh_checkListNode() == false) 
     {
@@ -2287,7 +2287,7 @@ void BLE_Mesh_reportListNode()
     
     sprintf(bufMainPrintMesh,"{\"time\":%ld,\"total\":%d,\"info\":[{\"adr\":[%d,", time_now, gateway_node.total_node + 1, info_provision.element[SERVER]);
 
-    char bufSub[30] = "";
+    char bufSub[50] = "";
     if (gateway_node.total_node > 0)
     {
         for (uint8_t i = 0; i < gateway_node.total_node; i++) 
@@ -2371,8 +2371,8 @@ void BLE_Mesh_reportListNode()
 
 void BLE_Mesh_reportListNodeOld()
 {
-    char bufMain[500] = "";
-    char bufMainPrintMesh[350];
+    char bufMain[2000] = "";
+    char bufMainPrintMesh[2000];
 
     if (info_active.checkBleMesh && (info_provision.state_gateway == NODE_GATEWAY))
     {
@@ -2384,7 +2384,7 @@ void BLE_Mesh_reportListNodeOld()
         
         sprintf(bufMainPrintMesh,"{\"time\":%ld,\"total\":%d,\"info\":[{\"adr\":[%d,", time_now, gateway_node_old.total_node + 1, info_provision.element[SERVER]);
 
-        char bufSub[30] = "";
+        char bufSub[50] = "";
         // ghi unicast
         if (gateway_node_old.total_node > 0)
         {

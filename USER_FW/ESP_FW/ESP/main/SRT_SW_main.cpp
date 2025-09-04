@@ -982,8 +982,8 @@ static void Application_Initialize()
         Wifi_start();
     }
     printDataSwitch();
-    xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 4608, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
-    xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 3584, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 8192, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
+    xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 4096, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
 }
 
 /*******************************************************************************
@@ -1049,11 +1049,11 @@ void app_main()
             s_sent_flash_listnode = true;
         }
 
-        // Gateway định kỳ print danh sách list node mỗi 60 giây
+        // Gateway định kỳ print danh sách list node mỗi 5 phút
         if (info_active.checkBleMesh && (info_provision.state_gateway == NODE_GATEWAY))
         {
             static uint32_t last_print_listnode_time = 0;
-            if (esp_timer_get_time() / 1000 - last_print_listnode_time > 60000) // 60 giây
+            if (esp_timer_get_time() / 1000 - last_print_listnode_time > 300000) // 5 phút
             {
                 BLE_Mesh_printListNode();
                 last_print_listnode_time = esp_timer_get_time() / 1000;
