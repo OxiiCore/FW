@@ -27,7 +27,7 @@ extern bool s_mobile_join_mesh;
 extern bool s_proxy_conect_direct;
 
 /* Exported types ------------------------------------------------------------*/
-#define MAX_NODE_IN_ONE_MESH_LOCAL  20
+#define MAX_NODE_IN_ONE_MESH_LOCAL  100
 #define MAX_LEN_MSG_USER_SMARTHIZ   46
 
 #define MAX_GROUP_ONE_NODE          10
@@ -391,6 +391,8 @@ void BLE_Mesh_gatewayWriteNewListNode();
 bool BLE_Mesh_removeStaleNodes(uint32_t threshold_ms);
 void BLE_Mesh_gatewayResetListNode();
 void BLE_Mesh_printListNode();
+// Đánh dấu tất cả node hiện có là vừa được thấy (last_seen = now)
+void BLE_Mesh_markAllNodesSeenNow();
 bool BLE_Mesh_checkListNode();
 void BLE_Mesh_reportListNode();
 void BLE_Mesh_reportListNodeOld();

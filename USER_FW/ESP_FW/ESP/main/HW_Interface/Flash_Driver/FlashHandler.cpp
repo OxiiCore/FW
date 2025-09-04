@@ -534,7 +534,7 @@ bool FlashHandler_getEnvironmentMqttInStore()
     if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_ENVIR_MQTT,&envir))
     {
         strcpy(enviroment_default, envir.environment);
-        log_warning("Got enviroment default: %s", enviroment_default);
+        log_warning("=============>got enviroment default: %s", enviroment_default);
         return true;
     }
     else

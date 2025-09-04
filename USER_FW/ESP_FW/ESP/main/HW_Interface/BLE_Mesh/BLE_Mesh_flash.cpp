@@ -268,6 +268,8 @@ bool BLE_Mesh_loadInfoListNode()
                 gateway_node.state_common[i].mqtt_node = gateway_node_old.state_common[i].mqtt_node;
                 gateway_node.state_common[i].unicast_node = gateway_node_old.state_common[i].unicast_node;
             }
+            // Đánh dấu tất cả node vừa được thấy để bộ dọn stale có thể xóa nếu im lặng quá 30 phút kể từ boot
+            BLE_Mesh_markAllNodesSeenNow();
             log_warning("Restored %d nodes from flash to current gateway_node", gateway_node.total_node);
         }
         
@@ -589,13 +591,13 @@ bool BLE_Mesh_setNode(uint8_t state)
             }
             else if ((info_provision.state_gateway == NODE_GATEWAY) || (info_provision.state_gateway == NODE_SUB_GATEWAY))
             {
-                log_warning(" --> Change %s -> Normal Node Ok", info_provision.state_gateway == NODE_GATEWAY ? "Gateway" : "Sub Gateway");
-                info_provision.state_gateway = state;
-                BLE_Mesh_saveInfoProvision();
-                // khi chuyển từ gateway or sub gateway sang normal node thì không cần khởi động lại
-                BLE_Mesh_resetAllParamBleMeshOxii();
-                BLE_Mesh_reportStatusSetNode(state);
-                BLE_Mesh_reportAllSetting();
+                log_warning(" --> Change %s -> Normal Node Invalid", info_provision.state_gateway == NODE_GATEWAY ? "Gateway" : "Sub Gateway");
+                // info_provision.state_gateway = state;
+                // BLE_Mesh_saveInfoProvision();
+                // // khi chuyển từ gateway or sub gateway sang normal node thì không cần khởi động lại
+                // BLE_Mesh_resetAllParamBleMeshOxii();
+                // BLE_Mesh_reportStatusSetNode(state);
+                // BLE_Mesh_reportAllSetting();
                 return false;
             }
             return false;
