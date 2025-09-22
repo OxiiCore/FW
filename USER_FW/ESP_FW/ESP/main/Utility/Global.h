@@ -53,9 +53,9 @@ typedef enum
 
 /*Hardware design by SMT*/
 #define HARD_VER        (4) 
-#define COMMON_VER      (3097)
-#define VER_STRING      "3.0.9.7"
-#define FIRM_VER        (3002)
+#define COMMON_VER      (3099)
+#define VER_STRING      "3.0.9.9"
+#define FIRM_VER        (3004)
 
 #define MODEL_VER_4_VOICE_4_TOUCH_SQUARE            13
 #define MODEL_VER_4_VOICE_1_TOUCH_SQUARE            14
