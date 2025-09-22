@@ -317,7 +317,7 @@ typedef enum
 
 #define CID_SMARTHIZ                    0x6789
 
-#define MSG_SEND_TTL                    3
+#define MSG_SEND_TTL                    5
 #define MSG_TIMEOUT                     0
 #define MSG_SEND_REL                    false
 #define MSG_RSSI_THRESHOLD_REL          80
