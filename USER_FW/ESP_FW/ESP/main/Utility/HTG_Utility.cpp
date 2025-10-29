@@ -11,11 +11,10 @@
 #include <esp_err.h>
 #include <nvs.h>
 #include <esp_wifi.h>
-#include <math.h>       
 #include <string.h>
-#include "stdlib.h"
-#include "mbedtls/md5.h"
 #include "esp_system.h"
+#include "esp_random.h"
+#include "mbedtls/md5.h"
 
 /*******************************************************************************
  * Variables
@@ -148,6 +147,14 @@ const char* Reason_Reset_String(esp_reset_reason_t reason_reset)
 			return "ESP_RST_BROWNOUT";
 		case ESP_RST_SDIO:
 			return "ESP_RST_SDIO";
+		case ESP_RST_USB:
+			return "ESP_RST_USB";
+		case ESP_RST_JTAG:
+			return "ESP_RST_JTAG";
+		case ESP_RST_EFUSE:
+			return "ESP_RST_EFUSE";
+		// case ESP_RST_CPU: // Not available in ESP32-C3
+		//	return "ESP_RST_CPU";
 	}
 	return "UNKNOWN_REASON";
 }

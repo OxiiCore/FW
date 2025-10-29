@@ -23,7 +23,7 @@
 #include "UartTouch.h"
 #include "BLE_handler.h"
 #include "FlashHandler.h"
-#include "esp32/rom/rtc.h"
+// #include "esp32/rom/rtc.h"  // Commented out for ESP32-C3
 #include "wifi_repeater.h"
 #include "WatchDog.h"
 #include "timeCheck.h"
@@ -177,8 +177,9 @@ void MQTT_data_cb(esp_mqtt_event_handle_t event)
 /*******************************************************************************
  * MQTT Event
  ******************************************************************************/
-static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
+static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data)
 {
+	esp_mqtt_event_handle_t event = (esp_mqtt_event_handle_t)event_data;
 	// your_context_t *context = event->context;
 	switch (event->event_id)
 	{
@@ -259,8 +260,7 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 		default:
 			log_info("Other event id:%d", event->event_id);
 			break;
-    }
-	return ESP_OK;
+	}
 }
 
 /*******************************************************************************
@@ -302,19 +302,34 @@ void MQTT_Initialize()
 	}
 	
 	const esp_mqtt_client_config_t mqtt_cfg = {
-        .event_handle = mqtt_event_handler,
-		#ifdef AWS_PHASE_PRODUCTION
-			.uri = "mqtts://a1c5v69u5m9t9z-ats.iot.ap-southeast-1.amazonaws.com:8883",
-        #else
-            .uri = "mqtts://a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com:8883",
-        #endif
-		.client_id = g_product_Id,
-		.keepalive = 60,
-        .cert_pem = (const char *)mqtt_eclipse_org_pem_start,
-        .client_cert_pem = (const char *)(certKeyMqtt.cert),
-        .client_key_pem = (const char *)(certKeyMqtt.key),
+		.broker = {
+			.address = {
+				#ifdef AWS_PHASE_PRODUCTION
+					.uri = "mqtts://a1c5v69u5m9t9z-ats.iot.ap-southeast-1.amazonaws.com:8883",
+				#else
+					.uri = "mqtts://a900bu7wan57n-ats.iot.ap-southeast-1.amazonaws.com:8883",
+				#endif
+			},
+			.verification = {
+				.certificate = (const char *)mqtt_eclipse_org_pem_start,
+			},
+		},
+		.credentials = {
+			.client_id = g_product_Id,
+			.authentication = {
+				.password = NULL,
+				.certificate = (const char *)(certKeyMqtt.cert),
+				.key = (const char *)(certKeyMqtt.key),
+			},
+		},
+		.session = {
+			.keepalive = 60,
+		},
     };
 	g_mqttClientOxii = esp_mqtt_client_init(&mqtt_cfg);
+	
+	// Register event handler for ESP-IDF 5.x
+	esp_mqtt_client_register_event(g_mqttClientOxii, MQTT_EVENT_ANY, mqtt_event_handler, NULL);
 }
 
 void MQTT_Start()
@@ -450,7 +465,7 @@ void MQTT_PublishAllSwitchState(uint8_t state)
 	for (uint8_t i = 0; i < 4; i++)
 	{
 		MQTT_PublishSwitchState(i+1, state);
-		vTaskDelay(10/portTICK_RATE_MS);
+                vTaskDelay(10/portTICK_PERIOD_MS);
 	}
 }
 

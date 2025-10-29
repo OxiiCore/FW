@@ -313,39 +313,39 @@ void Wifi_repeaterSetParam(const char* ssid, const char* passwd, const char* ap_
         }
     };
     
-    strcpy((char*)ap_config.ap.ssid, ap_ssid);
+    strcpy((char*)ap_config.ap.ssid, (const char*)ap_ssid);
 
     if (strlen(ssid) > 0) 
     {
-        strcpy((char*)sta_config.sta.ssid, ssid);
-        strcpy((char*)sta_config.sta.password, passwd);
+        strcpy((char*)sta_config.sta.ssid, (const char*)ssid);
+        strcpy((char*)sta_config.sta.password, (const char*)passwd);
 
         if (strlen(ap_passwd) < 8) {
             ap_config.ap.authmode = WIFI_AUTH_OPEN;
         }
         else {
-            strcpy((char*)ap_config.ap.password, ap_passwd);
+            strcpy((char*)ap_config.ap.password, (const char*)ap_passwd);
         }
 
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
-        ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_STA, &sta_config));
-        ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config));
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_config));
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_config));
     } 
     else
     {
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
-        ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config));
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_config));
     }
 
     // Enable DNS (offer) for dhcp server
-    dhcps_offer_t dhcps_dns_value = OFFER_DNS;
-    dhcps_set_option_info(6, &dhcps_dns_value, sizeof(dhcps_dns_value));
+    // dhcps_offer_t dhcps_dns_value = OFFER_DNS;
+    // dhcps_set_option_info(6, &dhcps_dns_value, sizeof(dhcps_dns_value));
 
     // Set custom dns server address for dhcp server
-    ip_addr_t dnsserver;
-    dnsserver.u_addr.ip4.addr = ipaddr_addr(MY_DNS_IP_ADDR);
-    dnsserver.type = IPADDR_TYPE_V4;
-    dhcps_dns_setserver(&dnsserver);
+    // ip_addr_t dnsserver;
+    // dnsserver.u_addr.ip4.addr = ipaddr_addr(MY_DNS_IP_ADDR);
+    // dnsserver.type = IPADDR_TYPE_V4;
+    // dhcps_dns_setserver(&dnsserver);
 
     xEventGroupWaitBits(wifi_repeater_event_group, REPEATER_CONNECTED_BIT, pdFALSE, pdTRUE, JOIN_TIMEOUT_MS / portTICK_PERIOD_MS);
     ESP_ERROR_CHECK(esp_wifi_start());

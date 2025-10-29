@@ -9,8 +9,6 @@
 #define __HTG_UTILITY_H
 
 /* Includes ------------------------------------------------------------------*/
-#include <stdio.h>
-#include <stdlib.h>
 #include "esp_system.h"
 // #include "esp32c3/rom/rtc.h"  // Commented out to avoid conflicts
 

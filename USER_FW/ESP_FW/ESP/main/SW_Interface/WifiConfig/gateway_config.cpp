@@ -13,7 +13,7 @@
 #include "HttpHandler.h"
 #include "OutputControl.h"
 #include "FlashHandler.h"
-#include "esp32/rom/rtc.h"
+// #include "esp_rom/rtc.h"  // Commented out for ESP32-C3
 #include "OTA_http.h"
 #include "MqttHandler.h"
 #include "UartVoice.h"

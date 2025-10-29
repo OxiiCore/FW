@@ -205,7 +205,7 @@ void Wifi_retryToConnect()
 {
     log_info("retry_wifi...");
     wifi_config_t getcfg;
-    esp_wifi_get_config(ESP_IF_WIFI_STA, &getcfg);
+    esp_wifi_get_config(WIFI_IF_STA, &getcfg);
     log_info("SSID: %s, PW: %s", getcfg.sta.ssid, getcfg.sta.password);
     if (getcfg.sta.ssid[0] == '\0') return;
     Wifi_startConnect((char *)getcfg.sta.ssid, (char *)getcfg.sta.password);
@@ -218,7 +218,7 @@ Wifi_State getWifiState()
 
 void Wifi_getMacStr()
 {
-    esp_wifi_get_mac(ESP_IF_WIFI_STA, g_macDevice);
+    esp_wifi_get_mac(WIFI_IF_STA, g_macDevice);
     printf("MAC_STA: %02x%02x%02x%02x%02x%02x\n", g_macDevice[0], g_macDevice[1], g_macDevice[2], g_macDevice[3], g_macDevice[4], g_macDevice[5]);
 }
 
@@ -317,7 +317,7 @@ void Wifi_startConnect(char* ssid, char*password)
 void Wifi_reConnect() 
 {
     esp_wifi_disconnect();
-    vTaskDelay(100/ portTICK_RATE_MS);
+    vTaskDelay(100/ portTICK_PERIOD_MS);
     esp_wifi_connect();
 }
 
@@ -342,8 +342,11 @@ void Wifi_startConfigMode()
 void Wifi_getInfoStaCfg()
 {
     wifi_config_t getcfg;  
-    esp_wifi_get_config(ESP_IF_WIFI_STA, &getcfg);
-    log_info("MAC_AP: "MACSTR", SSID: %s, PW: %s", MAC2STR(getcfg.sta.bssid), getcfg.sta.ssid, getcfg.sta.password);
+    esp_wifi_get_config(WIFI_IF_STA, &getcfg);
+    log_info("MAC_AP: %02x:%02x:%02x:%02x:%02x:%02x, SSID: %s, PW: %s", 
+             getcfg.sta.bssid[0], getcfg.sta.bssid[1], getcfg.sta.bssid[2], 
+             getcfg.sta.bssid[3], getcfg.sta.bssid[4], getcfg.sta.bssid[5],
+             (const char*)getcfg.sta.ssid, (const char*)getcfg.sta.password);
 }
 
 int8_t Wifi_checkRssi()
@@ -361,7 +364,7 @@ void Wifi_updateInfoWifi()
 {
     char data[100];
     wifi_config_t getCfgWifi;
-    esp_wifi_get_config(ESP_IF_WIFI_STA, &getCfgWifi);			
+    esp_wifi_get_config(WIFI_IF_STA, &getCfgWifi);			
 	sprintf(data,"{\"SSID\":\"%s\",\"MAC\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"IP\":\"%s\"}", getCfgWifi.sta.ssid, 
                                                                                                 g_macDevice[0], 
                                                                                                 g_macDevice[1], 

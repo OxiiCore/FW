@@ -376,7 +376,7 @@ void OTA_Program_Esp()
         }
         else 
         {
-            vTaskDelay(100/portTICK_RATE_MS);
+            vTaskDelay(100/portTICK_PERIOD_MS);
         }
         
         if (maxTimeOtaForEsp == 0) maxTimeOtaForEsp = xTaskGetTickCount();

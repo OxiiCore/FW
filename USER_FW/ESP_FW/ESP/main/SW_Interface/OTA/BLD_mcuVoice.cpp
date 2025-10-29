@@ -10,6 +10,7 @@
 #include "Global.h"
 #include "BLD_mcuTouch.h"
 #include "driver/gpio.h"
+#include "esp_rom_gpio.h"
 #include "MqttHandler.h"
 #include "HTG_Utility.h"
 #include "esp_partition.h"
@@ -91,11 +92,11 @@ void bldMcuVoice_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model)
 
 void bldMcuVoice_pinInit()
 {
-    gpio_pad_select_gpio(VOICE_MD_PIN);
+    esp_rom_gpio_pad_select_gpio(VOICE_MD_PIN);
     gpio_set_direction(VOICE_MD_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(VOICE_MD_PIN, 1);
     /* Config for RES_PIN */
-    gpio_pad_select_gpio(VOICE_RES_PIN);
+    esp_rom_gpio_pad_select_gpio(VOICE_RES_PIN);
     gpio_set_direction(VOICE_RES_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(VOICE_RES_PIN, 1);
     log_warning("Pin Init!");
@@ -169,7 +170,7 @@ uint8_t bldMcuVoice_checksum(uint8_t* buf, uint16_t length)
 void bldMcuVoice_sendMcuFrame(uint8_t* buf, uint16_t length)
 {
     uint8_t len = uart_write_bytes(UART_NUM_VOICE, (char *)buf, length);
-    uart_wait_tx_done(UART_NUM_VOICE, 10/portTICK_RATE_MS);
+    uart_wait_tx_done(UART_NUM_VOICE, 10/portTICK_PERIOD_MS);
 } 
 
 bool bldMcuVoice_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut, uint16_t lenExpect)
@@ -183,7 +184,7 @@ bool bldMcuVoice_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreB
     while (len < lenExpect)
     {
         uart_get_buffered_data_len(UART_NUM_VOICE, (size_t*)&len);
-        vTaskDelay(3/portTICK_RATE_MS);
+        vTaskDelay(3/portTICK_PERIOD_MS);
         timeOutCount--;
 
         if (timeOutCount == 0)
@@ -222,7 +223,7 @@ bool bldMcuVoice_synchonous()
         uint8_t byteRev;
         bldMcuVoice_sendMcuFrame(&byteSyn, 1);
 
-        int rxBytes = uart_read_bytes(UART_NUM_VOICE, &byteRev, 1, 100/portTICK_RATE_MS);
+        int rxBytes = uart_read_bytes(UART_NUM_VOICE, &byteRev, 1, 100/portTICK_PERIOD_MS);
         if (rxBytes < 0) continue;
 
         if (rxBytes == 1)
@@ -232,7 +233,7 @@ bool bldMcuVoice_synchonous()
                 byteSyn = 0x55;
                 bldMcuVoice_sendMcuFrame(&byteSyn, 1);
 
-                rxBytes = uart_read_bytes(UART_NUM_VOICE, &byteRev, 1, 100/portTICK_RATE_MS);
+                rxBytes = uart_read_bytes(UART_NUM_VOICE, &byteRev, 1, 100/portTICK_PERIOD_MS);
                 if (rxBytes < 0) return false;
 
                 if (byteRev == 0xC3)
