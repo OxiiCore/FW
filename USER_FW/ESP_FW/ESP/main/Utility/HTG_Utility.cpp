@@ -122,42 +122,32 @@ const char* Error_To_String(esp_err_t errCode)
 	return "Unknown ESP_ERR error";
 }
 
-const char* Reason_Reset_String(RESET_REASON reason_reset) 
+const char* Reason_Reset_String(esp_reset_reason_t reason_reset) 
 {
 	switch (reason_reset) 
 	{
-		case NO_MEAN:
-			return "NO_MEAN";
-		case POWERON_RESET:
-			return "POWERON_RESET";
-		case SW_RESET:
-			return "SW_RESET";
-		case OWDT_RESET:
-			return "OWDT_RESET";
-		case DEEPSLEEP_RESET:
-			return "DEEPSLEEP_RESET";
-		case SDIO_RESET:
-			return "SDIO_RESET";
-		case TG0WDT_SYS_RESET:
-			return "TG0WDT_SYS_RESET";
-		case TG1WDT_SYS_RESET:
-			return "TG1WDT_SYS_RESET";
-		case RTCWDT_SYS_RESET:
-			return "RTCWDT_SYS_RESET";
-		case INTRUSION_RESET:
-			return "INTRUSION_RESET";
-		case TGWDT_CPU_RESET:
-			return "TGWDT_CPU_RESET";
-		case SW_CPU_RESET:
-			return "SW_CPU_RESET";
-		case RTCWDT_CPU_RESET:
-			return "RTCWDT_CPU_RESET";
-		case EXT_CPU_RESET:
-			return "EXT_CPU_RESET";
-		case RTCWDT_BROWN_OUT_RESET:
-			return "RTCWDT_BROWN_OUT_RESET";
-		case RTCWDT_RTC_RESET:
-			return "RTCWDT_RTC_RESET";
+		case ESP_RST_UNKNOWN:
+			return "ESP_RST_UNKNOWN";
+		case ESP_RST_POWERON:
+			return "ESP_RST_POWERON";
+		case ESP_RST_EXT:
+			return "ESP_RST_EXT";
+		case ESP_RST_SW:
+			return "ESP_RST_SW";
+		case ESP_RST_PANIC:
+			return "ESP_RST_PANIC";
+		case ESP_RST_INT_WDT:
+			return "ESP_RST_INT_WDT";
+		case ESP_RST_TASK_WDT:
+			return "ESP_RST_TASK_WDT";
+		case ESP_RST_WDT:
+			return "ESP_RST_WDT";
+		case ESP_RST_DEEPSLEEP:
+			return "ESP_RST_DEEPSLEEP";
+		case ESP_RST_BROWNOUT:
+			return "ESP_RST_BROWNOUT";
+		case ESP_RST_SDIO:
+			return "ESP_RST_SDIO";
 	}
 	return "UNKNOWN_REASON";
 }

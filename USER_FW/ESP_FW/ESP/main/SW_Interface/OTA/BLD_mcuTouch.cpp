@@ -12,6 +12,7 @@
 #include "driver/gpio.h"
 #include "MqttHandler.h"
 #include "HTG_Utility.h"
+#include "esp_rom_gpio.h"
 #include "esp_partition.h"
 #include "esp_log.h"
 #include <stdio.h>
@@ -86,11 +87,11 @@ void bldMcu_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model)
 void bldMcu_pinInit()
 {
     /* Config for TOUCH_TEST_PIN */
-    gpio_pad_select_gpio(TOUCH_TEST_PIN);
+    esp_rom_gpio_pad_select_gpio(TOUCH_TEST_PIN);
     gpio_set_direction(TOUCH_TEST_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(TOUCH_TEST_PIN, 1);
     /* Config for TOUCH_RESET_PIN */
-    gpio_pad_select_gpio(TOUCH_RESET_PIN);
+    esp_rom_gpio_pad_select_gpio(TOUCH_RESET_PIN);
     gpio_set_direction(TOUCH_RESET_PIN, GPIO_MODE_OUTPUT);
     gpio_set_level(TOUCH_RESET_PIN, 1);
     log_warning("Pin Init!");
@@ -200,7 +201,7 @@ void Boodloader_pwMcuMspInit()
 void bldMcu_sendMcuFrame(uint8_t* buf, uint16_t length)
 {
     uint8_t len = uart_write_bytes(UART_NUM_TOUCH, (char *)buf, length);
-    uart_wait_tx_done(UART_NUM_TOUCH, 10/portTICK_RATE_MS);
+    uart_wait_tx_done(UART_NUM_TOUCH, 10/portTICK_PERIOD_MS);
 } 
 
 bool bldMcu_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut, uint16_t lenExpect)
@@ -214,7 +215,7 @@ bool bldMcu_receiveOk(uint8_t* bufout, uint16_t bufsize, uint16_t* lenCoreBslOut
     while (len < lenExpect)
     {
         uart_get_buffered_data_len(UART_NUM_TOUCH, (size_t*)&len);
-        vTaskDelay(3/portTICK_RATE_MS);
+        vTaskDelay(3/portTICK_PERIOD_MS);
         timeOutCount--;
 
         if (timeOutCount == 0)
@@ -353,7 +354,7 @@ bool bldMcu_commandSendData()
         /* ---- Sets data to be written ---- */
         if (OTA_binDataReadFromPartition(AddressIndex, bufData, 256) == false)
         {
-            log_error("Read Fail %X", AddressIndex);
+            log_error("Read Fail %lX", AddressIndex);
             log_buf_mcuRsp(bufData, 256);
         }
         if (bldMcu_commandSendDataBlock(bufData, 256, WriteAddress) == false)
@@ -413,7 +414,7 @@ bool bldMcu_checkData()
         AddressIndex = (WriteIndex << 8); /* WriteIndex * 0x100 */
         /* ---- program destination address setting ---- */
         WriteAddress = FRAM_ADDR_START + AddressIndex;
-        printf("idx: %d\n", WriteIndex);
+        printf("idx: %lu\n", WriteIndex);
         if (bldMcu_commandCrcCheck(crcValueCheck[WriteIndex], WriteAddress, 256) == false)
         {
             return false;

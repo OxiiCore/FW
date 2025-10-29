@@ -15,6 +15,8 @@
 #include "esp_bt_defs.h"
 #include "esp_bt_main.h"
 #include "esp_gatt_common_api.h"
+#include "esp_bt_device.h"
+#include "esp_gap_bt_api.h"
 #include "Wifi_handler.h"
 #include "gateway_config.h"
 #include "HttpHandler.h"

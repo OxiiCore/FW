@@ -83,6 +83,9 @@ esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
             //     log_info("Last mbedtls failure: 0x%x", mbedtls_err);
             // }
             break;
+        case HTTP_EVENT_REDIRECT:
+            log_info("HTTP_EVENT_REDIRECT");
+            break;
     }
     return ESP_OK;
 }
@@ -100,7 +103,7 @@ bool Http_downloadFileCertificate(char *linkFile)
     esp_err_t err = esp_http_client_perform(client);
     if (err == ESP_OK) 
     {
-        log_info("download ceritficate file Status = %d, content_length = %d", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
+        log_info("download ceritficate file Status = %d, content_length = %lld", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
         {
             result = true;
@@ -157,6 +160,9 @@ esp_err_t downloadCKey_callback(esp_http_client_event_t *evt)
             //     log_info("Last mbedtls failure: 0x%x", mbedtls_err);
             // }
             break;
+        case HTTP_EVENT_REDIRECT:
+            log_info("HTTP_EVENT_REDIRECT");
+            break;
     }
     return ESP_OK;
 }
@@ -174,7 +180,7 @@ bool Http_downloadFileKeyMqtt(char *linkFile)
     esp_err_t err = esp_http_client_perform(client);
     if (err == ESP_OK) 
     {
-        log_info("download key file Status = %d, content_length = %d", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
+        log_info("download key file Status = %d, content_length = %lld", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
         if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
         {
             result = true;

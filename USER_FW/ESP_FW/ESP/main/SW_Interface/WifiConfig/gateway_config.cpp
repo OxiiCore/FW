@@ -317,7 +317,7 @@ void GatewayConfig_removeUser(uint32_t user_ID)
 		return;
 	}
 
-	printf("Receive User ID: %d\n", user_ID);
+        printf("Receive User ID: %lu\n", user_ID);
 	if (user_ID != g_user_ID) 
 	{
 		log_error("User ID Incorrect\n");
@@ -500,7 +500,7 @@ void GatewayConfig_hardResetInfo(const char *hardReset)
 	FlashHandler_resetUserSetting();
 
 	printf("Hard Reset Done\n");
-	vTaskDelay(100/ portTICK_RATE_MS);
+        vTaskDelay(100/ portTICK_PERIOD_MS);
 	BLE_sentToMobile(BLE_MES_RESET_OK);
 }
 

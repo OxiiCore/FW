@@ -9,12 +9,18 @@
  ******************************************************************************/
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_vfs_dev.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "esp_wifi.h"
+#include "esp_netif.h"
+#include "esp_event.h"
+#include "esp_event_loop.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 #include "lwip/opt.h"
 #include "lwip/err.h"
 #include "lwip/sys.h"
@@ -77,42 +83,51 @@ info_repeater_t info_repeater = {"none", "none", false, true, true, false};
 /*******************************************************************************
  * Wifi Repeater Event
  ******************************************************************************/
-static esp_err_t wifi_repeater_event_handler(void *ctx, system_event_t *event)
+static void wifi_repeater_event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data)
 {
-  switch(event->event_id) {
-    case SYSTEM_EVENT_STA_START:
-        esp_wifi_connect();
-        break;
-    case SYSTEM_EVENT_STA_GOT_IP:
-        log_info("SYSTEM_EVENT_STA_GOT_IP:" IPSTR, IP2STR(&event->event_info.got_ip.ip_info.ip));
-        sprintf(IP_Device, "%d.%d.%d.%d", IP2STR(&event->event_info.got_ip.ip_info.ip));
-        wifiState = Wifi_State_Got_IP;
-        time_waitConnect = false;
-        xEventGroupSetBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
-        MQTT_Start();
-        break;
-    case WIFI_EVENT_STA_CONNECTED:
-        log_warning("WIFI_EVENT_STA_CONNECTED");
-        time_waitConnect = true;
-        break;
-    case SYSTEM_EVENT_STA_DISCONNECTED:
-        log_warning("SYSTEM_EVENT_STA_DISCONNECTED");
-        wifiState = Wifi_State_Started;
-        time_waitConnect = false;
-        xEventGroupClearBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
-        break;
-    case SYSTEM_EVENT_AP_STACONNECTED:
-        connect_count++;
-        log_warning("%d. connected", connect_count);
-        break;
-    case SYSTEM_EVENT_AP_STADISCONNECTED:
-        connect_count--;
-        log_warning("disconnected - %d remain", connect_count);
-        break;
-    default:
-        break;
+  if (event_base == WIFI_EVENT) {
+    switch(event_id) {
+      case WIFI_EVENT_STA_START:
+          esp_wifi_connect();
+          break;
+      case WIFI_EVENT_STA_CONNECTED:
+          log_warning("WIFI_EVENT_STA_CONNECTED");
+          time_waitConnect = true;
+          break;
+      case WIFI_EVENT_STA_DISCONNECTED:
+          log_warning("WIFI_EVENT_STA_DISCONNECTED");
+          wifiState = Wifi_State_Started;
+          time_waitConnect = false;
+          xEventGroupClearBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
+          break;
+      case WIFI_EVENT_AP_STACONNECTED:
+          connect_count++;
+          log_warning("%d. connected", connect_count);
+          break;
+      case WIFI_EVENT_AP_STADISCONNECTED:
+          connect_count--;
+          log_warning("disconnected - %d remain", connect_count);
+          break;
+      default:
+          break;
+    }
+  } else if (event_base == IP_EVENT) {
+    switch(event_id) {
+      case IP_EVENT_STA_GOT_IP:
+          {
+              ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
+              log_info("IP_EVENT_STA_GOT_IP:" IPSTR, IP2STR(&event->ip_info.ip));
+              sprintf(IP_Device, "%d.%d.%d.%d", IP2STR(&event->ip_info.ip));
+              wifiState = Wifi_State_Got_IP;
+              time_waitConnect = false;
+              xEventGroupSetBits(wifi_repeater_event_group, WIFI_REPEATER_CONNECTED_BIT);
+              MQTT_Start();
+          }
+          break;
+      default:
+          break;
+    }
   }
-  return ESP_OK;
 }
 
 /*******************************************************************************
@@ -279,8 +294,10 @@ void Wifi_Repeater_Initialize()
 void Wifi_repeaterSetParam(const char* ssid, const char* passwd, const char* ap_ssid, const char* ap_passwd)
 {
     wifi_repeater_event_group = xEventGroupCreate();
-    tcpip_adapter_init();
-    ESP_ERROR_CHECK(esp_event_loop_init(wifi_repeater_event_handler, NULL));
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wifi_repeater_event_handler, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &wifi_repeater_event_handler, NULL));
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
 

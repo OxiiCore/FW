@@ -230,7 +230,7 @@ bool downloadUpdateFile(char *linkFile, uint8_t phase)
         uint32_t len_get_client = esp_http_client_get_content_length(client);
         uint32_t status_get_client = esp_http_client_get_status_code(client);
 
-        log_warning(" -> download_file_status = %d, content_length = %d, s_otaMcuOffset = %d", status_get_client, len_get_client, s_otaMcuOffset);
+        log_warning(" -> download_file_status = %d, content_length = %lu, s_otaMcuOffset = %lu", status_get_client, len_get_client, s_otaMcuOffset);
         if (status_get_client == 200 || status_get_client == 201)
         {
             if (phase == PHASE_OTA_MCU_MAIN)
@@ -400,7 +400,7 @@ bool OTA_Md5_Checksum_File(char *linkFile, uint8_t phase)
         else if (phase == PHASE_OTA_MCU_TOUCH) size_read_block = (8*1024);
         else if (phase == PHASE_OTA_MCU_VOICE) size_read_block = (16*1024);
     }
-    log_warning(" ==> Initialize size_read_block: %d bytes", size_read_block);
+    log_warning(" ==> Initialize size_read_block: %lu bytes", size_read_block);
 
     uint8_t *data_read_storage = (uint8_t*) heap_caps_malloc(size_read_block, MALLOC_CAP_SPIRAM);
     if (data_read_storage == NULL)
@@ -410,18 +410,18 @@ bool OTA_Md5_Checksum_File(char *linkFile, uint8_t phase)
     }
     else
     {
-        printf(" -> heap_caps_malloc ok: %d bytes, adr: %p\n", size_read_block, data_read_storage);
+        printf(" -> heap_caps_malloc ok: %lu bytes, adr: %p\n", size_read_block, data_read_storage);
 
         if ((phase == PHASE_OTA_MCU_MAIN) || (phase == PHASE_OTA_MCU_TOUCH) || (phase == PHASE_OTA_MCU_VOICE)) {
 
             if (downloadUpdateFile(linkFile, phase) == true) {
-                log_warning(" --> download file phase %d complete -> len: %d", phase, s_otaMcuOffset);
+                log_warning(" --> download file phase %d complete -> len: %lu", phase, s_otaMcuOffset);
 
                 if ((phase == PHASE_OTA_MCU_MAIN) || (phase == PHASE_OTA_MCU_VOICE)) {
 
                     uint32_t temp_a = (s_otaMcuOffset / size_read_block);
                     uint32_t temp_b = (s_otaMcuOffset % size_read_block);
-                    printf(" ==> temp_a -> %d, temp_b -> %d\n", temp_a, temp_b);
+                    printf(" ==> temp_a -> %lu, temp_b -> %lu\n", temp_a, temp_b);
 
                     if ((temp_a == 0) && (temp_b == 0)) {
 
@@ -585,7 +585,7 @@ static void otaTask(void *arg)
         }
     }
 
-    vTaskDelay(1000/portTICK_RATE_MS);
+    vTaskDelay(1000/portTICK_PERIOD_MS);
     s_hasOtaTask = false;
     vTaskDelete(NULL);
 }

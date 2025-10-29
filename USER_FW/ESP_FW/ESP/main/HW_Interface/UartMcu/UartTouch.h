@@ -17,7 +17,7 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define UART_NUM_TOUCH      UART_NUM_2
+#define UART_NUM_TOUCH      UART_NUM_1
 #define NUM_SWITCH_TOUCH    (4)
 
 /* Exported functions ------------------------------------------------------- */

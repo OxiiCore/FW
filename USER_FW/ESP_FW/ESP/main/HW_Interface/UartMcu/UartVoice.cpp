@@ -283,7 +283,7 @@ static void UartVoice_rxTask(void *arg)
             vTaskDelay(100/portTICK_PERIOD_MS);
             continue;
         }
-        int rxBytes_voice = uart_read_bytes(UART_NUM_VOICE, dtmp_voice + dataLen_voice, 1, 1000/portTICK_RATE_MS);
+        int rxBytes_voice = uart_read_bytes(UART_NUM_VOICE, dtmp_voice + dataLen_voice, 1, 1000/portTICK_PERIOD_MS);
         if (rxBytes_voice <= 0)
         {
             continue;

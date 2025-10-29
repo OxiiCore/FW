@@ -116,7 +116,7 @@ void voiceAuto_irNonAcLocalSendCmd(char* ir_dataRaw)
     {
         if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
         if (!checkStateIrSendCmd) {
-            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
+            printf("count time: %lu\n", xTaskGetTickCount() - countTimeEndCmd);
             countTimeEndCmd = 0;
             break;
         }
@@ -145,7 +145,7 @@ void voiceAuto_irAcLocalSendCmd(char* ir_dataRaw)
     {
         if (countTimeEndCmd == 0) countTimeEndCmd = xTaskGetTickCount();
         if (!checkStateIrSendCmd) {
-            printf("count time: %d\n", xTaskGetTickCount() - countTimeEndCmd);
+            printf("count time: %lu\n", xTaskGetTickCount() - countTimeEndCmd);
             countTimeEndCmd = 0;
             break;
         }
@@ -182,7 +182,7 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId, uint8_t typeDeviceId)
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     log_warning("%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
-                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_PERIOD_MS);
                     break;
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_VOL_UP) == 0) && ((mapId == VOICE_MAP_ID_TANG_AM_LUONG))) {
@@ -191,7 +191,7 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId, uint8_t typeDeviceId)
                     for (uint8_t k = 0; k < MAX_VOLUME; k++)
                     {
                         voiceAuto_irNonAcLocalSendCmd(data);
-                        vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                        vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_PERIOD_MS);
                     }
                     break;
                 }
@@ -201,7 +201,7 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId, uint8_t typeDeviceId)
                     for (uint8_t k = 0; k < MAX_VOLUME; k++)
                     {
                         voiceAuto_irNonAcLocalSendCmd(data);
-                        vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                        vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_PERIOD_MS);
                     }
                     break;
                 }
@@ -209,14 +209,14 @@ void voiceAuto_sendIrNonAcLocal(int16_t mapId, uint8_t typeDeviceId)
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     log_warning("%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
-                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_PERIOD_MS);
                     break;
                 }
                 else if ((strcmp(dataIrNonAcLocalPrivate_Store[m].Key_dataLocal, KEY_IR_POWER_FAN) == 0) && ((mapId == VOICE_MAP_ID_BAT_QUAT) || (mapId == VOICE_MAP_ID_TAT_QUAT))) {
                     sprintf(data,"{\"d\":{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"0x%llx\",\"Repeat\":%d}}", dataIrNonAcLocalCommon_Store[t].Protocol_Local, dataIrNonAcLocalCommon_Store[t].Bit_Local, dataIrNonAcLocalPrivate_Store[m].Data_Local, dataIrNonAcLocalCommon_Store[t].Repeat_Local);
                     log_warning("%s", data);
                     voiceAuto_irNonAcLocalSendCmd(data);
-                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+                    vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_PERIOD_MS);
                     break;
                 }
             }
@@ -265,7 +265,7 @@ void voiceAuto_sendIrAcLocal(int16_t mapId)
             }
             log_warning("%s", data);
             voiceAuto_irAcLocalSendCmd(data);
-            vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_RATE_MS);
+            vTaskDelay(TIME_DELAY_IR_SEND/ portTICK_PERIOD_MS);
         }
     }
 }
@@ -327,7 +327,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 check_state_voice_cmd = true;
                 uartTouch_sendSwitchState(i+1, VOICE_STATE_OFF, false);
                 g_switchState[i] = VOICE_STATE_OFF;
-                vTaskDelay(25/portTICK_RATE_MS);
+                vTaskDelay(25/portTICK_PERIOD_MS);
                 break;
             }
             else if (mapId == voiceRule.ruleList[i].mapIdList[VOICE_STATE_ON][j])
@@ -335,7 +335,7 @@ void voiceAuto_checkRule(int16_t mapId)
                 check_state_voice_cmd = true;
                 uartTouch_sendSwitchState(i+1, VOICE_STATE_ON, false);
                 g_switchState[i] = VOICE_STATE_ON;
-                vTaskDelay(25/portTICK_RATE_MS);
+                vTaskDelay(25/portTICK_PERIOD_MS);
                 break;
             }
         }

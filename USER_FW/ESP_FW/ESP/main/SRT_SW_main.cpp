@@ -8,6 +8,7 @@
  * Include
  ******************************************************************************/
 #include "Global.h"
+#include "esp_timer.h"
 #include "Gateway_config.h"
 #include "Wifi_handler.h"
 #include "HttpHandler.h"
@@ -159,7 +160,8 @@ uint32_t intervalSendAliveMesh = 0;
  ******************************************************************************/
 static void printResetReason()
 {
-    log_error("Reset reason is: [%d->\"%s\"]\n", rtc_get_reset_reason(0), Reason_Reset_String(rtc_get_reset_reason(0)));
+    esp_reset_reason_t reset_reason = esp_reset_reason();
+    log_error("Reset reason is: [%d->\"%s\"]\n", reset_reason, Reason_Reset_String(reset_reason));
     /**************************************************************************/
     // NO_MEAN                =  0,
     // POWERON_RESET          =  1,    /**<1, Vbat power on reset*/
@@ -188,11 +190,11 @@ static void printCommonMode()
 static void printCommonInfo()
 {
     log_warning("Device_Name: \"%s\", Model_Number: [%d], Model_Name: \"%s\"\n", DEVICE_NAME, MODEL_VER_NUMBER, MODEL_NAME);
-    log_warning("Serial_Number: \"%s\", Password: \"%s\", User_ID: [%d]\n", g_product_Id, g_password, g_user_ID);
+    log_warning("Serial_Number: \"%s\", Password: \"%s\", User_ID: [%lu]\n", g_product_Id, g_password, g_user_ID);
     log_warning("Version_String: \"%s\", Common_Ver: [%d], Firmware_Ver: [%d], Hardware_Ver: [%d]\n", VER_STRING, COMMON_VER, FIRM_VER, HARD_VER);
 
     wifi_config_t getDataCfgWifi;
-    esp_wifi_get_config(ESP_IF_WIFI_STA, &getDataCfgWifi);
+    esp_wifi_get_config(WIFI_IF_STA, &getDataCfgWifi);
     log_warning("Info Wifi:\n\r Wifi_Name: \"%s\", Wifi_Password: \"%s\"\n", getDataCfgWifi.sta.ssid, getDataCfgWifi.sta.password);
 
     nvs_stats_t getNvsStatus;
@@ -572,7 +574,7 @@ static void app_processBleMesh()
                         uint8_t data_temp[3] = {TID_UP_CHECK_ALIVE, info_provision.state_gateway, g_isMqttConnected};
                         uint16_t dst = (info_provision.adr_gateway != 0) ? info_provision.adr_gateway : ALL_TO_NODE;
                         
-                        log_info("=============>ALIVE Mesh (SubGW) -> dst:0x%04X, role:%d, mqtt:%d, interval:%ums", dst, info_provision.state_gateway, g_isMqttConnected, intervalSendAliveMesh);
+                        log_info("=============>ALIVE Mesh (SubGW) -> dst:0x%04X, role:%d, mqtt:%d, interval:%lums", dst, info_provision.state_gateway, g_isMqttConnected, intervalSendAliveMesh);
                         BLE_Mesh_nodeSendArrayToNode(data_temp, sizeof(data_temp), dst, 0);
                         timeSendAliveMesh = xTaskGetTickCount();
 
@@ -649,7 +651,7 @@ static void app_processBleMesh()
                         uint8_t data_temp[3] = {TID_UP_CHECK_ALIVE, info_provision.state_gateway, g_isMqttConnected};
                         uint16_t dst = (info_provision.adr_gateway != 0) ? info_provision.adr_gateway : ALL_TO_NODE;
                         
-                        log_info("=============>ALIVE Mesh (Node) -> dst:0x%04X, role:%d, mqtt:%d, interval:%ums", dst, info_provision.state_gateway, g_isMqttConnected, intervalSendAliveMesh);
+                        log_info("=============>ALIVE Mesh (Node) -> dst:0x%04X, role:%d, mqtt:%d, interval:%lums", dst, info_provision.state_gateway, g_isMqttConnected, intervalSendAliveMesh);
                         
                         BLE_Mesh_nodeSendArrayToNode(data_temp, sizeof(data_temp), dst, 0);
                         timeSendAliveMesh = xTaskGetTickCount();
@@ -1014,7 +1016,7 @@ void app_main()
     while (1)
     {
         // Print data RAM
-        log_info("Timestamp: %ld, Free heap default: %d bytes", time_now, heap_caps_get_free_size(INFO_RAM_DEFAULT));
+        log_info("Timestamp: %lld, Free heap default: %d bytes", time_now, heap_caps_get_free_size(INFO_RAM_DEFAULT));
 
         // Print time local
         log_info("Time local: \"day of week: %d\" \"%s%02d-%02d-%02d %02d:%02d:%02d\"", timeLocal.tm_wday+1, 

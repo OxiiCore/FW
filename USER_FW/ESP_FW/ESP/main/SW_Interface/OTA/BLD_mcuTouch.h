@@ -15,8 +15,8 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define TOUCH_TEST_PIN              GPIO_NUM_22  
-#define TOUCH_RESET_PIN             GPIO_NUM_23
+#define TOUCH_TEST_PIN              GPIO_NUM_9
+#define TOUCH_RESET_PIN             GPIO_NUM_10
 
 /* Exported functions ------------------------------------------------------- */
 void bldMcu_updateInfoMcu(uint16_t hard, uint16_t firm, uint16_t model);

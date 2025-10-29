@@ -11,7 +11,7 @@
 #include "OutputControl.h"
 #include "DateTime.h"
 #include "MqttHandler.h"
-#include "esp32/rom/rtc.h"
+// #include "esp32/rom/rtc.h"  // ESP32 specific, not compatible with ESP32-C3
 #include "OTA_http.h"
 #include "HTG_Utility.h"
 #include "MqttHandler.h"
@@ -167,9 +167,9 @@ static void task_processUF(void *arg)
 							while (checkStateOtaRa)
 							{
 								log_warning(" --> Updating Firmware Mcu RA...");
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
-							vTaskDelay(5000/ portTICK_RATE_MS); // chờ 5s để quá trình OTA RA kết thúc hoàn toàn
+							vTaskDelay(5000/ portTICK_PERIOD_MS); // chờ 5s để quá trình OTA RA kết thúc hoàn toàn
 
 							if (versionFwOld_t.old_version_ra != ra_mcu_firm)
 							{
@@ -180,7 +180,7 @@ static void task_processUF(void *arg)
 								Flash_saveOldVersionFirmware();
 
 								step_ota = 2;
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
 							else 
 							{
@@ -241,9 +241,9 @@ static void task_processUF(void *arg)
 							while (checkStateOtaMsp)
 							{
 								log_warning(" --> Updating Firmware Mcu MSP...");
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
-							vTaskDelay(5000/ portTICK_RATE_MS); // chờ 5s để quá trình OTA MSP kết thúc hoàn toàn
+							vTaskDelay(5000/ portTICK_PERIOD_MS); // chờ 5s để quá trình OTA MSP kết thúc hoàn toàn
 
 							if (versionFwOld_t.old_version_msp != msp_mcu_firm)
 							{
@@ -254,7 +254,7 @@ static void task_processUF(void *arg)
 								Flash_saveOldVersionFirmware();
 
 								step_ota = 2;
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
 							else 
 							{
@@ -315,9 +315,9 @@ static void task_processUF(void *arg)
 							while (checkStateOtaMsp)
 							{
 								log_warning(" --> Updating Firmware Mcu MSP...");
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
-							vTaskDelay(5000/ portTICK_RATE_MS); // chờ 5s để quá trình OTA MSP kết thúc hoàn toàn
+							vTaskDelay(5000/ portTICK_PERIOD_MS); // chờ 5s để quá trình OTA MSP kết thúc hoàn toàn
 
 							if (versionFwOld_t.old_version_msp != msp_mcu_firm)
 							{
@@ -328,7 +328,7 @@ static void task_processUF(void *arg)
 								Flash_saveOldVersionFirmware();
 
 								step_ota = 2;
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
 							else 
 							{
@@ -360,9 +360,9 @@ static void task_processUF(void *arg)
 							while (checkStateOtaRa)
 							{
 								log_warning(" --> Updating Firmware Mcu RA...");
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
-							vTaskDelay(5000/ portTICK_RATE_MS); // chờ 5s để quá trình OTA RA kết thúc hoàn toàn
+							vTaskDelay(5000/ portTICK_PERIOD_MS); // chờ 5s để quá trình OTA RA kết thúc hoàn toàn
 
 							if (versionFwOld_t.old_version_ra != ra_mcu_firm)
 							{
@@ -373,7 +373,7 @@ static void task_processUF(void *arg)
 								Flash_saveOldVersionFirmware();
 
 								step_ota = 3;
-								vTaskDelay(5000/ portTICK_RATE_MS);
+								vTaskDelay(5000/ portTICK_PERIOD_MS);
 							}
 							else 
 							{

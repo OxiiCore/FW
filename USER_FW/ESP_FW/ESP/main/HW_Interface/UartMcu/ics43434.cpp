@@ -75,7 +75,7 @@ void ICS_initPartitionStorage()
     data_partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, PARTITION_NAME);
     if (data_partition != NULL) 
     {
-        log_info("Partiton address: 0x%08x, size: %d bytes, label: \"%s\"", data_partition->address, data_partition->size, data_partition->label);
+        log_info("Partiton address: 0x%08lx, size: %lu bytes, label: \"%s\"", data_partition->address, data_partition->size, data_partition->label);
         // ESP_ERROR_CHECK(esp_partition_erase_range(data_partition, 0, data_partition->size));
     } 
     else 
@@ -124,6 +124,9 @@ static esp_err_t voice_http_event_handler(esp_http_client_event_t *evt)
         case HTTP_EVENT_DISCONNECTED:
             log_warning("HTTP_EVENT_DISCONNECTED");
             break;
+        case HTTP_EVENT_REDIRECT:
+            log_info("HTTP_EVENT_REDIRECT");
+            break;
     }
     return ESP_OK;
 }
@@ -153,7 +156,7 @@ void ICS_postRawDataVoice(char *data, int len)
 
     err = esp_http_client_perform(client);
     if (err == ESP_OK) {
-        log_warning("Http post Status = %d, content_length = %d", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
+        log_warning("Http post Status = %d, content_length = %lld", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
     } 
     else {
         log_error("Http post request failed: %s", esp_err_to_name(err));
@@ -285,7 +288,7 @@ static void ICS_taskReadDataVoice(void *arg)
 
     if (free_heap_temp < free_heap_safety_ics) {
         // nếu bộ nhớ động bé hơn mức an toàn thì delete task
-        log_warning("free heap less than minimum: %d bytes", free_heap_safety_ics);
+        log_warning("free heap less than minimum: %lu bytes", free_heap_safety_ics);
         goto end_task;
     }
     else {
@@ -298,7 +301,7 @@ static void ICS_taskReadDataVoice(void *arg)
             goto end_task;
         }
         else {
-            log_info("heap_caps_malloc ok: %d bytes, adr: %p", size_file_wav, raw_data_voice);
+            log_info("heap_caps_malloc ok: %lu bytes, adr: %p", size_file_wav, raw_data_voice);
             vTaskDelay(500/portTICK_PERIOD_MS);
         }
     }

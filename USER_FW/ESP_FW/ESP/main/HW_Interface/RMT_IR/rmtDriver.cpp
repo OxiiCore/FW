@@ -137,7 +137,7 @@ void rmtDriver_tx_init(uint32_t hz) //default 38Khz
     if (!isRmtInTx)
     {
         rmt_config_t rmt_tx;
-        rmt_tx.channel = (rmt_channel_id_t)RMT_TX_CHANNEL;
+        rmt_tx.channel = (rmt_channel_t)RMT_TX_CHANNEL;
         rmt_tx.gpio_num = (gpio_num_t)RMT_TX_GPIO_NUM;
         rmt_tx.mem_block_num = 8;              
         rmt_tx.clk_div = RMT_CLK_DIV;
@@ -184,13 +184,13 @@ void rmtDriver_send(uint16_t *us_template, uint16_t lenPulse)
     }
 
     //To send data according to the waveform items.
-    rmt_write_items((rmt_channel_id_t)RMT_TX_CHANNEL, item, numItem, true);
+    rmt_write_items((rmt_channel_t)RMT_TX_CHANNEL, item, numItem, true);
     //Wait until sending is done.
-    rmt_wait_tx_done((rmt_channel_id_t)RMT_TX_CHANNEL,portMAX_DELAY);
+    rmt_wait_tx_done((rmt_channel_t)RMT_TX_CHANNEL,portMAX_DELAY);
     //before we free the data, make sure sending is already done.
     free(item);
     printf("sent rmt done!\n");
-    vTaskDelay(20/ portTICK_RATE_MS);
+    vTaskDelay(20/ portTICK_PERIOD_MS);
     checkStateIrSendCmd = false;
     timeOutIrSendCmd = 0;   
 }
@@ -207,7 +207,7 @@ void rmtDriver_rx_init()
     if (!isRmtInRx)
     {
         rmt_config_t rmt_rx;
-        rmt_rx.channel = (rmt_channel_id_t)RMT_RX_CHANNEL;
+        rmt_rx.channel = (rmt_channel_t)RMT_RX_CHANNEL;
         rmt_rx.gpio_num = (gpio_num_t)RMT_RX_GPIO_NUM;
         gpio_pullup_en((gpio_num_t)RMT_RX_GPIO_NUM);
         rmt_rx.clk_div = RMT_CLK_DIV;
@@ -234,7 +234,7 @@ void rmt_stopTxOrRx(bool isTx)
 {
     esp_err_t check_err;
     rmt_config_t config;
-    config.channel = (isTx == true) ? (rmt_channel_id_t)RMT_TX_CHANNEL: (rmt_channel_id_t)RMT_RX_CHANNEL;
+    config.channel = (isTx == true) ? (rmt_channel_t)RMT_TX_CHANNEL: (rmt_channel_t)RMT_RX_CHANNEL;
     if(isTx)
     {
         if(isRmtInTx == false) return;

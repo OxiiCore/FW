@@ -50,7 +50,7 @@ void Date_Time_with_timestamp(time_t timestamp)
         .tv_usec = 0
     };
     settimeofday(&now, NULL);
-    log_warning("Time synchronized to timestamp: %ld", timestamp);
+    log_warning("Time synchronized to timestamp: %lld", timestamp);
 
     time(&time_now);
     localtime_r(&time_now, &timeLocal);
@@ -81,7 +81,7 @@ void setTimeZone()
 
 void time_sync_notification_cb(struct timeval *tv)
 {
-    printf(" -> sntp syn status: %d\n", sntp_get_sync_status());
+    printf(" -> sntp syn status: %lu\n", sntp_get_sync_interval());
     log_info("Notification of a time synchronization event");
     time_logDateTime(tv->tv_sec);
 }
@@ -91,7 +91,7 @@ static void initialize_sntp(void)
     log_info("Initializing SNTP");
     sntp_setoperatingmode(SNTP_OPMODE_POLL);
     sntp_setservername(0, "time.google.com");
-    sntp_set_time_sync_notification_cb(time_sync_notification_cb);
+    // sntp_set_time_sync_notification_cb(time_sync_notification_cb); // Deprecated in ESP-IDF 5.x
     sntp_init();
 }
 

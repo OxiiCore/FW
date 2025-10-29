@@ -394,8 +394,8 @@ void esp_eddystone_show_inform(const esp_eddystone_result_t* res)
             log_info("version: %d", res->inform.tlm.version);
             log_info("battery voltage: %d mV", res->inform.tlm.battery_voltage);
             log_info("beacon temperature in degrees Celsius: %6.1f", res->inform.tlm.temperature);
-            log_info("adv pdu count since power-up: %d", res->inform.tlm.adv_count);
-            log_info("time since power-up: %d s", (res->inform.tlm.time)/10);
+            log_info("adv pdu count since power-up: %lu", res->inform.tlm.adv_count);
+            log_info("time since power-up: %lu s", (res->inform.tlm.time)/10);
             break;
         }
 #ifdef CONFIG_SET_MODE_KSENSOR 

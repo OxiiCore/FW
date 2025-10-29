@@ -45,8 +45,8 @@
 #define BUF_SIZE_TOUCH      (1050)
 #define RD_BUF_SIZE_TOUCH   (BUF_SIZE_TOUCH)
 
-#define TOUCH_RXD_PIN       (GPIO_NUM_27)
-#define TOUCH_TXD_PIN       (GPIO_NUM_26)
+#define TOUCH_RXD_PIN       (GPIO_NUM_4)
+#define TOUCH_TXD_PIN       (GPIO_NUM_5)
 
 #define MAX_NUM_CMD_TOUCH   (10)
 #define MAX_NUM_STR_TOUCH   (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
@@ -212,7 +212,7 @@ void uartTouch_sendAllSwitchState(uint8_t state)
     for (uint8_t i = 0; i < 4; i++)
     {
         uartTouch_sendSwitchState(i+1, state, false);
-        vTaskDelay(10/portTICK_RATE_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
@@ -234,7 +234,7 @@ bool uartTouch_sendStateSum(uint8_t value)
             if (((s_id>>i) & 0x01) == 1) {
                 uint8_t s_temp = (s_state>>i) & 0x01;
                 uartTouch_sendSwitchState(i+1, s_temp, false);
-                vTaskDelay(10/portTICK_RATE_MS);
+                vTaskDelay(10/portTICK_PERIOD_MS);
             }
         }
         return true;
@@ -247,7 +247,7 @@ void uartTouch_setStateLabel(uint8_t label)
     {
         if (voiceRule.ruleList[i].mapIdList[0][0] == label) uartTouch_sendSwitchState(i+1, 0, false);
         else if (voiceRule.ruleList[i].mapIdList[1][0] == label) uartTouch_sendSwitchState(i+1, 1, false);
-        vTaskDelay(10/portTICK_RATE_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
@@ -260,7 +260,7 @@ void uartTouch_setStateGroup(uint16_t group, uint8_t value)
             for (uint8_t id = 0; id < 4; id++)
             {
                 if (info_group[c_group].lid[id] == 1) uartTouch_sendSwitchState(id+1, value, false);
-                vTaskDelay(10/portTICK_RATE_MS);
+                vTaskDelay(10/portTICK_PERIOD_MS);
             }
             break;
         }
@@ -273,13 +273,13 @@ void uartTouch_checkStateConnectMulti(uint8_t id, uint8_t value)
     {
         uartTouch_setStateConnectMulti(info_conn_multi[id-1].key, value);
         BLE_Mesh_nodeSendStateConnectMulti(value, info_conn_multi[id-1].key);
-        vTaskDelay(200/portTICK_RATE_MS);
+        vTaskDelay(200/portTICK_PERIOD_MS);
     }
     else if ((info_conn_ms[id-1].state == true) && (info_conn_ms[id-1].master == true))
     {
         uartTouch_setStateConnectMasterSlave(info_conn_ms[id-1].key, value);
         BLE_Mesh_nodeSendStateConnectMulti(value, info_conn_ms[id-1].key);
-        vTaskDelay(200/portTICK_RATE_MS);
+        vTaskDelay(200/portTICK_PERIOD_MS);
     }
     uartTouch_updateStateTouch(id, value);
 }
@@ -289,7 +289,7 @@ void uartTouch_setStateConnectMulti(uint16_t key, uint8_t value)
     for (uint8_t i = 0; i < MAX_STATE_CONNECT_MULTI; i++)
     {
         if ((info_conn_multi[i].key == key) && (info_conn_multi[i].state == true)) uartTouch_sendSwitchState(i+1, value, false);
-        vTaskDelay(10/portTICK_RATE_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
@@ -298,14 +298,14 @@ void uartTouch_setStateConnectMasterSlave(uint16_t key, uint8_t value)
     for (uint8_t i = 0; i < MAX_STATE_CONNECT_MS; i++)
     {
         if ((info_conn_ms[i].key == key) && (info_conn_ms[i].state == true)) uartTouch_sendSwitchState(i+1, value, false);
-        vTaskDelay(10/portTICK_RATE_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
 void uartTouch_resetAllStateSwitch()
 {
     uartTouch_sendStateMode(2);
-    vTaskDelay(20/portTICK_RATE_MS);
+    vTaskDelay(20/portTICK_PERIOD_MS);
     uartTouch_sendLockTouch(0);
 }
 
@@ -568,7 +568,7 @@ static void UartTouch_rxTask(void *arg)
             vTaskDelay(100/portTICK_PERIOD_MS);
             continue;
         }
-        int rxBytes_touch = uart_read_bytes(UART_NUM_TOUCH, dtmp_touch + dataLen_touch, 1, 1000/portTICK_RATE_MS);
+        int rxBytes_touch = uart_read_bytes(UART_NUM_TOUCH, dtmp_touch + dataLen_touch, 1, 1000/portTICK_PERIOD_MS);
         if (rxBytes_touch <= 0)
         {
             continue;

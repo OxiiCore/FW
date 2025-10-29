@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "esp_system.h"
-#include "esp32/rom/rtc.h"
+// #include "esp32c3/rom/rtc.h"  // Commented out to avoid conflicts
 
 extern "C" {
 
@@ -28,7 +28,7 @@ extern "C" {
 uint32_t random_uint32_t(uint32_t min, uint32_t max);
 void Oxii_Delay_Ms_Random(uint32_t min, uint32_t max);
 const char* Error_To_String(esp_err_t errCode);
-const char* Reason_Reset_String(RESET_REASON reason_reset);
+const char* Reason_Reset_String(esp_reset_reason_t reason_reset);
 void Oxii_Print_Data(uint8_t *data, uint32_t len);
 void Oxii_Print_Binary(uint8_t data);
 

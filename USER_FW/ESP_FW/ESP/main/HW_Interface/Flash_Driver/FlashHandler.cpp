@@ -131,7 +131,7 @@ void FlashHandler_resetUserSetting()
 
     printf("\n\nReset User Setting Success\n\n");
     if (isHardReset) return;
-    vTaskDelay(1000/ portTICK_RATE_MS);
+    vTaskDelay(1000/ portTICK_PERIOD_MS);
     ESP_resetChip();
 }
 

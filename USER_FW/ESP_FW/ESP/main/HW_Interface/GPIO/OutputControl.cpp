@@ -16,6 +16,7 @@
 #include "BLE_Mesh_handler.h"
 #include "BLD_mcuTouch.h"
 #include "BLD_mcuVoice.h"
+#include "esp_rom_gpio.h"
 
 /*******************************************************************************
  * Definitions
@@ -69,7 +70,7 @@ void Out_ledcTimerInit()
 	// frequency of PWM signal
 	ledc_timer.freq_hz = 5000;
 	// timer mode
-    ledc_timer.speed_mode = LEDC_HIGH_SPEED_MODE;
+    ledc_timer.speed_mode = LEDC_LOW_SPEED_MODE;
 	// timer index      	
     ledc_timer.timer_num = LEDC_TIMER_0;
 	// Auto select the source clock            	
@@ -84,7 +85,7 @@ void Out_ledChangeInit()
 	ledc_channel.channel = (ledc_channel_t)(LEDC_CHANNEL_0);
 	ledc_channel.duty = 0;
 	ledc_channel.gpio_num = LED_SWITCH;
-	ledc_channel.speed_mode = LEDC_HIGH_SPEED_MODE;
+        ledc_channel.speed_mode = LEDC_LOW_SPEED_MODE;
 	ledc_channel.hpoint = 0;
 	ledc_channel.timer_sel = LEDC_TIMER_0;
 	ledc_channel_config(&ledc_channel);
@@ -325,7 +326,7 @@ void Out_ledBleMeshSubGateDisconnect()
  ******************************************************************************/
 void Out_initResetMcuRa()
 {
-	gpio_pad_select_gpio(VOICE_RES_PIN);
+        esp_rom_gpio_pad_select_gpio(VOICE_RES_PIN);
     gpio_set_direction(VOICE_RES_PIN, GPIO_MODE_OUTPUT);
     printf("Output_Control: Init Pin Reset MCU RA\n");
 }
@@ -338,9 +339,9 @@ void Out_deinitResetMcuRa()
 
 void Out_initResetMcuMsp()
 {
-	gpio_pad_select_gpio(TOUCH_TEST_PIN);
+        esp_rom_gpio_pad_select_gpio(TOUCH_TEST_PIN);
     gpio_set_direction(TOUCH_TEST_PIN, GPIO_MODE_OUTPUT);
-	gpio_pad_select_gpio(TOUCH_RESET_PIN);
+	esp_rom_gpio_pad_select_gpio(TOUCH_RESET_PIN);
     gpio_set_direction(TOUCH_RESET_PIN, GPIO_MODE_OUTPUT);
     printf("Output_Control: Init Pin Reset MCU MSP\n");
 }
@@ -356,9 +357,9 @@ void Reset_MCU_RA()
 {
 	Out_initResetMcuRa();
     gpio_set_level(VOICE_RES_PIN, 1);
-    vTaskDelay(10/ portTICK_RATE_MS);
+    vTaskDelay(10/ portTICK_PERIOD_MS);
     gpio_set_level(VOICE_RES_PIN, 0);
-	vTaskDelay(10/ portTICK_RATE_MS);
+        vTaskDelay(10/ portTICK_PERIOD_MS);
     gpio_set_level(VOICE_RES_PIN, 1);
 	Out_deinitResetMcuRa();		
 }
@@ -367,9 +368,9 @@ void Reset_MCU_MSP()
 {
 	Out_initResetMcuMsp();
 	gpio_set_level(TOUCH_RESET_PIN, 1);
-    vTaskDelay(10/ portTICK_RATE_MS);
+    vTaskDelay(10/ portTICK_PERIOD_MS);
 	gpio_set_level(TOUCH_RESET_PIN, 0);
-	vTaskDelay(10/ portTICK_RATE_MS);
+        vTaskDelay(10/ portTICK_PERIOD_MS);
     gpio_set_level(TOUCH_TEST_PIN, 0);
 	gpio_set_level(TOUCH_RESET_PIN, 1);
 	Out_deinitResetMcuMsp();		
@@ -380,9 +381,9 @@ void Restart_Switch(bool state)
 	if (state == true)
 	{
 		Reset_MCU_MSP();
-		vTaskDelay(100/ portTICK_RATE_MS);
+                vTaskDelay(100/ portTICK_PERIOD_MS);
 		Reset_MCU_RA();
-		vTaskDelay(100/ portTICK_RATE_MS);
+                vTaskDelay(100/ portTICK_PERIOD_MS);
         ESP_resetChip();		
 	}
 }
