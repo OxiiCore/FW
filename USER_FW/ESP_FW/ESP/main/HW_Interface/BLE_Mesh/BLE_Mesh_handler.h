@@ -279,14 +279,19 @@ typedef enum
     .user_data = _user_data,                                                    \
 }
 
+// Operations arrays for BLE Mesh models (defined in BLE_Mesh_handler.cpp)
+extern esp_ble_mesh_model_op_t config_srv_op[];
+extern esp_ble_mesh_model_op_t gen_level_srv_op[];
+extern esp_ble_mesh_model_op_t gen_level_cli_op[];
+
 #define ESP_BLE_MESH_MODEL_CFG_SRV_SMARTHIZ(srv_data)                           \
-        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_CONFIG_SRV, NULL, NULL, srv_data)
+        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_CONFIG_SRV, NULL, config_srv_op, srv_data)
 
 #define ESP_BLE_MESH_MODEL_GEN_LEVEL_SRV_SMARTHIZ(srv_pub, srv_data)            \
-        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_SRV, srv_pub, NULL, srv_data)
+        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_SRV, srv_pub, gen_level_srv_op, srv_data)
 
 #define ESP_BLE_MESH_MODEL_GEN_LEVEL_CLI_SMARTHIZ(cli_pub, cli_data)            \
-        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_CLI, cli_pub, NULL, cli_data)
+        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_CLI, cli_pub, gen_level_cli_op, cli_data)
 
 #define UNICAST_ADDRESS_VALID_SMARTHIZ(adr)         ((adr) > 0x0001 && (adr) < 0x8000)
 #define BUTTON_VALID_SMARTHIZ(bt)                   ((bt) >= 1 && (bt) <= 4)

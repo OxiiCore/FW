@@ -347,9 +347,11 @@ void ICS_creatTaskReadDataVoice()
         return;
     }
         
-    begin_record_samples = true;
-    end_record_samples = false;
-    xTaskCreatePinnedToCore(ICS_taskReadDataVoice, "appTaskReadVoice", 6*1024, CPU_CORE_0, 3, NULL, CPU_CORE_0);
+    // Task disabled to save memory (6KB stack) - Voice recording feature not used
+    log_warning("ICS_taskReadDataVoice is disabled to save memory. Voice recording feature not available.");
+    begin_record_samples = false;
+    end_record_samples = true;
+    // xTaskCreatePinnedToCore(ICS_taskReadDataVoice, "appTaskReadVoice", 6*1024, CPU_CORE_0, 3, NULL, CPU_CORE_0);
 }
 
 /***********************************************/

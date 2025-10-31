@@ -609,7 +609,9 @@ void Uart_Touch_Initialize()
     uart_param_config(UART_NUM_TOUCH, &uart_config_touch);
     uart_set_pin(UART_NUM_TOUCH, TOUCH_TXD_PIN, TOUCH_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-    xTaskCreatePinnedToCore(UartTouch_rxTask, "UartTouch_rxTask", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
+    // Task disabled to save memory (4KB stack) - Touch feature not used
+    log_info("UartTouch_rxTask is disabled to save memory. Touch UART communication not available.");
+    // xTaskCreatePinnedToCore(UartTouch_rxTask, "UartTouch_rxTask", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /***********************************************/

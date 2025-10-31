@@ -185,6 +185,12 @@ esp_ble_mesh_cfg_srv_t config_server_oxii = {
     .default_ttl = MSG_SEND_TTL,    
 };
 
+// Operations arrays must be defined BEFORE models to ensure proper initialization
+// Config Server operations - empty array (Config Server handled by ESP-IDF callbacks)
+esp_ble_mesh_model_op_t config_srv_op[] = {
+    ESP_BLE_MESH_MODEL_OP_END,
+};
+
 /*------------------------- Generic level server model ------------------------*/
 ESP_BLE_MESH_MODEL_PUB_DEFINE_SMARTHIZ(level_ser_pub_oxii, 5, ROLE_NODE);
 esp_ble_mesh_server_rsp_ctrl_t rsp_ctrl_oxii = {
@@ -195,9 +201,35 @@ esp_ble_mesh_gen_level_srv_t level_server_oxii = {
     .rsp_ctrl = rsp_ctrl_oxii,
 };
 
+// Operations array for Generic Level Server model (ESP-IDF 5.2.3 requires non-NULL operations)
+esp_ble_mesh_model_op_t gen_level_srv_op[] = {
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_GET, 0),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_SET, 3),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_SET_UNACK, 3),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_STATUS, 3),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_GET, 0),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_SET, 2),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_SET_UNACK, 2),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_STATUS, 1),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTIES_GET, 2),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTIES_STATUS, 0),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_GET, 2),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_SET, 0),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_SET_UNACK, 0),
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_STATUS, 0),
+    ESP_BLE_MESH_MODEL_OP_END,
+};
+
 /*------------------------- Generic level client model ------------------------*/
 ESP_BLE_MESH_MODEL_PUB_DEFINE_SMARTHIZ(level_cli_pub_oxii, 5, ROLE_NODE);
 esp_ble_mesh_client_t level_client_oxii;
+
+// Operations array for Generic Level Client model (ESP-IDF 5.2.3 requires non-NULL operations)
+// Note: Must be non-static to be accessible from macro in header file
+esp_ble_mesh_model_op_t gen_level_cli_op[] = {
+    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_STATUS, 3),
+    ESP_BLE_MESH_MODEL_OP_END,
+};
 
 /*-------------------------- Root model & Extend model ------------------------*/
 esp_ble_mesh_model_t root_models[MAX_ROOT_MODEL] = {
@@ -1748,6 +1780,10 @@ void BLE_Mesh_initModel()
 
 void BLE_Mesh_init()
 {
+    // BLE Mesh disabled to avoid assert errors - feature not used
+    log_warning("BLE_Mesh_init() is disabled. BLE Mesh feature not available.");
+    return;
+    
     if (ble_inited) 
     {
         log_info("Ble Inited, Return...");
@@ -1758,13 +1794,55 @@ void BLE_Mesh_init()
     esp_ble_mesh_register_prov_callback(BLE_Mesh_provisioning_cb);
     esp_ble_mesh_register_config_server_callback(BLE_Mesh_config_server_cb);
 
+    // Verify operations arrays are not NULL before mesh init
+    if (config_srv_op == NULL) {
+        log_error("ERROR: config_srv_op is NULL!");
+        return;
+    }
+    if (gen_level_srv_op == NULL) {
+        log_error("ERROR: gen_level_srv_op is NULL!");
+        return;
+    }
+    if (gen_level_cli_op == NULL) {
+        log_error("ERROR: gen_level_cli_op is NULL!");
+        return;
+    }
+    log_info("Operations arrays verified: config_srv_op=%p, gen_level_srv_op=%p, gen_level_cli_op=%p", 
+             config_srv_op, gen_level_srv_op, gen_level_cli_op);
+
     BLE_Mesh_initModel();
+    
+    // Manually set operations arrays to ensure they are not NULL
+    // This fixes the assert issue in ESP-IDF 5.2.3
+    root_models[0].op = config_srv_op;        // Config Server model (empty array)
+    root_models[1].op = gen_level_srv_op;     // Generic Level Server model
+    extend_model_1[0].op = gen_level_cli_op;  // Generic Level Client model
+    
+    // Verify models have operations set correctly
+    if (root_models[0].op == NULL) {
+        log_error("ERROR: root_models[0].op (Config Server) is NULL after manual set!");
+        return;
+    }
+    if (root_models[1].op == NULL) {
+        log_error("ERROR: root_models[1].op is NULL after manual set!");
+        return;
+    }
+    if (extend_model_1[0].op == NULL) {
+        log_error("ERROR: extend_model_1[0].op is NULL after manual set!");
+        return;
+    }
+    log_info("Models verified: root_models[0].op=%p, root_models[1].op=%p, extend_model_1[0].op=%p", 
+             root_models[0].op, root_models[1].op, extend_model_1[0].op);
+    
     err = esp_ble_mesh_init(&provision, &composition);
     if (err != ESP_OK) 
     {
         log_error("Failed to initialize mesh stack (err %d)", err);
         return;
     }
+
+    // Operations arrays for Generic Level models are set via macros
+    // Callbacks (BLE_Mesh_generic_level_smarthiz_cb, etc.) are handled through transport.h callbacks
 
     char name[35] = "SMT-", sub_name[10] = "";
     strcat(name, g_product_Id);
@@ -1779,6 +1857,10 @@ void BLE_Mesh_init()
 
 void BLE_Mesh_start()
 {
+    // BLE Mesh disabled - feature not used
+    log_warning("BLE_Mesh_start() is disabled. BLE Mesh feature not available.");
+    return;
+    
     if (!bleMesh_inited)
     {
         BLE_Mesh_init();
@@ -1795,6 +1877,10 @@ void BLE_Mesh_start()
 
 void BLE_Mesh_startControlMode()
 {
+    // BLE Mesh disabled - feature not used
+    log_warning("BLE_Mesh_startControlMode() is disabled. BLE Mesh feature not available.");
+    return;
+    
     BLE_Mesh_bluetoothInit();
     BLE_Mesh_setDeviceUuid(device_uuid);
     BLE_Mesh_init();

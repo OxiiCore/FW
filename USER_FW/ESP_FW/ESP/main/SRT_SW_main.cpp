@@ -284,11 +284,14 @@ static void app_taskSubCommon(void *arg_sub)
     bool cronjobIsStarted = false;
     uint8_t countTime_1 = 0;
 
-    irRemoteLib_registerFuncHardwareIrSend(IRSender_sendRaw);
-    irRemoteLib_initFuncReceive();
+    // IR feature disabled to save memory and resources
+    // irRemoteLib_registerFuncHardwareIrSend(IRSender_sendRaw);
+    // irRemoteLib_initFuncReceive();
 
     while (1)
     {
+        // IR processing disabled - skip all IR state handling
+        /*
         switch (irState)
         {
             case STATE_IR_NONE:
@@ -446,6 +449,7 @@ static void app_taskSubCommon(void *arg_sub)
             default:
                 break;
         }
+        */
 
         // khi có mạng sẽ cập nhật thời gian online,start cron job
         if (countTime_1++ >= 5)
@@ -463,6 +467,8 @@ static void app_taskSubCommon(void *arg_sub)
             }
         }
 
+        // IR command timeout handling disabled - IR feature not used
+        /*
         // sau khi lệnh IR được bắt đầu,sau 2s nếu lệnh không đc thực hiện sẽ cho lệnh tiếp theo bắt đầu
         if (checkStateIrSendCmd) 
         {
@@ -473,6 +479,10 @@ static void app_taskSubCommon(void *arg_sub)
                 timeOutIrSendCmd = 0;
             }
         }
+        */
+        
+        // Add delay to prevent task from consuming too much CPU
+        vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
 
         app_processLedIndication(); // Hàm xử lý Led chỉ thị
     }
@@ -953,7 +963,8 @@ static void app_taskMainCommon(void *arg_main)
             }
         }
 
-        app_processBleMesh(); // Hàm xử lý BLE Mesh
+        // BLE Mesh processing disabled - feature not used
+        // app_processBleMesh(); // Hàm xử lý BLE Mesh
         vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
     }
 }
@@ -973,13 +984,17 @@ static void Application_Initialize()
     {
         if (active_voice.is_active) 
         {
-            if (info_active.checkBleMesh) BLE_Mesh_releaseBleMesh();
-            else BLE_releaseBle();
+            // BLE Mesh disabled - always use regular BLE
+            // if (info_active.checkBleMesh) BLE_Mesh_releaseBleMesh();
+            // else BLE_releaseBle();
+            BLE_releaseBle();
         }
         else 
         {
-            if (info_active.checkBleMesh) BLE_Mesh_startControlMode();
-            else BLE_startControlMode();
+            // BLE Mesh disabled - always use regular BLE instead
+            // if (info_active.checkBleMesh) BLE_Mesh_startControlMode();
+            // else BLE_startControlMode();
+            BLE_startControlMode();
         }
         Wifi_start();
     }

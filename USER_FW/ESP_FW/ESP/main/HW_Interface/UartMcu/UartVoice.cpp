@@ -222,7 +222,8 @@ void UartVoice_dataHandle(char *data, uint16_t len)
     {
         startLedVoice = true;
         s_group1IsActive = true;
-        if (active_voice.is_active) ICS_creatTaskReadDataVoice();
+        // Voice recording task disabled - ICS_creatTaskReadDataVoice() disabled to save memory
+        // if (active_voice.is_active) ICS_creatTaskReadDataVoice();
     }
     else if (strstr(data, "group index 0 active") != NULL)
     {
@@ -329,7 +330,9 @@ void Uart_Voice_Initialize()
     uart_param_config(UART_NUM_VOICE, &uart_config_voice);
     uart_set_pin(UART_NUM_VOICE, VOICE_TXD_PIN, VOICE_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-    xTaskCreatePinnedToCore(UartVoice_rxTask, "UartVoice_rxTask", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
+    // Task disabled to save memory (4KB stack) - Voice feature not used
+    log_warning("UartVoice_rxTask is disabled to save memory. Voice UART communication not available.");
+    // xTaskCreatePinnedToCore(UartVoice_rxTask, "UartVoice_rxTask", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /***********************************************/
