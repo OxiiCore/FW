@@ -985,7 +985,7 @@ static void Application_Initialize()
     }
     printDataSwitch();
     xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 8192, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
-    xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 4096, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 4096, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /*******************************************************************************

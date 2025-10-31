@@ -603,11 +603,13 @@ void Uart_Touch_Initialize()
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_APB,
     };
-    uart_driver_install(UART_NUM_TOUCH, BUF_SIZE_TOUCH * 2, RD_BUF_SIZE_TOUCH * 2, 10, &s_uartQueue_touch, 0);
+    if (!uart_is_driver_installed(UART_NUM_TOUCH)) {
+        uart_driver_install(UART_NUM_TOUCH, BUF_SIZE_TOUCH * 2, RD_BUF_SIZE_TOUCH * 2, 10, &s_uartQueue_touch, 0);
+    }
     uart_param_config(UART_NUM_TOUCH, &uart_config_touch);
     uart_set_pin(UART_NUM_TOUCH, TOUCH_TXD_PIN, TOUCH_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-    xTaskCreatePinnedToCore(UartTouch_rxTask, "UartTouch_rxTask", 4*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(UartTouch_rxTask, "UartTouch_rxTask", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /***********************************************/

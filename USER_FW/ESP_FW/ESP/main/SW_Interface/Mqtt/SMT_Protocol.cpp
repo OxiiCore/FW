@@ -474,7 +474,7 @@ static void task_checkStateServer(void *arg)
 
 void checkEndOtaFromServer()
 {
-	xTaskCreatePinnedToCore(task_checkStateServer, "task_checkStateServer", 2*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(task_checkStateServer, "task_checkStateServer", 2*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 void checkUpdateVerFwEsp()

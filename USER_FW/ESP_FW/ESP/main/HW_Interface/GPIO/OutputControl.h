@@ -38,9 +38,9 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define LED_RED             GPIO_NUM_13
-#define LED_GREEN           GPIO_NUM_14
-#define LED_BLUE            GPIO_NUM_15
+#define LED_RED             GPIO_NUM_2
+#define LED_GREEN           GPIO_NUM_3
+#define LED_BLUE            GPIO_NUM_6
 #define LED_SWITCH          GPIO_NUM_8
 
 /* Exported functions ------------------------------------------------------- */

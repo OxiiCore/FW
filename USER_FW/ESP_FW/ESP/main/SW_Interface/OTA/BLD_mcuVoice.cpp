@@ -595,7 +595,7 @@ void bldMcuVoice_taskUpdate()
         log_error("Task OTA for mcu voice is running");
         return;
     }
-    xTaskCreatePinnedToCore(bldMcu_task3, "bldMcu_task3", 4*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(bldMcu_task3, "bldMcu_task3", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /***********************************************/

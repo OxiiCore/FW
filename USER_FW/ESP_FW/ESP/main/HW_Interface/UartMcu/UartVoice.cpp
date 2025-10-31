@@ -42,8 +42,9 @@
 #define BUF_SIZE_VOICE      (1050)
 #define RD_BUF_SIZE_VOICE   (BUF_SIZE_VOICE)
 
-#define VOICE_RXD_PIN       (GPIO_NUM_17)
-#define VOICE_TXD_PIN       (GPIO_NUM_18)
+// Updated GPIO mapping according to schematic: GPIO0 = RX1, GPIO1 = TX1
+#define VOICE_RXD_PIN       (GPIO_NUM_0)  // ESP RX1 according to schematic
+#define VOICE_TXD_PIN       (GPIO_NUM_1)  // ESP TX1 according to schematic
 
 #define MAX_NUM_CMD_VOICE   (10)
 #define MAX_NUM_STR_VOICE   (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','
@@ -322,11 +323,13 @@ void Uart_Voice_Initialize()
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_APB,
     };
-    uart_driver_install(UART_NUM_VOICE, BUF_SIZE_VOICE * 2, RD_BUF_SIZE_VOICE * 2, 10, &s_uartQueue_voice, 0);
+    if (!uart_is_driver_installed(UART_NUM_VOICE)) {
+        uart_driver_install(UART_NUM_VOICE, BUF_SIZE_VOICE * 2, RD_BUF_SIZE_VOICE * 2, 10, &s_uartQueue_voice, 0);
+    }
     uart_param_config(UART_NUM_VOICE, &uart_config_voice);
     uart_set_pin(UART_NUM_VOICE, VOICE_TXD_PIN, VOICE_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-    xTaskCreatePinnedToCore(UartVoice_rxTask, "UartVoice_rxTask", 4*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(UartVoice_rxTask, "UartVoice_rxTask", 4*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /***********************************************/

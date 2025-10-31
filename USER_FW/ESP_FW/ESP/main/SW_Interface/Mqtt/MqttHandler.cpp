@@ -765,7 +765,7 @@ static void taskCheckFileCertificate(void* arg)
 
 void MqttHandle_startCheckNewCerificate()
 {
-	xTaskCreatePinnedToCore(taskCheckFileCertificate, "taskFileCertificate", 4*1024, NULL, 5, NULL, tskNO_AFFINITY);
+    xTaskCreatePinnedToCore(taskCheckFileCertificate, "taskFileCertificate", 4*1024, NULL, 5, NULL, CPU_CORE_0);
 }
 
 /***********************************************/

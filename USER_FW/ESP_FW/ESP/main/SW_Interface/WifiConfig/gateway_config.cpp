@@ -395,7 +395,7 @@ static void GatewayConfig_taskConfigWifi(void *arg)
 void GatewayConfig_creatTaskConfigWifiViaBleMesh()
 {
 	log_warning("creat task config wifi via ble mesh");
-	xTaskCreatePinnedToCore(GatewayConfig_taskConfigWifi,"taskConfigWifi", 3*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(GatewayConfig_taskConfigWifi,"taskConfigWifi", 3*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 void GatewayConfig_configWifiInit()

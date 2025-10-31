@@ -644,7 +644,7 @@ void myCronJob_creatTaskScheduleBleMesh()
     log_warning("creat task schedule via ble mesh");
     s_taskSchedule_bleMesh = true;
     s_schedule_bleMesh = true;
-	xTaskCreatePinnedToCore(myCronJob_taskScheduleBleMesh,"taskScheduleBleMesh", 3*1024, (void *)CPU_CORE_1, 5, NULL, CPU_CORE_1);
+    xTaskCreatePinnedToCore(myCronJob_taskScheduleBleMesh,"taskScheduleBleMesh", 3*1024, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /*******************************************************************************
