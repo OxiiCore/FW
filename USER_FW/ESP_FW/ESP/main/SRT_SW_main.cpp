@@ -21,17 +21,17 @@
 #include "OTA_http.h"
 #include "FlashHandler.h"
 #include "BLD_mcuTouch.h"
-#include "UartVoice.h"
 #include "UartTouch.h"
-#include "BLD_mcuVoice.h"
-#include "rmtDriver.h"
-#include "BLE_handler.h"
-#include "IRSender.h"
-#include "remoteControl.h"
-#include "IRrecord.h"
+// IR and Voice features removed
+// #include "UartVoice.h"
+// #include "BLD_mcuVoice.h"
+// #include "rmtDriver.h"
+// #include "IRSender.h"
+// #include "remoteControl.h"
+// #include "IRrecord.h"
+// #include "voiceAuto.h"
+// #include "irDecode.h"
 #include "myCronJob.h"
-#include "voiceAuto.h"
-#include "irDecode.h"
 #include "timeCheck.h"
 #include "wifi_repeater.h"
 #include "SMT_Protocol.h"
@@ -60,10 +60,15 @@
 
 #define INFO_RAM_DEFAULT (MALLOC_CAP_DEFAULT)
 #define INFO_RAM_INTERNAL (MALLOC_CAP_8BIT | MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)
-#define INFO_RAM_EXTERNAL (MALLOC_CAP_SPIRAM) 
+#define INFO_RAM_EXTERNAL (MALLOC_CAP_SPIRAM)
+
+// Memory monitoring interval (milliseconds)
+// Recommend: 30000 (30s) for debugging, 60000 (60s) for production
+// #define MEMORY_MONITOR_INTERVAL_MS  30000 
 
 #define TIME_TASK_DELAY 200
-#define TIME_OUT_IR_SEND 2000
+// IR feature removed
+// #define TIME_OUT_IR_SEND 2000
 #define TIME_UPDATE_INFO_NORMAL_NODE 2000
 #define TIME_WIFI_WAKE_UP 120000
 #define TIME_OUT_PROGRESS_PROVISIONING 25000
@@ -80,17 +85,18 @@ extern bool isHardReset;
 extern bool needSendFirmVerMqtt; 
 extern bool g_isMqttConnected;
 extern bool g_newInfoWifiPass;
-extern bool irRecording;
-extern bool irSending;
-extern bool isRmtInRx;
-extern bool isLearningIr;
-extern bool needStopSendToRecord;
+// IR and Voice features removed
+// extern bool irRecording;
+// extern bool irSending;
+// extern bool isRmtInRx;
+// extern bool isLearningIr;
+// extern bool needStopSendToRecord;
+// extern bool checkStateIrSendCmd;
+// extern bool startLedVoice;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
-extern bool checkStateIrSendCmd;
 extern bool state_bleWifi;
 extern bool check_userId;
-extern bool startLedVoice;
 extern bool checkApConnect;
 extern bool stateSmartRepeater;
 extern bool bleMesh_wifiWakeUp;
@@ -99,7 +105,9 @@ extern bool lock_connect_multi;
 extern bool s_mobile_join_mesh;
 extern uint8_t connect_count;
 extern uint8_t otaPhase;
-extern uint16_t ra_mcu_firm;
+// Voice feature removed - ra_mcu_firm was in BLD_mcuVoice.cpp
+// extern uint16_t ra_mcu_firm;
+static uint16_t ra_mcu_firm = 0; // Stub variable - Voice feature removed
 extern uint16_t msp_mcu_firm;
 extern struct tm timeLocal;
 extern info_repeater_t info_repeater;
@@ -108,18 +116,20 @@ extern ble_mesh_info_provision info_provision;
 extern info_gateway_node gateway_node;
 extern info_normal_node normal_node;
 extern ble_mesh_info_active info_active;
-extern activeVoice_t active_voice;
+// IR and Voice features removed
+// extern activeVoice_t active_voice;
 
 /*******************************************************************************
  * Typedef Variables
  ******************************************************************************/
-typedef enum 
-{
-    STATE_IR_NONE = 0,
-    STATE_IR_RX,
-    STATE_IR_TX,
-    STATE_IX_MAX
-} ir_state_t;
+// IR feature removed
+// typedef enum 
+// {
+//     STATE_IR_NONE = 0,
+//     STATE_IR_RX,
+//     STATE_IR_TX,
+//     STATE_IX_MAX
+// } ir_state_t;
 
 /*******************************************************************************
  * Variables
@@ -139,7 +149,8 @@ uint8_t stateReportNodeAlive = 0;
 uint8_t count_proxy = 0;
 uint16_t count_timeResetNodeGateway = 0;
 uint32_t g_user_ID = 0;
-uint32_t timeOutIrSendCmd = 0;
+// IR feature removed
+// uint32_t timeOutIrSendCmd = 0;
 uint32_t timeCheckNodeAlive = 0; 
 uint32_t timeUpdateInfoNormalNode = 0;
 uint32_t timeCheckGatewayAlive = 0; 
@@ -148,8 +159,9 @@ uint32_t timeProgressProvisioning = 0;
 uint32_t timeUnlockConnectMulti = 0;
 uint32_t timeOutMobileJoinMesh = 0;
 uint32_t timeReportListNode = 0;
-ir_state_t irState = STATE_IR_NONE;
-RingbufHandle_t rb = NULL;
+// IR feature removed
+// ir_state_t irState = STATE_IR_NONE;
+// RingbufHandle_t rb = NULL;
 time_t time_now;
 // Alive Mesh periodic sender (Node side)
 uint32_t timeSendAliveMesh = 0;
@@ -215,11 +227,13 @@ static void printDataSwitch()
 static void app_processLedIndication()
 {
     // Led Indication
-    if (isLearningIr || irSending) // led IR được set mức ưu tiên cao nhất
-    {
-        // led được xử lý trong app_irFuntion
-    }
-    else if (startLedVoice) // led voice được set mức ưu tiên thứ 2
+    // IR and Voice features removed
+    // if (isLearningIr || irSending) // led IR được set mức ưu tiên cao nhất
+    // {
+    //     // led được xử lý trong app_irFuntion
+    // }
+    // else if (startLedVoice) // led voice được set mức ưu tiên thứ 2
+    if (false) // IR/Voice removed - placeholder
     {
         Out_ledVoiceFade();
     }
@@ -517,7 +531,8 @@ static void app_processBleMesh()
     }
 
     // khi chạy các mode đặc biệt sẽ không chạy ble mesh
-    if (info_active.checkBleMesh && !info_repeater.check_wifiRepeater && !active_voice.is_active)
+    // Voice feature removed - removed active_voice check
+    if (info_active.checkBleMesh && !info_repeater.check_wifiRepeater) // && !active_voice.is_active)
     {
         // gửi trạng thái mobile connect
         if ((s_proxy_conect_direct == true) && (count_proxy == 0)) 
@@ -719,16 +734,17 @@ static void app_taskMainCommon(void *arg_main)
                         BLE_Mesh_reportStatusHardReset(1);
                         BLE_Mesh_disableBufferHardReset();
                     }
-                    else if (active_voice.bufHardReset) 
-                    {
-                        voiceAuto_disableBufferHardReset();
-                    }
+                    // Voice feature removed
+                    // else if (active_voice.bufHardReset) 
+                    // {
+                    //     voiceAuto_disableBufferHardReset();
+                    // }
                     ESP_resetChip();
                 }
             }
             // bộ đệm khi chuyển từ ble mesh về ble để cấu hình hard reset
-            if (needCheckHardResetBuffer && ((!info_active.checkBleMesh && info_active.bleMesh_bufHardReset) ||     \
-                                            (!active_voice.is_active && active_voice.bufHardReset)))
+            // Voice feature removed - removed active_voice checks
+            if (needCheckHardResetBuffer && (!info_active.checkBleMesh && info_active.bleMesh_bufHardReset)) // || (!active_voice.is_active && active_voice.bufHardReset))
             {
                 if (GatewayConfig_takeSemaphoreHardReset(TAG)) 
                 {
@@ -740,8 +756,9 @@ static void app_taskMainCommon(void *arg_main)
 
         { /* Khối lệnh xử lý config wifi */
             // khi hard reset = true & wifi repeater = true & ble mesh = true & active voice = true -> không chạy config wifi
+            // Voice feature removed - removed active_voice check
             if ((isWifiCofg || info_repeater.checkFactoryDefault) &&            \
-                (!isHardReset && !info_repeater.check_wifiRepeater && !info_active.checkBleMesh && !active_voice.is_active))
+                (!isHardReset && !info_repeater.check_wifiRepeater && !info_active.checkBleMesh)) // && !active_voice.is_active))
             {
                 // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
                 if (retryConnectWhenHaveNewWifi && check_userId) // check User ID,nếu false thì không cần retry connect
@@ -813,20 +830,21 @@ static void app_taskMainCommon(void *arg_main)
                             log_warning("Return Ble Mesh\n");
                             BLE_Mesh_disableBufferConfigWifi();
                         }
-                        else if (active_voice.bufConfigWifi)
-                        {
-                            log_warning("Return Active Voice\n");
-                            voiceAuto_disableBufferConfigWifi();
-                        }
+                        // Voice feature removed
+                        // else if (active_voice.bufConfigWifi)
+                        // {
+                        //     log_warning("Return Active Voice\n");
+                        //     voiceAuto_disableBufferConfigWifi();
+                        // }
                         ESP_resetChip();
                     }
                 }
             }
             // biến bộ đệm khi chuyển mode để cấu hình wifi
+            // Voice feature removed - removed active_voice checks
             if ((needCheckChangeWifiBuffer && !endProcessBuffer) &&                             \
                 ((!info_repeater.check_wifiRepeater && info_repeater.changeWifi_Buffer) ||      \
-                (!info_active.checkBleMesh && info_active.bleMesh_bufConfigWifi) ||             \
-                (!active_voice.is_active && active_voice.bufConfigWifi)))
+                (!info_active.checkBleMesh && info_active.bleMesh_bufConfigWifi))) // || (!active_voice.is_active && active_voice.bufConfigWifi)))
             {
                 if (GatewayConfig_takeSemaphoreConfigWifi(TAG)) 
                 {
@@ -848,11 +866,12 @@ static void app_taskMainCommon(void *arg_main)
                     log_warning("Return Ble Mesh\n");
                     BLE_Mesh_disableBufferConfigWifi();
                 }
-                else if (active_voice.bufConfigWifi)
-                {
-                    log_warning("Return Active Voice\n");
-                    voiceAuto_disableBufferConfigWifi();
-                }
+                // Voice feature removed
+                // else if (active_voice.bufConfigWifi)
+                // {
+                //     log_warning("Return Active Voice\n");
+                //     voiceAuto_disableBufferConfigWifi();
+                // }
                 ESP_resetChip();
             }
         }
@@ -954,17 +973,17 @@ static void app_taskMainCommon(void *arg_main)
                     Wifi_updateStateWifiRepeater();
                     // update lại schedule
                     myCronJob_reportAllJob();
+                    // IR and Voice features removed
                     // update IR local setting
-                    remoteControl_reportAllSettingIrLocal();
+                    // remoteControl_reportAllSettingIrLocal();
                     // update voice local setting
-                    voiceAuto_reportAllSetting();   
+                    // voiceAuto_reportAllSetting();   
                     needUpdateAllSettingLocal = false;
                 }
             }
         }
 
-        // BLE Mesh processing disabled - feature not used
-        // app_processBleMesh(); // Hàm xử lý BLE Mesh
+        app_processBleMesh(); // Hàm xử lý BLE Mesh
         vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
     }
 }
@@ -982,25 +1001,23 @@ static void Application_Initialize()
     }
     else 
     {
-        if (active_voice.is_active) 
+        // Voice feature removed
+        // if (active_voice.is_active) 
+        // {
+        //     if (info_active.checkBleMesh) BLE_Mesh_releaseBleMesh();
+        //     else BLE_releaseBle();
+        // }
+        // else
+        if (true) // Voice removed - always enter this branch 
         {
-            // BLE Mesh disabled - always use regular BLE
-            // if (info_active.checkBleMesh) BLE_Mesh_releaseBleMesh();
-            // else BLE_releaseBle();
-            BLE_releaseBle();
-        }
-        else 
-        {
-            // BLE Mesh disabled - always use regular BLE instead
-            // if (info_active.checkBleMesh) BLE_Mesh_startControlMode();
-            // else BLE_startControlMode();
-            BLE_startControlMode();
+            if (info_active.checkBleMesh) BLE_Mesh_startControlMode();
+            else BLE_startControlMode();
         }
         Wifi_start();
     }
     printDataSwitch();
-    xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 8192, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
-    xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 4096, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
+    xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 6144, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
+    xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 3072, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
 }
 
 /*******************************************************************************
@@ -1018,8 +1035,9 @@ void app_main()
     Flash_Initialize();
     GPIO_Initialize();
     Uart_Touch_Initialize();
-    Uart_Voice_Initialize();
-    Voice_Initialize();
+    // IR and Voice features removed
+    // Uart_Voice_Initialize();
+    // Voice_Initialize();
     Gateway_Initialize();
     if (info_repeater.check_wifiRepeater) Wifi_Repeater_Initialize();
     else Wifi_Initialize();

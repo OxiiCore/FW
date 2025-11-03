@@ -575,11 +575,12 @@ static void otaTask(void *arg)
         {
             s_init_ota_esp = Init_Ota();
         }
-        else if (otaPhase == PHASE_OTA_MCU_VOICE)
-        {
-            bldMcuVoice_taskUpdate();
-        }
-        else if (otaPhase == PHASE_OTA_MCU_TOUCH) 
+        // Voice feature removed
+        // else if (otaPhase == PHASE_OTA_MCU_VOICE)
+        // {
+        //     bldMcuVoice_taskUpdate();
+        // }
+        if (otaPhase == PHASE_OTA_MCU_TOUCH) 
         {
             bldMcu_taskUpdate();
         }
@@ -594,7 +595,7 @@ static void OTA_createDoOtaTask()
 {
     if (!s_hasOtaTask)
     {
-        xTaskCreatePinnedToCore(otaTask, "otaTask", 10*1024, (void *)CPU_CORE_0, 3, NULL, CPU_CORE_0);
+        xTaskCreatePinnedToCore(otaTask, "otaTask", 7*1024, (void *)CPU_CORE_0, 3, NULL, CPU_CORE_0);
     }
     else
     {

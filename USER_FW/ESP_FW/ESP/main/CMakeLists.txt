@@ -10,16 +10,17 @@ idf_component_register(
         "HW_Interface/GPIO/OutputControl.cpp"
         "HW_Interface/Wifi/Wifi_handler.cpp"
         "HW_Interface/ExternalWatchDog/WatchDog.cpp"
-        "HW_Interface/UartMcu/ics43434.cpp"
         "HW_Interface/UartMcu/UartTouch.cpp"
-        "HW_Interface/UartMcu/UartVoice.cpp"
-        "HW_Interface/UartMcu/voiceAuto.cpp"
-        "HW_Interface/RMT_IR/rmtDriver.cpp"
-        "HW_Interface/RMT_IR/IRrecord.cpp"
-        "HW_Interface/RMT_IR/irDecode.cpp"
-        "HW_Interface/RMT_IR/IRSender.cpp"
-        "HW_Interface/RMT_IR/remoteControl.cpp"
-        "HW_Interface/RMT_IR/base64.cpp"
+        # IR and Voice features removed
+        # "HW_Interface/UartMcu/ics43434.cpp"
+        # "HW_Interface/UartMcu/UartVoice.cpp"
+        # "HW_Interface/UartMcu/voiceAuto.cpp"
+        # "HW_Interface/RMT_IR/rmtDriver.cpp"
+        # "HW_Interface/RMT_IR/IRrecord.cpp"
+        # "HW_Interface/RMT_IR/irDecode.cpp"
+        # "HW_Interface/RMT_IR/IRSender.cpp"
+        # "HW_Interface/RMT_IR/remoteControl.cpp"
+        # "HW_Interface/RMT_IR/base64.cpp"
         "SW_Interface/OTA/HttpHandler.cpp"
         "SW_Interface/DateTime/DateTime.cpp"
         "SW_Interface/DateTime/myCronJob.cpp"
@@ -27,7 +28,8 @@ idf_component_register(
         "SW_Interface/Mqtt/MqttHandler.cpp"
         "SW_Interface/OTA/OTA_http.cpp"
         "SW_Interface/OTA/BLD_mcuTouch.cpp"
-        "SW_Interface/OTA/BLD_mcuVoice.cpp"
+        # Voice feature removed
+        # "SW_Interface/OTA/BLD_mcuVoice.cpp"
         "SW_Interface/WifiConfig/gateway_config.cpp"
         "SW_Interface/WifiRepeater/wifi_repeater.cpp"
         "Utility/Global.cpp"
@@ -42,14 +44,16 @@ idf_component_register(
         "HW_Interface/Flash_Driver"
         "HW_Interface/ExternalWatchDog"
         "HW_Interface/UartMcu"
-        "HW_Interface/RMT_IR"
+        # IR feature removed
+        # "HW_Interface/RMT_IR"
         "SW_Interface/DateTime"
         "SW_Interface/Mqtt"
         "SW_Interface/OTA"
         "SW_Interface/WifiConfig"
         "SW_Interface/WifiRepeater"
         "Utility"
-        "../components/IRremote_lib"
+        # IR feature removed
+        # "../components/IRremote_lib"
     REQUIRES
         bt
         nvs_flash
@@ -57,7 +61,8 @@ idf_component_register(
         json
         esp_http_client
         esp-tls
-        IRremote_lib
+        # IR feature removed
+        # IRremote_lib
         app_update
     PRIV_REQUIRES
         wpa_supplicant

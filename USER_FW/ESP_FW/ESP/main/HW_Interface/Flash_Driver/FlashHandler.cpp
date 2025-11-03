@@ -17,10 +17,11 @@
 #include "MqttHandler.h"
 #include "myCronJob.h"
 #include "OutputControl.h"
-#include "irDecode.h"
-#include "voiceAuto.h"
+// IR and Voice features removed
+// #include "irDecode.h"
+// #include "voiceAuto.h"
 #include "timeCheck.h"
-#include "remoteControl.h"
+// #include "remoteControl.h"
 #include "SMT_Protocol.h"
 #include "wifi_repeater.h"
 #include "gateway_config.h"
@@ -57,17 +58,19 @@ extern char g_product_Id[PRODUCT_ID_LEN];
 extern char enviroment_default[10];
 extern uint8_t mcuPassWord[32];
 extern uint32_t g_user_ID;
-extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
-extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
-extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
+// IR feature removed
+// extern dataIrNonAcLocalCommon dataIrNonAcLocalCommon_Store[MAX_IR_NON_AC_COMMON];
+// extern dataIrNonAcLocalPrivate dataIrNonAcLocalPrivate_Store[MAX_IR_NON_AC_PRIVATE];
+// IR and Voice features removed
+// extern dataIrAcLocal dataIrAcLocal_Store[MAX_IR_AC];
 extern versionFwOld versionFwOld_t;
 extern confirmEndOta confirmEndOta_t;
 extern mqtt_certKey_t certKeyMqtt;
 extern mqtt_environment_t envir;
-extern voiceAutoRule_t voiceRule;
+// extern voiceAutoRule_t voiceRule;
 extern schedule_t mySchedule;
 extern schCountDown_t myJobCountDown;
-extern activeVoice_t active_voice;
+// extern activeVoice_t active_voice;
 
 /*******************************************************************************
  * Typedef Variables
@@ -115,10 +118,10 @@ void FlashHandler_resetUserSetting()
     Wifi_setStateDefault();
     // repeater data
     Flash_deleteAllConfigRepeater();
-    // ir data
-    FlashHandler_eraseData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
-    FlashHandler_eraseData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
-    FlashHandler_eraseData(NAME_IR_AC_DATA, KEY_IR_DATA);
+    // IR feature removed - all IR data handling removed
+    // FlashHandler_eraseData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA);
+    // FlashHandler_eraseData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA);
+    // FlashHandler_eraseData(NAME_IR_AC_DATA, KEY_IR_DATA);
     // gateway config data
     FlashHandler_eraseData(NAMESPACE_CONFIG_WIFI, KEY_CONFIG_WIFI);
     // genaral data
@@ -137,44 +140,46 @@ void FlashHandler_resetUserSetting()
 
 void FlashHandler_getDataIrLocal()
 {
-    uint16_t countCmdIrNonAc = 0;
-    log_warning("size of data IR Non AC local common: %d", sizeof(dataIrNonAcLocalCommon_Store));
-    if (FlashHandler_getData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store)) 
-    {
-        // log_info("Get IR Non AC local common success");
-        for (int i = 0; i < MAX_IR_NON_AC_COMMON; i++){
-            printf(" model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
-                                                                            dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
-                                                                            dataIrNonAcLocalCommon_Store[i].Bit_Local, 
-                                                                            dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
-                                                                            dataIrNonAcLocalCommon_Store[i].MapID_Local);
-        }
-    }
-    else FlashHandler_setData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store, sizeof(dataIrNonAcLocalCommon_Store));
+    // IR feature removed - entire function disabled
+    // uint16_t countCmdIrNonAc = 0;
+    // log_warning("size of data IR Non AC local common: %d", sizeof(dataIrNonAcLocalCommon_Store));
+    // if (FlashHandler_getData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store)) 
+    // {
+    //     // log_info("Get IR Non AC local common success");
+    //     for (int i = 0; i < MAX_IR_NON_AC_COMMON; i++){
+    //         printf(" model: %s,protocol: %s,bits: %d,repeat: %d,mapID: %d\n", dataIrNonAcLocalCommon_Store[i].Model_Protocol,
+    //                                                                         dataIrNonAcLocalCommon_Store[i].Protocol_Local, 
+    //                                                                         dataIrNonAcLocalCommon_Store[i].Bit_Local, 
+    //                                                                         dataIrNonAcLocalCommon_Store[i].Repeat_Local, 
+    //                                                                         dataIrNonAcLocalCommon_Store[i].MapID_Local);
+    //     }
+    // }
+    // else FlashHandler_setData(NAME_IR_NON_AC_COMMON, KEY_IR_DATA, &dataIrNonAcLocalCommon_Store, sizeof(dataIrNonAcLocalCommon_Store));
 
-    log_warning("size of data IR Non AC local private: %d", sizeof(dataIrNonAcLocalPrivate_Store));
-    if (FlashHandler_getData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store)) 
-    {
-        // log_info("Get IR Non AC local private success");
-        for (int j = 0; j < MAX_IR_NON_AC_PRIVATE; j++){
-            if (dataIrNonAcLocalPrivate_Store[j].Data_Local != 0) {
-                countCmdIrNonAc++;
-                // printf("data[%d]: 0x%llx,key: %s\n", j, dataIrNonAcLocalPrivate_Store[j].Data_Local, dataIrNonAcLocalPrivate_Store[j].Key_dataLocal);
-            }
-        }
-        printf(" count cmd IR Non AC: %d\n", countCmdIrNonAc);
-    }
-    else FlashHandler_setData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store, sizeof(dataIrNonAcLocalPrivate_Store));
+    // log_warning("size of data IR Non AC local private: %d", sizeof(dataIrNonAcLocalPrivate_Store));
+    // if (FlashHandler_getData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store)) 
+    // {
+    //     // log_info("Get IR Non AC local private success");
+    //     for (int j = 0; j < MAX_IR_NON_AC_PRIVATE; j++){
+    //         if (dataIrNonAcLocalPrivate_Store[j].Data_Local != 0) {
+    //             countCmdIrNonAc++;
+    //             // printf("data[%d]: 0x%llx,key: %s\n", j, dataIrNonAcLocalPrivate_Store[j].Data_Local, dataIrNonAcLocalPrivate_Store[j].Key_dataLocal);
+    //         }
+    //     }
+    //     printf(" count cmd IR Non AC: %d\n", countCmdIrNonAc);
+    // }
+    // else FlashHandler_setData(NAME_IR_NON_AC_PRIVATE, KEY_IR_DATA, &dataIrNonAcLocalPrivate_Store, sizeof(dataIrNonAcLocalPrivate_Store));
 
-    log_warning("size of data IR AC local: %d", sizeof(dataIrAcLocal_Store));
-    if (FlashHandler_getData(NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store)) 
-    {
-        // log_info("Get IR AC local success");
-        for (int k = 0; k < MAX_IR_AC; k++){
-            printf(" model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
-        }
-    }
-    else FlashHandler_setData(NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store, sizeof(dataIrAcLocal_Store));
+    // IR feature removed
+    // log_warning("size of data IR AC local: %d", sizeof(dataIrAcLocal_Store));
+    // if (FlashHandler_getData(NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store)) 
+    // {
+    //     // log_info("Get IR AC local success");
+    //     for (int k = 0; k < MAX_IR_AC; k++){
+    //         printf(" model: %s,vendor: %s,mapID: %d\n", dataIrAcLocal_Store[k].Model_Vendor, dataIrAcLocal_Store[k].Vendor_Local, dataIrAcLocal_Store[k].MapID_Local);
+    //     }
+    // }
+    // else FlashHandler_setData(NAME_IR_AC_DATA, KEY_IR_DATA, &dataIrAcLocal_Store, sizeof(dataIrAcLocal_Store));
 }
 
 void FlashHandler_getDataOtaInStore()
@@ -558,58 +563,67 @@ bool FlashHandler_saveEnvironmentMqttInStore()
     }
 }
 
+// Voice feature removed
 bool FlashHandler_getVoiceSettingInStore()
 {
-    if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_VOICE_SETTING,&voiceRule))
-    {
-        log_warning("got voice setting OK");
-        return true;
-    }
-    else
-    {
-        log_error("get voice setting fail\n");
-        return false;
-    }
+    // Voice feature removed - function stub
+    // if(FlashHandler_getData(NAMESPACE_GENARAL,KEY_VOICE_SETTING,&voiceRule))
+    // {
+    //     log_warning("got voice setting OK");
+    //     return true;
+    // }
+    // else
+    // {
+    //     log_error("get voice setting fail\n");
+    //     return false;
+    // }
+    return false;
 }
 
 bool FlashHandler_saveVoiceSettingInStore()
 {
-    if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_VOICE_SETTING,&voiceRule,sizeof(voiceAutoRule_t)))
-    {
-        log_info("save voice setting ok");
-        return true;
-    }
-    else
-    {
-        log_error("save voice setting false");
-        return false;
-    }
+    // Voice feature removed - function stub
+    // if(FlashHandler_setData(NAMESPACE_GENARAL,KEY_VOICE_SETTING,&voiceRule,sizeof(voiceAutoRule_t)))
+    // {
+    //     log_info("save voice setting ok");
+    //     return true;
+    // }
+    // else
+    // {
+    //     log_error("save voice setting false");
+    //     return false;
+    // }
+    return false;
 }
 
 bool FlashHandler_getActiveVoice()
 {
-    if (FlashHandler_getData(NAMESPACE_GENARAL, KEY_ACTIVE_VOICE, &active_voice)) {
-        log_warning("Get mode active voice: %s, buffer_hard_reset: %d, buffer_config_wifi: %d", (active_voice.is_active == true) ? "Yes" : "No", 
-                                                                                                    active_voice.bufHardReset, 
-                                                                                                    active_voice.bufConfigWifi);
-        return true;
-    }
-    else {
-        log_error("Get mode active voice: no data\n");
-        return false;
-    }
+    // Voice feature removed - function stub
+    // if (FlashHandler_getData(NAMESPACE_GENARAL, KEY_ACTIVE_VOICE, &active_voice)) {
+    //     log_warning("Get mode active voice: %s, buffer_hard_reset: %d, buffer_config_wifi: %d", (active_voice.is_active == true) ? "Yes" : "No", 
+    //                                                                                                 active_voice.bufHardReset, 
+    //                                                                                                 active_voice.bufConfigWifi);
+    //     return true;
+    // }
+    // else {
+    //     log_error("Get mode active voice: no data\n");
+    //     return false;
+    // }
+    return false;
 }
 
 bool FlashHandler_saveActiveVoice()
 {
-    if (FlashHandler_setData(NAMESPACE_GENARAL, KEY_ACTIVE_VOICE, &active_voice, sizeof(active_voice))) {
-        log_info("Set active voice success\n");
-        return true;
-    }
-    else {
-        log_error("Set active voice fail\n");
-        return false;
-    }
+    // Voice feature removed - function stub
+    // if (FlashHandler_setData(NAMESPACE_GENARAL, KEY_ACTIVE_VOICE, &active_voice, sizeof(active_voice))) {
+    //     log_info("Set active voice success\n");
+    //     return true;
+    // }
+    // else {
+    //     log_error("Set active voice fail\n");
+    //     return false;
+    // }
+    return false;
 }
 
 bool FlashHandler_getMyJobsInStore()

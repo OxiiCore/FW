@@ -148,8 +148,9 @@ void Wifi_disableWifiBuffer()
     // khi hủy bộ đệm để cấu hình wifi thì hủy tất cả những bộ đệm liên quan
     info_active.bleMesh_bufConfigWifi = false;
 	BLE_Mesh_saveInfoActive();
-    active_voice.bufConfigWifi = false;
-    FlashHandler_saveActiveVoice();
+    // Voice feature removed
+    // active_voice.bufConfigWifi = false;
+    // FlashHandler_saveActiveVoice();
 }
 
 void Wifi_saveConfigWifiRepeater()

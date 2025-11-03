@@ -42,7 +42,7 @@
 #define log_error(format, ...)
 #endif
 
-#define BUF_SIZE_TOUCH      (1050)
+#define BUF_SIZE_TOUCH      (512)
 #define RD_BUF_SIZE_TOUCH   (BUF_SIZE_TOUCH)
 
 #define TOUCH_RXD_PIN       (GPIO_NUM_4)
@@ -243,12 +243,13 @@ bool uartTouch_sendStateSum(uint8_t value)
 
 void uartTouch_setStateLabel(uint8_t label)
 {
-    for (uint8_t i = 0; i < NUM_CMD_ARRAY_VOICE; i++)
-    {
-        if (voiceRule.ruleList[i].mapIdList[0][0] == label) uartTouch_sendSwitchState(i+1, 0, false);
-        else if (voiceRule.ruleList[i].mapIdList[1][0] == label) uartTouch_sendSwitchState(i+1, 1, false);
-        vTaskDelay(10/portTICK_PERIOD_MS);
-    }
+    // Voice feature removed
+    // for (uint8_t i = 0; i < NUM_CMD_ARRAY_VOICE; i++)
+    // {
+    //     if (voiceRule.ruleList[i].mapIdList[0][0] == label) uartTouch_sendSwitchState(i+1, 0, false);
+    //     else if (voiceRule.ruleList[i].mapIdList[1][0] == label) uartTouch_sendSwitchState(i+1, 1, false);
+    //     vTaskDelay(10/portTICK_PERIOD_MS);
+    // }
 }
 
 void uartTouch_setStateGroup(uint16_t group, uint8_t value)

@@ -280,12 +280,13 @@ typedef enum
 }
 
 // Operations arrays for BLE Mesh models (defined in BLE_Mesh_handler.cpp)
-extern esp_ble_mesh_model_op_t config_srv_op[];
+// Config Server does NOT need operations array - ESP-IDF sets it automatically
+// extern esp_ble_mesh_model_op_t config_srv_op[];  // NOT NEEDED for Config Server
 extern esp_ble_mesh_model_op_t gen_level_srv_op[];
 extern esp_ble_mesh_model_op_t gen_level_cli_op[];
 
 #define ESP_BLE_MESH_MODEL_CFG_SRV_SMARTHIZ(srv_data)                           \
-        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_CONFIG_SRV, NULL, config_srv_op, srv_data)
+        ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_CONFIG_SRV, NULL, NULL, srv_data)
 
 #define ESP_BLE_MESH_MODEL_GEN_LEVEL_SRV_SMARTHIZ(srv_pub, srv_data)            \
         ESP_BLE_MESH_SIG_MODEL_SMARTHIZ(ESP_BLE_MESH_MODEL_ID_GEN_LEVEL_SRV, srv_pub, gen_level_srv_op, srv_data)

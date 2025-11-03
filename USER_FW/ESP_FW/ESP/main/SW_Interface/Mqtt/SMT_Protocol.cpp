@@ -18,12 +18,13 @@
 #include "HttpHandler.h"
 #include "FlashHandler.h"
 #include "BLE_handler.h"
-#include "UartVoice.h"
+// IR and Voice features removed
+// #include "UartVoice.h"
 #include "UartTouch.h"
-#include "remoteControl.h"
+// #include "remoteControl.h"
 #include "myCronJob.h"
-#include "voiceAuto.h"
-#include "irRemoteLib.h"
+// #include "voiceAuto.h"
+// #include "irRemoteLib.h"
 #include "wifi_repeater.h"
 #include "gateway_config.h"
 #include "timeCheck.h"
@@ -64,7 +65,9 @@ extern bool checkStateIrSendCmd;
 extern bool g_mqttHaveNewCertificate;
 extern char topic_filter[4][30];
 extern char g_product_Id[PRODUCT_ID_LEN];
-extern uint16_t ra_mcu_firm;
+// Voice feature removed - ra_mcu_firm was in BLD_mcuVoice.cpp
+// extern uint16_t ra_mcu_firm;
+extern "C" { static uint16_t ra_mcu_firm = 0; } // Stub variable - Voice feature removed
 extern uint16_t msp_mcu_firm;
 extern info_repeater_t info_repeater;
 extern ble_mesh_info_active info_active;
@@ -100,21 +103,25 @@ void PROTO_getJobCounDown(uint8_t valueSend)
 	MQTT_publishData((char *)data, PRO_CODE_COUNTDOWN);
 }
 
+// IR feature removed
 void PROTO_replyIrSend(char* data)
 {
-	MQTT_publishWithData(data, PRO_CODE_F_IR_SEND);
+	// IR feature removed - function stub
+	// MQTT_publishWithData(data, PRO_CODE_F_IR_SEND);
 }
 
 void PROTO_replyIrHvac(char* data)
 {
-	MQTT_publishWithData(data, PRO_CODE_F_IR_HVAC);
+	// IR feature removed - function stub
+	// MQTT_publishWithData(data, PRO_CODE_F_IR_HVAC);
 }
 
 void PROTO_replyIrErrorCode(int error, char* propertyCode)
 {
-	char buf[30];
-	sprintf(buf, "%d",error);
-	MQTT_publishData(buf, propertyCode);
+	// IR feature removed - function stub
+	// char buf[30];
+	// sprintf(buf, "%d",error);
+	// MQTT_publishData(buf, propertyCode);
 }
 
 /*******************************************************************************
@@ -447,7 +454,7 @@ void PROTO_progressUpdateFirmware()
 	if (info_active.checkBleMesh) BLE_Mesh_releaseBleMesh();
 	else BLE_releaseBle();
 
-	xTaskCreatePinnedToCore(task_processUF, "task_processUF", 10*1024, (void *)CPU_CORE_0, 3, NULL, CPU_CORE_0);
+	xTaskCreatePinnedToCore(task_processUF, "task_processUF", 7*1024, (void *)CPU_CORE_0, 3, NULL, CPU_CORE_0);
 }
 
 static void task_checkStateServer(void *arg) 
@@ -831,11 +838,12 @@ void PROTO_processCmd(char *data)
 		// 		remoteControl_learnRequest(cJSON_GetObjectItem(msgObject,"d")->valueint);
 		// 	}
 		// }
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_TEST) == 0)
-		{
-			if (checIrSendCommand()) goto deleteMsgObject;
-			remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
-		}
+		// IR feature removed
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_TEST) == 0)
+		// {
+		// 	if (checIrSendCommand()) goto deleteMsgObject;
+		// 	remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
+		// }
 		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
 		// {
 		// 	if (cJSON_HasObjectItem(msgObject,"d"))
@@ -868,65 +876,67 @@ void PROTO_processCmd(char *data)
 		// 		else PROTO_getJobCounDown(0);
 		// 	}
 		// }
-		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_VOICE_SETTING) == 0)
-		{
-			if (cJSON_HasObjectItem(msgObject,"d"))
-			{
-				cJSON* voiceSetting = cJSON_GetObjectItem(msgObject,"d");
-				if (voiceAuto_parseRule(voiceSetting) == true)
-				{
-					voiceAuto_reportVoiceAutoSetting();
-				}
-			}
-		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_SEND) == 0)
-		{
-			if (checIrSendCommand()) goto deleteMsgObject;
-			if (cJSON_HasObjectItem(msgObject,"d"))
-			{
-				cJSON* irSend = cJSON_GetObjectItem(msgObject,"d");
-				int error = irRemoteLib_controlIrSend(irSend); 
-				if (error == 0)
-				{
-					PROTO_replyIrSend(data);
-				}
-				else
-				{
-					checkStateIrSendCmd = false;
-					PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
-				}
-			}
-		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_HVAC) == 0)
-		{
-			if (checIrSendCommand()) goto deleteMsgObject;
-			if (cJSON_HasObjectItem(msgObject,"d"))
-			{
-				cJSON* irHvac = cJSON_GetObjectItem(msgObject,"d");
-				int error = irRemoteLib_controlIrHvac(irHvac); 
-				if (error == 0)
-				{
-					PROTO_replyIrHvac(data);
-				}
-				else
-				{
-					checkStateIrSendCmd = false;
-					PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
-				}
-			}
-		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
-		{
-			remoteControl_processIrNonAcSaveLocal(data);
-		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_AC) == 0)
-		{
-			remoteControl_processIrAcSaveLocal(data);
-		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_IR_LOCAL_SETTING) == 0)
-		{
-			remoteControl_processDeleteAllIrLocal(data);
-		}
+		// Voice feature removed
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_VOICE_SETTING) == 0)
+		// {
+		// 	if (cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		cJSON* voiceSetting = cJSON_GetObjectItem(msgObject,"d");
+		// 		if (voiceAuto_parseRule(voiceSetting) == true)
+		// 		{
+		// 			voiceAuto_reportVoiceAutoSetting();
+		// 		}
+		// 	}
+		// }
+		// IR feature removed
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_SEND) == 0)
+		// {
+		// 	if (checIrSendCommand()) goto deleteMsgObject;
+		// 	if (cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		cJSON* irSend = cJSON_GetObjectItem(msgObject,"d");
+		// 		int error = irRemoteLib_controlIrSend(irSend); 
+		// 		if (error == 0)
+		// 		{
+		// 			PROTO_replyIrSend(data);
+		// 		}
+		// 		else
+		// 		{
+		// 			checkStateIrSendCmd = false;
+		// 			PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_SEND);
+		// 		}
+		// 	}
+		// }
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_IR_HVAC) == 0)
+		// {
+		// 	if (checIrSendCommand()) goto deleteMsgObject;
+		// 	if (cJSON_HasObjectItem(msgObject,"d"))
+		// 	{
+		// 		cJSON* irHvac = cJSON_GetObjectItem(msgObject,"d");
+		// 		int error = irRemoteLib_controlIrHvac(irHvac); 
+		// 		if (error == 0)
+		// 		{
+		// 			PROTO_replyIrHvac(data);
+		// 		}
+		// 		else
+		// 		{
+		// 			checkStateIrSendCmd = false;
+		// 			PROTO_replyIrErrorCode(error, PRO_CODE_F_IR_HVAC);
+		// 		}
+		// 	}
+		// }
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_NONAC) == 0)
+		// {
+		// 	remoteControl_processIrNonAcSaveLocal(data);
+		// }
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_SAVE_IR_AC) == 0)
+		// {
+		// 	remoteControl_processIrAcSaveLocal(data);
+		// }
+		// else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_IR_LOCAL_SETTING) == 0)
+		// {
+		// 	remoteControl_processDeleteAllIrLocal(data);
+		// }
 		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_UPDATE_FIRMWARE) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))

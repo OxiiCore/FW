@@ -20,10 +20,11 @@
 #include "gateway_config.h"
 #include "Wifi_handler.h"
 #include "SMT_Protocol.h"
-#include "remoteControl.h"
-#include "irDecode.h"
+// IR and Voice features removed
+// #include "remoteControl.h"
+// #include "irDecode.h"
 #include "Global.h"
-#include "voiceAuto.h"
+// #include "voiceAuto.h"
 #include "myCronJob.h"
 #include "timeCheck.h"
 #include "DateTime.h"
@@ -87,7 +88,8 @@ extern uint32_t timeOutMobileJoinMesh;
 extern mqtt_environment_t envir;
 extern info_repeater_t info_repeater;
 extern time_t time_now;
-extern voiceAutoRule_t voiceRule;
+// Voice feature removed
+// extern voiceAutoRule_t voiceRule;
 
 /*******************************************************************************
  * Variables
@@ -186,10 +188,8 @@ esp_ble_mesh_cfg_srv_t config_server_oxii = {
 };
 
 // Operations arrays must be defined BEFORE models to ensure proper initialization
-// Config Server operations - empty array (Config Server handled by ESP-IDF callbacks)
-esp_ble_mesh_model_op_t config_srv_op[] = {
-    ESP_BLE_MESH_MODEL_OP_END,
-};
+// Config Server operations - NOT NEEDED! ESP-IDF 5.2.3 automatically sets Config Server operations internally
+// Do NOT define config_srv_op - Config Server model must have NULL operations
 
 /*------------------------- Generic level server model ------------------------*/
 ESP_BLE_MESH_MODEL_PUB_DEFINE_SMARTHIZ(level_ser_pub_oxii, 5, ROLE_NODE);
@@ -202,21 +202,13 @@ esp_ble_mesh_gen_level_srv_t level_server_oxii = {
 };
 
 // Operations array for Generic Level Server model (ESP-IDF 5.2.3 requires non-NULL operations)
+// NOTE: In ESP-IDF 5.2.3, Generic Level Server model should ONLY contain Generic Level operations
+// Other operations (GEN_ONOFF, GEN_USER_PROPERTIES) should be handled through transport callbacks or separate models
 esp_ble_mesh_model_op_t gen_level_srv_op[] = {
     ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_GET, 0),
     ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_SET, 3),
     ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_SET_UNACK, 3),
     ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_LEVEL_STATUS, 3),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_GET, 0),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_SET, 2),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_SET_UNACK, 2),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_ONOFF_STATUS, 1),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTIES_GET, 2),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTIES_STATUS, 0),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_GET, 2),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_SET, 0),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_SET_UNACK, 0),
-    ESP_BLE_MESH_MODEL_OP(ESP_BLE_MESH_MODEL_OP_GEN_USER_PROPERTY_STATUS, 0),
     ESP_BLE_MESH_MODEL_OP_END,
 };
 
@@ -1780,10 +1772,6 @@ void BLE_Mesh_initModel()
 
 void BLE_Mesh_init()
 {
-    // BLE Mesh disabled to avoid assert errors - feature not used
-    log_warning("BLE_Mesh_init() is disabled. BLE Mesh feature not available.");
-    return;
-    
     if (ble_inited) 
     {
         log_info("Ble Inited, Return...");
@@ -1794,11 +1782,8 @@ void BLE_Mesh_init()
     esp_ble_mesh_register_prov_callback(BLE_Mesh_provisioning_cb);
     esp_ble_mesh_register_config_server_callback(BLE_Mesh_config_server_cb);
 
-    // Verify operations arrays are not NULL before mesh init
-    if (config_srv_op == NULL) {
-        log_error("ERROR: config_srv_op is NULL!");
-        return;
-    }
+    // Verify operations arrays for non-config models are not NULL before mesh init
+    // Note: Config Server model uses NULL operations (handled internally by ESP-IDF 5.2.3)
     if (gen_level_srv_op == NULL) {
         log_error("ERROR: gen_level_srv_op is NULL!");
         return;
@@ -1807,28 +1792,28 @@ void BLE_Mesh_init()
         log_error("ERROR: gen_level_cli_op is NULL!");
         return;
     }
-    log_info("Operations arrays verified: config_srv_op=%p, gen_level_srv_op=%p, gen_level_cli_op=%p", 
-             config_srv_op, gen_level_srv_op, gen_level_cli_op);
+    log_info("Operations arrays verified: Config Server uses NULL (ESP-IDF sets it), gen_level_srv_op=%p, gen_level_cli_op=%p", 
+             gen_level_srv_op, gen_level_cli_op);
 
     BLE_Mesh_initModel();
     
-    // Manually set operations arrays to ensure they are not NULL
-    // This fixes the assert issue in ESP-IDF 5.2.3
-    root_models[0].op = config_srv_op;        // Config Server model (empty array)
-    root_models[1].op = gen_level_srv_op;     // Generic Level Server model
-    extend_model_1[0].op = gen_level_cli_op;  // Generic Level Client model
+    // Operations arrays are already set by macros during static initialization
+    // Do NOT set them manually here as ESP-IDF 5.2.3 will validate them during init
+    // Config Server model (root_models[0]) should have NULL operations in ESP-IDF 5.2.3
     
-    // Verify models have operations set correctly
-    if (root_models[0].op == NULL) {
-        log_error("ERROR: root_models[0].op (Config Server) is NULL after manual set!");
+    // Verify models have operations set correctly (by macros)
+    // Config Server MUST have NULL operations - ESP-IDF will set it internally during init
+    log_info("Config Server model op=%p (NULL expected - ESP-IDF will set it)", root_models[0].op);
+    if (root_models[0].op != NULL) {
+        log_error("ERROR: root_models[0].op (Config Server) is NOT NULL! Should be NULL for ESP-IDF to set it.");
         return;
     }
     if (root_models[1].op == NULL) {
-        log_error("ERROR: root_models[1].op is NULL after manual set!");
+        log_error("ERROR: root_models[1].op is NULL!");
         return;
     }
     if (extend_model_1[0].op == NULL) {
-        log_error("ERROR: extend_model_1[0].op is NULL after manual set!");
+        log_error("ERROR: extend_model_1[0].op is NULL!");
         return;
     }
     log_info("Models verified: root_models[0].op=%p, root_models[1].op=%p, extend_model_1[0].op=%p", 
@@ -1857,10 +1842,6 @@ void BLE_Mesh_init()
 
 void BLE_Mesh_start()
 {
-    // BLE Mesh disabled - feature not used
-    log_warning("BLE_Mesh_start() is disabled. BLE Mesh feature not available.");
-    return;
-    
     if (!bleMesh_inited)
     {
         BLE_Mesh_init();
@@ -1877,10 +1858,6 @@ void BLE_Mesh_start()
 
 void BLE_Mesh_startControlMode()
 {
-    // BLE Mesh disabled - feature not used
-    log_warning("BLE_Mesh_startControlMode() is disabled. BLE Mesh feature not available.");
-    return;
-    
     BLE_Mesh_bluetoothInit();
     BLE_Mesh_setDeviceUuid(device_uuid);
     BLE_Mesh_init();
@@ -2684,7 +2661,9 @@ void BLE_Mesh_processPropertyFromServer(char* info)
                         cJSON_HasObjectItem(meshInfoDetail,"Data") &&           \
                         cJSON_HasObjectItem(meshInfoDetail,"Repeat")) {
 
-                        int16_t Protocol_t = strToDecodeType(cJSON_GetObjectItem(meshInfoDetail,"Protocol")->valuestring);
+                        // IR feature removed - strToDecodeType function removed
+                        // int16_t Protocol_t = strToDecodeType(cJSON_GetObjectItem(meshInfoDetail,"Protocol")->valuestring);
+                        int16_t Protocol_t = 0; // Placeholder - IR feature removed
                         uint8_t Bits_t = cJSON_GetObjectItem(meshInfoDetail,"Bits")->valueint;
                         uint64_t Data_t = strtoull(cJSON_GetObjectItem(meshInfoDetail,"Data")->valuestring, NULL, 0);
                         uint8_t Repeat_t = cJSON_GetObjectItem(meshInfoDetail,"Repeat")->valueint;
@@ -2730,7 +2709,9 @@ void BLE_Mesh_processPropertyFromServer(char* info)
                         // tid
                         data_send[0] = TID_CP_IR_SEND_AC;
                         // vendor
-                        int16_t Vendor_t = strToDecodeType(cJSON_GetObjectItem(meshInfoDetail,"Vendor")->valuestring);
+                        // IR feature removed - strToDecodeType function removed
+                        // int16_t Vendor_t = strToDecodeType(cJSON_GetObjectItem(meshInfoDetail,"Vendor")->valuestring);
+                        int16_t Vendor_t = 0; // Placeholder - IR feature removed
                         data_send[1] = (Vendor_t) & 0xff;
                         data_send[2] = (Vendor_t>>8) & 0xff;
                         // power
@@ -3633,22 +3614,26 @@ static void BLE_Mesh_proc_user_set(char *data, uint16_t len, bt_mesh_msg_ctx ctx
                         if (size_main_value == 3) {
                             if ((src_adr == ADR_MOBILE) && ((unicast == info_provision.element[SERVER]) || (unicast == info_provision.element[CLIENT]))) {
                                 char data_ir_send[100] = "", data_value_sub[20] = "";
-                                const char *protocol = convertDecodeTypeToString(cJSON_GetArrayItem(meshValueMainDetail,0)->valueint);
+                                // IR feature removed - convertDecodeTypeToString function removed
+                                // const char *protocol = convertDecodeTypeToString(cJSON_GetArrayItem(meshValueMainDetail,0)->valueint);
+                                const char *protocol = "UNKNOWN"; // Placeholder - IR feature removed
                                 uint8_t bit = cJSON_GetArrayItem(meshValueMainDetail,1)->valueint;
                                 strcpy(data_value_sub, cJSON_GetObjectItem(meshValueDetail,"s")->valuestring);
                                 uint8_t repeat = cJSON_GetArrayItem(meshValueMainDetail,2)->valueint;
 
                                 sprintf(data_ir_send,"{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"%s\",\"Repeat\":%d}", protocol, bit, data_value_sub, repeat);
-                                cJSON* ob = cJSON_Parse(data_ir_send);
-                                if (!checIrSendCommand()) {
-                                    int error = irRemoteLib_controlIrSend(ob);
-                                    if (error != 0) {
-                                        checkStateIrSendCmd = false;
-                                        log_error("send ir non-ac fail %s %d", protocol, error);
-                                        BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_NON_AC, error, 1);
-                                    }
-                                }
-                                cJSON_Delete(ob);
+                                // IR feature removed
+                                // cJSON* ob = cJSON_Parse(data_ir_send);
+                                // if (!checIrSendCommand()) {
+                                //     int error = irRemoteLib_controlIrSend(ob);
+                                //     if (error != 0) {
+                                //         checkStateIrSendCmd = false;
+                                //         log_error("send ir non-ac fail %s %d", protocol, error);
+                                //         BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_NON_AC, error, 1);
+                                //     }
+                                // }
+                                log_error("IR feature removed - IR send non-AC command ignored");
+                                // cJSON_Delete(ob);  // ob not created anymore
                             }
                             else if ((src_adr == ADR_MOBILE) && (ESP_BLE_MESH_ADDR_IS_UNICAST(unicast) == true) && (unicast != ADR_MOBILE)) {
                                 int16_t Protocol_t = cJSON_GetArrayItem(meshValueMainDetail,0)->valueint;
@@ -3698,7 +3683,9 @@ static void BLE_Mesh_proc_user_set(char *data, uint16_t len, bt_mesh_msg_ctx ctx
                     if (size_value == 8) {
                         if ((src_adr == ADR_MOBILE) && ((unicast == info_provision.element[SERVER]) || (unicast == info_provision.element[CLIENT]))) {
                             char data_ir_send[200] = "";
-                            const char *vendor = convertDecodeTypeToString(cJSON_GetArrayItem(meshValueDetail,0)->valueint);
+                            // IR feature removed - convertDecodeTypeToString function removed
+                            // const char *vendor = convertDecodeTypeToString(cJSON_GetArrayItem(meshValueDetail,0)->valueint);
+                            const char *vendor = "UNKNOWN"; // Placeholder - IR feature removed
                             uint8_t power = cJSON_GetArrayItem(meshValueDetail,1)->valueint;
                             uint8_t mode = cJSON_GetArrayItem(meshValueDetail,2)->valueint;
                             uint8_t temp = cJSON_GetArrayItem(meshValueDetail,3)->valueint;
@@ -3714,15 +3701,17 @@ static void BLE_Mesh_proc_user_set(char *data, uint16_t len, bt_mesh_msg_ctx ctx
                                                                                                                     fanSpeed == 1 ? "Low" : (fanSpeed == 2 ? "Medium" : "High"), 
                                                                                                                     swingH == 1 ? "On" : "Off", 
                                                                                                                     swingV == 1 ? "On" : "Off");
-                            cJSON* ob = cJSON_Parse(data_ir_send);
-                            if (!checIrSendCommand()) {
-                                int error = irRemoteLib_controlIrHvac(ob);
-                                if (error != 0) {
-                                    checkStateIrSendCmd = false;
-                                    BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_AC, error, 1);
-                                }
-                            }
-                            cJSON_Delete(ob);
+                            // IR feature removed
+                            // cJSON* ob = cJSON_Parse(data_ir_send);
+                            // if (!checIrSendCommand()) {
+                            //     int error = irRemoteLib_controlIrHvac(ob);
+                            //     if (error != 0) {
+                            //         checkStateIrSendCmd = false;
+                            //         BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_AC, error, 1);
+                            //     }
+                            // }
+                            // cJSON_Delete(ob);
+                            log_error("IR feature removed - IR HVAC command ignored");
                         }
                         else if ((src_adr == ADR_MOBILE) && (ESP_BLE_MESH_ADDR_IS_UNICAST(unicast) == true) && (unicast != ADR_MOBILE)) {
                             uint8_t data_send[10] = {0};
@@ -4038,7 +4027,9 @@ static void BLE_Mesh_proc_user_set_unack(uint8_t *data, uint16_t len, bt_mesh_ms
                     char data_str[20] = "none";
 
                     int16_t protocol_val = (int16_t)oxii_read_uint16_t(data, 1);
-                    const char *protocol = convertDecodeTypeToString(protocol_val);
+                    // IR feature removed - convertDecodeTypeToString function removed
+                    // const char *protocol = convertDecodeTypeToString(protocol_val);
+                    const char *protocol = "UNKNOWN"; // Placeholder - IR feature removed
                     uint8_t bit = oxii_read_uint16_t(data, 3);
                     uint64_t data_num = oxii_read_uint64_t(data, 4);
                     uint64_to_hex_string(data_num, data_str);
@@ -4047,22 +4038,24 @@ static void BLE_Mesh_proc_user_set_unack(uint8_t *data, uint16_t len, bt_mesh_ms
                     sprintf(data_ir_send,"{\"Protocol\":\"%s\",\"Bits\":%d,\"Data\":\"%s\",\"Repeat\":%d}", protocol, bit, data_str, repeat);
                     log_warning("data_ir_send: %s", data_ir_send);
 
-                    cJSON* ob = cJSON_Parse(data_ir_send);
-                    if (!checIrSendCommand()) {
-                        int error = irRemoteLib_controlIrSend(ob);
-                        if (error != 0) {
-                            checkStateIrSendCmd = false;
-                            if (len == 13) {
-                                uint8_t data_temp[2] = {TID_UP_IR_SEND_NON_AC, 0};
-                                data_temp[1] = (uint8_t)error;
-                                BLE_Mesh_nodeSendArrayToGateway(data_temp, sizeof(data_temp), 1);
-                            }
-                            else if ((len == 14) && (oxii_read_uint8_t(data, 13) == ADR_MOBILE)) {
-                                BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_NON_AC, error, 1);
-                            }
-                        }
-                    }
-                    cJSON_Delete(ob);
+                    // IR feature removed
+                    // cJSON* ob = cJSON_Parse(data_ir_send);
+                    // if (!checIrSendCommand()) {
+                    //     int error = irRemoteLib_controlIrSend(ob);
+                    //     if (error != 0) {
+                    //         checkStateIrSendCmd = false;
+                    //         if (len == 13) {
+                    //             uint8_t data_temp[2] = {TID_UP_IR_SEND_NON_AC, 0};
+                    //             data_temp[1] = (uint8_t)error;
+                    //             BLE_Mesh_nodeSendArrayToGateway(data_temp, sizeof(data_temp), 1);
+                    //         }
+                    //         else if ((len == 14) && (oxii_read_uint8_t(data, 13) == ADR_MOBILE)) {
+                    //             BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_NON_AC, error, 1);
+                    //         }
+                    //     }
+                    // }
+                    // cJSON_Delete(ob);  // ob not created anymore
+                    log_error("IR feature removed - IR send non-AC command ignored");
                 }
                 break;
             case TID_UP_IR_SEND_NON_AC:
@@ -4079,7 +4072,9 @@ static void BLE_Mesh_proc_user_set_unack(uint8_t *data, uint16_t len, bt_mesh_ms
                     char data_ir_send[200] = "";
 
                     int16_t vendor_val = (int16_t)oxii_read_uint16_t(data, 1);
-                    const char *vendor = convertDecodeTypeToString(vendor_val);
+                    // IR feature removed - convertDecodeTypeToString function removed
+                    // const char *vendor = convertDecodeTypeToString(vendor_val);
+                    const char *vendor = "UNKNOWN"; // Placeholder - IR feature removed
                     uint8_t power = oxii_read_uint8_t(data, 3);
                     uint8_t mode = oxii_read_uint8_t(data, 4);
                     uint8_t temp = oxii_read_uint8_t(data, 5);
@@ -4093,22 +4088,24 @@ static void BLE_Mesh_proc_user_set_unack(uint8_t *data, uint16_t len, bt_mesh_ms
 
                     log_warning("data_ir_send: %s", data_ir_send);
 
-                    cJSON* ob = cJSON_Parse(data_ir_send);
-                    if (!checIrSendCommand()) {
-                        int error = irRemoteLib_controlIrHvac(ob);
-                        if(error != 0) {
-                            checkStateIrSendCmd = false;
-                            if (len == 9) {
-                                uint8_t data_temp[2] = {TID_UP_IR_SEND_AC, 0};
-                                data_temp[1] = (uint8_t)error;
-                                BLE_Mesh_nodeSendArrayToGateway(data_temp, sizeof(data_temp), 1);
-                            }
-                            else if ((len == 10) && (oxii_read_uint8_t(data, 9) == ADR_MOBILE)) {
-                                BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_AC, error, 1);
-                            }
-                        }
-                    }
-                    cJSON_Delete(ob);
+                    // IR feature removed
+                    // cJSON* ob = cJSON_Parse(data_ir_send);
+                    // if (!checIrSendCommand()) {
+                    //     int error = irRemoteLib_controlIrHvac(ob);
+                    //     if(error != 0) {
+                    //         checkStateIrSendCmd = false;
+                    //         if (len == 9) {
+                    //             uint8_t data_temp[2] = {TID_UP_IR_SEND_AC, 0};
+                    //             data_temp[1] = (uint8_t)error;
+                    //             BLE_Mesh_nodeSendArrayToGateway(data_temp, sizeof(data_temp), 1);
+                    //         }
+                    //         else if ((len == 10) && (oxii_read_uint8_t(data, 9) == ADR_MOBILE)) {
+                    //             BLE_Mesh_nodeSendCmdToMobile(TID_CP_IR_SEND_AC, error, 1);
+                    //         }
+                    //     }
+                    // }
+                    // cJSON_Delete(ob);  // ob not created anymore
+                    log_error("IR feature removed - IR HVAC command ignored");
                 }
                 break;
             case TID_UP_IR_SEND_AC:
@@ -4169,10 +4166,12 @@ static void BLE_Mesh_proc_user_set_unack(uint8_t *data, uint16_t len, bt_mesh_ms
                     uint8_t state_0_val = oxii_read_uint8_t(data, 2);
                     uint8_t state_1_val = oxii_read_uint8_t(data, 3);
 
-                    voiceRule.ruleList[lid_val-1].mapIdList[0][0] = state_0_val;
-                    voiceRule.ruleList[lid_val-1].mapIdList[1][0] = state_1_val;
+                    // Voice feature removed
+                    // voiceRule.ruleList[lid_val-1].mapIdList[0][0] = state_0_val;
+                    // voiceRule.ruleList[lid_val-1].mapIdList[1][0] = state_1_val;
                     FlashHandler_saveVoiceSettingInStore();
-                    voiceAuto_logVoiceAutoRule();
+                    // Voice feature removed
+                    // voiceAuto_logVoiceAutoRule();
 
                     uint8_t data_temp[2] = {TID_UP_F_VOICE_SETTING, 1};
                     BLE_Mesh_nodeSendArrayToGateway(data_temp, sizeof(data_temp), 0);

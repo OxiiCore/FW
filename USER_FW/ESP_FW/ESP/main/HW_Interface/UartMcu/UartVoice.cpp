@@ -39,7 +39,7 @@
 #define log_error(format, ...)
 #endif
 
-#define BUF_SIZE_VOICE      (1050)
+#define BUF_SIZE_VOICE      (512)
 #define RD_BUF_SIZE_VOICE   (BUF_SIZE_VOICE)
 
 // Updated GPIO mapping according to schematic: GPIO0 = RX1, GPIO1 = TX1

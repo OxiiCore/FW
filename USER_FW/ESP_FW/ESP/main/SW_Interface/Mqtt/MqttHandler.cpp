@@ -207,7 +207,8 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
 			uartTouch_sendMspInfo();
 			vTaskDelay(10/portTICK_PERIOD_MS);
-			uartVoice_sendRaInfo();
+			// Voice feature removed
+			// uartVoice_sendRaInfo();
 			vTaskDelay(10/portTICK_PERIOD_MS);
 			uartTouch_needUpdateAllParam();
 			vTaskDelay(10/portTICK_PERIOD_MS);
@@ -561,15 +562,17 @@ void MQTT_PublishStateUpdateFirmware(char* data)
 	free(pData);                                   
 }
 
+// IR feature removed
 void MQTT_PublishDataIR(char* data, char* property)
 {
-	char* pData = (char*)malloc(strlen(data) + 20);
-    char pubTopicName[100] = {0};
-	sprintf(pData, "{\"d\":\"%s\"}",data);
+	// IR feature removed - function stub
+	// char* pData = (char*)malloc(strlen(data) + 20);
+    // char pubTopicName[100] = {0};
+	// sprintf(pData, "{\"d\":\"%s\"}",data);
 
-    pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
-    MQTT_PublishToDeviceTopic(pubTopicName,pData); 
-	free(pData);
+    // pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
+    // MQTT_PublishToDeviceTopic(pubTopicName,pData); 
+	// free(pData);
 }
 
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason)

@@ -16,16 +16,17 @@
 // #include "esp_rom/rtc.h"  // Commented out for ESP32-C3
 #include "OTA_http.h"
 #include "MqttHandler.h"
-#include "UartVoice.h"
+// IR and Voice features removed
+// #include "UartVoice.h"
 #include "UartTouch.h"
 #include "wifi_repeater.h"
 #include "timeCheck.h"
 #include "WatchDog.h"
-#include "remoteControl.h"
+// #include "remoteControl.h"
 #include "SMT_Protocol.h"
 #include "BLE_Mesh_handler.h"
 #include "BLE_Mesh_flash.h"
-#include "voiceAuto.h"
+// #include "voiceAuto.h"
 #include "freertos/semphr.h"
 
 /*******************************************************************************
@@ -59,7 +60,8 @@ extern uint32_t g_user_ID;
 extern info_repeater_t info_repeater;
 extern ble_mesh_info_active info_active;
 extern ble_mesh_info_provision info_provision;
-extern activeVoice_t active_voice;
+// Voice feature removed
+// extern activeVoice_t active_voice;
 
 /*******************************************************************************
  * Variables
@@ -343,7 +345,8 @@ void GatewayConfig_receivedBleDone()
 		FlashHandler_saveUserData();
 		return;
 	}
-	else if (isWifiCofg && (info_repeater.changeWifi_Buffer || info_active.bleMesh_bufConfigWifi || active_voice.bufConfigWifi))
+	// Voice feature removed - removed active_voice check
+	else if (isWifiCofg && (info_repeater.changeWifi_Buffer || info_active.bleMesh_bufConfigWifi)) // || active_voice.bufConfigWifi))
 	{
 		isWifiCofg = false;
 		Flash_saveConfigWifi();
@@ -440,15 +443,16 @@ void GatewayConfig_configWifiInit()
 		}
 		return;
 	}
-	else if (active_voice.is_active)
-	{
-		log_warning("Enable Config Wifi Buffer: [Active Voice->BLE]");
-		if (GatewayConfig_takeSemaphoreConfigWifi(TAG)) {
-			voiceAuto_enableBufferConfigWifi();
-			ESP_resetChip();
-		}
-		return;
-	}
+	// Voice feature removed
+	// else if (active_voice.is_active)
+	// {
+	// 	log_warning("Enable Config Wifi Buffer: [Active Voice->BLE]");
+	// 	if (GatewayConfig_takeSemaphoreConfigWifi(TAG)) {
+	// 		voiceAuto_enableBufferConfigWifi();
+	// 		ESP_resetChip();
+	// 	}
+	// 	return;
+	// }
 
 	isWifiCofg = true;
 	Flash_saveConfigWifi();
@@ -475,15 +479,16 @@ void GatewayConfig_hardResetInit()
 		}
 		return;
 	}
-	else if (active_voice.is_active)
-	{
-		log_warning("Enable Hard Reset Buffer: [Active Voice->BLE]");
-		if (GatewayConfig_takeSemaphoreHardReset(TAG)) {
-			voiceAuto_enableBufferHardReset();
-			ESP_resetChip();
-		}
-		return;
-	}
+	// Voice feature removed
+	// else if (active_voice.is_active)
+	// {
+	// 	log_warning("Enable Hard Reset Buffer: [Active Voice->BLE]");
+	// 	if (GatewayConfig_takeSemaphoreHardReset(TAG)) {
+	// 		voiceAuto_enableBufferHardReset();
+	// 		ESP_resetChip();
+	// 	}
+	// 	return;
+	// }
 
 	isHardReset = true;
 	BLE_startModeHardReset();
