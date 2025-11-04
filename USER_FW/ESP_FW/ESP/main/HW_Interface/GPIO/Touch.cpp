@@ -185,22 +185,25 @@ void Touch_setRelay(uint8_t relay, uint8_t state)
     switch (relay)
     {
         case RELAY_CTL:
+        {
+            // Đọc state hiện tại từ RELAY_STATUS (chỉ để tham khảo)
+            uint8_t current_hw_state = gpio_get_level(RELAY_STATUS);
+            
             // Gửi xung để set relay (sẽ toggle nếu state khác với state hiện tại)
             // Sử dụng GPIO pin RELAY_CTL từ OutputControl.h
             Out_setRelay(RELAY_CTL, state);
             
-            // Đợi flip-flop ổn định rồi đọc lại state thực tế
-            vTaskDelay(30/portTICK_PERIOD_MS);
-            uint8_t actual_state = gpio_get_level(RELAY_STATUS);
-            
-            // Cập nhật g_switchState theo state thực tế từ hardware
-            g_switchState[STT_RELAY_1] = actual_state;
+            // Vì relay đang hoạt động (nghe thấy bật/tắt), assume xung đã thành công
+            // Cập nhật g_switchState theo state mong muốn (không dựa vào RELAY_STATUS vì có thể không đọc đúng)
+            g_switchState[STT_RELAY_1] = state;
             
             FlashHandler_saveStateSwitchInStore();            
             sprintf(buf, "[W_SWITCH,1:%d]", g_switchState[STT_RELAY_1]);
-            log_info("%s (actual HW state: %d)", buf, actual_state);
+            log_info("%s (RELAY_STATUS read: %d, but relay should be at state %d)", 
+                     buf, current_hw_state, state);
             MQTT_PublishSwitchState(1, g_switchState[STT_RELAY_1]);
             break;
+        }
         
         // Có thể mở rộng thêm các relay khác:
         // case RELAY_CTL_2:
@@ -218,26 +221,21 @@ void Touch_toggleRelay(uint8_t touch)
     {
         case TOUCH_1:
         {
-            // Đọc trạng thái hiện tại từ hardware trước khi toggle
-            uint8_t current_hw_state = gpio_get_level(RELAY_STATUS);
+            // Toggle relay: Đảo state trong code
+            // Vì relay là T-Flip-Flop, mỗi xung sẽ toggle, không cần đọc hardware
+            uint8_t current_state = g_switchState[STT_RELAY_1];
+            uint8_t new_state = (current_state == 0) ? 1 : 0;
             
-            // Toggle: state mới sẽ là ngược lại state hiện tại
-            uint8_t new_state = (current_hw_state == 0) ? 1 : 0;
+            log_info("Toggle relay: current state in code: %d, new state: %d", current_state, new_state);
             
-            log_info("Toggle relay: current HW state: %d, new state: %d", current_hw_state, new_state);
-            
-            // Gửi xung để toggle relay
+            // Gửi xung để toggle relay (luôn gửi xung, không check RELAY_STATUS vì có thể không đọc đúng)
             Touch_setRelay(RELAY_CTL, new_state);
             
-            // Đọc lại state sau khi toggle để đồng bộ với hardware
-            vTaskDelay(30/portTICK_PERIOD_MS);  // Đợi flip-flop ổn định
-            uint8_t actual_state = gpio_get_level(RELAY_STATUS);
+            // Vì relay đã toggle (nghe thấy bật/tắt), cập nhật state trong code
+            g_switchState[STT_RELAY_1] = new_state;
             
-            // Cập nhật g_switchState theo state thực tế từ hardware
-            g_switchState[STT_RELAY_1] = actual_state;
-            
-            log_info("Relay toggled: HW state changed from %d to %d, g_switchState updated to %d", 
-                     current_hw_state, actual_state, g_switchState[STT_RELAY_1]);
+            log_info("Relay toggled: state changed from %d to %d (code updated, hardware toggled)", 
+                     current_state, new_state);
             break;
         }
         

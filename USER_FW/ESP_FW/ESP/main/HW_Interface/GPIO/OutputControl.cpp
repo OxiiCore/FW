@@ -426,54 +426,35 @@ void Out_setRelay(gpio_num_t gpio, uint8_t state)
 	
 	// Theo nguyên lý mạch: Relay được điều khiển qua Flip-flop 4013B (T-Flip-Flop)
 	// Mỗi xung trên MCU_RLY (GPIO_NUM_12) sẽ TOGGLE trạng thái relay
-	// Nếu trạng thái hiện tại đã bằng với trạng thái muốn set thì không làm gì
-	if (state_current == state) 
-	{
-		log_info("Relay already at state %d (current: %d), skipping", state, state_current);
-		return;
-	}
+	// Lưu ý: RELAY_STATUS có thể không phản ánh đúng trạng thái (hardware issue hoặc logic đảo)
+	// Chỉ dùng để tham khảo, không dựa vào để quyết định có gửi xung hay không
 	
-	// Điều khiển relay bằng xung: HIGH trong 10ms rồi về LOW
-	// Theo sơ đồ: MCU_RLY (HIGH) → Q5 dẫn → Collector Q5 (DFF_CLK) = LOW
-	//            MCU_RLY (LOW) → Q5 ngắt → Collector Q5 (DFF_CLK) = HIGH (qua R31)
-	// Flip-flop clock trên cạnh LÊN khi MCU_RLY chuyển từ HIGH → LOW
-	log_info("Sending relay pulse on GPIO %d, current state: %d, target state: %d", gpio, state_current, state);
+	// Kiểm tra: Nếu state hiện tại đã bằng state mong muốn, có thể skip
+	// Nhưng vì RELAY_STATUS có thể không đọc đúng, luôn gửi xung để đảm bảo
+	// (hoặc có thể thêm logic để track state trong code)
+	
+	log_info("Sending relay pulse on GPIO %d, target state: %d (RELAY_STATUS read: %d)", gpio, state, state_current);
 	
 	// Đảm bảo bắt đầu ở LOW
 	gpio_set_level(gpio, 0);
 	vTaskDelay(5/portTICK_PERIOD_MS);
 	
 	// Tạo xung HIGH → LOW để toggle flip-flop
+	// Theo sơ đồ: MCU_RLY (HIGH) → Q5 dẫn → Collector Q5 (DFF_CLK) = LOW
+	//            MCU_RLY (LOW) → Q5 ngắt → Collector Q5 (DFF_CLK) = HIGH (qua R31)
+	// Flip-flop clock trên cạnh LÊN khi MCU_RLY chuyển từ HIGH → LOW
 	gpio_set_level(gpio, 1);
-	vTaskDelay(15/portTICK_PERIOD_MS);  // Tăng thời gian xung lên 15ms
+	vTaskDelay(15/portTICK_PERIOD_MS);  // Thời gian xung 15ms
 	gpio_set_level(gpio, 0);
 	
 	// Đợi để flip-flop ổn định (cần thời gian cho mạch xử lý qua Q5, Q7, Q8, Q9)
-	vTaskDelay(50/portTICK_PERIOD_MS);  // Tăng thời gian đợi lên 50ms
+	vTaskDelay(50/portTICK_PERIOD_MS);
 	
-	// Đọc lại trạng thái sau khi toggle (đọc nhiều lần để chắc chắn)
+	// Đọc lại trạng thái sau khi toggle (chỉ để log, không dùng để quyết định)
 	uint8_t state_after = gpio_get_level(RELAY_STATUS);
-	vTaskDelay(10/portTICK_PERIOD_MS);
-	uint8_t state_after2 = gpio_get_level(RELAY_STATUS);
-	
-	if (state_after == state_after2)  // Đọc ổn định
-	{
-		if (state_after == state)
-		{
-			log_info("Relay pulse successful: GPIO %d, state before: %d, after: %d (target: %d)", 
-			         gpio, state_current, state_after, state);
-		}
-		else
-		{
-			log_warning("Relay pulse sent but state mismatch: GPIO %d, before: %d, after: %d (target: %d)", 
-			            gpio, state_current, state_after, state);
-			log_warning("Note: Relay is T-Flip-Flop. If state didn't change, check hardware connection or try longer pulse.");
-		}
-	}
-	else
-	{
-		log_error("Relay status reading unstable: first=%d, second=%d", state_after, state_after2);
-	}
+	log_info("Relay pulse sent on GPIO %d, target: %d, RELAY_STATUS before: %d, after: %d", 
+	         gpio, state, state_current, state_after);
+	log_info("Note: Relay should have toggled (heard click). RELAY_STATUS may not reflect actual state.");
 }
 
 /***********************************************/
