@@ -26,6 +26,7 @@ extern "C" {
 #define KEY_VOICE_SETTING       "voiceSetting"
 #define KEY_ACTIVE_VOICE        "act_voice"
 #define KEY_USER_ID             "userId"
+#define KEY_SWITCH_STATE        "switchState"
 
 /* Exported functions ------------------------------------------------------- */
 void Flash_Initialize();
@@ -55,6 +56,8 @@ bool FlashHandler_getMyJobsInStore();
 bool FlashHandler_saveMyJobsInStore();
 bool FlashHandler_getJobCountDownInStore();
 bool FlashHandler_saveJobCountDownInStore();
+bool FlashHandler_getStateSwitchInStore();
+bool FlashHandler_saveStateSwitchInStore();
 
 }
 

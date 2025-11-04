@@ -38,10 +38,20 @@ typedef enum
 
 /* Exported constants --------------------------------------------------------*/
 /* Exported macro ------------------------------------------------------------*/
-#define LED_RED             GPIO_NUM_13
-#define LED_GREEN           GPIO_NUM_14
-#define LED_BLUE            GPIO_NUM_15
-#define LED_SWITCH          GPIO_NUM_33
+// LED pins theo sơ đồ nguyên lý:
+// SLED_R → ESP_IO13, SLED_G → ESP_IO14, SLED_B → ESP_IO27, LED_PWM → ESP_IO4
+#define LED_RED             GPIO_NUM_13  // SLED_R trên sơ đồ
+#define LED_GREEN           GPIO_NUM_14  // SLED_G trên sơ đồ
+#define LED_BLUE            GPIO_NUM_27  // SLED_B trên sơ đồ
+#define LED_SWITCH          GPIO_NUM_4   // LED_PWM trên sơ đồ
+
+// Relay pins theo sơ đồ nguyên lý:
+// MCU_RLY → ESP_IO12 (điều khiển relay qua flip-flop 4013B)
+// MCU_CL → ESP_IO22 (lock manual)
+// RLY_STATUS → ESP_IO23 (đọc trạng thái relay từ flip-flop)
+#define RELAY_CTL           GPIO_NUM_12  // MCU_RLY - tạo xung để toggle relay
+#define LOCK_MANUAL         GPIO_NUM_22  // MCU_CL - lock manual touch
+#define RELAY_STATUS        GPIO_NUM_23  // RLY_STATUS - đọc trạng thái relay
 
 /* Exported functions ------------------------------------------------------- */
 void GPIO_Initialize();
@@ -69,6 +79,10 @@ void Out_deinitResetMcuMsp();
 void Reset_MCU_RA();
 void Reset_MCU_MSP();
 void Restart_Switch(bool state);
+
+/* Relay control functions */
+void Out_setRelay(gpio_num_t gpio, uint8_t state);
+void Out_setLockManual(uint8_t state);
 
 }
 

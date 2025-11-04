@@ -39,7 +39,8 @@
 #define LEDC_DUTY_RESOLUTION    LEDC_TIMER_13_BIT
 #define LEDC_MAX_DUTY    		(8192)
 
-#define LED_OUTPUT_PIN_SEL  	((1ULL<<LED_RED) | (1ULL<<LED_GREEN) | (1ULL<<LED_BLUE))
+#define LED_OUTPUT_PIN_SEL  	((1ULL<<LED_RED) | (1ULL<<LED_GREEN) | (1ULL<<LED_BLUE) | (1ULL<<RELAY_CTL) | (1ULL<<LOCK_MANUAL))
+#define GPIO_INPUT_PIN_SEL  	((1ULL<<RELAY_STATUS))
 
 /*******************************************************************************
  * Extern Variables
@@ -94,26 +95,49 @@ void Out_ledChangeInit()
 void Out_gpioInit()
 {
 	gpio_config_t io_conf;
-	//disable interrupt
+	
+	// Configure output pins
 	io_conf.intr_type = GPIO_INTR_DISABLE;
-	//set as output mode
 	io_conf.mode = GPIO_MODE_OUTPUT;
-	//bit mask of the pins that you want to set
 	io_conf.pin_bit_mask = LED_OUTPUT_PIN_SEL;
-	//disable pull-down mode
 	io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
-	//disable pull-up mode
 	io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
-	//configure GPIO with the given settings
 	gpio_config(&io_conf);
+	
+	// Configure input pins (RELAY_STATUS)
+	// Theo sơ đồ: RLY_STATUS có R34 (100K) và R35 (2K) để pull-down
+	gpio_config_t io_conf_in;
+	io_conf_in.intr_type = GPIO_INTR_DISABLE;
+	io_conf_in.mode = GPIO_MODE_INPUT;
+	io_conf_in.pin_bit_mask = GPIO_INPUT_PIN_SEL;
+	io_conf_in.pull_down_en = GPIO_PULLDOWN_ENABLE;  // Cần pull-down theo sơ đồ
+	io_conf_in.pull_up_en = GPIO_PULLUP_DISABLE;
+	gpio_config(&io_conf_in);
+	
+	log_info("RELAY_STATUS GPIO %d configured as input with pull-down", RELAY_STATUS);
+}
+
+// Đảm bảo RELAY_CTL bắt đầu ở LOW khi khởi động
+static void Out_initRelayControl()
+{
+	gpio_reset_pin(RELAY_CTL);
+	gpio_set_direction(RELAY_CTL, GPIO_MODE_OUTPUT);
+	gpio_set_level(RELAY_CTL, 0);  // Bắt đầu ở LOW
+	log_info("RELAY_CTL GPIO %d initialized to LOW", RELAY_CTL);
 }
 
 void GPIO_Initialize()
 {
 	Out_ledChangeInit();
 	Out_gpioInit();
+	Out_initRelayControl();  // Khởi tạo RELAY_CTL ở LOW
+	Out_setLockManual(1);  // Set lock manual (unlock)
 	Out_setAllLed_RGB(0);
-	Out_setLedSwitch(50);
+	Out_setLedSwitch(100);
+	
+	// Đọc và log trạng thái relay ban đầu
+	uint8_t initial_relay_state = gpio_get_level(RELAY_STATUS);
+	log_info("Initial relay state from GPIO %d: %d", RELAY_STATUS, initial_relay_state);
 }
 
 /*******************************************************************************
@@ -384,6 +408,71 @@ void Restart_Switch(bool state)
 		Reset_MCU_RA();
 		vTaskDelay(100/ portTICK_RATE_MS);
         ESP_resetChip();		
+	}
+}
+
+/*******************************************************************************
+ * Relay Control Functions
+ ******************************************************************************/
+void Out_setLockManual(uint8_t state)
+{
+	gpio_set_level(LOCK_MANUAL, state);
+	log_warning("Set Lock Manual Touch: %d", state);
+}
+
+void Out_setRelay(gpio_num_t gpio, uint8_t state)
+{
+	uint8_t state_current = gpio_get_level(RELAY_STATUS);
+	
+	// Theo nguyên lý mạch: Relay được điều khiển qua Flip-flop 4013B (T-Flip-Flop)
+	// Mỗi xung trên MCU_RLY (GPIO_NUM_12) sẽ TOGGLE trạng thái relay
+	// Nếu trạng thái hiện tại đã bằng với trạng thái muốn set thì không làm gì
+	if (state_current == state) 
+	{
+		log_info("Relay already at state %d (current: %d), skipping", state, state_current);
+		return;
+	}
+	
+	// Điều khiển relay bằng xung: HIGH trong 10ms rồi về LOW
+	// Theo sơ đồ: MCU_RLY (HIGH) → Q5 dẫn → Collector Q5 (DFF_CLK) = LOW
+	//            MCU_RLY (LOW) → Q5 ngắt → Collector Q5 (DFF_CLK) = HIGH (qua R31)
+	// Flip-flop clock trên cạnh LÊN khi MCU_RLY chuyển từ HIGH → LOW
+	log_info("Sending relay pulse on GPIO %d, current state: %d, target state: %d", gpio, state_current, state);
+	
+	// Đảm bảo bắt đầu ở LOW
+	gpio_set_level(gpio, 0);
+	vTaskDelay(5/portTICK_PERIOD_MS);
+	
+	// Tạo xung HIGH → LOW để toggle flip-flop
+	gpio_set_level(gpio, 1);
+	vTaskDelay(15/portTICK_PERIOD_MS);  // Tăng thời gian xung lên 15ms
+	gpio_set_level(gpio, 0);
+	
+	// Đợi để flip-flop ổn định (cần thời gian cho mạch xử lý qua Q5, Q7, Q8, Q9)
+	vTaskDelay(50/portTICK_PERIOD_MS);  // Tăng thời gian đợi lên 50ms
+	
+	// Đọc lại trạng thái sau khi toggle (đọc nhiều lần để chắc chắn)
+	uint8_t state_after = gpio_get_level(RELAY_STATUS);
+	vTaskDelay(10/portTICK_PERIOD_MS);
+	uint8_t state_after2 = gpio_get_level(RELAY_STATUS);
+	
+	if (state_after == state_after2)  // Đọc ổn định
+	{
+		if (state_after == state)
+		{
+			log_info("Relay pulse successful: GPIO %d, state before: %d, after: %d (target: %d)", 
+			         gpio, state_current, state_after, state);
+		}
+		else
+		{
+			log_warning("Relay pulse sent but state mismatch: GPIO %d, before: %d, after: %d (target: %d)", 
+			            gpio, state_current, state_after, state);
+			log_warning("Note: Relay is T-Flip-Flop. If state didn't change, check hardware connection or try longer pulse.");
+		}
+	}
+	else
+	{
+		log_error("Relay status reading unstable: first=%d, second=%d", state_after, state_after2);
 	}
 }
 

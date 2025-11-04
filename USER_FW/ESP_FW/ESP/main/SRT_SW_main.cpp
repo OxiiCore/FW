@@ -22,6 +22,7 @@
 #include "BLD_mcuTouch.h"
 #include "UartVoice.h"
 #include "UartTouch.h"
+#include "Touch.h"  // GPIO touch button handler
 #include "BLD_mcuVoice.h"
 #include "rmtDriver.h"
 #include "BLE_handler.h"
@@ -952,6 +953,7 @@ static void app_taskMainCommon(void *arg_main)
         }
 
         app_processBleMesh(); // Hàm xử lý BLE Mesh
+        Touch_process();  // Xử lý GPIO touch button (hold button để hard reset)
         vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
     }
 }
@@ -1000,6 +1002,7 @@ void app_main()
 {
     Flash_Initialize();
     GPIO_Initialize();
+    Touch_Initialize();  // Khởi tạo GPIO touch button
     Uart_Touch_Initialize();
     Uart_Voice_Initialize();
     Voice_Initialize();

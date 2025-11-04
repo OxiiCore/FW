@@ -27,6 +27,7 @@
 #include "WatchDog.h"
 #include "BLE_Mesh_flash.h"
 #include "UartTouch.h"
+#include "Touch.h"
 
 /*******************************************************************************
  * Definitions
@@ -104,6 +105,8 @@ void FlashHandler_initInfoSwitch()
     {
         FlashHandler_saveUserData(); 
     }
+    // Load switch state from flash
+    FlashHandler_getStateSwitchInStore();
     Boodloader_pwMcuMspInit();
 }
 
@@ -664,6 +667,61 @@ bool FlashHandler_saveJobCountDownInStore()
     else
     {
         log_error("save job countdown false");
+        return false;
+    }
+}
+
+/*******************************************************************************
+ * Switch State Functions
+ ******************************************************************************/
+// g_switchState được định nghĩa trong UartTouch.cpp
+extern uint8_t g_switchState[4];  // NUM_SWITCH_TOUCH = 4
+
+bool FlashHandler_getStateSwitchInStore()
+{
+    // Đọc trạng thái switch từ flash
+    // g_switchState là uint8_t array, lưu trữ dưới dạng uint8_t
+    uint8_t switchStateBuffer[4] = {0, 0, 0, 0};  // NUM_SWITCH_TOUCH = 4
+    
+    if(FlashHandler_getData(NAMESPACE_GENARAL, KEY_SWITCH_STATE, &switchStateBuffer))
+    {
+        log_info("Get switch state from flash success");
+        // Copy vào biến global
+        for (uint8_t i = 0; i < 4; i++)
+        {
+            g_switchState[i] = switchStateBuffer[i];
+        }
+        return true;
+    }
+    else
+    {
+        log_warning("Get switch state from flash: no data, using default");
+        // Khởi tạo mặc định tất cả là OFF
+        for (uint8_t i = 0; i < 4; i++)
+        {
+            g_switchState[i] = 0;
+        }
+        return false;
+    }
+}
+
+bool FlashHandler_saveStateSwitchInStore()
+{
+    // g_switchState là uint8_t array
+    uint8_t switchStateBuffer[4] = {0, 0, 0, 0};  // NUM_SWITCH_TOUCH = 4
+    for (uint8_t i = 0; i < 4; i++)
+    {
+        switchStateBuffer[i] = g_switchState[i];
+    }
+    
+    if(FlashHandler_setData(NAMESPACE_GENARAL, KEY_SWITCH_STATE, &switchStateBuffer, sizeof(switchStateBuffer)))
+    {
+        log_info("Save switch state to flash success");
+        return true;
+    }
+    else
+    {
+        log_error("Save switch state to flash failed");
         return false;
     }
 }

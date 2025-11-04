@@ -6,6 +6,7 @@ idf_component_register(SRCS "SRT_SW_main.cpp"
 							HW_Interface/BLE_Mesh/BLE_Mesh_handler.cpp
 							HW_Interface/Flash_Driver/FlashHandler.cpp 
 							HW_Interface/GPIO/OutputControl.cpp 
+							HW_Interface/GPIO/Touch.cpp 
 							HW_Interface/Wifi/Wifi_handler.cpp 
 							HW_Interface/ExternalWatchDog/WatchDog.cpp 
 							HW_Interface/UartMcu/ics43434.cpp
