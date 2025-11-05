@@ -30,6 +30,7 @@
 #include "WatchDog.h"
 #include "BLE_Mesh_flash.h"
 #include "BLE_Mesh_handler.h"
+#include "Touch.h"  // Để sử dụng Touch_setRelay và RELAY_CTL
 
 /*******************************************************************************
  * Definitions
@@ -803,8 +804,21 @@ void PROTO_processCmd(char *data)
 					}
 					else
 					{
-						log_info("Switch Control via WiFi: Switch id=%d, state=%d (no Mesh)", id, state);
-						uartTouch_sendSwitchState(id, state, false);
+						log_info("Switch Control via WiFi: Switch id=%d, state=%d (no Mesh)", id, state);						
+						if (id == 1)
+						{
+							uint8_t relay_state;
+							if (state == 0)
+							{
+								relay_state = RELAY_ON;
+							}
+							else
+							{
+								relay_state = RELAY_OFF;
+							}
+
+							Touch_setRelay(RELAY_CTL, relay_state);
+						}
 						MQTT_PublishSwitchState(id, state);
 					}
 				}
@@ -836,18 +850,18 @@ void PROTO_processCmd(char *data)
 			if (checIrSendCommand()) goto deleteMsgObject;
 			remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
 		}
-		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
-		// {
-		// 	if (cJSON_HasObjectItem(msgObject,"d"))
-		// 	{
-		// 		cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
-		// 		if (myCronJob_getJobCallback(cronJobList) == true)
-		// 		{
-		// 			myCronJob_reportAllJob();
-		// 		}
-		// 		else PROTO_getCronJob(0);
-		// 	}
-		// }
+		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
+		{
+			if (cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
+				if (myCronJob_getJobCallback(cronJobList) == true)
+				{
+					myCronJob_reportAllJob();
+				}
+				else PROTO_getCronJob(0);
+			}
+		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], BLE_MESH_F_CRONJOB_SETTING) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))

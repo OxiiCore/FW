@@ -1372,6 +1372,7 @@ static void BLE_Mesh_prov_complete(uint16_t net_idx, uint16_t addr, uint8_t flag
             if (BLE_Mesh_checkNodeProvisioned()) 
             {
                 log_info("Progress Provisioning Ble Mesh Complete");
+                progress_provisioning = false;
                 BLE_Mesh_reportStateProvisioning(info_provision.netKey_string, info_provision.appKey_string, true);
             }
             else 

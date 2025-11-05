@@ -131,7 +131,7 @@ bool time_waitConnect = false;
 bool needUpdateAllSettingLocal = true;
 bool checkUpdateInfoNormalNode = false;
 bool needSendStatusWifiWakeUp = true;
-char g_product_Id[PRODUCT_ID_LEN] = "MCT4NNB4W";
+char g_product_Id[PRODUCT_ID_LEN] = "MCT8BJE6X";
 char g_password[PASSWORD_LEN] = PASSWORD_PRODUCT;
 uint8_t g_macDevice[LEN_MAC];
 uint8_t timeoutCnt = 0;

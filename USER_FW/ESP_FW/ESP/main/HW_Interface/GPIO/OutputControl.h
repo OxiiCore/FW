@@ -84,6 +84,9 @@ void Restart_Switch(bool state);
 void Out_setRelay(gpio_num_t gpio, uint8_t state);
 void Out_setLockManual(uint8_t state);
 
+/* LED Switch control based on relay state */
+// void Out_updateLedSwitchByRelayState(uint8_t relay_state);
+
 }
 
 #endif /*__OUTPUT_CONTROL_H*/

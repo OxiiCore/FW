@@ -416,7 +416,7 @@ bool FlashHandler_getDeviceInfoInStore()
     {
         log_info("got data in store id: %s, pw: %s", deviceInfo.productId, deviceInfo.password);
         strcpy(g_password,deviceInfo.password);
-        strcpy(g_product_Id,deviceInfo.productId);
+        // strcpy(g_product_Id,deviceInfo.productId);
         return true;
     }
     else

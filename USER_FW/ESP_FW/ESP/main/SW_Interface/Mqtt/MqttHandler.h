@@ -38,14 +38,14 @@ typedef struct
 /* Exported macro ------------------------------------------------------------*/
 #define USER_NAME_MQTT_SMARTHIZ     "smarthiz"
 
-#define AWS_PHASE_PRODUCTION
-#define ENVIR_STR    "PROD"
+// #define AWS_PHASE_PRODUCTION
+// #define ENVIR_STR    "PROD"
 
 // #define AWS_PHASE_DEVERLOP
 // #define ENVIR_STR    "DEV"
 
-// #define AWS_PHASE_STAGING
-// #define ENVIR_STR    "STG"
+#define AWS_PHASE_STAGING
+#define ENVIR_STR    "STG"
 
 /* Exported functions ------------------------------------------------------- */
 void MQTT_Initialize();

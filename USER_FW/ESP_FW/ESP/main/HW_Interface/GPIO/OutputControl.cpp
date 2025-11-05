@@ -16,6 +16,7 @@
 #include "BLE_Mesh_handler.h"
 #include "BLD_mcuTouch.h"
 #include "BLD_mcuVoice.h"
+#include "Touch.h"  // Để sử dụng RELAY_ON và RELAY_OFF
 
 /*******************************************************************************
  * Definitions
@@ -227,6 +228,28 @@ void Out_setLedSwitch(uint8_t percent)
 	log_warning("Set Led Back Light %d Percent", percent);
 }
 
+// void Out_updateLedSwitchByRelayState(uint8_t relay_state)
+// {
+// 	// Theo sơ đồ: LED_SWITCH (LED_PWM) điều khiển Q2 (P-channel MOSFET)
+// 	// Khi LED_PWM LOW → Q2 ON → có VLED (LED sáng)
+// 	// Khi LED_PWM HIGH → Q2 OFF → không có VLED (LED tắt)
+// 	// RLY_CTRL (từ flip-flop) điều khiển Q3 để chọn màu:
+// 	//   - RLY_CTRL HIGH (relay ON) → Q3 ON → Green LED sáng
+// 	//   - RLY_CTRL LOW (relay OFF) → Q3 OFF → Red LED sáng
+	
+// 	// Đợi một chút để flip-flop ổn định sau khi toggle
+// 	vTaskDelay(100/portTICK_PERIOD_MS);
+	
+// 	// Để LED sáng, cần set LED_PWM = LOW (duty cycle = 0% hoặc thấp)
+// 	// Màu sẽ tự động theo RLY_CTRL từ flip-flop
+// 	Out_setLedChange(0);  // 0% duty = LOW = LED sáng
+	
+// 	// Xác định màu LED dựa trên relay_state trong code
+// 	// relay_state = 1 (RELAY_ON) → RLY_CTRL HIGH → Green LED sáng
+// 	// relay_state = 0 (RELAY_OFF) → RLY_CTRL LOW → Red LED sáng
+
+// }
+
 void Out_ledVoiceFade()
 {	
 	Out_setLedColor(COLOR_BLUE);
@@ -423,18 +446,6 @@ void Out_setLockManual(uint8_t state)
 void Out_setRelay(gpio_num_t gpio, uint8_t state)
 {
 	uint8_t state_current = gpio_get_level(RELAY_STATUS);
-	
-	// Theo nguyên lý mạch: Relay được điều khiển qua Flip-flop 4013B (T-Flip-Flop)
-	// Mỗi xung trên MCU_RLY (GPIO_NUM_12) sẽ TOGGLE trạng thái relay
-	// Lưu ý: RELAY_STATUS có thể không phản ánh đúng trạng thái (hardware issue hoặc logic đảo)
-	// Chỉ dùng để tham khảo, không dựa vào để quyết định có gửi xung hay không
-	
-	// Kiểm tra: Nếu state hiện tại đã bằng state mong muốn, có thể skip
-	// Nhưng vì RELAY_STATUS có thể không đọc đúng, luôn gửi xung để đảm bảo
-	// (hoặc có thể thêm logic để track state trong code)
-	
-	log_info("Sending relay pulse on GPIO %d, target state: %d (RELAY_STATUS read: %d)", gpio, state, state_current);
-	
 	// Đảm bảo bắt đầu ở LOW
 	gpio_set_level(gpio, 0);
 	vTaskDelay(5/portTICK_PERIOD_MS);
@@ -452,9 +463,6 @@ void Out_setRelay(gpio_num_t gpio, uint8_t state)
 	
 	// Đọc lại trạng thái sau khi toggle (chỉ để log, không dùng để quyết định)
 	uint8_t state_after = gpio_get_level(RELAY_STATUS);
-	log_info("Relay pulse sent on GPIO %d, target: %d, RELAY_STATUS before: %d, after: %d", 
-	         gpio, state, state_current, state_after);
-	log_info("Note: Relay should have toggled (heard click). RELAY_STATUS may not reflect actual state.");
 }
 
 /***********************************************/

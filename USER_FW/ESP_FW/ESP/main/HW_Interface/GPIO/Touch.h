@@ -38,9 +38,6 @@ typedef enum
     RELAY_ON = 1,
 } state_relay_t;
 
-// RELAY_CTL được định nghĩa trong OutputControl.h (GPIO_NUM_12)
-// relay_control_t không cần thiết vì đã có RELAY_CTL từ OutputControl.h
-
 typedef enum
 {
     BT_STATE_RELEASE = 0,
@@ -58,9 +55,6 @@ typedef struct
 /* Exported macro ------------------------------------------------------------*/
 #define HOLD_TIME           (5000)  // 5 giây để hard reset
 
-// GPIO pin definitions theo sơ đồ nguyên lý:
-// SEN1_OUT (từ IC AM01B touch controller) → ESP_IO26
-// Có thể mở rộng thêm TOUCH_2, TOUCH_3, TOUCH_4
 #define TOUCH_1             GPIO_NUM_26  // SEN1_OUT từ touch controller AM01B
 
 /* Exported functions ------------------------------------------------------- */
