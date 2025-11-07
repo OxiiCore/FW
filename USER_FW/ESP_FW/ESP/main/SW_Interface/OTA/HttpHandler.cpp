@@ -91,7 +91,12 @@ esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
 }
 
 bool Http_downloadFileCertificate(char *linkFile)
-{
+{  
+    printf("Link download cert: %s\n", linkFile,{
+        .url = linkFile,
+        .event_handler = downloadCerificate_callback,
+        .transport_type = HTTP_TRANSPORT_OVER_SSL,
+    });
     bool result = false;
     esp_http_client_config_t config = {
         .url = linkFile,

@@ -77,6 +77,9 @@
 #define TIME_REPORT_LIST_NODE 600000 /* 10 phút */
 #define TIME_REMOVE_STALE_NODE (30*60*1000) /* 30 phút */
 
+// #define AUTO_HARD_RESET_ON_BOOT
+// #define AUTO_HARD_RESET_DELAY_SEC 120  // Delay in seconds before auto hard reset (time to onboard)
+
 /*******************************************************************************
  * Extern Variables
  ******************************************************************************/
@@ -141,7 +144,7 @@ bool time_waitConnect = false;
 bool needUpdateAllSettingLocal = true;
 bool checkUpdateInfoNormalNode = false;
 bool needSendStatusWifiWakeUp = true;
-char g_product_Id[PRODUCT_ID_LEN] = "MCT4NNB4W";
+char g_product_Id[PRODUCT_ID_LEN] = "MCTC3001";
 char g_password[PASSWORD_LEN] = PASSWORD_PRODUCT;
 uint8_t g_macDevice[LEN_MAC];
 uint8_t timeoutCnt = 0;
@@ -1045,6 +1048,49 @@ void app_main()
     Date_Time_Initialize();
     Schedule_Initialize(); 
     Application_Initialize();
+    BLE_startModeHardReset();
+
+
+#ifdef AUTO_HARD_RESET_ON_BOOT
+    // Auto hard reset on boot for testing
+    log_warning("===== AUTO HARD RESET ON BOOT ENABLED (TESTING MODE) =====");
+    log_warning("Waiting %d seconds before auto hard reset (time to onboard)...", AUTO_HARD_RESET_DELAY_SEC);
+    
+    // Wait with periodic checks every 5 seconds
+    for (uint8_t i = 0; i < AUTO_HARD_RESET_DELAY_SEC; i += 5)
+    {
+        vTaskDelay(5000/portTICK_PERIOD_MS);
+        
+        // // Check if device is now in onboarding/provisioning state
+        if (isWifiCofg || info_repeater.checkFactoryDefault || progress_provisioning || 
+            info_repeater.check_wifiRepeater || s_proxy_conect_direct || s_mobile_join_mesh)
+        {
+            log_warning("Device entered onboarding/busy state - ABORT auto hard reset");
+            goto skip_auto_reset;
+        }
+        
+        if ((AUTO_HARD_RESET_DELAY_SEC - i - 5) > 0)
+        {
+            log_info("Auto hard reset in %d seconds...", AUTO_HARD_RESET_DELAY_SEC - i - 5);
+        }
+    }
+    
+    // Final check before hard reset
+    if (isWifiCofg || info_repeater.checkFactoryDefault || progress_provisioning || 
+        info_repeater.check_wifiRepeater || s_proxy_conect_direct || s_mobile_join_mesh)
+    {
+        log_warning("Device is in onboarding/busy state - SKIP auto hard reset");
+    }
+    else
+    {
+        log_warning("Initiating auto hard reset NOW...");
+        GatewayConfig_hardResetInit();
+        log_warning("Hard reset initiated automatically");
+    }
+    
+skip_auto_reset:
+
+#endif
 
     while (1)
     {
