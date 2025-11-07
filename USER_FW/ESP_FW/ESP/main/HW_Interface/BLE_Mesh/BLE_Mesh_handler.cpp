@@ -11,6 +11,8 @@
 #include "BLE_Mesh_handler.h"
 #include "Global.h"
 #include "UartTouch.h"
+#include "Touch.h"
+#include "FlashHandler.h"
 #include "WatchDog.h"
 #include "MqttHandler.h"
 #include "HTG_Utility.h"
@@ -88,6 +90,8 @@ extern mqtt_environment_t envir;
 extern info_repeater_t info_repeater;
 extern time_t time_now;
 extern voiceAutoRule_t voiceRule;
+
+extern uint8_t g_stateMode; 
 
 /*******************************************************************************
  * Variables
@@ -1240,6 +1244,18 @@ void BLE_Mesh_sendTimestampToNode(uint16_t node)
         data_send[4] = (time_now>>24) & 0xff;
         log_info(" => gateway send timestamp %ld to node %d", time_now, node);
         BLE_Mesh_cli_send_user_property_set_unack_to_node(data_send, sizeof(data_send), node, 1);
+    }
+}
+
+void BLE_Mesh_requestTimestampFromGateway()
+{
+    if (info_active.checkBleMesh && (info_provision.state_gateway == NODE_NORMAL || info_provision.state_gateway == NODE_SUB_GATEWAY))
+    {
+        uint8_t data_send[2] = {0};
+        data_send[0] = TID_CP_TIMESTAMP;
+        data_send[1] = 1;  // Request flag
+        log_info("Node request timestamp from Gateway");
+        BLE_Mesh_nodeSendArrayToNode(data_send, sizeof(data_send), info_provision.adr_gateway, 0);
     }
 }
 
@@ -3059,7 +3075,8 @@ void BLE_Mesh_processPropertyFromServer(char* info)
                     }
                 }
                 else if (strcmp(cJSON_GetObjectItem(bleMeshInfo,"property")->valuestring, BLE_MESH_F_CRONJOB_SETTING) == 0)
-                {
+                {  
+                    printf("BLE_MESH_F_CRONJOB_SETTING\r\n");
                     if (cJSON_HasObjectItem(meshInfoDetail,"i") && cJSON_HasObjectItem(meshInfoDetail,"a") && cJSON_HasObjectItem(meshInfoDetail,"s") && cJSON_HasObjectItem(meshInfoDetail,"b")) {
                         
                         uint8_t index_t = cJSON_GetObjectItem(meshInfoDetail,"i")->valueint;
@@ -3231,9 +3248,16 @@ static void BLE_Mesh_proc_on_off_set(uint8_t tid, uint8_t state, uint16_t source
         switch (tid)
         {
             case TID_CP_BT_ID1:
-                if (state == 0 || state == 1) {
-                    uartTouch_sendSwitchState(TID_CP_BT_ID1, state, false);
-                    uartTouch_updateStateSwitch(TID_CP_BT_ID1, state);
+                if (state == 0 || state == 1) 
+                {
+                    printf("TID_CP_BT_ID1 state: %d\r\n", state);
+                        if (state == 0) {
+                            Touch_setRelay(RELAY_CTL, RELAY_ON); 
+                            BLE_Mesh_sendOnOffUpdate(TID_CP_BT_ID1+4, state, info_provision.adr_gateway);
+                        } else {
+                            Touch_setRelay(RELAY_CTL, RELAY_OFF);  
+                            BLE_Mesh_sendOnOffUpdate(TID_CP_BT_ID1+4, state, info_provision.adr_gateway);
+                        }
                 }
                 break;
             case TID_CP_BT_ID2:
@@ -3397,13 +3421,39 @@ static void BLE_Mesh_proc_level_set_unack(uint8_t tid, int16_t level, uint16_t s
                 }
                 break;
             case TID_CP_LOCK_TOUCH:
-                if (level == 0 || level == 1) uartTouch_sendLockTouch(level);
+                if (level == 0 || level == 1) {
+                    // Cập nhật lock state để disable/enable điều khiển relay thủ công
+                    Touch_sendLockTouch(level);
+                    // Lưu vào Flash
+                    FlashHandler_saveLockTouchInStore();
+                    // Gửi lock state qua UART đến MCU touch
+                    uartTouch_sendLockTouch(level);
+                    // Gửi trạng thái lock_touch lên gateway qua BLE mesh
+                    if (info_active.checkBleMesh && bleMesh_inited && BLE_Mesh_checkNodeProvisioned() && 
+                        ((info_provision.state_gateway == NODE_SUB_GATEWAY) || (info_provision.state_gateway == NODE_NORMAL)) &&
+                        (info_provision.adr_gateway != 0)) {
+                        BLE_Mesh_nodeSendCmdToGateway(TID_UP_LOCK_TOUCH, level, 0);
+                        log_info("Lock touch state sent to gateway via BLE mesh: lock_state=%d, TID=%d", 
+                                 level, TID_UP_LOCK_TOUCH);
+                    }
+                }
                 break;
             case TID_UP_LOCK_TOUCH:
                 if (level == 0 || level == 1) BLE_Mesh_PublishMsgLevel(TID_UP_LOCK_TOUCH-1, level, src_adr-1);
                 break;
             case TID_CP_STATE_MODE:
-                if (level == 0 || level == 1 || level == 2) uartTouch_sendStateMode(level);
+                if (level == 0 || level == 1 || level == 2)
+                {
+                    Touch_sendStateMode(level);
+                    FlashHandler_saveStateModeInStore();
+                    if (info_active.checkBleMesh && bleMesh_inited && BLE_Mesh_checkNodeProvisioned() && 
+                    ((info_provision.state_gateway == NODE_SUB_GATEWAY) || (info_provision.state_gateway == NODE_NORMAL)) &&
+                    (info_provision.adr_gateway != 0)) 
+                    {
+                        BLE_Mesh_sendOnOffUpdate(TID_UP_STATE_MODE, level, info_provision.adr_gateway);
+                        log_info("State mode sent to gateway via BLE mesh: state_mode=%d, TID=%d", level, TID_UP_STATE_MODE);
+                    }
+                }
                 break;
             case TID_UP_STATE_MODE:
                 if (level == 0 || level == 1 || level == 2) BLE_Mesh_PublishMsgLevel(TID_UP_STATE_MODE-1, level, src_adr-1);
@@ -4534,6 +4584,16 @@ void BLE_Mesh_printListNode()
         uint8_t type = gateway_node.state_common[i].type_node;
         uint8_t mqtt = gateway_node.state_common[i].mqtt_node;
         log_info("[%02u] node=%u ttl=%u rssi=%u type=%u mqtt=%u", i, unicast, ttl, rssi, type, mqtt);
+    }
+}
+
+void Send_Status_States_To_Gateway(void)
+{    
+    vTaskDelay(1000/portTICK_PERIOD_MS);
+    if (info_provision.state_gateway == NODE_NORMAL || info_provision.state_gateway == NODE_SUB_GATEWAY) 
+    {
+    BLE_Mesh_sendOnOffUpdate(TID_UP_STATE_MODE, g_stateMode, info_provision.adr_gateway);
+    ESP_LOGI(TAG, "Sent relay states to gateway (RECOVER STATE mode)");
     }
 }
 

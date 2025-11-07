@@ -22,7 +22,6 @@
 #include "BLD_mcuTouch.h"
 #include "UartVoice.h"
 #include "UartTouch.h"
-#include "Touch.h"  // GPIO touch button handler
 #include "BLD_mcuVoice.h"
 #include "rmtDriver.h"
 #include "BLE_handler.h"
@@ -38,6 +37,8 @@
 #include "BLE_Mesh_handler.h"
 #include "BLE_Mesh_flash.h"
 #include <esp_system.h>
+
+#include "Touch.h"  // GPIO touch button handler
 
 /*******************************************************************************
  * Definitions
@@ -110,6 +111,8 @@ extern info_normal_node normal_node;
 extern ble_mesh_info_active info_active;
 extern activeVoice_t active_voice;
 
+extern uint8_t g_stateMode;
+
 /*******************************************************************************
  * Typedef Variables
  ******************************************************************************/
@@ -154,6 +157,10 @@ time_t time_now;
 // Alive Mesh periodic sender (Node side)
 uint32_t timeSendAliveMesh = 0;
 uint32_t intervalSendAliveMesh = 0;
+
+extern uint8_t g_stateMode;
+extern ble_mesh_info_provision info_provision;
+extern bool bleMesh_inited;
 
 /*******************************************************************************
  * Print Data Switch
@@ -953,7 +960,7 @@ static void app_taskMainCommon(void *arg_main)
         }
 
         app_processBleMesh(); // Hàm xử lý BLE Mesh
-        Touch_process();  // Xử lý GPIO touch button (hold button để hard reset)
+        Touch_process();   // Hàm xử lý touch button
         vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
     }
 }
@@ -978,7 +985,11 @@ static void Application_Initialize()
         }
         else 
         {
-            if (info_active.checkBleMesh) BLE_Mesh_startControlMode();
+            if (info_active.checkBleMesh)
+            {
+            BLE_Mesh_startControlMode();
+            BLE_Mesh_requestTimestampFromGateway();
+            }
             else BLE_startControlMode();
         }
         Wifi_start();
@@ -1013,6 +1024,8 @@ void app_main()
     Date_Time_Initialize();
     Schedule_Initialize(); 
     Application_Initialize();
+    Send_Status_States_To_Gateway();
+    
 
     while (1)
     {

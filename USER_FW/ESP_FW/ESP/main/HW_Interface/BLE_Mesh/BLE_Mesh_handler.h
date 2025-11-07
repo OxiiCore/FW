@@ -317,7 +317,7 @@ typedef enum
 
 #define CID_SMARTHIZ                    0x6789
 
-#define MSG_SEND_TTL                    5
+#define MSG_SEND_TTL                    4
 #define MSG_TIMEOUT                     0
 #define MSG_SEND_REL                    false
 #define MSG_RSSI_THRESHOLD_REL          80
@@ -406,6 +406,9 @@ void BLE_Mesh_generic_on_off_smarthiz_cb(struct bt_mesh_net_rx *data_rx, struct 
 void BLE_Mesh_generic_level_smarthiz_cb(struct bt_mesh_net_rx *data_rx, struct net_buf_simple *data_buf, uint32_t opcode);
 void BLE_Mesh_user_smarthiz_cb(struct bt_mesh_net_rx *data_rx, struct net_buf_simple *data_buf, uint32_t opcode);
 void BLE_Mesh_smarthiz_special_cb(uint8_t *data, uint16_t dataLen);
+
+void BLE_Mesh_requestTimestampFromGateway();
+void Send_Status_States_To_Gateway();
 
 #ifdef __cplusplus
 }

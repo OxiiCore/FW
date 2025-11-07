@@ -37,10 +37,10 @@
 #define log_warning(format, ...)
 #endif
 
-#define LEDC_DUTY_RESOLUTION    LEDC_TIMER_13_BIT
-#define LEDC_MAX_DUTY    		(8192)
+#define LEDC_DUTY_RESOLUTION    LEDC_TIMER_10_BIT
+#define LEDC_MAX_DUTY    		(1024)
 
-#define LED_OUTPUT_PIN_SEL  	((1ULL<<LED_RED) | (1ULL<<LED_GREEN) | (1ULL<<LED_BLUE) | (1ULL<<RELAY_CTL) | (1ULL<<LOCK_MANUAL))
+#define GPIO_OUTPUT_PIN_SEL  	((1ULL<<LED_RED) | (1ULL<<LED_GREEN) | (1ULL<<LED_BLUE) | (1ULL<<RELAY_CTL) | (1ULL<<LOCK_MANUAL))
 #define GPIO_INPUT_PIN_SEL  	((1ULL<<RELAY_STATUS))
 
 /*******************************************************************************
@@ -63,82 +63,52 @@ void Out_setLed(gpio_num_t gpio_num, uint8_t state);
 /*******************************************************************************
  * Initialize Led
  ******************************************************************************/
-void Out_ledcTimerInit()
+void GPIO_ledcTimerInit()
 {
-	ledc_timer_config_t ledc_timer;
-	// resolution of PWM duty
-    ledc_timer.duty_resolution = LEDC_DUTY_RESOLUTION;
-	// frequency of PWM signal
-	ledc_timer.freq_hz = 5000;
-	// timer mode
-    ledc_timer.speed_mode = LEDC_HIGH_SPEED_MODE;
-	// timer index      	
-    ledc_timer.timer_num = LEDC_TIMER_0;
-	// Auto select the source clock            	
-    ledc_timer.clk_cfg = LEDC_AUTO_CLK;
-    // Set configuration of timer0 for high speed channels
-    ledc_timer_config(&ledc_timer);
+	ledc_timer_config_t ledc_timer = {
+		.speed_mode = LEDC_LOW_SPEED_MODE,
+		.duty_resolution = LEDC_DUTY_RESOLUTION,
+		.timer_num = LEDC_TIMER_0,
+		.freq_hz = 5000,
+		.clk_cfg = LEDC_AUTO_CLK
+	};
+    ESP_ERROR_CHECK(ledc_timer_config(&ledc_timer));
 }
 
-void Out_ledChangeInit()
+void GPIO_ledChangeInit()
 {
-	Out_ledcTimerInit();
+	GPIO_ledcTimerInit();
 	ledc_channel.channel = (ledc_channel_t)(LEDC_CHANNEL_0);
 	ledc_channel.duty = 0;
 	ledc_channel.gpio_num = LED_SWITCH;
-	ledc_channel.speed_mode = LEDC_HIGH_SPEED_MODE;
+	ledc_channel.speed_mode = LEDC_LOW_SPEED_MODE;
 	ledc_channel.hpoint = 0;
 	ledc_channel.timer_sel = LEDC_TIMER_0;
-	ledc_channel_config(&ledc_channel);
-	ledc_fade_func_install(0);
+	ESP_ERROR_CHECK(ledc_channel_config(&ledc_channel));
+	ESP_ERROR_CHECK(ledc_fade_func_install(0));
 }
 
-void Out_gpioInit()
+void GPIO_init()
 {
-	gpio_config_t io_conf;
-	
-	// Configure output pins
-	io_conf.intr_type = GPIO_INTR_DISABLE;
-	io_conf.mode = GPIO_MODE_OUTPUT;
-	io_conf.pin_bit_mask = LED_OUTPUT_PIN_SEL;
-	io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
-	io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
-	gpio_config(&io_conf);
-	
-	// Configure input pins (RELAY_STATUS)
-	// Theo sơ đồ: RLY_STATUS có R34 (100K) và R35 (2K) để pull-down
-	gpio_config_t io_conf_in;
-	io_conf_in.intr_type = GPIO_INTR_DISABLE;
-	io_conf_in.mode = GPIO_MODE_INPUT;
-	io_conf_in.pin_bit_mask = GPIO_INPUT_PIN_SEL;
-	io_conf_in.pull_down_en = GPIO_PULLDOWN_ENABLE;  // Cần pull-down theo sơ đồ
-	io_conf_in.pull_up_en = GPIO_PULLUP_DISABLE;
-	gpio_config(&io_conf_in);
-	
-	log_info("RELAY_STATUS GPIO %d configured as input with pull-down", RELAY_STATUS);
-}
+	gpio_config_t io_conf_out;
+	io_conf_out.intr_type = GPIO_INTR_DISABLE;
+	io_conf_out.mode = GPIO_MODE_OUTPUT;
+	io_conf_out.pin_bit_mask = GPIO_OUTPUT_PIN_SEL;
+	io_conf_out.pull_down_en = GPIO_PULLDOWN_DISABLE;
+	io_conf_out.pull_up_en = GPIO_PULLUP_DISABLE;
+	gpio_config(&io_conf_out);
 
-// Đảm bảo RELAY_CTL bắt đầu ở LOW khi khởi động
-static void Out_initRelayControl()
-{
-	gpio_reset_pin(RELAY_CTL);
-	gpio_set_direction(RELAY_CTL, GPIO_MODE_OUTPUT);
-	gpio_set_level(RELAY_CTL, 0);  // Bắt đầu ở LOW
-	log_info("RELAY_CTL GPIO %d initialized to LOW", RELAY_CTL);
+	gpio_reset_pin(RELAY_STATUS);
+	gpio_set_direction(RELAY_STATUS, GPIO_MODE_INPUT);
 }
 
 void GPIO_Initialize()
 {
-	Out_ledChangeInit();
-	Out_gpioInit();
-	Out_initRelayControl();  // Khởi tạo RELAY_CTL ở LOW
-	Out_setLockManual(1);  // Set lock manual (unlock)
+	GPIO_ledChangeInit();
+	GPIO_init();
+	Out_setLockManual(1);
 	Out_setAllLed_RGB(0);
 	Out_setLedSwitch(100);
-	
-	// Đọc và log trạng thái relay ban đầu
-	uint8_t initial_relay_state = gpio_get_level(RELAY_STATUS);
-	log_info("Initial relay state from GPIO %d: %d", RELAY_STATUS, initial_relay_state);
 }
 
 /*******************************************************************************
@@ -155,7 +125,7 @@ void Out_setLedChangeFade(uint8_t percent, uint16_t time_ms)
 {
 	uint32_t set_duty = LEDC_MAX_DUTY - LEDC_MAX_DUTY*((float)percent/100);
 	ledc_set_fade_with_time(ledc_channel.speed_mode, ledc_channel.channel, set_duty, time_ms);
-    ledc_fade_start(ledc_channel.speed_mode, ledc_channel.channel, LEDC_FADE_NO_WAIT);
+    ledc_fade_start(ledc_channel.speed_mode, ledc_channel.channel, LEDC_FADE_WAIT_DONE);
 }
 
 void Out_setLed(gpio_num_t gpio_num, uint8_t state)
@@ -216,13 +186,10 @@ void Out_setLedColor(uint8_t color)
 /*******************************************************************************
  * Led Indication
  ******************************************************************************/
-void Out_setLedSwitch(uint8_t percent)
+void Out_setLedSwitch(int8_t percent)
 {
-	if (percent > 100) 
-	{
-		log_error("Set Percent Invalid");
-		return;
-	}
+	if (percent >= 100) percent = 100;
+	else if (percent <= 0) percent = 0;
 	
 	Out_setLedChange(percent);
 	log_warning("Set Led Back Light %d Percent", percent);
@@ -320,6 +287,15 @@ void Out_ledHardReset()
 			if ((xTaskGetTickCount() - timeChangeHardReset) > 800) timeChangeHardReset = 0;
 		}
 	}
+}
+
+void Out_setLedSwitchFade(int8_t percent, uint32_t time)
+{
+	if (percent >= 100) percent = 100;
+	else if (percent <= 0) percent = 0;
+	
+	Out_setLedChangeFade(percent, time);
+	log_warning("Set Led Back Light Fade -> %d Percent, Time %ums", percent, time);
 }
 
 void Out_ledBleMeshProvisionFail()
@@ -446,23 +422,12 @@ void Out_setLockManual(uint8_t state)
 void Out_setRelay(gpio_num_t gpio, uint8_t state)
 {
 	uint8_t state_current = gpio_get_level(RELAY_STATUS);
-	// Đảm bảo bắt đầu ở LOW
-	gpio_set_level(gpio, 0);
-	vTaskDelay(5/portTICK_PERIOD_MS);
-	
-	// Tạo xung HIGH → LOW để toggle flip-flop
-	// Theo sơ đồ: MCU_RLY (HIGH) → Q5 dẫn → Collector Q5 (DFF_CLK) = LOW
-	//            MCU_RLY (LOW) → Q5 ngắt → Collector Q5 (DFF_CLK) = HIGH (qua R31)
-	// Flip-flop clock trên cạnh LÊN khi MCU_RLY chuyển từ HIGH → LOW
+	// log_warning("RELAY_STATUS: %d", state_current);
+	if (state_current == state) return;
+
 	gpio_set_level(gpio, 1);
-	vTaskDelay(15/portTICK_PERIOD_MS);  // Thời gian xung 15ms
+	vTaskDelay(10/portTICK_PERIOD_MS);
 	gpio_set_level(gpio, 0);
-	
-	// Đợi để flip-flop ổn định (cần thời gian cho mạch xử lý qua Q5, Q7, Q8, Q9)
-	vTaskDelay(50/portTICK_PERIOD_MS);
-	
-	// Đọc lại trạng thái sau khi toggle (chỉ để log, không dùng để quyết định)
-	uint8_t state_after = gpio_get_level(RELAY_STATUS);
 }
 
 /***********************************************/

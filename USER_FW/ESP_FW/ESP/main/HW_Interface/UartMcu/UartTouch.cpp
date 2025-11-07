@@ -83,7 +83,7 @@ bool needSendFirmVerMqtt = false;
 bool g_mcuTouchOtaRunning = false;
 uint8_t g_switchState[NUM_SWITCH_TOUCH] = {0,0,0,0};
 uint8_t g_lockState = 0;
-uint8_t g_stateMode = 0;
+extern uint8_t g_stateMode;
 QueueHandle_t s_uartQueue_touch;
 
 /*******************************************************************************

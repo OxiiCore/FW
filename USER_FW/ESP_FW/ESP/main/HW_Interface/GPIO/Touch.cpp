@@ -14,6 +14,7 @@
 #include "FlashHandler.h"
 #include "OutputControl.h"
 #include "UartTouch.h"  // Để sử dụng NUM_SWITCH_TOUCH và các biến global
+#include "BLE_Mesh_handler.h"  // Để sử dụng BLE_Mesh_sendOnOffUpdate
 #include <stdio.h>  // Cho sprintf
 
 /*******************************************************************************
@@ -41,6 +42,9 @@
  ******************************************************************************/
 extern bool g_isMqttConnected;
 extern char g_product_Id[PRODUCT_ID_LEN];
+extern bool bleMesh_inited;
+extern ble_mesh_info_provision info_provision;
+extern ble_mesh_info_active info_active;
 
 /*******************************************************************************
  * Variables
@@ -49,6 +53,7 @@ extern char g_product_Id[PRODUCT_ID_LEN];
 extern uint8_t g_switchState[NUM_SWITCH_TOUCH];
 extern uint8_t g_stateMode;
 extern uint8_t g_lockState;
+uint8_t g_stateMode = RECOVER_STATE;
 
 bool g_lockTouch = false;  // Có thể dùng chung với g_lockState nếu cần
 
@@ -111,7 +116,7 @@ static void Touch_modeStart()
             break;
 
         case RECOVER_STATE:
-            Touch_setRelay(RELAY_CTL, (g_switchState[STT_RELAY_1] ? RELAY_ON : RELAY_OFF));
+            Touch_setRelay(RELAY_CTL, g_switchState[STT_RELAY_1]);
             break;
     }
 }
@@ -173,11 +178,18 @@ void Touch_setRelay(uint8_t relay, uint8_t state)
             Out_setRelay(RELAY_CTL, g_switchState[STT_RELAY_1]);
             sprintf(buf, "[W_SWITCH,1:%d]", g_switchState[STT_RELAY_1]);
             log_info("%s", buf);
-            // Đảo giá trị publish: state 0 → publish 1, state 1 → publish 0
-            MQTT_PublishSwitchState(1, (g_switchState[STT_RELAY_1] == 0) ? 1 : 0);
-            
-            // Cập nhật LED_SWITCH theo trạng thái relay
-            // Out_updateLedSwitchByRelayState(g_switchState[STT_RELAY_1]);
+            if(g_isMqttConnected)
+            {
+            MQTT_PublishSwitchState(1, g_switchState[STT_RELAY_1]);
+            }
+            if (info_active.checkBleMesh && bleMesh_inited && BLE_Mesh_checkNodeProvisioned() && 
+                ((info_provision.state_gateway == NODE_SUB_GATEWAY) || (info_provision.state_gateway == NODE_NORMAL)) &&
+                (info_provision.adr_gateway != 0)) {
+                uint8_t mesh_state = (g_switchState[STT_RELAY_1] == 1) ? 1 : 0; // relay ON(1) → state 0, relay OFF(0) → state 1
+                BLE_Mesh_sendOnOffUpdate(TID_UP_BT_ID1, mesh_state, info_provision.adr_gateway);
+                log_info("Relay state sent to gateway via BLE mesh (manual control): relay=%d, mesh_state=%d, TID=%d", 
+                         g_switchState[STT_RELAY_1], mesh_state, TID_UP_BT_ID1);
+            }
             break;
     }
 }
@@ -187,22 +199,9 @@ void Touch_toggleRelay(uint8_t touch)
     switch (touch)
     {
         case TOUCH_1:
-        {
-            uint8_t current_state = g_switchState[STT_RELAY_1];
-            uint8_t new_state = (current_state == 0) ? 1 : 0;
-            Out_setRelay(RELAY_CTL, new_state);
-            
-            // Cập nhật state trong code sau khi toggle
-            g_switchState[STT_RELAY_1] = new_state;
-
-            // Lưu state vào flash
-            FlashHandler_saveStateSwitchInStore();
-            // Log và publish state mới
-            char buf[50] = "";
-            sprintf(buf, "[W_SWITCH,1:%d]", g_switchState[STT_RELAY_1]);
-            MQTT_PublishSwitchState(1, (g_switchState[STT_RELAY_1] == 0) ? 1 : 0);
+            g_switchState[STT_RELAY_1] = !g_switchState[STT_RELAY_1];
+            Touch_setRelay(RELAY_CTL, g_switchState[STT_RELAY_1]);
             break;
-        }
     }
 }
 
@@ -214,21 +213,15 @@ static void Touch_pressed_cb(gpio_num_t touch, uint8_t id)
 
 static void Touch_release_cb(gpio_num_t touch, uint8_t id)
 {
-    // Sử dụng g_lockState từ UartTouch.cpp hoặc g_lockTouch local
-    uint8_t lockState = (g_lockTouch || (g_lockState != 0)) ? 1 : 0;
-    if ((buttonControl[id].state == BT_STATE_PRESS) && (lockState == 0))
+    if (buttonControl[id].state == BT_STATE_PRESS)
     {
-        Touch_toggleRelay((uint8_t)touch);
-    }
-    else
-    {
-        if (lockState != 0)
+        if (!g_lockTouch)
         {
-            log_info("Button %d released but touch is locked", id);
+            Touch_toggleRelay((uint8_t)touch);
         }
         else
         {
-            log_info("Button %d released but state is not PRESS (state: %d)", id, buttonControl[id].state);
+            log_info("Touch button %d released but touch is locked (manual control disabled)", id);
         }
     }
     buttonControl[id].state = BT_STATE_RELEASE;
@@ -236,9 +229,11 @@ static void Touch_release_cb(gpio_num_t touch, uint8_t id)
 
 static void Touch_hold_cb(uint32_t time_hold)
 {
-    // Đã được kiểm tra ở Touch_process(), nên luôn gọi hard reset
-    log_info("[HARD_RESET,1] - Button held for %d ms", time_hold);
-    GatewayConfig_hardResetInit();
+    if (time_hold >= HOLD_TIME)
+    {
+		log_info("[HARD_RESET,1]");
+        GatewayConfig_hardResetInit();
+    }
 }
 
 void Touch_process()
@@ -247,33 +242,14 @@ void Touch_process()
     {
         if (buttonControl[id].state != BT_STATE_RELEASE)
         {
-            // Kiểm tra thời gian giữ button
             uint32_t hold_time = xTaskGetTickCount() - buttonControl[id].time_press;
             
-            // Nếu đã giữ > 5 giây và vẫn ở trạng thái PRESS
-            if (hold_time > HOLD_TIME && buttonControl[id].state == BT_STATE_PRESS)
+            if (hold_time >= HOLD_TIME)
             {
-                // Kiểm tra xem button có thực sự vẫn đang được giữ không
-                // Chỉ kiểm tra cho TOUCH_1 (có thể mở rộng cho các button khác)
-                gpio_num_t touch_pin = (id == STT_RELAY_1) ? TOUCH_1 : GPIO_NUM_MAX;
-                
-                if (touch_pin != GPIO_NUM_MAX)
+                if (buttonControl[id].state == BT_STATE_PRESS)
                 {
-                    int current_level = gpio_get_level(touch_pin);
-                    
-                    // Chỉ trigger hard reset nếu button vẫn đang được giữ (HIGH level)
-                    if (current_level == 1)
-                    {
-                        buttonControl[id].state = BT_STATE_HOLD;
-                        log_info("Button %d held for %d ms (>= %d ms), triggering hard reset", id, hold_time, HOLD_TIME);
-                        Touch_hold_cb(hold_time);  // Truyền thời gian giữ thực tế
-                    }
-                    else
-                    {
-                        // Button đã được release, reset state
-                        log_info("Button %d released before hold time completed", id);
-                        buttonControl[id].state = BT_STATE_RELEASE;
-                    }
+                    buttonControl[id].state = BT_STATE_HOLD;
+                    Touch_hold_cb(HOLD_TIME);
                 }
             }
         }
@@ -289,6 +265,7 @@ void Touch_sendSwitchState(uint8_t id, uint8_t state, bool ack)
 void Touch_sendLockTouch(uint8_t state)
 {
     g_lockTouch = (bool)state;
+    log_info("Touch lock state updated: %d (1=locked/disabled, 0=unlocked/enabled)", g_lockTouch);
     // Có thể cập nhật g_lockState nếu cần đồng bộ với UartTouch
     // g_lockState = state;
 }
@@ -298,13 +275,13 @@ void Touch_sendStateMode(uint8_t state)
     if (state <= RECOVER_STATE)
     {
         g_stateMode = state;
-        Touch_modeStart();
+        // Lưu trạng thái khởi động vào Flash
+        FlashHandler_saveStateModeInStore();
     }
 }
 
 void Touch_resetAllStateSwitch()
 {
-    // Sử dụng NUM_SWITCH_TOUCH thay vì MAX_STT_RELAY để tương thích
     for (uint8_t i = 0; i < NUM_SWITCH_TOUCH && i < MAX_STT_RELAY; i++)
     {
         g_switchState[i] = 0;

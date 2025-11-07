@@ -82,7 +82,8 @@ void MQTT_PublishOtherLog(char* log);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);
 int MQTT_publishData(char* pValue, char* pCode);
-
+void MQTT_PublishLockTouch(uint8_t state);
+void MQTT_PublishModeStart(uint8_t state);
 }
 
 #endif /*__MQTT_HANDLER_H*/

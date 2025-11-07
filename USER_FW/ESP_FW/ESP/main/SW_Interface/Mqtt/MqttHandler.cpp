@@ -28,6 +28,7 @@
 #include "WatchDog.h"
 #include "timeCheck.h"
 #include "BLE_Mesh_handler.h"
+#include "Touch.h"
 
 /*******************************************************************************
  * Definitions
@@ -72,6 +73,9 @@ extern const uint8_t client_key_pem_end[] asm("_binary_client_key_end");
 
 extern const uint8_t mqtt_eclipse_org_pem_start[]   asm("_binary_mqtt_eclipse_org_pem_start");
 extern const uint8_t mqtt_eclipse_org_pem_end[]   asm("_binary_mqtt_eclipse_org_pem_end");
+
+extern bool g_lockTouch;
+extern uint8_t g_stateMode;
 
 /*******************************************************************************
  * Variables
@@ -203,6 +207,8 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 				s_isFirstConnected = false;
 			}
 			MQTT_connectToServerDone();
+			MQTT_PublishLockTouch((uint8_t)g_lockTouch);
+			MQTT_PublishModeStart(g_stateMode);
 
 			uartTouch_sendMspInfo();
 			vTaskDelay(10/portTICK_PERIOD_MS);
@@ -353,6 +359,16 @@ void MQTT_restartClient()
 	log_error(" --> %s: %d", __func__, count_restart_client);
 }
 
+void MQTT_PublishLockTouch(uint8_t state)
+{
+    char pData[50] = "[]";
+    char pubTopicName[100] = {0};
+    sprintf((char*)pData,"{\"d\":%d}", state);
+
+    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_LOCK_TOUCH, pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName, pData);
+}
+
 void MQTT_connectToServerDone()
 {
 	log_info("mqtt connect done");
@@ -476,6 +492,16 @@ void MQTT_PublishWifiRepeaterState(uint8_t localId, uint8_t state)
 
     pubTopicFromProductId(g_product_Id,"UP",localIdStr,(char*)PROPERTY_CODE_WIFI_REPEATER,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData);   
+}
+
+void MQTT_PublishModeStart(uint8_t state)
+{
+    char pData[50] = "[]";
+    char pubTopicName[100] = {0};
+    sprintf((char*)pData,"{\"d\":%d}", state);
+
+    pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_STATE_MODE, pubTopicName); 
+    MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
 void MQTT_PublishTimeActiveDevice(char* data)

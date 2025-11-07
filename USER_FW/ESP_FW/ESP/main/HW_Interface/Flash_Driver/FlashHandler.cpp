@@ -70,6 +70,8 @@ extern schedule_t mySchedule;
 extern schCountDown_t myJobCountDown;
 extern activeVoice_t active_voice;
 
+extern uint8_t g_stateMode;
+
 /*******************************************************************************
  * Typedef Variables
  ******************************************************************************/
@@ -105,7 +107,14 @@ void FlashHandler_initInfoSwitch()
     {
         FlashHandler_saveUserData(); 
     }
-    // Load switch state from flash
+    if (!FlashHandler_getLockTouchInStore())
+    {
+        FlashHandler_saveLockTouchInStore();
+    }
+    if (!FlashHandler_getStateModeInStore())
+    {
+        FlashHandler_saveStateModeInStore();
+    }
     FlashHandler_getStateSwitchInStore();
     Boodloader_pwMcuMspInit();
 }
@@ -676,6 +685,8 @@ bool FlashHandler_saveJobCountDownInStore()
  ******************************************************************************/
 // g_switchState được định nghĩa trong UartTouch.cpp
 extern uint8_t g_switchState[4];  // NUM_SWITCH_TOUCH = 4
+// g_lockTouch được định nghĩa trong Touch.cpp
+extern bool g_lockTouch;
 
 bool FlashHandler_getStateSwitchInStore()
 {
@@ -726,4 +737,60 @@ bool FlashHandler_saveStateSwitchInStore()
     }
 }
 
+bool FlashHandler_saveLockTouchInStore()
+{
+    if (FlashHandler_setData(NAMESPACE_GENARAL, KEY_LOCK_TOUCH, &g_lockTouch, sizeof(g_lockTouch)))
+    {
+        log_info("save lock touch ok");
+        return true;
+    }
+    else
+    {
+        log_error("save lock touch false");
+        return false;
+    }
+}
+
+bool FlashHandler_getLockTouchInStore()
+{
+    if (FlashHandler_getData(NAMESPACE_GENARAL, KEY_LOCK_TOUCH, &g_lockTouch))
+    {
+        printf("got lock touch: %d\n", g_lockTouch);
+        return true;
+    }
+    else
+    {
+        log_error("get lock touch fail");
+        return false;
+    }
+}
+
+bool FlashHandler_getStateModeInStore()
+{
+    if (FlashHandler_getData(NAMESPACE_GENARAL, KEY_MODE_START, &g_stateMode))
+    {
+        printf("got mode start: %d\n", g_stateMode);
+        return true;
+    }
+    else
+    {
+        log_error("get mode start fail");
+        return false;
+    }
+}
+
+bool FlashHandler_saveStateModeInStore()
+{
+    if (FlashHandler_setData(NAMESPACE_GENARAL, KEY_MODE_START, &g_stateMode, sizeof(g_stateMode)))
+    {
+        log_info("save mode start ok");
+        return true;
+    }
+    else
+    {
+        log_error("save mode start false");
+        return false;
+    }
+}
 /***********************************************/
+

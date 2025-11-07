@@ -26,6 +26,7 @@
 #include "UartTouch.h"
 #include "BLE_Mesh_handler.h"
 #include "BLE_Mesh_flash.h"
+#include "Touch.h"
 
 /*******************************************************************************
  * Definitions
@@ -186,10 +187,37 @@ void mySheduleExecute(void* arg)
 				{
 					case SCH_TYPE_NO_REPEAT:
 						if (mySchedule_mesh[sch_mesh].no_repeat == false) 
-						{
+						{ 
 							mySchedule_mesh[sch_mesh].no_repeat = true;
 							mySchedule_mesh[sch_mesh].enable = false;
     						BLE_Mesh_saveInfoScheduleMesh();
+							
+							// Parse bt_sum: 4 bit cao = ID mask, 4 bit thấp = state mask
+							uint8_t s_id = (mySchedule_mesh[sch_mesh].bt_sum >> 4) & 0x0F;
+							uint8_t s_state = mySchedule_mesh[sch_mesh].bt_sum & 0x0F;
+
+							if ((s_id & 0x01) == 0x01)  // Switch 1 được chọn
+							{
+								uint8_t relay_state;
+								if (s_state & 0x01)
+								{
+									relay_state = RELAY_OFF;
+								}
+								else
+								{
+									relay_state = RELAY_ON;
+								}
+
+								Touch_setRelay(RELAY_CTL, relay_state);
+								if (info_provision.state_gateway == NODE_NORMAL || info_provision.state_gateway == NODE_SUB_GATEWAY)
+								{
+									BLE_Mesh_sendOnOffUpdate(TID_UP_BT_SUM, mySchedule_mesh[sch_mesh].bt_sum, info_provision.adr_gateway);
+								}
+								if(g_isMqttConnected == true)
+								{
+									MQTT_PublishSwitchState(TID_CP_BT_SUM, mySchedule_mesh[sch_mesh].bt_sum);
+								}
+							}
 							uartTouch_sendStateSum(mySchedule_mesh[sch_mesh].bt_sum);
 							uartTouch_updateButtonSum(mySchedule_mesh[sch_mesh].bt_sum);
 							BLE_Mesh_logInfoScheduleMesh();
@@ -197,10 +225,33 @@ void mySheduleExecute(void* arg)
 						break;
 					case SCH_TYPE_ALWAY:
 						if (mySchedule_mesh[sch_mesh].no_repeat == false) 
-						{
+						{   
 							mySchedule_mesh[sch_mesh].no_repeat = true;
-							uartTouch_sendStateSum(mySchedule_mesh[sch_mesh].bt_sum);
-							uartTouch_updateButtonSum(mySchedule_mesh[sch_mesh].bt_sum);
+							uint8_t s_id = (mySchedule_mesh[sch_mesh].bt_sum >> 4) & 0x0F;
+							uint8_t s_state = mySchedule_mesh[sch_mesh].bt_sum & 0x0F;
+							
+							if ((s_id & 0x01) == 0x01)  // Switch 1 được chọn
+							{
+								uint8_t relay_state;
+								if (s_state & 0x01)
+								{
+									relay_state = RELAY_OFF;
+								}
+								else
+								{
+									relay_state = RELAY_ON;
+								}
+
+								Touch_setRelay(RELAY_CTL, relay_state);
+								if (info_provision.state_gateway == NODE_NORMAL || info_provision.state_gateway == NODE_SUB_GATEWAY)
+								{
+									BLE_Mesh_sendOnOffUpdate(TID_UP_BT_SUM, mySchedule_mesh[sch_mesh].bt_sum, info_provision.adr_gateway);
+								}
+								if(g_isMqttConnected == true)
+								{
+									MQTT_PublishSwitchState(TID_CP_BT_SUM, mySchedule_mesh[sch_mesh].bt_sum);
+								}								
+							}
 							BLE_Mesh_logInfoScheduleMesh();
 						}
 						break;
@@ -209,9 +260,31 @@ void mySheduleExecute(void* arg)
 						{
 							if (mySchedule_mesh[sch_mesh].weekday[timeLocal.tm_wday] == 1)
 							{
-								mySchedule_mesh[sch_mesh].no_repeat = true;
-								uartTouch_sendStateSum(mySchedule_mesh[sch_mesh].bt_sum);
-								uartTouch_updateButtonSum(mySchedule_mesh[sch_mesh].bt_sum);
+							uint8_t s_id = (mySchedule_mesh[sch_mesh].bt_sum >> 4) & 0x0F;
+							uint8_t s_state = mySchedule_mesh[sch_mesh].bt_sum & 0x0F;
+
+							if ((s_id & 0x01) == 0x01)  // Switch 1 được chọn
+							{
+								uint8_t relay_state;
+								if (s_state & 0x01)
+								{
+									relay_state = RELAY_OFF;
+								}
+								else
+								{
+									relay_state = RELAY_ON;
+								}
+								Touch_setRelay(RELAY_CTL, relay_state);
+								if (info_provision.state_gateway == NODE_NORMAL || info_provision.state_gateway == NODE_SUB_GATEWAY)
+								{
+									BLE_Mesh_sendOnOffUpdate(TID_UP_BT_SUM, mySchedule_mesh[sch_mesh].bt_sum, info_provision.adr_gateway);
+								}
+								if(g_isMqttConnected == true)
+								{
+									MQTT_PublishSwitchState(TID_CP_BT_SUM, mySchedule_mesh[sch_mesh].bt_sum);
+								}								
+							}
+								mySchedule_mesh[sch_mesh].no_repeat = true;;
 								BLE_Mesh_logInfoScheduleMesh();
 							}
 						}

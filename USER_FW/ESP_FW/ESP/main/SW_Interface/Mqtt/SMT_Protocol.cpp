@@ -30,7 +30,8 @@
 #include "WatchDog.h"
 #include "BLE_Mesh_flash.h"
 #include "BLE_Mesh_handler.h"
-#include "Touch.h"  // Để sử dụng Touch_setRelay và RELAY_CTL
+
+#include "Touch.h" 
 
 /*******************************************************************************
  * Definitions
@@ -70,6 +71,8 @@ extern uint16_t msp_mcu_firm;
 extern info_repeater_t info_repeater;
 extern ble_mesh_info_active info_active;
 extern ble_mesh_info_provision info_provision;
+
+extern uint8_t g_stateMode;
 
 /*******************************************************************************
  * Variables
@@ -804,7 +807,7 @@ void PROTO_processCmd(char *data)
 					}
 					else
 					{
-						log_info("Switch Control via WiFi: Switch id=%d, state=%d (no Mesh)", id, state);						
+						log_info("Switch Control via WiFi: Switch id=%d, state=%d (no Mesh)", id, state);
 						if (id == 1)
 						{
 							uint8_t relay_state;
@@ -819,6 +822,7 @@ void PROTO_processCmd(char *data)
 
 							Touch_setRelay(RELAY_CTL, relay_state);
 						}
+						// uartTouch_sendSwitchState(id, state, false);
 						MQTT_PublishSwitchState(id, state);
 					}
 				}
@@ -826,16 +830,27 @@ void PROTO_processCmd(char *data)
 		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_LOCK_TOUCH) == 0)
 		{
-			if (cJSON_HasObjectItem(msgObject,"d"))
+			if (cJSON_HasObjectItem(msgObject, "d"))
 			{
-				uartTouch_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				uint8_t lock_state = cJSON_GetObjectItem(msgObject,"d")->valueint;
+				// Cập nhật lock state thông qua Touch_sendLockTouch để đảm bảo logic nhất quán
+				Touch_sendLockTouch(lock_state);
+				// Lưu vào Flash
+				FlashHandler_saveLockTouchInStore();
+				// Publish lại lên MQTT để confirm
+				MQTT_PublishLockTouch(lock_state);
+				// Gửi lock state qua UART đến MCU touch
+				uartTouch_sendLockTouch(lock_state);
 			}
 		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_STATE_MODE) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))
 			{
-				uartTouch_sendStateMode(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				g_stateMode = cJSON_GetObjectItem(msgObject,"d")->valueint;
+				FlashHandler_saveStateModeInStore();
+				MQTT_PublishModeStart(g_stateMode);
+
 			}
 		}
 		// else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_LEARN) == 0)

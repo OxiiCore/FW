@@ -45,10 +45,6 @@ typedef enum
 #define LED_BLUE            GPIO_NUM_27  // SLED_B trên sơ đồ
 #define LED_SWITCH          GPIO_NUM_4   // LED_PWM trên sơ đồ
 
-// Relay pins theo sơ đồ nguyên lý:
-// MCU_RLY → ESP_IO12 (điều khiển relay qua flip-flop 4013B)
-// MCU_CL → ESP_IO22 (lock manual)
-// RLY_STATUS → ESP_IO23 (đọc trạng thái relay từ flip-flop)
 #define RELAY_CTL           GPIO_NUM_12  // MCU_RLY - tạo xung để toggle relay
 #define LOCK_MANUAL         GPIO_NUM_22  // MCU_CL - lock manual touch
 #define RELAY_STATUS        GPIO_NUM_23  // RLY_STATUS - đọc trạng thái relay
@@ -61,7 +57,7 @@ void Out_setLedChangeFade(uint8_t percent, uint16_t time_ms);
 void Out_setAllLed_RGB(uint8_t state);
 void Out_setLedColor(uint8_t color);
 
-void Out_setLedSwitch(uint8_t percent);
+void Out_setLedSwitch(int8_t percent);
 void Out_ledVoiceFade();
 void Out_ledWaitConnect();
 void Out_ledFailConnect();
@@ -83,9 +79,9 @@ void Restart_Switch(bool state);
 /* Relay control functions */
 void Out_setRelay(gpio_num_t gpio, uint8_t state);
 void Out_setLockManual(uint8_t state);
+void Out_ledHardReset();
+void Out_setLedSwitchFade(int8_t percent, uint32_t time);
 
-/* LED Switch control based on relay state */
-// void Out_updateLedSwitchByRelayState(uint8_t relay_state);
 
 }
 

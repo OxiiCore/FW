@@ -18,8 +18,8 @@ extern "C" {
 /* Exported types ------------------------------------------------------------*/
 typedef enum
 {
-    ALWAY_OFF = 0,
-    ALWAY_ON = 1,
+    ALWAY_ON = 0,
+    ALWAY_OFF = 1,
     RECOVER_STATE = 2,
 } mode_start_t;
 
@@ -34,8 +34,8 @@ typedef enum
 
 typedef enum
 {
-    RELAY_OFF = 0,
-    RELAY_ON = 1,
+    RELAY_ON = 0,
+    RELAY_OFF = 1,
 } state_relay_t;
 
 typedef enum

@@ -26,6 +26,9 @@ extern "C" {
 #define KEY_VOICE_SETTING       "voiceSetting"
 #define KEY_ACTIVE_VOICE        "act_voice"
 #define KEY_USER_ID             "userId"
+#define KEY_STATE_SWITCH        "stateSwitch"
+#define KEY_LOCK_TOUCH          "lockTouch"
+#define KEY_MODE_START          "stateMode"
 #define KEY_SWITCH_STATE        "switchState"
 
 /* Exported functions ------------------------------------------------------- */
@@ -58,7 +61,10 @@ bool FlashHandler_getJobCountDownInStore();
 bool FlashHandler_saveJobCountDownInStore();
 bool FlashHandler_getStateSwitchInStore();
 bool FlashHandler_saveStateSwitchInStore();
-
+bool FlashHandler_getLockTouchInStore();
+bool FlashHandler_saveLockTouchInStore();
+bool FlashHandler_saveStateModeInStore();
+bool FlashHandler_getStateModeInStore();
 }
 
 #endif /*__FLASH_HANDLER_H*/
