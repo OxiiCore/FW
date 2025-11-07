@@ -77,8 +77,8 @@
 #define TIME_REPORT_LIST_NODE 600000 /* 10 phút */
 #define TIME_REMOVE_STALE_NODE (30*60*1000) /* 30 phút */
 
-// #define AUTO_HARD_RESET_ON_BOOT
-// #define AUTO_HARD_RESET_DELAY_SEC 120  // Delay in seconds before auto hard reset (time to onboard)
+#define AUTO_HARD_RESET_ON_BOOT
+#define AUTO_HARD_RESET_DELAY_SEC 120  // Delay in seconds before auto hard reset (time to onboard)
 
 /*******************************************************************************
  * Extern Variables

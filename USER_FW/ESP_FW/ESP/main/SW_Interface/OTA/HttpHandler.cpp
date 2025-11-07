@@ -13,6 +13,9 @@
 #include "DateTime.h"
 #include "esp_http_client.h"
 #include "esp_tls.h"
+#ifdef CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+#include "esp_crt_bundle.h"
+#endif
 #include "MqttHandler.h"
 
 /*******************************************************************************
@@ -91,35 +94,51 @@ esp_err_t downloadCerificate_callback(esp_http_client_event_t *evt)
 }
 
 bool Http_downloadFileCertificate(char *linkFile)
-{  
-    printf("Link download cert: %s\n", linkFile,{
-        .url = linkFile,
-        .event_handler = downloadCerificate_callback,
-        .transport_type = HTTP_TRANSPORT_OVER_SSL,
-    });
+{
     bool result = false;
-    esp_http_client_config_t config = {
-        .url = linkFile,
-        .event_handler = downloadCerificate_callback,
-        .transport_type = HTTP_TRANSPORT_OVER_SSL,
-    };
+    
+    // ESP-IDF 5.2.3: Cấu hình TLS với certificate bundle support (nếu được enable)
+    esp_http_client_config_t config = {};
+    config.url = linkFile;
+    config.event_handler = downloadCerificate_callback;
+    config.transport_type = HTTP_TRANSPORT_OVER_SSL;
+    config.skip_cert_common_name_check = false;
+#ifdef CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+    config.crt_bundle_attach = esp_crt_bundle_attach;  // Sử dụng certificate bundle cho ESP-IDF 5.2.3
+#else
+    config.crt_bundle_attach = NULL;  // Không sử dụng certificate bundle nếu chưa được enable
+#endif
+    
     esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) 
+    {
+        log_error("Failed to initialize HTTP client");
+        return false;
+    }
 
     esp_err_t err = esp_http_client_perform(client);
     if (err == ESP_OK) 
     {
-        log_info("download ceritficate file Status = %d, content_length = %lld", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+        int status_code = esp_http_client_get_status_code(client);
+        int64_t content_length = esp_http_client_get_content_length(client);
+        log_info("download ceritficate file Status = %d, content_length = %lld", status_code, content_length);
+        
+        if (status_code == 200 || status_code == 201)
         {
             result = true;
             pMqttCertKey->cert[lenCert] = '\0';
             log_warning("download ceritficate file OK");
+        }
+        else
+        {
+            log_error("download ceritficate file failed with status code: %d", status_code);
         }
     } 
     else 
     {
         log_error("download ceritficate file failed: %s", esp_err_to_name(err));
     }
+    
     esp_http_client_cleanup(client);
 
     return result;
@@ -175,28 +194,49 @@ esp_err_t downloadCKey_callback(esp_http_client_event_t *evt)
 bool Http_downloadFileKeyMqtt(char *linkFile)
 {
     bool result = false;
-    esp_http_client_config_t config = {
-        .url = linkFile,
-        .event_handler = downloadCKey_callback,
-        .transport_type = HTTP_TRANSPORT_OVER_SSL,
-    };
+    
+    // ESP-IDF 5.2.3: Cấu hình TLS với certificate bundle support (nếu được enable)
+    esp_http_client_config_t config = {};
+    config.url = linkFile;
+    config.event_handler = downloadCKey_callback;
+    config.transport_type = HTTP_TRANSPORT_OVER_SSL;
+    config.skip_cert_common_name_check = false;
+#ifdef CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+    config.crt_bundle_attach = esp_crt_bundle_attach;  // Sử dụng certificate bundle cho ESP-IDF 5.2.3
+#else
+    config.crt_bundle_attach = NULL;  // Không sử dụng certificate bundle nếu chưa được enable
+#endif
+    
     esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) 
+    {
+        log_error("Failed to initialize HTTP client");
+        return false;
+    }
 
     esp_err_t err = esp_http_client_perform(client);
     if (err == ESP_OK) 
     {
-        log_info("download key file Status = %d, content_length = %lld", esp_http_client_get_status_code(client), esp_http_client_get_content_length(client));
-        if (esp_http_client_get_status_code(client) == 200 || esp_http_client_get_status_code(client) == 201)
+        int status_code = esp_http_client_get_status_code(client);
+        int64_t content_length = esp_http_client_get_content_length(client);
+        log_info("download key file Status = %d, content_length = %lld", status_code, content_length);
+        
+        if (status_code == 200 || status_code == 201)
         {
             result = true;
             pMqttCertKey->key[lenKey] = '\0';
             log_warning("download key file OK");
+        }
+        else
+        {
+            log_error("download key file failed with status code: %d", status_code);
         }
     } 
     else 
     {
         log_error("download key file failed: %s", esp_err_to_name(err));
     }
+    
     esp_http_client_cleanup(client);
     
     return result;
