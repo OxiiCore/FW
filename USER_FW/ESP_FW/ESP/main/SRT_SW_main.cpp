@@ -78,7 +78,7 @@
 #define TIME_REMOVE_STALE_NODE (30*60*1000) /* 30 phút */
 
 #define AUTO_HARD_RESET_ON_BOOT
-#define AUTO_HARD_RESET_DELAY_SEC 120  // Delay in seconds before auto hard reset (time to onboard)
+#define AUTO_HARD_RESET_DELAY_SEC 60  // Delay in seconds before auto hard reset (time to onboard)
 
 /*******************************************************************************
  * Extern Variables
@@ -760,8 +760,9 @@ static void app_taskMainCommon(void *arg_main)
         { /* Khối lệnh xử lý config wifi */
             // khi hard reset = true & wifi repeater = true & ble mesh = true & active voice = true -> không chạy config wifi
             // Voice feature removed - removed active_voice check
-            if ((isWifiCofg || info_repeater.checkFactoryDefault) &&            \
-                (!isHardReset && !info_repeater.check_wifiRepeater && !info_active.checkBleMesh)) // && !active_voice.is_active))
+            // Cho phép xử lý WiFi config trong chế độ hard reset để mobile có thể onboard
+            if ((isWifiCofg || info_repeater.checkFactoryDefault || isHardReset) &&            \
+                (!info_repeater.check_wifiRepeater && !info_active.checkBleMesh)) // && !active_voice.is_active))
             {
                 // sau khi nhận được new wifi cho phép retry connect liên tục để kết nối tới server cho tới khi time out
                 if (retryConnectWhenHaveNewWifi && check_userId) // check User ID,nếu false thì không cần retry connect
@@ -773,20 +774,20 @@ static void app_taskMainCommon(void *arg_main)
                         timeCountRetryConnect = xTaskGetTickCount();
                     }
                 }
-                // khi time out = 0,cho phép chạy scan wifi
+                // khi time out = 0,cho phép chạy scan wifi (cho phép trong chế độ hard reset)
                 if (timeOutConfigWifi_2min == 0)
                 {
                     Wifi_startConfigMode();
                     g_newInfoWifiPass = false;
                     timeOutConfigWifi_2min = xTaskGetTickCount();
                 }
-                // khi có list wifi,phát BLE truy cập cả 2 profiles A,B
+                // khi có list wifi,phát BLE truy cập cả 2 profiles A,B (cho phép trong chế độ hard reset)
                 if (g_haveWifiList)
                 {
                     BLE_startConfigMode();
                     g_haveWifiList = false;
                 }
-                // khi có new wifi call back wifi start connect
+                // khi có new wifi call back wifi start connect (cho phép trong chế độ hard reset)
                 if (g_haveNewSsid)
                 {
                     g_haveNewSsid = false;
@@ -794,7 +795,7 @@ static void app_taskMainCommon(void *arg_main)
                     Wifi_saveConfigWifiRepeater();
                     retryConnectWhenHaveNewWifi = true;
                 }
-                // kiểm tra xem mobile có gửi thông tin ssid,password hay không
+                // kiểm tra xem mobile có gửi thông tin ssid,password hay không (cho phép trong chế độ hard reset)
                 if (getInfoWifiMobileToEsp) 
                 {
                     if (timeOutConfigWifi_20s == 0) timeOutConfigWifi_20s = xTaskGetTickCount();
@@ -1048,7 +1049,6 @@ void app_main()
     Date_Time_Initialize();
     Schedule_Initialize(); 
     Application_Initialize();
-    BLE_startModeHardReset();
 
 
 #ifdef AUTO_HARD_RESET_ON_BOOT
