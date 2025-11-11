@@ -324,7 +324,7 @@ if(CONFIG_BT_ENABLED)
                     "esp_ble_mesh/api/core/include"
                     "esp_ble_mesh/api/models/include"
                     "esp_ble_mesh/api"
-					"C:/Cong_Viec/00-OXII-GITLAB/swt_SSK01-M2-V11_u_esp32/main/HW_Interface/BLE_Mesh")
+					"C:/Cong_Viec/FW_Things/FW_Things/USER_FW/ESP_FW/ESP/main/HW_Interface/BLE_Mesh")
 
         list(APPEND srcs "esp_ble_mesh/api/core/esp_ble_mesh_ble_api.c"
                     "esp_ble_mesh/api/core/esp_ble_mesh_common_api.c"

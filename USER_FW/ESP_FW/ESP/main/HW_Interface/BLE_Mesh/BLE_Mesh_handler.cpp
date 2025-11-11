@@ -245,13 +245,11 @@ static esp_ble_mesh_comp_t composition = {
     .elements = elements,
 };
 /* Disable OOB security for SILabs Android app */
-static esp_ble_mesh_prov_t provision = {};
-
-// Initialize provision structure
-void init_provision() {
-    // Note: esp_ble_mesh_prov_t structure may not have uuid field in ESP-IDF 5.2.3
-    // This function is kept for compatibility but may need adjustment based on actual structure
-}
+static esp_ble_mesh_prov_t provision = {
+    .uuid = device_uuid,
+    .output_size = 0,
+    .output_actions = 0,
+};
 
 /*******************************************************************************
  * Ble Mesh Smart Retry Structure
@@ -1379,7 +1377,7 @@ static bool BLE_Mesh_auto_config_bind_key(uint16_t app_index)
 static void BLE_Mesh_prov_complete(uint16_t net_idx, uint16_t addr, uint8_t flags, uint32_t iv_index)
 {
     log_info("net_idx: 0x%04x, addr: 0x%04x\n", net_idx, addr);
-    log_info("flags: 0x%02x, iv_index: 0x%08lx\n", flags, iv_index);
+    log_info("flags: 0x%02x, iv_index: 0x%08x\n", flags, iv_index);
     log_info("---------- provisioning complete ----------");
 
     primary_unicast_address = addr;
@@ -1394,6 +1392,7 @@ static void BLE_Mesh_prov_complete(uint16_t net_idx, uint16_t addr, uint8_t flag
             if (BLE_Mesh_checkNodeProvisioned()) 
             {
                 log_info("Progress Provisioning Ble Mesh Complete");
+                progress_provisioning = false;
                 BLE_Mesh_reportStateProvisioning(info_provision.netKey_string, info_provision.appKey_string, true);
             }
             else 
@@ -1430,6 +1429,17 @@ void BLE_Mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event, esp_ble_mesh_p
             break;
         case ESP_BLE_MESH_NODE_PROV_ENABLE_COMP_EVT:
             log_info("ESP_BLE_MESH_NODE_PROV_ENABLE_COMP_EVT, err_code %d", param->node_prov_enable_comp.err_code);
+            // Set lại device name sau khi enable provisioning để đảm bảo tên được broadcast đúng
+            if (param->node_prov_enable_comp.err_code == ESP_OK)
+            {
+                char name[35] = "SMT-", sub_name[10] = "";
+                strcat(name, g_product_Id);
+                if (BLE_Mesh_checkNodeProvisioned() == false) sprintf(sub_name, "-M2");
+                else sprintf(sub_name, "-%d", info_provision.element[SERVER]);
+                strncat(name, sub_name, strlen(sub_name));
+                log_info("Set BLE Mesh Node Name after enable: %s", name);
+                esp_ble_mesh_set_unprovisioned_device_name(name);
+            }
             break;
         case ESP_BLE_MESH_NODE_PROV_LINK_OPEN_EVT:
             log_info("ESP_BLE_MESH_NODE_PROV_LINK_OPEN_EVT, bearer %s", param->node_prov_link_open.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT");
@@ -1687,7 +1697,7 @@ void BLE_Mesh_smarthiz_special_cb(uint8_t *data, uint16_t dataLen)
  * Ble Mesh Init & Deinit
  ******************************************************************************/
 void BLE_Mesh_bluetoothInit()
-{
+{   printf("Init Bluetooth\n");
     esp_err_t ret;
     ESP_ERROR_CHECK(esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT));
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
@@ -1724,7 +1734,7 @@ void BLE_Mesh_bluetoothInit()
 }
 
 void BLE_Mesh_setDeviceUuid(uint8_t *dev_uuid)
-{
+{   printf("Set Device UUID\n");
     if (dev_uuid == NULL) 
     {
         log_error("%s, Invalid device uuid", __func__);
@@ -1771,7 +1781,7 @@ void BLE_Mesh_initModel()
 }
 
 void BLE_Mesh_init()
-{
+{   printf("Init Ble Mesh\n");
     if (ble_inited) 
     {
         log_info("Ble Inited, Return...");
@@ -1841,7 +1851,7 @@ void BLE_Mesh_init()
 }
 
 void BLE_Mesh_start()
-{
+{   printf("Start Ble Mesh\n");
     if (!bleMesh_inited)
     {
         BLE_Mesh_init();
@@ -1866,7 +1876,7 @@ void BLE_Mesh_startControlMode()
 
 void BLE_Mesh_releaseBleMesh()
 {
-    if (bleMesh_inited) 
+    if (bleMesh_inited)  // Nếu đã init ble mesh mới tiến hành release
     {
         esp_bluedroid_disable();
         esp_bluedroid_deinit();
