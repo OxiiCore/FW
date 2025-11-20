@@ -317,16 +317,21 @@ static void send_add_key_from_mqtt_task(void *pvParameters)
     uint8_t enable_status = 1;  // 1=Enabled
     uint8_t duress_flag = 0;  // 0=normal
     
+    // Convert timestamp: TRỪ đi TIME_EPOCH_BASE khi gửi đến khóa
+    // Sử dụng hàm convert có sẵn trong BLE_lock_client
+    uint32_t valid_from_device = (valid_from_mqtt > 0) ? BLE_LockClient_convertTimestamp(valid_from_mqtt) : 0;
+    uint32_t valid_to_device = (valid_to_mqtt > 0) ? BLE_LockClient_convertTimestamp(valid_to_mqtt) : 0;
+    
     log_info("Sending add password command from MQTT (0x0D):");
     log_info("  Password: %s (len=6)", password_from_mqtt);
     log_info("  KeyID: 0x%08" PRIx32, key_id);
-    log_info("  ValidFrom: %" PRIu32, valid_from_mqtt);
-    log_info("  ValidTo: %" PRIu32, valid_to_mqtt);
+    log_info("  ValidFrom: %" PRIu32 " (Unix) -> %" PRIu32 " (deviceTime)", valid_from_mqtt, valid_from_device);
+    log_info("  ValidTo: %" PRIu32 " (Unix) -> %" PRIu32 " (deviceTime)", valid_to_mqtt, valid_to_device);
     
     // Dùng CMD 0x0D (CMD_ADD_PASSWORD) giống app
     esp_err_t ret = BLE_LockClient_cmdAddPassword(
         key_id, key_permission, enable_status, duress_flag,
-        valid_from_mqtt, valid_to_mqtt, password_from_mqtt, 6
+        valid_from_device, valid_to_device, password_from_mqtt, 6
     );
     
     if (ret != ESP_OK) {

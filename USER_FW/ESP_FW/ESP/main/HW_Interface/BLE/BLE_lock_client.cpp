@@ -1339,11 +1339,13 @@ esp_err_t BLE_LockClient_cmdHeartbeat(void)
 
 esp_err_t BLE_LockClient_cmdSyncTime(uint32_t timestamp)
 {
+    // Convert timestamp: TRỪ đi TIME_EPOCH_BASE khi gửi đến khóa
+    uint32_t converted_time = BLE_LockClient_convertTimestamp(timestamp);
     uint8_t params[4];
-    params[0] = (timestamp >> 24) & 0xFF;
-    params[1] = (timestamp >> 16) & 0xFF;
-    params[2] = (timestamp >> 8) & 0xFF;
-    params[3] = timestamp & 0xFF;
+    params[0] = (converted_time >> 24) & 0xFF;
+    params[1] = (converted_time >> 16) & 0xFF;
+    params[2] = (converted_time >> 8) & 0xFF;
+    params[3] = converted_time & 0xFF;
     return send_command(CMD_SYNC_TIME, params, 4);
 }
 
