@@ -31,6 +31,12 @@
 #include "WatchDog.h"
 #include "BLE_Mesh_flash.h"
 #include "BLE_Mesh_handler.h"
+#include "BLE_lock_client.h"
+
+// Forward declaration for lock control function
+extern "C" {
+    void trigger_lock_control_from_wswitch(uint8_t state);
+}
 
 /*******************************************************************************
  * Definitions
@@ -800,6 +806,15 @@ void PROTO_processCmd(char *data)
 				}
 				else 
 				{
+					// Tất cả các switch ID 1-4 đều điều khiển khóa khi state=1
+					// Vừa điều khiển khóa, vừa gửi lệnh switch như bình thường
+					if (id >= 1 && id <= 4 && state == 1) {
+						// Điều khiển khóa
+						log_info("W_SWITCH: Lock control from switch id=%d, state=%d", id, state);
+						trigger_lock_control_from_wswitch(state);
+					}
+					
+					// Vẫn gửi lệnh switch như bình thường (qua Mesh hoặc WiFi)
 					if (hasMeshGateway)
 					{
 						log_info("Switch Control via Mesh: Switch id=%d, state=%d", id, state);

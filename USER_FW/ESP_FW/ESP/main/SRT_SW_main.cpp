@@ -192,6 +192,7 @@ uint32_t intervalSendAliveMesh = 0;
 static bool lock_connecting = false;
 static bool lock_connected = false;
 static bool unlock_command_sent = false;  // Flag để đảm bảo chỉ gửi unlock command một lần
+static bool unlock_requested_from_wswitch = false;  // Flag để biết unlock được yêu cầu từ W_SWITCH
 
 /*******************************************************************************
  * BLE Lock Client Task Functions
@@ -412,21 +413,30 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 log_info("    Session key received - ready to send commands");
                 if (!unlock_command_sent) {
                     unlock_command_sent = true;
-                    log_info("    Sending volume/lang command first, then add key command...");
                     
-                    // Gửi lệnh thiết lập âm lượng và ngôn ngữ
-                    // Tăng stack size lên 4096 để tránh stack overflow
-                    // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
-                    // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
-                    // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
-                    // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-                    xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
+                    // Kiểm tra xem có được trigger từ W_SWITCH không
+                    if (unlock_requested_from_wswitch) {
+                        log_info("    Unlock requested from W_SWITCH - sending unlock command...");
+                        unlock_requested_from_wswitch = false;  // Reset flag
+                        xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+                    } else {
+                        log_info("    Sending volume/lang command first, then add key command...");
+                        
+                        // Gửi lệnh thiết lập âm lượng và ngôn ngữ
+                        // Tăng stack size lên 4096 để tránh stack overflow
+                        // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
+                        // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
+                        // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
+                        // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+                        xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
+                    }
             
                 } else {
                     log_warning("    Commands already sent, skipping duplicate request");
                 }
             } else {
                 log_error("    Connect command: FAILED (error %d)", result);
+                unlock_requested_from_wswitch = false;  // Reset flag nếu connect failed
             }
             break;
             
@@ -1008,6 +1018,97 @@ static void app_bleScanResultHandler(esp_ble_gap_cb_param_t *scan_result)
     }
 }
 #endif
+
+/*******************************************************************************
+ * BLE Lock Control from W_SWITCH
+ * Hàm này được gọi từ SMT_Protocol khi nhận W_SWITCH để điều khiển khóa
+ ******************************************************************************/
+
+// Task để đợi kết nối và gửi lệnh unlock khi nhận W_SWITCH
+static void wait_lock_connect_and_unlock_task(void *pvParameters)
+{
+    log_info("Waiting for lock connection (triggered by W_SWITCH)...");
+    
+    // Đợi tối đa 30 giây để kết nối
+    uint32_t waitStartTime = xTaskGetTickCount();
+    const uint32_t maxWaitTime = 30000 / portTICK_PERIOD_MS;
+    
+    while (xTaskGetTickCount() - waitStartTime < maxWaitTime) {
+        if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
+            log_info("Lock connected! Sending unlock command...");
+            vTaskDelay(2000 / portTICK_PERIOD_MS);  // Đợi connection ổn định
+            
+            unlock_command_sent = false;  // Reset để có thể gửi
+            xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+            vTaskDelete(NULL);
+            return;
+        }
+        vTaskDelay(500 / portTICK_PERIOD_MS);
+    }
+    
+    log_error("Timeout waiting for lock connection (W_SWITCH trigger)");
+    vTaskDelete(NULL);
+}
+
+extern "C" {
+    void trigger_lock_control_from_wswitch(uint8_t state);
+}
+
+void trigger_lock_control_from_wswitch(uint8_t state)
+{
+    log_info("*** W_SWITCH received - Triggering lock control (state=%d) ***", state);
+    
+    // Nếu state = 0, không làm gì (tắt)
+    // Nếu state = 1, mở khóa
+    if (state == 0) {
+        log_info("W_SWITCH state=0 (OFF), no action needed");
+        unlock_requested_from_wswitch = false;  // Reset flag
+        return;
+    }
+    
+    // Set flag để biết unlock được yêu cầu từ W_SWITCH
+    unlock_requested_from_wswitch = true;
+    
+    // Kiểm tra trạng thái kết nối
+    ble_lock_state_t current_state = BLE_LockClient_getState();
+    
+    if (current_state == BLE_LOCK_STATE_CONNECTED) {
+        // Đã kết nối, gửi lệnh unlock ngay
+        log_info("Lock already connected, sending unlock command...");
+        unlock_command_sent = false;  // Reset để có thể gửi lại
+        xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+    } else if (current_state == BLE_LOCK_STATE_DISCONNECTED && !lock_connecting) {
+        // Chưa kết nối, cần scan và kết nối trước
+        log_info("Lock not connected, starting scan to find and connect...");
+        
+        // Reset flags
+        lock_connecting = false;
+        lock_connected = false;
+        unlock_command_sent = false;
+        
+        // Start scanning để tìm lock
+        if (!BLE_isScanning()) {
+            BLE_startScanning(10);  // Scan 10 giây
+            log_info("BLE scan started, waiting for lock to be found...");
+        } else {
+            log_info("BLE scan already in progress, waiting for lock...");
+        }
+        
+        // Tạo task để đợi kết nối và gửi lệnh unlock
+        // Khi kết nối thành công, lock_response_callback sẽ kiểm tra unlock_requested_from_wswitch
+        // và gửi unlock command thay vì add_local_key
+        xTaskCreate(wait_lock_connect_and_unlock_task, "wait_lock_connect", 4096, NULL, 3, NULL);
+        
+    } else if (lock_connecting) {
+        log_info("Lock connection in progress, will send unlock command after connection");
+        unlock_command_sent = false;  // Reset để gửi sau khi kết nối
+        // Khi kết nối thành công, lock_response_callback sẽ kiểm tra unlock_requested_from_wswitch
+        // và gửi unlock command
+    } else {
+        log_warning("Lock in unknown state: %d", current_state);
+        unlock_requested_from_wswitch = false;  // Reset flag nếu state không hợp lệ
+    }
+}
 
 /*******************************************************************************
  * BLE Scanning Task
