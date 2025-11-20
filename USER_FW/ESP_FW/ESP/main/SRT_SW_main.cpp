@@ -43,6 +43,7 @@
 #include <inttypes.h>
 #include <string.h>
 #include <stdlib.h>
+#include "cJSON.h"
 
 /*******************************************************************************
  * Definitions
@@ -193,6 +194,12 @@ static bool lock_connecting = false;
 static bool lock_connected = false;
 static bool unlock_command_sent = false;  // Flag để đảm bảo chỉ gửi unlock command một lần
 static bool unlock_requested_from_wswitch = false;  // Flag để biết unlock được yêu cầu từ W_SWITCH
+static bool add_key_requested_from_mqtt = false;  // Flag để biết add key được yêu cầu từ MQTT
+
+// Password from MQTT f_cronjob_setting
+static char password_from_mqtt[7] = {0};  // 6 digits + null terminator
+static uint32_t valid_from_mqtt = 0;
+static uint32_t valid_to_mqtt = 0;
 
 /*******************************************************************************
  * BLE Lock Client Task Functions
@@ -275,6 +282,62 @@ static void send_add_key_command_task(void *pvParameters)
         // Timeout 10 giây để đảm bảo không miss response
         vTaskDelay(10000 / portTICK_PERIOD_MS);
         log_info("Add key command: Process completed");
+    }
+    
+    // Task tự xóa sau khi hoàn thành
+    vTaskDelete(NULL);
+}
+
+// Task để gửi lệnh add key với password từ MQTT
+static void send_add_key_from_mqtt_task(void *pvParameters)
+{
+    // Đợi đủ lâu để đảm bảo:
+    // 1. Connection ổn định
+    // 2. Session_key đã được lưu từ response CMD_CONNECT
+    // 3. BLE stack đã sẵn sàng nhận notification
+    vTaskDelay(2000 / portTICK_PERIOD_MS);
+    
+    // Kiểm tra xem đã kết nối chưa
+    if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
+        log_error("Lock not connected, cannot send add key command from MQTT");
+        vTaskDelete(NULL);
+        return;
+    }
+    
+    // Kiểm tra password đã được set chưa
+    if (strlen(password_from_mqtt) != 6) {
+        log_error("Invalid password from MQTT: length=%d (must be 6)", strlen(password_from_mqtt));
+        vTaskDelete(NULL);
+        return;
+    }
+    
+    // KeyID random với bit cao nhất được set (đảm bảo KeyID lớn, ít duplicate hơn)
+    uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Key ID random lớn (bit 31 = 1)
+    uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
+    uint8_t enable_status = 1;  // 1=Enabled
+    uint8_t duress_flag = 0;  // 0=normal
+    
+    log_info("Sending add password command from MQTT (0x0D):");
+    log_info("  Password: %s (len=6)", password_from_mqtt);
+    log_info("  KeyID: 0x%08" PRIx32, key_id);
+    log_info("  ValidFrom: %" PRIu32, valid_from_mqtt);
+    log_info("  ValidTo: %" PRIu32, valid_to_mqtt);
+    
+    // Dùng CMD 0x0D (CMD_ADD_PASSWORD) giống app
+    esp_err_t ret = BLE_LockClient_cmdAddPassword(
+        key_id, key_permission, enable_status, duress_flag,
+        valid_from_mqtt, valid_to_mqtt, password_from_mqtt, 6
+    );
+    
+    if (ret != ESP_OK) {
+        log_error("Failed to send add key command from MQTT: %s", esp_err_to_name(ret));
+    } else {
+        log_info("Add password command from MQTT (0x0D) sent successfully, waiting for response...");
+        
+        // Đợi response (theo tài liệu, lệnh 0x0D có phản hồi)
+        // Timeout 10 giây để đảm bảo không miss response
+        vTaskDelay(10000 / portTICK_PERIOD_MS);
+        log_info("Add key command from MQTT: Process completed");
     }
     
     // Task tự xóa sau khi hoàn thành
@@ -414,21 +477,25 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 if (!unlock_command_sent) {
                     unlock_command_sent = true;
                     
+                    // Kiểm tra xem có yêu cầu add key từ MQTT không
+                    if (add_key_requested_from_mqtt) {
+                        log_info("    Add key requested from MQTT - sending add key command...");
+                        add_key_requested_from_mqtt = false;  // Reset flag
+                        xTaskCreate(send_add_key_from_mqtt_task, "send_add_key_mqtt", 4096, NULL, 5, NULL);
+                    }
                     // Kiểm tra xem có được trigger từ W_SWITCH không
-                    if (unlock_requested_from_wswitch) {
+                    else if (unlock_requested_from_wswitch) {
                         log_info("    Unlock requested from W_SWITCH - sending unlock command...");
                         unlock_requested_from_wswitch = false;  // Reset flag
                         xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
                     } else {
-                        log_info("    Sending volume/lang command first, then add key command...");
-                        
                         // Gửi lệnh thiết lập âm lượng và ngôn ngữ
                         // Tăng stack size lên 4096 để tránh stack overflow
                         // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
                         // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
                         // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
-                        // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-                        xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
+                        xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+                        // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
                     }
             
                 } else {
@@ -1052,6 +1119,313 @@ static void wait_lock_connect_and_unlock_task(void *pvParameters)
 
 extern "C" {
     void trigger_lock_control_from_wswitch(uint8_t state);
+    void handle_f_cronjob_setting(cJSON *json_data);
+}
+
+// Hàm parse PASS string: "234534,0,0" hoặc "234534,17888777,17888788"
+// Format: "password,valid_from,valid_to"
+static bool parse_pass_string(const char *pass_str, char *password, uint32_t *valid_from, uint32_t *valid_to)
+{
+    if (pass_str == NULL || password == NULL || valid_from == NULL || valid_to == NULL) {
+        log_error("parse_pass_string: Invalid parameters");
+        return false;
+    }
+    
+    // Copy string để parse (strtok sẽ modify string)
+    char *pass_copy = (char *)malloc(strlen(pass_str) + 1);
+    if (pass_copy == NULL) {
+        log_error("parse_pass_string: malloc failed");
+        return false;
+    }
+    strcpy(pass_copy, pass_str);
+    
+    // Parse password (6 ký tự đầu)
+    char *token = strtok(pass_copy, ",");
+    if (token == NULL || strlen(token) != 6) {
+        log_error("parse_pass_string: Invalid password format (must be 6 digits)");
+        free(pass_copy);
+        return false;
+    }
+    
+    // Validate password chỉ chứa số
+    for (int i = 0; i < 6; i++) {
+        if (token[i] < '0' || token[i] > '9') {
+            log_error("parse_pass_string: Password must contain only digits");
+            free(pass_copy);
+            return false;
+        }
+    }
+    
+    strncpy(password, token, 6);
+    password[6] = '\0';
+    
+    // Parse valid_from
+    token = strtok(NULL, ",");
+    if (token == NULL) {
+        log_error("parse_pass_string: Missing valid_from");
+        free(pass_copy);
+        return false;
+    }
+    uint64_t valid_from_raw = strtoull(token, NULL, 10);
+    // Nếu timestamp > 2^31 (2147483648), có thể là milliseconds, convert sang seconds
+    if (valid_from_raw > 2147483648ULL) {
+        *valid_from = (uint32_t)(valid_from_raw / 1000);
+        log_info("parse_pass_string: valid_from converted from milliseconds: %llu -> %" PRIu32, 
+                 valid_from_raw, *valid_from);
+    } else {
+        *valid_from = (uint32_t)valid_from_raw;
+    }
+    
+    // Parse valid_to
+    token = strtok(NULL, ",");
+    if (token == NULL) {
+        log_error("parse_pass_string: Missing valid_to");
+        free(pass_copy);
+        return false;
+    }
+    uint64_t valid_to_raw = strtoull(token, NULL, 10);
+    // Nếu timestamp > 2^31 (2147483648), có thể là milliseconds, convert sang seconds
+    if (valid_to_raw > 2147483648ULL) {
+        *valid_to = (uint32_t)(valid_to_raw / 1000);
+        log_info("parse_pass_string: valid_to converted from milliseconds: %llu -> %" PRIu32, 
+                 valid_to_raw, *valid_to);
+    } else {
+        *valid_to = (uint32_t)valid_to_raw;
+    }
+    
+    free(pass_copy);
+    
+    log_info("parse_pass_string: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
+             password, *valid_from, *valid_to);
+    return true;
+}
+
+// Hàm xử lý CARD command: thêm/xóa card
+static void handle_card_command(cJSON *json_data)
+{
+    if (json_data == NULL) {
+        log_error("handle_card_command: json_data is NULL");
+        return;
+    }
+    
+    log_info("*** CARD command received ***");
+    
+    // Parse CARD: "1" hoặc 1 để thêm, "0" hoặc 0 để xóa
+    cJSON *card_item = cJSON_GetObjectItem(json_data, "CARD");
+    int card_action = 0;  // 0 = xóa, 1 = thêm
+    
+    if (card_item != NULL) {
+        if (cJSON_IsNumber(card_item)) {
+            card_action = card_item->valueint;
+        } else if (cJSON_IsString(card_item)) {
+            card_action = (strcmp(card_item->valuestring, "1") == 0) ? 1 : 0;
+        }
+        log_info("CARD: %d (%s)", card_action, card_action == 1 ? "ADD" : "DELETE");
+    } else {
+        log_warning("CARD field not found, defaulting to 0 (DELETE)");
+    }
+    
+    if (card_action == 1) {
+        // Thêm card - sử dụng send_add_local_key_task với KEY_TYPE_CARD
+        log_info("Adding card to lock...");
+        
+        ble_lock_state_t current_state = BLE_LockClient_getState();
+        
+        if (current_state == BLE_LOCK_STATE_CONNECTED) {
+            log_info("Lock already connected, sending add local key (card) command...");
+            xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
+        } else if (current_state == BLE_LOCK_STATE_DISCONNECTED && !lock_connecting) {
+            log_info("Lock not connected, starting scan to find and connect...");
+            lock_connecting = false;
+            lock_connected = false;
+            unlock_command_sent = false;
+            
+            if (!BLE_isScanning()) {
+                BLE_startScanning(10);
+                log_info("BLE scan started, waiting for lock to be found...");
+            }
+            // Khi kết nối thành công, sẽ gửi add_local_key (default behavior)
+        } else if (lock_connecting) {
+            log_info("Lock connection in progress, will send add card command after connection");
+        } else {
+            log_warning("Lock in unknown state: %d, cannot add card", current_state);
+        }
+    } else {
+        log_info("DELETE card action (CARD=0) - Not implemented yet");
+        // TODO: Implement delete key command
+    }
+}
+
+// Hàm xử lý PASS command: thêm password
+static void handle_pass_command(cJSON *json_data)
+{
+    if (json_data == NULL) {
+        log_error("handle_pass_command: json_data is NULL");
+        return;
+    }
+    
+    log_info("*** PASS command received ***");
+    
+    // Parse PASS: "252525,0,0" hoặc "363636,1763623320000,1763623800000"
+    cJSON *pass_item = cJSON_GetObjectItem(json_data, "PASS");
+    if (pass_item == NULL || !cJSON_IsString(pass_item)) {
+        log_error("PASS field not found or invalid");
+        return;
+    }
+    
+    const char *pass_str = pass_item->valuestring;
+    log_info("PASS string: %s", pass_str);
+    
+    // Parse PASS string
+    if (!parse_pass_string(pass_str, password_from_mqtt, &valid_from_mqtt, &valid_to_mqtt)) {
+        log_error("Failed to parse PASS string");
+        return;
+    }
+    
+    log_info("Adding password: %s (ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32 ")", 
+             password_from_mqtt, valid_from_mqtt, valid_to_mqtt);
+    
+    // Kiểm tra trạng thái kết nối
+    ble_lock_state_t current_state = BLE_LockClient_getState();
+    
+    if (current_state == BLE_LOCK_STATE_CONNECTED) {
+        // Đã kết nối, gửi lệnh add key ngay
+        log_info("Lock already connected, sending add key command...");
+        add_key_requested_from_mqtt = false;  // Reset flag (không cần vì đã kết nối)
+        xTaskCreate(send_add_key_from_mqtt_task, "send_add_key_mqtt", 4096, NULL, 5, NULL);
+    } else if (current_state == BLE_LOCK_STATE_DISCONNECTED && !lock_connecting) {
+        // Chưa kết nối, cần scan và kết nối trước
+        log_info("Lock not connected, starting scan to find and connect...");
+        
+        // Set flag để khi kết nối thành công, lock_response_callback sẽ gửi add key
+        add_key_requested_from_mqtt = true;
+        
+        // Reset flags
+        lock_connecting = false;
+        lock_connected = false;
+        unlock_command_sent = false;  // Reset để có thể gửi command sau khi kết nối
+        
+        // Start scanning để tìm lock
+        if (!BLE_isScanning()) {
+            BLE_startScanning(10);  // Scan 10 giây
+            log_info("BLE scan started, waiting for lock to be found...");
+        } else {
+            log_info("BLE scan already in progress, waiting for lock...");
+        }
+        
+        // Khi kết nối thành công, lock_response_callback sẽ kiểm tra add_key_requested_from_mqtt
+        // và gửi add key command thay vì add_local_key
+    } else if (lock_connecting) {
+        log_info("Lock connection in progress, will send add key command after connection");
+        // Set flag để khi kết nối thành công, lock_response_callback sẽ gửi add key
+        add_key_requested_from_mqtt = true;
+        unlock_command_sent = false;  // Reset để có thể gửi command sau khi kết nối
+    } else {
+        log_warning("Lock in unknown state: %d, cannot add key", current_state);
+        add_key_requested_from_mqtt = false;  // Reset flag nếu state không hợp lệ
+    }
+}
+
+// Hàm xử lý UNLOCK command: mở khóa
+static void handle_unlock_command(cJSON *json_data)
+{
+    if (json_data == NULL) {
+        log_error("handle_unlock_command: json_data is NULL");
+        return;
+    }
+    
+    log_info("*** UNLOCK command received ***");
+    
+    // Parse UNLOCK: "1" hoặc 1 để mở, "0" hoặc 0 để đóng
+    cJSON *unlock_item = cJSON_GetObjectItem(json_data, "UNLOCK");
+    int unlock_action = 0;  // 0 = đóng, 1 = mở
+    
+    if (unlock_item != NULL) {
+        if (cJSON_IsNumber(unlock_item)) {
+            unlock_action = unlock_item->valueint;
+        } else if (cJSON_IsString(unlock_item)) {
+            unlock_action = (strcmp(unlock_item->valuestring, "1") == 0) ? 1 : 0;
+        }
+        log_info("UNLOCK: %d (%s)", unlock_action, unlock_action == 1 ? "OPEN" : "CLOSE");
+    } else {
+        log_warning("UNLOCK field not found, defaulting to 0 (CLOSE)");
+    }
+    
+    if (unlock_action == 1) {
+        // Mở khóa
+        log_info("UNLOCK=1, triggering unlock...");
+        trigger_lock_control_from_wswitch(1);
+    } else {
+        // Đóng khóa (UNLOCK = 0)
+        log_info("UNLOCK=0, no unlock action");
+    }
+}
+
+// Hàm xử lý f_cronjob_setting từ MQTT - format mới: {"d":{"total":0,"sch":[{"e":1,"j":"{...}"}]}}
+void handle_f_cronjob_setting(cJSON *json_data)
+{
+    if (json_data == NULL) {
+        log_error("handle_f_cronjob_setting: json_data is NULL");
+        return;
+    }
+    
+    log_info("*** f_cronjob_setting received ***");
+    
+    // Kiểm tra format mới: có "sch" array
+    cJSON *sch_array = cJSON_GetObjectItem(json_data, "sch");
+    if (sch_array != NULL && cJSON_IsArray(sch_array)) {
+        // Format mới: parse từng item trong sch array
+        int sch_size = cJSON_GetArraySize(sch_array);
+        log_info("Found %d schedule items", sch_size);
+        
+        for (int i = 0; i < sch_size; i++) {
+            cJSON *sch_item = cJSON_GetArrayItem(sch_array, i);
+            if (sch_item == NULL) continue;
+            
+            // Lấy field "j" chứa JSON string
+            cJSON *j_item = cJSON_GetObjectItem(sch_item, "j");
+            if (j_item == NULL || !cJSON_IsString(j_item)) {
+                log_warning("Schedule item %d: 'j' field not found or invalid", i);
+                continue;
+            }
+            
+            const char *json_str = j_item->valuestring;
+            log_info("Schedule item %d: JSON string: %s", i, json_str);
+            
+            // Parse JSON string
+            cJSON *command_json = cJSON_Parse(json_str);
+            if (command_json == NULL) {
+                log_error("Failed to parse JSON string: %s", json_str);
+                continue;
+            }
+            
+            // Kiểm tra loại command
+            if (cJSON_HasObjectItem(command_json, "CARD")) {
+                handle_card_command(command_json);
+            } else if (cJSON_HasObjectItem(command_json, "PASS")) {
+                handle_pass_command(command_json);
+            } else if (cJSON_HasObjectItem(command_json, "UNLOCK")) {
+                handle_unlock_command(command_json);
+            } else {
+                log_warning("Unknown command in schedule item %d", i);
+            }
+            
+            cJSON_Delete(command_json);
+        }
+    } else {
+        // Format cũ: trực tiếp có CARD, PASS, UnLock
+        log_info("Using old format (direct CARD/PASS/UnLock)");
+        
+        if (cJSON_HasObjectItem(json_data, "CARD")) {
+            handle_card_command(json_data);
+        }
+        if (cJSON_HasObjectItem(json_data, "PASS")) {
+            handle_pass_command(json_data);
+        }
+        if (cJSON_HasObjectItem(json_data, "UnLock") || cJSON_HasObjectItem(json_data, "UNLOCK")) {
+            handle_unlock_command(json_data);
+        }
+    }
 }
 
 void trigger_lock_control_from_wswitch(uint8_t state)

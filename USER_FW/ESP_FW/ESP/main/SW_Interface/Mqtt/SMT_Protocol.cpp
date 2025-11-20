@@ -36,6 +36,7 @@
 // Forward declaration for lock control function
 extern "C" {
     void trigger_lock_control_from_wswitch(uint8_t state);
+    void handle_f_cronjob_setting(cJSON *json_data);
 }
 
 /*******************************************************************************
@@ -859,18 +860,34 @@ void PROTO_processCmd(char *data)
 		// 	if (checIrSendCommand()) goto deleteMsgObject;
 		// 	remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
 		// }
-		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
-		// {
-		// 	if (cJSON_HasObjectItem(msgObject,"d"))
-		// 	{
-		// 		cJSON* cronJobList = cJSON_GetObjectItem(msgObject,"d");
-		// 		if (myCronJob_getJobCallback(cronJobList) == true)
-		// 		{
-		// 			myCronJob_reportAllJob();
-		// 		}
-		// 		else PROTO_getCronJob(0);
-		// 	}
-		// }
+		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
+		{
+			if (cJSON_HasObjectItem(msgObject,"d"))
+			{
+				cJSON* cronJobData = cJSON_GetObjectItem(msgObject,"d");
+				
+				// Kiểm tra xem có phải là lock control command không
+				// Format mới: có "sch" array với các JSON string trong "j"
+				// Format cũ: có trực tiếp CARD, PASS, UnLock
+				if (cJSON_HasObjectItem(cronJobData, "sch") || 
+				    cJSON_HasObjectItem(cronJobData, "CARD") || 
+				    cJSON_HasObjectItem(cronJobData, "PASS") || 
+				    cJSON_HasObjectItem(cronJobData, "UnLock") ||
+				    cJSON_HasObjectItem(cronJobData, "UNLOCK")) {
+					// Đây là lock control command từ f_cronjob_setting
+					log_info("f_cronjob_setting: Lock control command received");
+					handle_f_cronjob_setting(cronJobData);
+				} else {
+					// Đây là cronjob setting thông thường
+					cJSON* cronJobList = cronJobData;
+					if (myCronJob_getJobCallback(cronJobList) == true)
+					{
+						myCronJob_reportAllJob();
+					}
+					else PROTO_getCronJob(0);
+				}
+			}
+		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], BLE_MESH_F_CRONJOB_SETTING) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))
