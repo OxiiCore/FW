@@ -499,7 +499,7 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
                         // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
                         // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
-                        xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+                        // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
                         // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
                     }
             
