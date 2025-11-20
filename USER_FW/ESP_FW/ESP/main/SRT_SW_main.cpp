@@ -1940,6 +1940,26 @@ static void Application_Initialize()
     xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 6144, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
     xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 3072, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
     
+    // Đảm bảo BLE được khởi tạo trước khi khởi tạo BLE Lock Client
+    // BLE Lock Client cần BLE thông thường để scan và kết nối, ngay cả khi BLE Mesh đang được sử dụng
+    if (!BLE_isInitialized()) {
+        log_info("BLE not initialized yet, initializing BLE for Lock Client...");
+        // Gọi BLE_init() trực tiếp - nó sẽ kiểm tra bleMesh_inited và return nếu đã có
+        // Nhưng nếu BLE Mesh chưa khởi tạo BLE, thì BLE_init() sẽ khởi tạo
+        BLE_init();
+        
+        // Nếu vẫn chưa được khởi tạo (có thể do BLE Mesh đã khởi tạo nhưng không set ble_inited),
+        // thì đợi một chút để BLE Mesh hoàn thành khởi tạo
+        if (!BLE_isInitialized()) {
+            log_warning("BLE still not initialized, waiting for BLE Mesh initialization...");
+            uint32_t waitStartTime = xTaskGetTickCount();
+            const uint32_t maxWaitTime = 5000 / portTICK_PERIOD_MS;  // Tối đa 5 giây
+            while (!BLE_isInitialized() && (xTaskGetTickCount() - waitStartTime < maxWaitTime)) {
+                vTaskDelay(200 / portTICK_PERIOD_MS);
+            }
+        }
+    }
+    
     // Khởi tạo BLE Lock Client
     esp_err_t ret = BLE_LockClient_init();
     if (ret == ESP_OK) {

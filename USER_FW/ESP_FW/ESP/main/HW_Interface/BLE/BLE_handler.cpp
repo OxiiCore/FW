@@ -267,7 +267,7 @@ static esp_ble_scan_params_t ble_scan_params = {
     .scan_filter_policy     = BLE_SCAN_FILTER_ALLOW_ALL,
     .scan_interval          = 0x50,  // 0.5s
     .scan_window            = 0x30,  // 0.3s
-    .scan_duplicate         = BLE_SCAN_DUPLICATE_DISABLE,
+    .scan_duplicate         = BLE_SCAN_DUPLICATE_ENABLE,  // Enable duplicate filtering to reduce memory usage
 };
 
 /*******************************************************************************
@@ -326,6 +326,17 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
             switch (scan_result->scan_rst.search_evt) {
                 case ESP_GAP_SEARCH_INQ_RES_EVT:
                 {
+                    // Early filtering to reduce memory usage:
+                    // 1. Filter by RSSI (only process devices with reasonable signal strength)
+                    // 2. Call callback for all devices with good RSSI - let callback decide what to do
+                    //    (callback will filter by MAC address or other criteria)
+                    
+                    // First, quick RSSI check (reject very weak signals early)
+                    if (scan_result->scan_rst.rssi < -100) {
+                        // Signal too weak, skip processing to save memory
+                        break;
+                    }
+                    
                     // Parse advertising data to check for service UUID 0xFFF0 (BLE Lock)
                     bool is_lock_device = false;
                     if (scan_result->scan_rst.adv_data_len > 0) {
@@ -335,7 +346,7 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
                         );
                     }
                     
-                    // Log thiết bị khóa (có service UUID 0xFFF0) - giảm RSSI threshold
+                    // Log lock devices found (for debugging)
                     if (is_lock_device && scan_result->scan_rst.rssi > -95) {
                         ble_lock_device_t lock_info;
                         BLE_parseLockDeviceInfo(scan_result, &lock_info);
@@ -351,24 +362,29 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
                         log_info("  Service UUID: 0xFFF0");
                     }
                     
-                    // Call user callback if set (always call, let callback decide what to do)
-                    if (scan_result_callback != NULL) {
+                    // Call user callback for all devices with reasonable RSSI
+                    // Callback will filter by MAC address or other criteria
+                    // This allows callback to process target MAC even if service UUID not in adv data
+                    if (scan_result_callback != NULL && scan_result->scan_rst.rssi > -100) {
                         scan_result_callback(scan_result);
                     }
                     
                     // Also handle Eddystone beacons (existing functionality)
-                    esp_eddystone_result_t eddystone_res;
-                    memset(&eddystone_res, 0, sizeof(eddystone_res));
-                    esp_err_t ret = esp_eddystone_decode(scan_result->scan_rst.ble_adv, scan_result->scan_rst.adv_data_len, &eddystone_res);
-                    if (ret == 0) 
-                    {   
-                        // The received adv data is a correct eddystone frame packet.
-                        // Here, we get the eddystone infomation in eddystone_res, we can use the data in res to do other things.
-                        // For example, just print them:
-                        // log_warning("--------Eddystone Found----------");
-                        // esp_log_buffer_hex("BLE_HANDLER: Device address:", scan_result->scan_rst.bda, ESP_BD_ADDR_LEN);
-                        // log_info("RSSI of packet:%d dbm", scan_result->scan_rst.rssi);
-                        // esp_eddystone_show_inform(&eddystone_res);
+                    // Only process if RSSI is reasonable to save memory
+                    if (scan_result->scan_rst.rssi > -90 && scan_result->scan_rst.adv_data_len > 0) {
+                        esp_eddystone_result_t eddystone_res;
+                        memset(&eddystone_res, 0, sizeof(eddystone_res));
+                        esp_err_t ret = esp_eddystone_decode(scan_result->scan_rst.ble_adv, scan_result->scan_rst.adv_data_len, &eddystone_res);
+                        if (ret == 0) 
+                        {   
+                            // The received adv data is a correct eddystone frame packet.
+                            // Here, we get the eddystone infomation in eddystone_res, we can use the data in res to do other things.
+                            // For example, just print them:
+                            // log_warning("--------Eddystone Found----------");
+                            // esp_log_buffer_hex("BLE_HANDLER: Device address:", scan_result->scan_rst.bda, ESP_BD_ADDR_LEN);
+                            // log_info("RSSI of packet:%d dbm", scan_result->scan_rst.rssi);
+                            // esp_eddystone_show_inform(&eddystone_res);
+                        }
                     }
                     break;
                 }
@@ -778,9 +794,33 @@ static void gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_
  ******************************************************************************/
 void BLE_init()
 {
+    // Nếu BLE Mesh đã khởi tạo, BLE controller và bluedroid đã được khởi tạo
+    // Chỉ cần đăng ký callback và set ble_inited = true
     if (bleMesh_inited) 
     {
-        printf("Ble Mesh Inited, Return...\n");
+        log_info("BLE Mesh already initialized, registering BLE callbacks...\n");
+        
+        // Đăng ký callback cho BLE GAP (cần cho scanning)
+        esp_ble_gap_register_callback(gap_event_handler);
+        
+        // Đăng ký callback cho BLE GATTS (nếu cần)
+        esp_ble_gatts_register_callback(gatts_event_handler);
+        
+        // Set MTU
+        esp_err_t local_mtu_ret = esp_ble_gatt_set_local_mtu(500);
+        if (local_mtu_ret)
+        {
+            log_error("set local MTU failed, error code = %x", local_mtu_ret);
+        }
+        
+        // Set device name
+        char name[35] = "SMT-";
+        strcat(name, g_product_Id);
+        printf("BLE Name: %s\n", name);
+        esp_ble_gap_set_device_name(name);
+        
+        ble_inited = true;
+        log_info("BLE initialized (BLE Mesh mode)");
         return;
     }
 
@@ -828,6 +868,7 @@ void BLE_init()
     printf("BLE Name: %s\n", name);
     esp_ble_gap_set_device_name(name);
     ble_inited = true;
+    log_info("BLE initialized (normal mode)");
 }
 
 void BLE_startConfigMode()
@@ -1167,12 +1208,33 @@ void BLE_startScanning(uint32_t duration_sec)
         return;
     }
     
-    // Set scan parameters - scanning will start automatically in ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT
-    esp_err_t ret = esp_ble_gap_set_scan_params(&ble_scan_params);
-    if (ret != ESP_OK) {
-        log_error("Set scan parameters failed: %s", esp_err_to_name(ret));
-        return;
+    // Stop any existing scanning first (in case BLE Mesh or other component is scanning)
+    // This is important when BLE Mesh is active
+    esp_ble_gap_stop_scanning();
+    vTaskDelay(100 / portTICK_PERIOD_MS);  // Small delay to ensure stop completes
+    
+    // Retry logic for setting scan parameters (BLE Mesh might be using the stack)
+    esp_err_t ret = ESP_FAIL;
+    int retry_count = 0;
+    const int max_retries = 5;
+    
+    while (ret != ESP_OK && retry_count < max_retries) {
+        ret = esp_ble_gap_set_scan_params(&ble_scan_params);
+        if (ret != ESP_OK) {
+            retry_count++;
+            if (retry_count < max_retries) {
+                log_warning("Set scan parameters failed (attempt %d/%d): %s, retrying...", 
+                           retry_count, max_retries, esp_err_to_name(ret));
+                vTaskDelay(200 / portTICK_PERIOD_MS);  // Wait 200ms before retry
+            } else {
+                log_error("Set scan parameters failed after %d attempts: %s", 
+                         max_retries, esp_err_to_name(ret));
+                return;
+            }
+        }
     }
+    
+    log_info("Scan parameters set successfully (attempt %d/%d)", retry_count + 1, max_retries);
     // Note: Actual scan start will happen in ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT event
 }
 
