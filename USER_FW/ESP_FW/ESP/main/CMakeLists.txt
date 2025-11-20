@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "SRT_SW_main.cpp"
         "HW_Interface/BLE/BLE_handler.cpp"
+        "HW_Interface/BLE/BLE_lock_client.cpp"
         "HW_Interface/BLE/esp_eddystone_api.cpp"
         "HW_Interface/BLE/esp_ibeacon_api.cpp"
         "HW_Interface/BLE_Mesh/BLE_Mesh_flash.cpp"
@@ -61,6 +62,7 @@ idf_component_register(
         json
         esp_http_client
         esp-tls
+        mbedtls
         # IR feature removed
         # IRremote_lib
         app_update

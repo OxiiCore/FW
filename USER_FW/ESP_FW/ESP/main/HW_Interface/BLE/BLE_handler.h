@@ -17,6 +17,7 @@ So in write event, save value. Do not read from char value.
 #include "Global.h"
 #include "HTG_Utility.h"
 #include "esp_eddystone_api.h"
+#include "esp_gap_ble_api.h"
 
 extern "C" {
 
@@ -83,6 +84,29 @@ void BLE_scanBeaconStop();
 void BLE_sensorActive(bool state);
 void BLE_sendInfoSensor();
 void BLE_sendDataSensor();
+
+// BLE Lock Scanning functions
+// Callback function type for BLE scan results
+typedef void (*ble_scan_result_cb_t)(esp_ble_gap_cb_param_t *scan_result);
+
+// BLE Lock device info structure
+typedef struct {
+    uint8_t mac[6];
+    int8_t rssi;
+    char name[32];
+    bool has_service_fff0;
+} ble_lock_device_t;
+
+// BLE Scanning functions
+void BLE_startScanning(uint32_t duration_sec);
+void BLE_stopScanning(void);
+void BLE_setScanResultCallback(ble_scan_result_cb_t callback);
+bool BLE_isScanning(void);
+bool BLE_isInitialized(void);  // Check if BLE is initialized
+
+// BLE Lock scanning helper functions
+bool BLE_parseServiceUUID_FFF0(uint8_t *adv_data, uint16_t adv_data_len);
+void BLE_parseLockDeviceInfo(esp_ble_gap_cb_param_t *scan_result, ble_lock_device_t *lock_info);
 
 }
 

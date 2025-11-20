@@ -125,8 +125,10 @@ bool g_haveNewSsid = false;
 bool isAdvertisingStop = false;
 bool isScanBeaconStop = true;
 bool ble_inited = false;
+bool ble_scanning = false;
 char g_new_ssid[32], g_new_pwd[32];
 uint8_t *wifi_list_char_str = NULL;
+ble_scan_result_cb_t scan_result_callback = NULL;
 
 /*******************************************************************************
  * Prototypes
@@ -258,14 +260,15 @@ static esp_ble_adv_params_t ble_adv_params = {
     .channel_map = ADV_CHNL_ALL,
     .adv_filter_policy = ADV_FILTER_ALLOW_SCAN_ANY_CON_ANY
 };
-// static esp_ble_scan_params_t ble_scan_params = {
-//     .scan_type              = BLE_SCAN_TYPE_PASSIVE,
-//     .own_addr_type          = BLE_ADDR_TYPE_PUBLIC,
-//     .scan_filter_policy     = BLE_SCAN_FILTER_ALLOW_ALL,
-//     .scan_interval          = 0x20,
-//     .scan_window            = 0x10,
-//     .scan_duplicate         = BLE_SCAN_DUPLICATE_DISABLE
-// };
+// BLE Scan parameters for lock scanning
+static esp_ble_scan_params_t ble_scan_params = {
+    .scan_type              = BLE_SCAN_TYPE_ACTIVE,
+    .own_addr_type          = BLE_ADDR_TYPE_PUBLIC,
+    .scan_filter_policy     = BLE_SCAN_FILTER_ALLOW_ALL,
+    .scan_interval          = 0x50,  // 0.5s
+    .scan_window            = 0x30,  // 0.3s
+    .scan_duplicate         = BLE_SCAN_DUPLICATE_DISABLE,
+};
 
 /*******************************************************************************
  * BLE Event
@@ -287,31 +290,97 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
             }
             break;
         case ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT:
-            log_info("Set param complete\n");
-            break;
-        case ESP_GAP_BLE_SCAN_RESULT_EVT:
-            if (param->scan_rst.search_evt == ESP_GAP_SEARCH_INQ_RES_EVT)
-            {
-                esp_eddystone_result_t eddystone_res;
-                memset(&eddystone_res, 0, sizeof(eddystone_res));
-                esp_err_t ret = esp_eddystone_decode(param->scan_rst.ble_adv, param->scan_rst.adv_data_len, &eddystone_res);
-                if (ret) 
-                {
-                    // error:The received data is not an eddystone frame packet or a correct eddystone frame packet.
-                    // just return
-                } 
-                else 
-                {   
-                    // The received adv data is a correct eddystone frame packet.
-                    // Here, we get the eddystone infomation in eddystone_res, we can use the data in res to do other things.
-                    // For example, just print them:
-                    // log_warning("--------Eddystone Found----------");
-                    // esp_log_buffer_hex("BLE_HANDLER: Device address:", param->scan_rst.bda, ESP_BD_ADDR_LEN);
-                    // log_info("RSSI of packet:%d dbm", param->scan_rst.rssi);
-                    // esp_eddystone_show_inform(&eddystone_res);
+            if (param->scan_param_cmpl.status == ESP_BT_STATUS_SUCCESS) {
+                // Start scanning after parameters are set
+                // Note: duration_sec is stored in ble_scan_params or managed separately
+                esp_err_t ret = esp_ble_gap_start_scanning(0); // 0 = indefinite scan
+                if (ret != ESP_OK) {
+                    log_error("Failed to start scanning after param set: %s", esp_err_to_name(ret));
                 }
+            } else {
+                log_error("Scan parameters set failed: %d", param->scan_param_cmpl.status);
             }
             break;
+        case ESP_GAP_BLE_SCAN_START_COMPLETE_EVT:
+            if (param->scan_start_cmpl.status == ESP_BT_STATUS_SUCCESS) {
+                ble_scanning = true;
+                log_info("BLE scanning started");
+                isScanBeaconStop = false;  // Also update beacon scanning flag
+            } else {
+                log_error("Scan start failed: %d", param->scan_start_cmpl.status);
+                ble_scanning = false;
+            }
+            break;
+        case ESP_GAP_BLE_SCAN_STOP_COMPLETE_EVT:
+            if (param->scan_stop_cmpl.status == ESP_BT_STATUS_SUCCESS) {
+                ble_scanning = false;
+                log_info("BLE scanning stopped");
+                isScanBeaconStop = true;  // Also update beacon scanning flag
+            } else {
+                log_error("Scan stop failed: %d", param->scan_stop_cmpl.status);
+            }
+            break;
+        case ESP_GAP_BLE_SCAN_RESULT_EVT:
+        {
+            esp_ble_gap_cb_param_t *scan_result = (esp_ble_gap_cb_param_t *)param;
+            switch (scan_result->scan_rst.search_evt) {
+                case ESP_GAP_SEARCH_INQ_RES_EVT:
+                {
+                    // Parse advertising data to check for service UUID 0xFFF0 (BLE Lock)
+                    bool is_lock_device = false;
+                    if (scan_result->scan_rst.adv_data_len > 0) {
+                        is_lock_device = BLE_parseServiceUUID_FFF0(
+                            scan_result->scan_rst.ble_adv, 
+                            scan_result->scan_rst.adv_data_len
+                        );
+                    }
+                    
+                    // Log thiết bị khóa (có service UUID 0xFFF0) - giảm RSSI threshold
+                    if (is_lock_device && scan_result->scan_rst.rssi > -95) {
+                        ble_lock_device_t lock_info;
+                        BLE_parseLockDeviceInfo(scan_result, &lock_info);
+                        
+                        log_info("*** BLE LOCK FOUND (in gap_event_handler) ***");
+                        log_info("  MAC: %02X:%02X:%02X:%02X:%02X:%02X", 
+                                lock_info.mac[0], lock_info.mac[1], lock_info.mac[2],
+                                lock_info.mac[3], lock_info.mac[4], lock_info.mac[5]);
+                        log_info("  RSSI: %d dBm", lock_info.rssi);
+                        if (strlen(lock_info.name) > 0) {
+                            log_info("  Name: %s", lock_info.name);
+                        }
+                        log_info("  Service UUID: 0xFFF0");
+                    }
+                    
+                    // Call user callback if set (always call, let callback decide what to do)
+                    if (scan_result_callback != NULL) {
+                        scan_result_callback(scan_result);
+                    }
+                    
+                    // Also handle Eddystone beacons (existing functionality)
+                    esp_eddystone_result_t eddystone_res;
+                    memset(&eddystone_res, 0, sizeof(eddystone_res));
+                    esp_err_t ret = esp_eddystone_decode(scan_result->scan_rst.ble_adv, scan_result->scan_rst.adv_data_len, &eddystone_res);
+                    if (ret == 0) 
+                    {   
+                        // The received adv data is a correct eddystone frame packet.
+                        // Here, we get the eddystone infomation in eddystone_res, we can use the data in res to do other things.
+                        // For example, just print them:
+                        // log_warning("--------Eddystone Found----------");
+                        // esp_log_buffer_hex("BLE_HANDLER: Device address:", scan_result->scan_rst.bda, ESP_BD_ADDR_LEN);
+                        // log_info("RSSI of packet:%d dbm", scan_result->scan_rst.rssi);
+                        // esp_eddystone_show_inform(&eddystone_res);
+                    }
+                    break;
+                }
+                case ESP_GAP_SEARCH_INQ_CMPL_EVT:
+                    log_info("BLE scan complete");
+                    ble_scanning = false;
+                    break;
+                default:
+                    break;
+            }
+            break;
+        }
         case ESP_GAP_BLE_ADV_DATA_RAW_SET_COMPLETE_EVT:
             if (param->adv_data_raw_cmpl.status == ESP_BT_STATUS_SUCCESS)
             {
@@ -338,17 +407,6 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
                 isAdvertisingStop = false;
             }
             break;
-        case ESP_GAP_BLE_SCAN_START_COMPLETE_EVT:
-            if ((err = param->scan_start_cmpl.status) != ESP_BT_STATUS_SUCCESS) 
-            {
-                log_error("Scan start failed: %s\n", esp_err_to_name(err));
-            }
-            else 
-            {
-                log_info("Start scanning\n");
-                isScanBeaconStop = false;
-            }
-            break;
         case ESP_GAP_BLE_ADV_STOP_COMPLETE_EVT:
             if (param->adv_stop_cmpl.status != ESP_BT_STATUS_SUCCESS)
             {
@@ -358,17 +416,6 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
             {
                 log_info("Stop adv successfully\n");
                 isAdvertisingStop = true;
-            }
-            break;
-        case ESP_GAP_BLE_SCAN_STOP_COMPLETE_EVT:
-            if ((err = param->scan_stop_cmpl.status) != ESP_BT_STATUS_SUCCESS) 
-            {
-                log_error("Scan stop failed: %s\n", esp_err_to_name(err));
-            }
-            else 
-            {
-                log_info("Stop scan successfully\n");
-                isScanBeaconStop = true;
             }
             break;
         case ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT:
@@ -1103,6 +1150,167 @@ void BLE_sendInfoSensor()
 void BLE_sendDataSensor()
 {
 
+}
+
+/*******************************************************************************
+ * BLE Lock Scanning Functions
+ ******************************************************************************/
+void BLE_startScanning(uint32_t duration_sec)
+{
+    if (!ble_inited) {
+        log_error("BLE not initialized, cannot start scanning");
+        return;
+    }
+    
+    if (ble_scanning) {
+        log_warning("Scanning already in progress");
+        return;
+    }
+    
+    // Set scan parameters - scanning will start automatically in ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT
+    esp_err_t ret = esp_ble_gap_set_scan_params(&ble_scan_params);
+    if (ret != ESP_OK) {
+        log_error("Set scan parameters failed: %s", esp_err_to_name(ret));
+        return;
+    }
+    // Note: Actual scan start will happen in ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT event
+}
+
+void BLE_stopScanning(void)
+{
+    if (!ble_scanning) {
+        log_warning("Scanning not in progress");
+        return;
+    }
+    
+    esp_err_t ret = esp_ble_gap_stop_scanning();
+    if (ret != ESP_OK) {
+        log_error("Stop scanning failed: %s", esp_err_to_name(ret));
+    } else {
+        log_info("BLE scanning stopped");
+        ble_scanning = false;
+    }
+}
+
+void BLE_setScanResultCallback(ble_scan_result_cb_t callback)
+{
+    scan_result_callback = callback;
+    log_info("Scan result callback %s", callback ? "set" : "cleared");
+}
+
+bool BLE_isScanning(void)
+{
+    return ble_scanning;
+}
+
+bool BLE_isInitialized(void)
+{
+    return ble_inited;
+}
+
+/*******************************************************************************
+ * BLE Lock Scanning Helper Functions
+ ******************************************************************************/
+bool BLE_parseServiceUUID_FFF0(uint8_t *adv_data, uint16_t adv_data_len)
+{
+    if (adv_data == NULL || adv_data_len == 0) {
+        return false;
+    }
+    
+    uint8_t *p = adv_data;
+    uint8_t *end = adv_data + adv_data_len;
+    
+    while (p < end) {
+        uint8_t len = *p++;
+        if (len == 0 || p + len > end) break;
+        
+        uint8_t type = *p++;
+        len--;
+        
+        // Type 0x02 = Incomplete List of 16-bit Service UUIDs
+        // Type 0x03 = Complete List of 16-bit Service UUIDs
+        if (type == 0x02 || type == 0x03) {
+            // Parse 16-bit UUIDs (each UUID is 2 bytes, little-endian in BLE)
+            for (uint8_t i = 0; i < len; i += 2) {
+                if (i + 1 < len) {
+                    // BLE stores UUIDs in little-endian
+                    uint16_t uuid = (p[i + 1] << 8) | p[i];
+                    if (uuid == 0xFFF0) {
+                        return true; // Found service UUID 0xFFF0
+                    }
+                }
+            }
+        }
+        // Type 0x06 = Incomplete List of 128-bit Service UUIDs
+        // Type 0x07 = Complete List of 128-bit Service UUIDs
+        else if (type == 0x06 || type == 0x07) {
+            // Parse 128-bit UUIDs (each UUID is 16 bytes)
+            // For 16-bit UUID in 128-bit format: 0000FFF0-0000-1000-8000-00805F9B34FB
+            // Bytes 2-3 contain the 16-bit UUID in little-endian
+            for (uint8_t i = 0; i < len; i += 16) {
+                if (i + 3 < len) {
+                    // Check if it's a 16-bit UUID in 128-bit format
+                    // Format: 00 00 XX XX 00 00 10 00 80 00 00 80 5F 9B 34 FB
+                    if (p[i] == 0x00 && p[i+1] == 0x00 && 
+                        p[i+4] == 0x00 && p[i+5] == 0x00 &&
+                        p[i+6] == 0x10 && p[i+7] == 0x00) {
+                        // Extract 16-bit UUID from bytes 2-3 (little-endian)
+                        uint16_t uuid = (p[i + 3] << 8) | p[i + 2];
+                        if (uuid == 0xFFF0) {
+                            return true; // Found service UUID 0xFFF0
+                        }
+                    }
+                }
+            }
+        }
+        
+        p += len;
+    }
+    
+    return false;
+}
+
+void BLE_parseLockDeviceInfo(esp_ble_gap_cb_param_t *scan_result, ble_lock_device_t *lock_info)
+{
+    if (scan_result == NULL || lock_info == NULL) {
+        return;
+    }
+    
+    // Copy MAC address
+    memcpy(lock_info->mac, scan_result->scan_rst.bda, 6);
+    lock_info->rssi = scan_result->scan_rst.rssi;
+    lock_info->name[0] = '\0';
+    lock_info->has_service_fff0 = false;
+    
+    if (scan_result->scan_rst.adv_data_len > 0) {
+        uint8_t *adv_data = scan_result->scan_rst.ble_adv;
+        uint16_t adv_data_len = scan_result->scan_rst.adv_data_len;
+        uint8_t *p = adv_data;
+        uint8_t *end = adv_data + adv_data_len;
+        
+        // Check for service UUID 0xFFF0
+        lock_info->has_service_fff0 = BLE_parseServiceUUID_FFF0(adv_data, adv_data_len);
+        
+        // Parse device name
+        p = adv_data;
+        while (p < end) {
+            uint8_t len = *p++;
+            if (len == 0 || p + len > end) break;
+            
+            uint8_t type = *p++;
+            len--;
+            
+            // Type 0x08 = Shortened Local Name, 0x09 = Complete Local Name
+            if ((type == 0x08 || type == 0x09) && len > 0) {
+                uint8_t name_len = len < 31 ? len : 31;
+                memcpy(lock_info->name, p, name_len);
+                lock_info->name[name_len] = '\0';
+                break; // Found name, stop parsing
+            }
+            
+            p += len;
+        }
+    }
 }
 
 /***********************************************/
