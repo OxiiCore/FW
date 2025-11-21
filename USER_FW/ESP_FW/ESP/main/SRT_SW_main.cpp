@@ -35,7 +35,7 @@
 #include <stdlib.h>
 #include "cJSON.h"
 #include "et6034a.h"
-
+#include "tsm12.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -2478,6 +2478,7 @@ void app_main()
     Flash_Initialize();
     GPIO_Initialize();
     et6034a_init();
+    tsm12_init_with_led();
     // Uart_Touch_Initialize();
     // IR and Voice features removed
     // Uart_Voice_Initialize();
