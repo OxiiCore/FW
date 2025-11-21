@@ -16,7 +16,6 @@
 #include "HTG_Utility.h"
 #include "OutputControl.h"
 #include "BLE_handler.h"
-// Include DateTime.h before BLE_lock_client.h to avoid ERR_TIMEOUT conflict
 #include "DateTime.h"
 #include "BLE_lock_client.h"
 #include "WatchDog.h"
@@ -24,15 +23,6 @@
 #include "FlashHandler.h"
 #include "BLD_mcuTouch.h"
 #include "UartTouch.h"
-// IR and Voice features removed
-// #include "UartVoice.h"
-// #include "BLD_mcuVoice.h"
-// #include "rmtDriver.h"
-// #include "IRSender.h"
-// #include "remoteControl.h"
-// #include "IRrecord.h"
-// #include "voiceAuto.h"
-// #include "irDecode.h"
 #include "myCronJob.h"
 #include "timeCheck.h"
 #include "wifi_repeater.h"
@@ -44,6 +34,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "cJSON.h"
+#include "et6034a.h"
 
 /*******************************************************************************
  * Definitions
@@ -2486,7 +2477,8 @@ void app_main()
 {
     Flash_Initialize();
     GPIO_Initialize();
-    Uart_Touch_Initialize();
+    et6034a_init();
+    // Uart_Touch_Initialize();
     // IR and Voice features removed
     // Uart_Voice_Initialize();
     // Voice_Initialize();
