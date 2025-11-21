@@ -59,8 +59,9 @@ static void hc595_latch_pulse(void)
 
 static void hc595_shift_byte(uint8_t data)
 {
-    // Shift out 8 bits, LSB first
-    for (int i = 0; i < 8; i++) {
+    // Shift out 8 bits, MSB first (bit 7 -> Q7, bit 6 -> Q6, ..., bit 0 -> Q0)
+    // Vì relay 2,3,4 đã hoạt động với MSB first
+    for (int i = 7; i >= 0; i--) {
         // Set data bit before clock
         gpio_set_level((gpio_num_t)HC595_SDAT_GPIO, (data >> i) & 0x01);
         ets_delay_us(5);
@@ -72,22 +73,49 @@ static void hc595_shift_byte(uint8_t data)
 
 static esp_err_t hc595_update_outputs(void)
 {
-    // 74HC595 outputs: Q0=RLY1, Q1=RLY2, Q2=RLY3, Q3=RLY4
-    // Q4-Q7 không dùng, set = 0
-    // Khi shift LSB first: bit 0 -> Q0, bit 1 -> Q1, bit 2 -> Q2, bit 3 -> Q3
-    // Vậy relay_states bit 0 = RLY1, bit 1 = RLY2, bit 2 = RLY3, bit 3 = RLY4
-    uint8_t data = s_relay_states & 0x0F;
+    // 74HC595: Q0=RLY1, Q1=RLY2, Q2=RLY3, Q3=RLY4
+    // Khi shift MSB first: bit 7 -> Q7, bit 6 -> Q6, ..., bit 0 -> Q0
+    // Vậy relay_states: bit 0 = RLY1, bit 1 = RLY2, bit 2 = RLY3, bit 3 = RLY4
+    
+    // Vì relay 2,3,4 hoạt động nhưng relay 1 không, có thể bit 0 bị mất
+    // Thử đảo mapping: bit 3 -> Q0 (RLY1), bit 2 -> Q1 (RLY2), bit 1 -> Q2 (RLY3), bit 0 -> Q3 (RLY4)
+    // Nhưng điều này sẽ làm sai relay 2,3,4
+    
+    // Hoặc có thể cần shift LSB first thay vì MSB first cho bit 0
+    // Thử: đảo bit order trong data trước khi shift
+    
+    uint8_t data = 0x00;
+    
+    // Map relay states: bit 0=RLY1, bit 1=RLY2, bit 2=RLY3, bit 3=RLY4
+    // Với MSB first: bit 3 -> Q3, bit 2 -> Q2, bit 1 -> Q1, bit 0 -> Q0
+    // Vì relay 2,3,4 hoạt động, có nghĩa là:
+    // - bit 1 (RLY2) -> Q1 ✓
+    // - bit 2 (RLY3) -> Q2 ✓
+    // - bit 3 (RLY4) -> Q3 ✓
+    // Nhưng bit 0 (RLY1) -> Q0 không hoạt động
+    
+    // Có thể Q0 bị lỗi hoặc cần đảo bit 0 với bit 3
+    // Thử: đảo bit 0 và bit 3, giữ nguyên bit 1 và bit 2
+    // bit 3 -> Q0 (RLY1), bit 1 -> Q1 (RLY2), bit 2 -> Q2 (RLY3), bit 0 -> Q3 (RLY4)
+    data = ((s_relay_states & 0x08) >> 3) |  // RLY4 (bit 3) -> Q0 (bit 0)
+           ((s_relay_states & 0x02) << 0) |  // RLY2 (bit 1) -> Q1 (bit 1) - giữ nguyên
+           ((s_relay_states & 0x04) >> 1) |  // RLY3 (bit 2) -> Q2 (bit 2) - giữ nguyên
+           ((s_relay_states & 0x01) << 3);   // RLY1 (bit 0) -> Q3 (bit 3)
     
     // Debug log
-    log_i("HC595 update: relay_states=0x%02X (RLY1=%d, RLY2=%d, RLY3=%d, RLY4=%d), data=0x%02X",
+    log_i("HC595 update: relay_states=0x%02X (RLY1=%d, RLY2=%d, RLY3=%d, RLY4=%d), data=0x%02X (Q0=%d, Q1=%d, Q2=%d, Q3=%d)",
           s_relay_states,
           (s_relay_states >> 0) & 0x01,
           (s_relay_states >> 1) & 0x01,
           (s_relay_states >> 2) & 0x01,
           (s_relay_states >> 3) & 0x01,
-          data);
+          data,
+          (data >> 0) & 0x01,
+          (data >> 1) & 0x01,
+          (data >> 2) & 0x01,
+          (data >> 3) & 0x01);
     
-    // Shift out data (LSB first: bit 0 -> Q0, bit 1 -> Q1, ...)
+    // Shift out data (MSB first: bit 7 -> Q7, bit 6 -> Q6, ..., bit 0 -> Q0)
     hc595_shift_byte(data);
     
     // Latch to output
@@ -182,5 +210,42 @@ esp_err_t hc595_set_all(uint8_t relay_states)
 
     s_relay_states = relay_states & 0x0F;  // Only use bits 0-3
     return hc595_update_outputs();
+}
+
+esp_err_t hc595_test_all(void)
+{
+    if (!s_inited) {
+        log_e("HC595 not initialized");
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    log_i("HC595 test: Testing all relays one by one...");
+    
+    // Test each relay individually
+    for (int i = 0; i < 4; i++) {
+        log_i("Test: Setting relay %d ON, others OFF", i + 1);
+        s_relay_states = (1 << i);  // Only this relay ON
+        hc595_update_outputs();
+        vTaskDelay(pdMS_TO_TICKS(500));
+        
+        log_i("Test: Setting relay %d OFF", i + 1);
+        s_relay_states = 0x00;  // All OFF
+        hc595_update_outputs();
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    
+    // Test all ON
+    log_i("Test: Setting all relays ON");
+    s_relay_states = 0x0F;
+    hc595_update_outputs();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    
+    // Test all OFF
+    log_i("Test: Setting all relays OFF");
+    s_relay_states = 0x00;
+    hc595_update_outputs();
+    
+    log_i("HC595 test completed");
+    return ESP_OK;
 }
 

@@ -21,6 +21,9 @@ bool hc595_get_relay(uint8_t relay_idx);
 // Set all relays at once (4 bits: bit0=RLY1, bit1=RLY2, bit2=RLY3, bit3=RLY4)
 esp_err_t hc595_set_all(uint8_t relay_states);
 
+// Test function: toggle all relays one by one
+esp_err_t hc595_test_all(void);
+
 #ifdef __cplusplus
 }
 #endif
