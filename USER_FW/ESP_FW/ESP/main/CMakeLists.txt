@@ -10,6 +10,7 @@ idf_component_register(
         "HW_Interface/Flash_Driver/FlashHandler.cpp"
         "HW_Interface/GPIO/OutputControl.cpp"
         "HW_Interface/GPIO/et6034a.cpp"
+        "HW_Interface/GPIO/hc595.cpp"
         "HW_Interface/GPIO/tsm12.cpp"
         "HW_Interface/Wifi/Wifi_handler.cpp"
         "HW_Interface/ExternalWatchDog/WatchDog.cpp"

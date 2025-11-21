@@ -45,8 +45,8 @@
 #define BUF_SIZE_TOUCH      (512)
 #define RD_BUF_SIZE_TOUCH   (BUF_SIZE_TOUCH)
 
-#define TOUCH_RXD_PIN       (GPIO_NUM_4)
-#define TOUCH_TXD_PIN       (GPIO_NUM_5)
+#define TOUCH_RXD_PIN       (GPIO_NUM_2)
+#define TOUCH_TXD_PIN       (GPIO_NUM_2)
 
 #define MAX_NUM_CMD_TOUCH   (10)
 #define MAX_NUM_STR_TOUCH   (2) //chi tach duoc thanh 2 chuoi ngan cach boi 1 ki tu ','

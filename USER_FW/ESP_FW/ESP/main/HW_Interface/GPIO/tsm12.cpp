@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 
 #include "et6034a.h"   // driver LED
+#include "hc595.h"     // driver relay
 
 // ========= LOG =========
 static const char *TAG = "TSM12_TOUCH_LED";
@@ -382,15 +383,17 @@ static void tsm12_touch_led_task(void *arg)
                       raw_out[0], raw_out[1], raw_out[2]);
 
                 if (led_on[i]) {
-                    // TRẠNG THÁI "BẬT" → LED XANH
-                    log_i("  -> STATE=ON (GREEN) | Setting LED%d=ON, LED%d=OFF", ch_g, ch_r);
+                    // TRẠNG THÁI "BẬT" → LED XANH + RELAY ON
+                    log_i("  -> STATE=ON (GREEN) | Setting LED%d=ON, LED%d=OFF, Relay%d=ON", ch_g, ch_r, i + 1);
                     et6034a_set_led(ch_g, LED_BRIGHTNESS_ON);
                     et6034a_set_led(ch_r, LED_BRIGHTNESS_OFF);
+                    hc595_set_relay(i, true);  // Relay ON
                 } else {
-                    // TRẠNG THÁI "TẮT" → LED ĐỎ
-                    log_i("  -> STATE=OFF (RED) | Setting LED%d=ON, LED%d=OFF", ch_r, ch_g);
+                    // TRẠNG THÁI "TẮT" → LED ĐỎ + RELAY OFF
+                    log_i("  -> STATE=OFF (RED) | Setting LED%d=ON, LED%d=OFF, Relay%d=OFF", ch_r, ch_g, i + 1);
                     et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
                     et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);
+                    hc595_set_relay(i, false);  // Relay OFF
                 }
             }
 
@@ -420,20 +423,28 @@ esp_err_t tsm12_init_with_led(void)
         return err;
     }
 
-    // 2. Init TSM12
+    // 2. Init Relay driver (74HC595)
+    err = hc595_init();
+    if (err != ESP_OK) {
+        log_e("hc595_init fail: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    // 3. Init TSM12
     err = tsm12_core_init();
     if (err != ESP_OK) {
         return err;
     }
 
-    // 3. Khởi động: Bật tất cả LED đỏ (trạng thái OFF), tắt LED xanh
+    // 4. Khởi động: Bật tất cả LED đỏ (trạng thái OFF), tắt LED xanh, tắt tất cả relay
     for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
         uint8_t ch_r = s_touch_led_pair[i].ch_red;
         uint8_t ch_g = s_touch_led_pair[i].ch_green;
         et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);   // LED đỏ ON
         et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);  // LED xanh OFF
+        hc595_set_relay(i, false);  // Relay OFF
     }
-    log_i("Initial state: All RED LEDs ON (OFF state)");
+    log_i("Initial state: All RED LEDs ON (OFF state), All relays OFF");
 
     // 4. Tạo task đọc touch + điều khiển LED
     BaseType_t ret = xTaskCreate(
