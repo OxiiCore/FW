@@ -350,7 +350,6 @@ static void tsm12_touch_led_task(void *arg)
 {
     tsm12_level_t levels[12];
     bool last_state[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
-    uint32_t cnt = 0;
 
     log_i("Touch-LED task started");
 
@@ -361,73 +360,13 @@ static void tsm12_touch_led_task(void *arg)
             continue;
         }
 
-        cnt++;
-        
-        // Debug: Log raw OUTPUT values để xem CS1, CS2 có thay đổi không
-        // Đọc raw OUTPUT để debug (đã đọc trong tsm12_read_all_levels, nhưng cần raw để log)
-        // Tối ưu: lưu raw values từ lần đọc trước
-        static uint8_t last_raw[3] = {0xFF, 0xFF, 0xFF};  // Init với giá trị khác để log lần đầu
-        uint8_t raw_out[3] = {0};
-        esp_err_t raw_err = tsm12_read_regs(TSM12_REG_OUTPUT1, raw_out, 3);
-        if (raw_err == ESP_OK) {
-            // Log khi CS1 hoặc CS2 có thay đổi (so với lần trước) hoặc có giá trị != 0
-            uint8_t cs1_val = (raw_out[0] >> 0) & 0x03;
-            uint8_t cs2_val = (raw_out[0] >> 2) & 0x03;
-            uint8_t cs1_last = (last_raw[0] >> 0) & 0x03;
-            uint8_t cs2_last = (last_raw[0] >> 2) & 0x03;
-            
-            // Log khi có thay đổi hoặc có giá trị != 0
-            if (cs1_val != cs1_last || cs2_val != cs2_last || cs1_val != 0 || cs2_val != 0) {
-                log_i("DEBUG CS1/CS2: OUTPUT1=0x%02X -> CS1=%d (was %d), CS2=%d (was %d) | Full: [0x%02X,0x%02X,0x%02X]", 
-                      raw_out[0], cs1_val, cs1_last, cs2_val, cs2_last, 
-                      raw_out[0], raw_out[1], raw_out[2]);
-            }
-            
-            // Log khi OUTPUT3 có giá trị khác 0 (có thể CS1/CS2 ở đây?)
-            if (raw_out[2] != 0 || raw_out[2] != last_raw[2]) {
-                uint8_t cs9_val = (raw_out[2] >> 0) & 0x03;
-                uint8_t cs10_val = (raw_out[2] >> 2) & 0x03;
-                uint8_t cs11_val = (raw_out[2] >> 4) & 0x03;
-                uint8_t cs12_val = (raw_out[2] >> 6) & 0x03;
-                log_i("DEBUG OUTPUT3: 0x%02X -> CS9=%d, CS10=%d, CS11=%d, CS12=%d | Levels[8-11]=[%d,%d,%d,%d]",
-                      raw_out[2], cs9_val, cs10_val, cs11_val, cs12_val,
-                      levels[8], levels[9], levels[10], levels[11]);
-            }
-            
-            // Lưu giá trị hiện tại
-            last_raw[0] = raw_out[0];
-            last_raw[1] = raw_out[1];
-            last_raw[2] = raw_out[2];
-        }
-        
-        if (cnt % 40 == 0) {   // ~2s log 1 lần
-            if (raw_err == ESP_OK) {
-                log_i("Levels[0-3]: [%d,%d,%d,%d] | Levels[8-11]: [%d,%d,%d,%d] | Raw: [0x%02X,0x%02X,0x%02X]", 
-                      levels[0], levels[1], levels[2], levels[3],
-                      levels[8], levels[9], levels[10], levels[11],
-                      raw_out[0], raw_out[1], raw_out[2]);
-            } else {
-                log_i("Levels[0-3]: [%d,%d,%d,%d] ...", levels[0], levels[1], levels[2], levels[3]);
-            }
-        }
-
         for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
             bool is_touched  = (levels[i] != TSM12_LEVEL_NONE);
             bool was_touched = last_state[i];
             uint8_t led_ch   = s_touch_to_led_map[i];
 
             if (is_touched && !was_touched) {
-                // Log raw values khi phát hiện touch để debug
-                if (raw_err == ESP_OK) {
-                    log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON | Raw: [0x%02X,0x%02X,0x%02X] | All levels: [%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]",
-                          i, levels[i], led_ch,
-                          raw_out[0], raw_out[1], raw_out[2],
-                          levels[0], levels[1], levels[2], levels[3],
-                          levels[4], levels[5], levels[6], levels[7],
-                          levels[8], levels[9], levels[10], levels[11]);
-                } else {
-                    log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON", i, levels[i], led_ch);
-                }
+                log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON", i, levels[i], led_ch);
                 et6034a_set_led(led_ch, LED_BRIGHTNESS_ON);
             } else if (!is_touched && was_touched) {
                 log_i("Touch %d RELEASED -> LED %d OFF", i, led_ch);
@@ -435,21 +374,6 @@ static void tsm12_touch_led_task(void *arg)
             }
 
             last_state[i] = is_touched;
-        }
-        
-        // Kiểm tra nếu có touch ở channels 8-11 (CS9-CS12) - có thể CS1/CS2 ở đây?
-        for (int i = 8; i < 12; ++i) {
-            if (levels[i] != TSM12_LEVEL_NONE) {
-                static bool last_state_high[4] = {false, false, false, false};
-                bool is_touched = (levels[i] != TSM12_LEVEL_NONE);
-                bool was_touched = last_state_high[i - 8];
-                
-                if (is_touched && !was_touched) {
-                    log_i("WARNING: High channel %d (CS%d) detected touch (lvl=%d) | Raw: [0x%02X,0x%02X,0x%02X]",
-                          i, i + 1, levels[i], raw_out[0], raw_out[1], raw_out[2]);
-                }
-                last_state_high[i - 8] = is_touched;
-            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(TOUCH_POLL_INTERVAL_MS));
