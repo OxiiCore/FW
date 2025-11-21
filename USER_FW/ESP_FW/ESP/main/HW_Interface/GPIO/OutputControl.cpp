@@ -326,7 +326,7 @@ void Out_ledBleMeshSubGateDisconnect()
  ******************************************************************************/
 void Out_initResetMcuRa()
 {
-        esp_rom_gpio_pad_select_gpio(VOICE_RES_PIN);
+	esp_rom_gpio_pad_select_gpio(VOICE_RES_PIN);
     gpio_set_direction(VOICE_RES_PIN, GPIO_MODE_OUTPUT);
     printf("Output_Control: Init Pin Reset MCU RA\n");
 }

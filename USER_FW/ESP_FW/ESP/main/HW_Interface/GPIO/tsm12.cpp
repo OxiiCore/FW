@@ -73,6 +73,12 @@ static const char *TAG = "TSM12_TOUCH_LED";
 #define TOUCH_POLL_INTERVAL_MS   50
 #define TOUCH_HOLD_TIME_MS       5000  // 5 giây để gọi hardreset
 
+// RGB LED channels
+#define RGB_LED_R    8   // LED R (màu đỏ)
+#define RGB_LED_G    9   // LED G (màu xanh lá)
+#define RGB_LED_B    10  // LED B (màu xanh dương)
+#define RGB_COLOR_DURATION_MS  1000  // Thời gian hiển thị mỗi màu khi khởi động
+
 typedef struct {
     uint8_t ch_red;
     uint8_t ch_green;   
@@ -88,6 +94,8 @@ static const led_pair_t s_touch_led_pair[TOUCH_CHANNEL_COUNT] = {
 static bool s_i2c_inited   = false;
 static bool s_task_started = false;
 static TaskHandle_t s_task_handle = NULL;
+static TaskHandle_t s_rgb_task_handle = NULL;
+static bool s_rgb_hardreset_mode = false;  // Flag để tạm dừng chuyển màu khi hardreset
 
 // ========= I2C HELPERS =========
 
@@ -175,13 +183,7 @@ static esp_err_t tsm12_read_all_levels(tsm12_level_t levels[12])
     levels[10] = (tsm12_level_t)((r[2] >> 4) & 0x03);  // CS11
     levels[11] = (tsm12_level_t)((r[2] >> 6) & 0x03);  // CS12
     
-    // Workaround: Nếu OUTPUT1 = 0x00 nhưng OUTPUT3 có giá trị ở CS11/CS12,
-    // có thể CS1/CS2 được map vào đây do hardware configuration
-    // CHỈ map khi OUTPUT1 hoàn toàn = 0x00 (không có touch nào từ OUTPUT1)
-    // VÀ chỉ map nếu levels[0] và levels[1] thực sự = 0
     if (r[0] == 0x00 && r[2] != 0x00) {
-        // Kiểm tra: nếu CS11 hoặc CS12 có giá trị, và CS1/CS2 = 0, thì map
-        // Nhưng chỉ map khi OUTPUT1 hoàn toàn trống (r[0] == 0x00)
         if (levels[0] == 0 && levels[10] != 0) {
             levels[0] = levels[10];
             // Clear CS11 sau khi map để tránh nhầm lẫn
@@ -346,6 +348,69 @@ static esp_err_t tsm12_core_init(void)
     return ESP_OK;
 }
 
+// ========= RGB LED COLOR CYCLE TASK =========
+
+static void tsm12_rgb_color_cycle_task(void *arg)
+{
+    log_i("RGB LED color cycle task started");
+    
+    uint8_t color_index = 0;
+    const uint8_t color_count = 7;
+    
+    while (1) {
+        // Nếu đang ở chế độ hardreset, tạm dừng chuyển màu
+        if (s_rgb_hardreset_mode) {
+            vTaskDelay(pdMS_TO_TICKS(100));  // Chờ ngắn rồi kiểm tra lại
+            continue;
+        }
+        
+        // Chuyển màu theo vòng lặp
+        switch (color_index) {
+            case 0:  // Đỏ (R=ON, G=OFF, B=OFF)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_OFF);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_OFF);
+                break;
+            case 1:  // Xanh lá (R=OFF, G=ON, B=OFF)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_OFF);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_OFF);
+                break;
+            case 2:  // Xanh dương (R=OFF, G=OFF, B=ON)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_OFF);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_OFF);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_ON);
+                break;
+            case 3:  // Vàng (R=ON, G=ON, B=OFF)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_OFF);
+                break;
+            case 4:  // Tím (R=ON, G=OFF, B=ON)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_OFF);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_ON);
+                break;
+            case 5:  // Cyan/Xanh lơ (R=OFF, G=ON, B=ON)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_OFF);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_ON);
+                break;
+            case 6:  // Trắng (R=ON, G=ON, B=ON)
+                et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_ON);
+                et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_ON);
+                break;
+        }
+        
+        // Chuyển sang màu tiếp theo
+        color_index = (color_index + 1) % color_count;
+        
+        // Đợi trước khi chuyển màu tiếp theo
+        vTaskDelay(pdMS_TO_TICKS(RGB_COLOR_DURATION_MS));
+    }
+}
+
 // ========= TASK =========
 
 static void tsm12_touch_led_task(void *arg)
@@ -375,7 +440,6 @@ static void tsm12_touch_led_task(void *arg)
             bool is_touched  = (levels[i] != TSM12_LEVEL_NONE);
             bool was_touched = last_state[i];
 
-            // Chỉ xử lý khi có SỰ KIỆN BẤM (NONE -> có chạm)
             if (is_touched && !was_touched) {
                 // Bắt đầu giữ nút - lưu thời gian bắt đầu
                 hold_start_time[i] = current_time;
@@ -414,12 +478,12 @@ static void tsm12_touch_led_task(void *arg)
                         log_i("Touch %d (CS%d) held for 5 seconds - calling hardreset", i, i+1);
                         hold_triggered[i] = true;  // Đánh dấu đã gọi để tránh gọi nhiều lần
                         
-                        // Bật hết LED RGB (R, G, B đều ON)
-                        et6034a_set_led(8, LED_BRIGHTNESS_ON);   // LED R (màu đỏ) ON
-                        et6034a_set_led(9, LED_BRIGHTNESS_ON);   // LED G (màu xanh lá) ON
-                        et6034a_set_led(10, LED_BRIGHTNESS_ON);  // LED B (màu xanh dương) ON
+                        // Bật chế độ hardreset: bật hết LED RGB và tạm dừng chuyển màu
+                        s_rgb_hardreset_mode = true;
+                        et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_ON);   // LED R (màu đỏ) ON
+                        et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_ON);   // LED G (màu xanh lá) ON
+                        et6034a_set_led(RGB_LED_B, LED_BRIGHTNESS_ON);  // LED B (màu xanh dương) ON
                         log_i("RGB LED: All colors ON (hardreset mode)");
-                        
                         GatewayConfig_hardResetInit();
                     }
                 }
@@ -478,14 +542,11 @@ esp_err_t tsm12_init_with_led(void)
         hc595_set_relay(i, false);  // Relay OFF
     }
     log_i("Initial state: All RED LEDs ON (OFF state), All relays OFF");
-    
-    // 5. Set LED RGB màu đỏ ban đầu (LED8=R, LED9=G, LED10=B)
-    et6034a_set_led(8, LED_BRIGHTNESS_ON);   // LED R (màu đỏ) ON
-    et6034a_set_led(9, LED_BRIGHTNESS_OFF);  // LED G (màu xanh lá) OFF
-    et6034a_set_led(10, LED_BRIGHTNESS_OFF); // LED B (màu xanh dương) OFF
-    log_i("RGB LED: Red ON, Green OFF, Blue OFF");
 
-    // 4. Tạo task đọc touch + điều khiển LED
+    // 5. Khởi tạo flag RGB hardreset mode
+    s_rgb_hardreset_mode = false;
+
+    // 6. Tạo task đọc touch + điều khiển LED
     BaseType_t ret = xTaskCreate(
         tsm12_touch_led_task,
         "tsm12_touch_led",
@@ -495,9 +556,26 @@ esp_err_t tsm12_init_with_led(void)
         &s_task_handle);
 
     if (ret != pdPASS) {
-        log_e("Create task fail");
+        log_e("Create touch task fail");
         s_task_handle = NULL;
         return ESP_FAIL;
+    }
+
+    // 7. Tạo task chuyển màu LED RGB liên tục
+    ret = xTaskCreate(
+        tsm12_rgb_color_cycle_task,
+        "tsm12_rgb_cycle",
+        2048,
+        NULL,
+        4,  // Priority thấp hơn touch task
+        &s_rgb_task_handle);
+
+    if (ret != pdPASS) {
+        log_e("Create RGB color cycle task fail");
+        s_rgb_task_handle = NULL;
+        // Không return lỗi vì đây là tính năng phụ
+    } else {
+        log_i("RGB LED color cycle task started");
     }
 
     s_task_started = true;

@@ -6,7 +6,6 @@
  * @brief   BLE Lock Client Implementation
  ******************************************************************************
  */
-
 #include "BLE_lock_client.h"
 #include <string.h>
 #include <time.h>
@@ -400,7 +399,6 @@ static esp_err_t parse_packet(uint8_t *packet, uint16_t packet_len, uint8_t *pac
         pos++;
     }
     
-    // Command or Result (response packets have result instead of command)
     if (command) {
         *command = packet[pos++];
     } else {
@@ -518,14 +516,6 @@ static esp_err_t send_command(uint8_t command, uint8_t *params, uint16_t param_l
     }
     
     log_info("Sending command 0x%02X, frame_len=%d bytes", command, frame_len);
-    
-    // BLE có giới hạn MTU (thường 20-23 bytes cho write without response)
-    // Nếu frame quá dài, cần dùng prepare write (long write)
-    // Nhưng nhiều thiết bị hỗ trợ MTU lớn hơn sau khi negotiate
-    // Thử write trực tiếp trước, nếu fail thì dùng prepare write
-    
-    // Send to characteristic
-    // Sử dụng ESP_GATT_WRITE_TYPE_NO_RSP để không cần response
     ret = esp_ble_gattc_write_char(profile_inst.gattc_if,
                                     profile_inst.conn_id,
                                     profile_inst.char_handle,
@@ -536,8 +526,6 @@ static esp_err_t send_command(uint8_t command, uint8_t *params, uint16_t param_l
     
     if (ret != ESP_OK) {
         log_error("Failed to write characteristic: %s", esp_err_to_name(ret));
-        // Nếu write thất bại do dữ liệu quá dài, có thể cần negotiate MTU lớn hơn
-        // hoặc dùng prepare write. Tạm thời log lỗi và return.
         return ret;
     }
     
@@ -545,12 +533,6 @@ static esp_err_t send_command(uint8_t command, uint8_t *params, uint16_t param_l
     return ESP_OK;
 }
 
-/*******************************************************************************
- * State Management
- ******************************************************************************/
-/*******************************************************************************
- * Callback Task - Defer callback execution từ BTC_TASK
- ******************************************************************************/
 static void callback_task(void *pvParameters)
 {
     callback_event_t event;
@@ -823,11 +805,6 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 break;
             }
             
-            // Decrypt payload
-            // Logic chọn key để decrypt:
-            // - Nếu có session_key: dùng session_key (cho tất cả response)
-            // - Nếu không có session_key nhưng đã activate: dùng comm_key
-            // - Nếu chưa activate: dùng encryption_key (default)
             uint8_t packet[256];
             uint16_t packet_len = sizeof(packet);
             uint8_t *key;
@@ -979,9 +956,6 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 
                 log_info("Received event: type=0x%02X, cmd=0x%02X, data_len=%d", 
                         packet_type, command, data_len);
-                
-                // Xử lý event riêng (không phải response của command đã gửi)
-                // Gọi callback với event command
                 post_response_callback(command, result, data, data_len);
                 
                 // Không xử lý tiếp như response, break để không vào phần xử lý response
@@ -1010,9 +984,6 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                     }
                 }
                 
-                // Cấu trúc response CMD_CONNECT (sau khi đã extract Result):
-                // Data: Device version (4 bytes) + Battery (1 byte) + Session key (16 bytes) = 21 bytes
-                
                 bool parse_success = false;
                 ble_lock_connect_response_t response;
                 response.result = result;
@@ -1034,10 +1005,6 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 bool is_success = (result == ERR_SUCCESS) && parse_success;
                 
                 if (is_success && parse_success) {
-                    // Lưu Session key từ response CMD_CONNECT
-                    // Response data: Device version (4) + Battery (1) + Session key (16) = 21 bytes
-                    // LƯU Ý: Đây là SESSION KEY, KHÔNG phải Communication key!
-                    // Communication key được set bằng CMD_ACTIVATE (0x0B)
                     memcpy(lock_device.session_key, response.session_key, 16);
                     lock_device.has_session_key = true;
                     
@@ -1058,12 +1025,8 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
             // Handle activate response - set comm_key nếu activate thành công
             if (command == CMD_ACTIVATE) {
                 if (result == ERR_SUCCESS) {
-                    // Activate thành công - comm_key đã được set trong thiết bị
-                    // Comm_key có thể được lấy từ response data (nếu có) hoặc từ response CMD_CONNECT tiếp theo
                     lock_device.is_activated = true;
-                    log_info("Device activated successfully - comm_key is now set in device");
-                    log_info("Next CMD_CONNECT will use comm_key instead of default key");
-                    
+                    log_info("Device activated successfully");
                     // Nếu response có data, có thể đó là comm_key
                     if (data_len >= 16) {
                         memcpy(lock_device.comm_key, data, 16);
@@ -1254,8 +1217,6 @@ esp_err_t BLE_LockClient_connect(uint8_t *mac)
     
     memcpy(lock_device.mac, mac, 6);
     lock_device.seq = 0;  // Reset về 0, sẽ tăng lên 1 khi gửi lệnh đầu tiên (theo tài liệu: bắt đầu từ 1)
-    // KHÔNG reset is_activated và comm_key ở đây - giữ nguyên giá trị đã set trước đó
-    // Nếu muốn reset, cần gọi BLE_LockClient_setCommKey(NULL, false) trước khi connect
     lock_device.has_session_key = false;
     memset(lock_device.session_key, 0, 16);
     // comm_key và is_activated giữ nguyên giá trị đã set
@@ -1351,8 +1312,6 @@ esp_err_t BLE_LockClient_cmdSyncTime(uint32_t timestamp)
 
 esp_err_t BLE_LockClient_cmdUnlock(void)
 {
-    // Theo tài liệu: CMD = 0x06, Type = 0x01, Param: rỗng (ParamLen = 0)
-    // AES key: Session key của kết nối hiện tại
     log_info("Sending CMD_UNLOCK (0x06) with Type=0x01, ParamLen=0, using session_key");
     return send_command(CMD_UNLOCK, NULL, 0);
 }
@@ -1402,8 +1361,6 @@ esp_err_t BLE_LockClient_setCommKey(uint8_t *comm_key, bool is_activated)
 
 esp_err_t BLE_LockClient_cmdActivate(uint8_t *comm_key)
 {
-    // Theo tài liệu: CMD = 0x0B, Param: NewCommunicationKey (16 bytes)
-    // AES key: Session key của kết nối hiện tại
     if (comm_key == NULL) {
         log_error("Communication key is NULL");
         return ESP_ERR_INVALID_ARG;
@@ -1429,13 +1386,6 @@ esp_err_t BLE_LockClient_cmdAddPassword(uint32_t key_id, uint8_t key_permission,
         log_error("Invalid password: len=%d (must be 1-16)", password_len);
         return ESP_ERR_INVALID_ARG;
     }
-    
-    // Build parameter buffer cho CMD 0x0D (giống app)
-    // Format có thể giống CMD 0x1E nhưng không có KeyType (vì chỉ dành cho Password)
-    // Param structure:
-    // KeyID (4B, BE) + KeyPermission (1B) + EnableStatus (1B) + DuressFlag (1B) +
-    // ValidFrom (4B, BE) + ValidTo (4B, BE) +
-    // PasswordLen (1B) + Password (nB)
     uint8_t params[64];
     uint16_t param_pos = 0;
     
@@ -1468,10 +1418,6 @@ esp_err_t BLE_LockClient_cmdAddPassword(uint32_t key_id, uint8_t key_permission,
     
     // PasswordLen (1 byte)
     params[param_pos++] = password_len;
-    
-    // Password (n bytes) - Mỗi byte là một chữ số 0-9 (không phải ASCII!)
-    // Ví dụ: "123456" -> [0x01, 0x02, 0x03, 0x04, 0x05, 0x06]
-    // NOT: "123456" -> [0x31, 0x32, 0x33, 0x34, 0x35, 0x36] (ASCII)
     for (uint8_t i = 0; i < password_len; i++) {
         if (password[i] < '0' || password[i] > '9') {
             log_error("Invalid password character: '%c' (must be 0-9)", password[i]);
@@ -1507,12 +1453,6 @@ esp_err_t BLE_LockClient_cmdAddLocalKey(uint32_t key_id, uint8_t key_permission,
         log_error("Invalid key_type for local key: %d (must be 2=Card or 3=Fingerprint)", key_type);
         return ESP_ERR_INVALID_ARG;
     }
-    
-    // Build parameter buffer cho CMD 0x0E (Add Local Key)
-    // Format tương tự 0x0D nhưng không có Password, có KeyType ở cuối
-    // Param structure:
-    // KeyID (4B, BE) + KeyPermission (1B) + EnableStatus (1B) + DuressFlag (1B) +
-    // ValidFrom (4B, BE) + ValidTo (4B, BE) + KeyType (1B)
     uint8_t params[64];
     uint16_t param_pos = 0;
     
@@ -1580,12 +1520,6 @@ esp_err_t BLE_LockClient_cmdAddKey(uint32_t key_id, uint8_t key_permission, uint
         log_error("Invalid key_type: %d", key_type);
         return ESP_ERR_INVALID_ARG;
     }
-    
-    // Build parameter buffer
-    // Param structure:
-    // KeyID (4B, BE) + KeyPermission (1B) + EnableStatus (1B) + DuressFlag (1B) +
-    // ValidFrom (4B, BE) + ValidTo (4B, BE) + KeyType (1B) +
-    // KeyTypeParams (for Password: PasswordLen (1B) + Password (nB))
     uint8_t params[64];
     uint16_t param_pos = 0;
     

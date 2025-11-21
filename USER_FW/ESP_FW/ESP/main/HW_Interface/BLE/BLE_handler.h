@@ -85,8 +85,6 @@ void BLE_sensorActive(bool state);
 void BLE_sendInfoSensor();
 void BLE_sendDataSensor();
 
-// BLE Lock Scanning functions
-// Callback function type for BLE scan results
 typedef void (*ble_scan_result_cb_t)(esp_ble_gap_cb_param_t *scan_result);
 
 // BLE Lock device info structure
