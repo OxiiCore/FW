@@ -151,20 +151,39 @@ static esp_err_t tsm12_read_all_levels(tsm12_level_t levels[12])
     }
 
     // Mỗi channel 2 bit (CS1..CS12), LED logic chỉ cần != 0 là coi như có chạm
-    levels[0]  = (tsm12_level_t)((r[0] >> 0) & 0x03);
-    levels[1]  = (tsm12_level_t)((r[0] >> 2) & 0x03);
-    levels[2]  = (tsm12_level_t)((r[0] >> 4) & 0x03);
-    levels[3]  = (tsm12_level_t)((r[0] >> 6) & 0x03);
+    // Theo datasheet: OUTPUT1 = CS1-4, OUTPUT2 = CS5-8, OUTPUT3 = CS9-12
+    levels[0]  = (tsm12_level_t)((r[0] >> 0) & 0x03);  // CS1
+    levels[1]  = (tsm12_level_t)((r[0] >> 2) & 0x03);  // CS2
+    levels[2]  = (tsm12_level_t)((r[0] >> 4) & 0x03);  // CS3
+    levels[3]  = (tsm12_level_t)((r[0] >> 6) & 0x03);  // CS4
 
-    levels[4]  = (tsm12_level_t)((r[1] >> 0) & 0x03);
-    levels[5]  = (tsm12_level_t)((r[1] >> 2) & 0x03);
-    levels[6]  = (tsm12_level_t)((r[1] >> 4) & 0x03);
-    levels[7]  = (tsm12_level_t)((r[1] >> 6) & 0x03);
+    levels[4]  = (tsm12_level_t)((r[1] >> 0) & 0x03);  // CS5
+    levels[5]  = (tsm12_level_t)((r[1] >> 2) & 0x03);  // CS6
+    levels[6]  = (tsm12_level_t)((r[1] >> 4) & 0x03);  // CS7
+    levels[7]  = (tsm12_level_t)((r[1] >> 6) & 0x03);  // CS8
 
-    levels[8]  = (tsm12_level_t)((r[2] >> 0) & 0x03);
-    levels[9]  = (tsm12_level_t)((r[2] >> 2) & 0x03);
-    levels[10] = (tsm12_level_t)((r[2] >> 4) & 0x03);
-    levels[11] = (tsm12_level_t)((r[2] >> 6) & 0x03);
+    levels[8]  = (tsm12_level_t)((r[2] >> 0) & 0x03);  // CS9
+    levels[9]  = (tsm12_level_t)((r[2] >> 2) & 0x03);  // CS10
+    levels[10] = (tsm12_level_t)((r[2] >> 4) & 0x03);  // CS11
+    levels[11] = (tsm12_level_t)((r[2] >> 6) & 0x03);  // CS12
+    
+    // DEBUG WORKAROUND: Nếu OUTPUT1 = 0x00 nhưng OUTPUT3 có giá trị ở CS11/CS12,
+    // có thể CS1/CS2 được map vào đây do hardware issue hoặc configuration sai
+    // Thử workaround: nếu OUTPUT1 = 0x00 và OUTPUT3 có giá trị, 
+    // có thể CS1 = CS11 (levels[10]) và CS2 = CS12 (levels[11])
+    // NHƯNG: chỉ áp dụng nếu OUTPUT1 thực sự = 0x00 và OUTPUT3 có giá trị
+    // Và chỉ override levels[0] và levels[1] nếu chúng = 0
+    if (r[0] == 0x00 && r[2] != 0x00) {
+        // Có thể CS1/CS2 ở OUTPUT3? Thử map tạm thời
+        // CS11 (levels[10]) -> CS1 (levels[0]) nếu levels[0] = 0
+        // CS12 (levels[11]) -> CS2 (levels[1]) nếu levels[1] = 0
+        if (levels[0] == 0 && levels[10] != 0) {
+            levels[0] = levels[10];
+        }
+        if (levels[1] == 0 && levels[11] != 0) {
+            levels[1] = levels[11];
+        }
+    }
 
     return ESP_OK;
 }
@@ -240,27 +259,41 @@ static esp_err_t tsm12_core_init(void)
     }
     vTaskDelay(pdMS_TO_TICKS(10));
 
-    // Step 3: Set Sensitivity cho 4 channels (CS1-CS4) = 0x44 (MID sensitivity)
-    // Theo tài liệu: 0x44 = MID_SENSITIVITY
-    uint8_t sens_mid = 0x44;
-    log_i("Setting sensitivity for CS1-CS4 to 0x%02X (MID)", sens_mid);
-    tsm12_write_reg(TSM12_REG_SENS1, sens_mid);
+    // Step 3: Set Sensitivity cho 4 channels (CS1-CS4)
+    // Thử nhiều giá trị sensitivity khác nhau cho CS1, CS2
+    // Theo tài liệu: 0x00=HIGH, 0x44=MID, 0x55=LOW, 0xEE=VERY_LOW
+    log_i("Setting sensitivity: CS1-CS2 thử nhiều giá trị, CS3-CS4=MID(0x44)");
+    
+    // CS1: Thử HIGH sensitivity (0x00) - cao nhất
+    tsm12_write_reg(TSM12_REG_SENS1, 0x00);
     vTaskDelay(pdMS_TO_TICKS(5));
-    tsm12_write_reg(TSM12_REG_SENS2, sens_mid);
+    
+    // CS2: Thử HIGH sensitivity (0x00) - cao nhất
+    tsm12_write_reg(TSM12_REG_SENS2, 0x00);
     vTaskDelay(pdMS_TO_TICKS(5));
-    tsm12_write_reg(TSM12_REG_SENS3, sens_mid);
+    
+    // CS3, CS4: MID sensitivity (0x44) - đã hoạt động tốt
+    tsm12_write_reg(TSM12_REG_SENS3, 0x44);
     vTaskDelay(pdMS_TO_TICKS(5));
-    tsm12_write_reg(TSM12_REG_SENS4, sens_mid);
+    tsm12_write_reg(TSM12_REG_SENS4, 0x44);
     vTaskDelay(pdMS_TO_TICKS(10));
+    
+    // Đọc lại sensitivity để verify
+    uint8_t sens_read[4] = {0};
+    if (tsm12_read_regs(TSM12_REG_SENS1, sens_read, 4) == ESP_OK) {
+        log_i("Sensitivity readback: CS1=0x%02X, CS2=0x%02X, CS3=0x%02X, CS4=0x%02X",
+              sens_read[0], sens_read[1], sens_read[2], sens_read[3]);
+    }
 
-    // Step 4: CTRL1 = 0x88 (Normal mode: Interrupt on middle/high, fast mode, First Touch Control)
-    // QUAN TRỌNG: Phải là 0x88, không phải 0x0F!
-    err = tsm12_write_reg(TSM12_REG_CTRL1, 0x88);
+    // Step 4: CTRL1 configuration
+    // Theo tài liệu tham khảo: 0x88 = Normal mode (Interrupt on middle/high, fast mode, First Touch Control)
+    uint8_t ctrl1_val = 0x88;  // Theo tài liệu tham khảo
+    err = tsm12_write_reg(TSM12_REG_CTRL1, ctrl1_val);
     if (err != ESP_OK) {
-        log_e("Write CTRL1=0x88 fail: %s", esp_err_to_name(err));
+        log_e("Write CTRL1=0x%02X fail: %s", ctrl1_val, esp_err_to_name(err));
         return err;
     }
-    log_i("CTRL1 set to 0x88 (normal mode)");
+    log_i("CTRL1 set to 0x%02X (normal mode)", ctrl1_val);
 
     // Step 5: CH_HOLD_1, CH_HOLD_2 = 0x00
     err = tsm12_write_reg(TSM12_REG_CH_HOLD1, 0x00);
@@ -295,7 +328,7 @@ static esp_err_t tsm12_core_init(void)
     // Verify registers
     uint8_t ctrl1_rb = 0, ctrl2_rb = 0;
     if (tsm12_read_regs(TSM12_REG_CTRL1, &ctrl1_rb, 1) == ESP_OK) {
-        log_i("CTRL1 readback = 0x%02X (expect 0x88)", ctrl1_rb);
+        log_i("CTRL1 readback = 0x%02X (expect 0x%02X)", ctrl1_rb, ctrl1_val);
     }
     if (tsm12_read_regs(TSM12_REG_CTRL2, &ctrl2_rb, 1) == ESP_OK) {
         log_i("CTRL2 readback = 0x%02X (expect 0x03)", ctrl2_rb);
@@ -329,8 +362,53 @@ static void tsm12_touch_led_task(void *arg)
         }
 
         cnt++;
+        
+        // Debug: Log raw OUTPUT values để xem CS1, CS2 có thay đổi không
+        // Đọc raw OUTPUT để debug (đã đọc trong tsm12_read_all_levels, nhưng cần raw để log)
+        // Tối ưu: lưu raw values từ lần đọc trước
+        static uint8_t last_raw[3] = {0xFF, 0xFF, 0xFF};  // Init với giá trị khác để log lần đầu
+        uint8_t raw_out[3] = {0};
+        esp_err_t raw_err = tsm12_read_regs(TSM12_REG_OUTPUT1, raw_out, 3);
+        if (raw_err == ESP_OK) {
+            // Log khi CS1 hoặc CS2 có thay đổi (so với lần trước) hoặc có giá trị != 0
+            uint8_t cs1_val = (raw_out[0] >> 0) & 0x03;
+            uint8_t cs2_val = (raw_out[0] >> 2) & 0x03;
+            uint8_t cs1_last = (last_raw[0] >> 0) & 0x03;
+            uint8_t cs2_last = (last_raw[0] >> 2) & 0x03;
+            
+            // Log khi có thay đổi hoặc có giá trị != 0
+            if (cs1_val != cs1_last || cs2_val != cs2_last || cs1_val != 0 || cs2_val != 0) {
+                log_i("DEBUG CS1/CS2: OUTPUT1=0x%02X -> CS1=%d (was %d), CS2=%d (was %d) | Full: [0x%02X,0x%02X,0x%02X]", 
+                      raw_out[0], cs1_val, cs1_last, cs2_val, cs2_last, 
+                      raw_out[0], raw_out[1], raw_out[2]);
+            }
+            
+            // Log khi OUTPUT3 có giá trị khác 0 (có thể CS1/CS2 ở đây?)
+            if (raw_out[2] != 0 || raw_out[2] != last_raw[2]) {
+                uint8_t cs9_val = (raw_out[2] >> 0) & 0x03;
+                uint8_t cs10_val = (raw_out[2] >> 2) & 0x03;
+                uint8_t cs11_val = (raw_out[2] >> 4) & 0x03;
+                uint8_t cs12_val = (raw_out[2] >> 6) & 0x03;
+                log_i("DEBUG OUTPUT3: 0x%02X -> CS9=%d, CS10=%d, CS11=%d, CS12=%d | Levels[8-11]=[%d,%d,%d,%d]",
+                      raw_out[2], cs9_val, cs10_val, cs11_val, cs12_val,
+                      levels[8], levels[9], levels[10], levels[11]);
+            }
+            
+            // Lưu giá trị hiện tại
+            last_raw[0] = raw_out[0];
+            last_raw[1] = raw_out[1];
+            last_raw[2] = raw_out[2];
+        }
+        
         if (cnt % 40 == 0) {   // ~2s log 1 lần
-            log_i("Levels: [%d,%d,%d,%d] ...", levels[0], levels[1], levels[2], levels[3]);
+            if (raw_err == ESP_OK) {
+                log_i("Levels[0-3]: [%d,%d,%d,%d] | Levels[8-11]: [%d,%d,%d,%d] | Raw: [0x%02X,0x%02X,0x%02X]", 
+                      levels[0], levels[1], levels[2], levels[3],
+                      levels[8], levels[9], levels[10], levels[11],
+                      raw_out[0], raw_out[1], raw_out[2]);
+            } else {
+                log_i("Levels[0-3]: [%d,%d,%d,%d] ...", levels[0], levels[1], levels[2], levels[3]);
+            }
         }
 
         for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
@@ -339,7 +417,17 @@ static void tsm12_touch_led_task(void *arg)
             uint8_t led_ch   = s_touch_to_led_map[i];
 
             if (is_touched && !was_touched) {
-                log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON", i, levels[i], led_ch);
+                // Log raw values khi phát hiện touch để debug
+                if (raw_err == ESP_OK) {
+                    log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON | Raw: [0x%02X,0x%02X,0x%02X] | All levels: [%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]",
+                          i, levels[i], led_ch,
+                          raw_out[0], raw_out[1], raw_out[2],
+                          levels[0], levels[1], levels[2], levels[3],
+                          levels[4], levels[5], levels[6], levels[7],
+                          levels[8], levels[9], levels[10], levels[11]);
+                } else {
+                    log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON", i, levels[i], led_ch);
+                }
                 et6034a_set_led(led_ch, LED_BRIGHTNESS_ON);
             } else if (!is_touched && was_touched) {
                 log_i("Touch %d RELEASED -> LED %d OFF", i, led_ch);
@@ -347,6 +435,21 @@ static void tsm12_touch_led_task(void *arg)
             }
 
             last_state[i] = is_touched;
+        }
+        
+        // Kiểm tra nếu có touch ở channels 8-11 (CS9-CS12) - có thể CS1/CS2 ở đây?
+        for (int i = 8; i < 12; ++i) {
+            if (levels[i] != TSM12_LEVEL_NONE) {
+                static bool last_state_high[4] = {false, false, false, false};
+                bool is_touched = (levels[i] != TSM12_LEVEL_NONE);
+                bool was_touched = last_state_high[i - 8];
+                
+                if (is_touched && !was_touched) {
+                    log_i("WARNING: High channel %d (CS%d) detected touch (lvl=%d) | Raw: [0x%02X,0x%02X,0x%02X]",
+                          i, i + 1, levels[i], raw_out[0], raw_out[1], raw_out[2]);
+                }
+                last_state_high[i - 8] = is_touched;
+            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(TOUCH_POLL_INTERVAL_MS));
