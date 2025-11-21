@@ -70,8 +70,16 @@ static const char *TAG = "TSM12_TOUCH_LED";
 #define LED_BRIGHTNESS_OFF       0x00
 #define TOUCH_POLL_INTERVAL_MS   50
 
-static const uint8_t s_touch_to_led_map[TOUCH_CHANNEL_COUNT] = {
-    0, 1, 2, 3
+typedef struct {
+    uint8_t ch_red;
+    uint8_t ch_green;   
+} led_pair_t;
+
+static const led_pair_t s_touch_led_pair[TOUCH_CHANNEL_COUNT] = {
+    { 4, 5 },   // Touch 0 (CS1) -> LED4 (R3), LED5 (G3)
+    { 6, 7 },   // Touch 1 (CS2) -> LED6 (R4), LED7 (G4)
+    { 0, 1 },   // Touch 2 (CS3) -> LED0 (R1), LED1 (G1)
+    { 2, 3 }    // Touch 3 (CS4) -> LED2 (R2), LED3 (G2)
 };
 
 static bool s_i2c_inited   = false;
@@ -149,9 +157,6 @@ static esp_err_t tsm12_read_all_levels(tsm12_level_t levels[12])
         log_e("Read OUTPUT1-3 failed: %s", esp_err_to_name(err));
         return err;
     }
-
-    // Mỗi channel 2 bit (CS1..CS12), LED logic chỉ cần != 0 là coi như có chạm
-    // Theo datasheet: OUTPUT1 = CS1-4, OUTPUT2 = CS5-8, OUTPUT3 = CS9-12
     levels[0]  = (tsm12_level_t)((r[0] >> 0) & 0x03);  // CS1
     levels[1]  = (tsm12_level_t)((r[0] >> 2) & 0x03);  // CS2
     levels[2]  = (tsm12_level_t)((r[0] >> 4) & 0x03);  // CS3
@@ -167,21 +172,22 @@ static esp_err_t tsm12_read_all_levels(tsm12_level_t levels[12])
     levels[10] = (tsm12_level_t)((r[2] >> 4) & 0x03);  // CS11
     levels[11] = (tsm12_level_t)((r[2] >> 6) & 0x03);  // CS12
     
-    // DEBUG WORKAROUND: Nếu OUTPUT1 = 0x00 nhưng OUTPUT3 có giá trị ở CS11/CS12,
-    // có thể CS1/CS2 được map vào đây do hardware issue hoặc configuration sai
-    // Thử workaround: nếu OUTPUT1 = 0x00 và OUTPUT3 có giá trị, 
-    // có thể CS1 = CS11 (levels[10]) và CS2 = CS12 (levels[11])
-    // NHƯNG: chỉ áp dụng nếu OUTPUT1 thực sự = 0x00 và OUTPUT3 có giá trị
-    // Và chỉ override levels[0] và levels[1] nếu chúng = 0
+    // Workaround: Nếu OUTPUT1 = 0x00 nhưng OUTPUT3 có giá trị ở CS11/CS12,
+    // có thể CS1/CS2 được map vào đây do hardware configuration
+    // CHỈ map khi OUTPUT1 hoàn toàn = 0x00 (không có touch nào từ OUTPUT1)
+    // VÀ chỉ map nếu levels[0] và levels[1] thực sự = 0
     if (r[0] == 0x00 && r[2] != 0x00) {
-        // Có thể CS1/CS2 ở OUTPUT3? Thử map tạm thời
-        // CS11 (levels[10]) -> CS1 (levels[0]) nếu levels[0] = 0
-        // CS12 (levels[11]) -> CS2 (levels[1]) nếu levels[1] = 0
+        // Kiểm tra: nếu CS11 hoặc CS12 có giá trị, và CS1/CS2 = 0, thì map
+        // Nhưng chỉ map khi OUTPUT1 hoàn toàn trống (r[0] == 0x00)
         if (levels[0] == 0 && levels[10] != 0) {
             levels[0] = levels[10];
+            // Clear CS11 sau khi map để tránh nhầm lẫn
+            levels[10] = (tsm12_level_t)0;
         }
         if (levels[1] == 0 && levels[11] != 0) {
             levels[1] = levels[11];
+            // Clear CS12 sau khi map để tránh nhầm lẫn
+            levels[11] = (tsm12_level_t)0;
         }
     }
 
@@ -258,10 +264,6 @@ static esp_err_t tsm12_core_init(void)
         return err;
     }
     vTaskDelay(pdMS_TO_TICKS(10));
-
-    // Step 3: Set Sensitivity cho 4 channels (CS1-CS4)
-    // Thử nhiều giá trị sensitivity khác nhau cho CS1, CS2
-    // Theo tài liệu: 0x00=HIGH, 0x44=MID, 0x55=LOW, 0xEE=VERY_LOW
     log_i("Setting sensitivity: CS1-CS2 thử nhiều giá trị, CS3-CS4=MID(0x44)");
     
     // CS1: Thử HIGH sensitivity (0x00) - cao nhất
@@ -284,9 +286,6 @@ static esp_err_t tsm12_core_init(void)
         log_i("Sensitivity readback: CS1=0x%02X, CS2=0x%02X, CS3=0x%02X, CS4=0x%02X",
               sens_read[0], sens_read[1], sens_read[2], sens_read[3]);
     }
-
-    // Step 4: CTRL1 configuration
-    // Theo tài liệu tham khảo: 0x88 = Normal mode (Interrupt on middle/high, fast mode, First Touch Control)
     uint8_t ctrl1_val = 0x88;  // Theo tài liệu tham khảo
     err = tsm12_write_reg(TSM12_REG_CTRL1, ctrl1_val);
     if (err != ESP_OK) {
@@ -350,6 +349,8 @@ static void tsm12_touch_led_task(void *arg)
 {
     tsm12_level_t levels[12];
     bool last_state[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
+    bool led_on[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
+    uint32_t cnt = 0;
 
     log_i("Touch-LED task started");
 
@@ -360,19 +361,40 @@ static void tsm12_touch_led_task(void *arg)
             continue;
         }
 
-        for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
+        // Đọc raw values để debug
+        uint8_t raw_out[3] = {0};
+        tsm12_read_regs(TSM12_REG_OUTPUT1, raw_out, 3);
+
+            for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
             bool is_touched  = (levels[i] != TSM12_LEVEL_NONE);
             bool was_touched = last_state[i];
-            uint8_t led_ch   = s_touch_to_led_map[i];
 
+            // Chỉ xử lý khi có SỰ KIỆN BẤM (NONE -> có chạm)
             if (is_touched && !was_touched) {
-                log_i("Touch %d PRESSED (lvl=%d) -> LED %d ON", i, levels[i], led_ch);
-                et6034a_set_led(led_ch, LED_BRIGHTNESS_ON);
-            } else if (!is_touched && was_touched) {
-                log_i("Touch %d RELEASED -> LED %d OFF", i, led_ch);
-                et6034a_set_led(led_ch, LED_BRIGHTNESS_OFF);
+                led_on[i] = !led_on[i]; // toggle trạng thái
+
+                uint8_t ch_r = s_touch_led_pair[i].ch_red;
+                uint8_t ch_g = s_touch_led_pair[i].ch_green;
+
+                // Debug: Log tất cả levels và raw values để kiểm tra mapping
+                log_i("Touch %d (CS%d) detected (lvl=%d) -> LED R%d/G%d | All levels: [%d,%d,%d,%d] | Raw: [0x%02X,0x%02X,0x%02X]",
+                      i, i+1, levels[i], ch_r, ch_g, levels[0], levels[1], levels[2], levels[3],
+                      raw_out[0], raw_out[1], raw_out[2]);
+
+                if (led_on[i]) {
+                    // TRẠNG THÁI "BẬT" → LED XANH
+                    log_i("  -> STATE=ON (GREEN) | Setting LED%d=ON, LED%d=OFF", ch_g, ch_r);
+                    et6034a_set_led(ch_g, LED_BRIGHTNESS_ON);
+                    et6034a_set_led(ch_r, LED_BRIGHTNESS_OFF);
+                } else {
+                    // TRẠNG THÁI "TẮT" → LED ĐỎ
+                    log_i("  -> STATE=OFF (RED) | Setting LED%d=ON, LED%d=OFF", ch_r, ch_g);
+                    et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
+                    et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);
+                }
             }
 
+            // Không làm gì khi giữ/nhả, chỉ update last_state
             last_state[i] = is_touched;
         }
 
@@ -404,11 +426,14 @@ esp_err_t tsm12_init_with_led(void)
         return err;
     }
 
-    // 3. Tắt hết LED
-    err = et6034a_set_all(0);
-    if (err != ESP_OK) {
-        log_w("et6034a_set_all(0) fail: %s", esp_err_to_name(err));
+    // 3. Khởi động: Bật tất cả LED đỏ (trạng thái OFF), tắt LED xanh
+    for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
+        uint8_t ch_r = s_touch_led_pair[i].ch_red;
+        uint8_t ch_g = s_touch_led_pair[i].ch_green;
+        et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);   // LED đỏ ON
+        et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);  // LED xanh OFF
     }
+    log_i("Initial state: All RED LEDs ON (OFF state)");
 
     // 4. Tạo task đọc touch + điều khiển LED
     BaseType_t ret = xTaskCreate(
