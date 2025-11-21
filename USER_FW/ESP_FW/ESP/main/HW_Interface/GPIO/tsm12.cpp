@@ -8,6 +8,7 @@
 
 #include "et6034a.h"   // driver LED
 #include "hc595.h"     // driver relay
+#include "gateway_config.h"  // hardreset function
 
 // ========= LOG =========
 static const char *TAG = "TSM12_TOUCH_LED";
@@ -70,6 +71,7 @@ static const char *TAG = "TSM12_TOUCH_LED";
 #define LED_BRIGHTNESS_ON        0x7F
 #define LED_BRIGHTNESS_OFF       0x00
 #define TOUCH_POLL_INTERVAL_MS   50
+#define TOUCH_HOLD_TIME_MS       5000  // 5 giây để gọi hardreset
 
 typedef struct {
     uint8_t ch_red;
@@ -351,7 +353,8 @@ static void tsm12_touch_led_task(void *arg)
     tsm12_level_t levels[12];
     bool last_state[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
     bool led_on[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
-    uint32_t cnt = 0;
+    TickType_t hold_start_time[TOUCH_CHANNEL_COUNT] = {0, 0, 0, 0};  // Thời gian bắt đầu giữ nút
+    bool hold_triggered[TOUCH_CHANNEL_COUNT] = {false, false, false, false};  // Đã gọi hardreset chưa
 
     log_i("Touch-LED task started");
 
@@ -366,12 +369,18 @@ static void tsm12_touch_led_task(void *arg)
         uint8_t raw_out[3] = {0};
         tsm12_read_regs(TSM12_REG_OUTPUT1, raw_out, 3);
 
-            for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
+        TickType_t current_time = xTaskGetTickCount();
+
+        for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
             bool is_touched  = (levels[i] != TSM12_LEVEL_NONE);
             bool was_touched = last_state[i];
 
             // Chỉ xử lý khi có SỰ KIỆN BẤM (NONE -> có chạm)
             if (is_touched && !was_touched) {
+                // Bắt đầu giữ nút - lưu thời gian bắt đầu
+                hold_start_time[i] = current_time;
+                hold_triggered[i] = false;  // Reset flag
+                
                 led_on[i] = !led_on[i]; // toggle trạng thái
 
                 uint8_t ch_r = s_touch_led_pair[i].ch_red;
@@ -396,8 +405,25 @@ static void tsm12_touch_led_task(void *arg)
                     hc595_set_relay(i, false);  // Relay OFF
                 }
             }
+            // Xử lý khi đang giữ nút
+            else if (is_touched && was_touched) {
+                // Kiểm tra nếu đã giữ >= 5 giây và chưa gọi hardreset
+                if (!hold_triggered[i] && hold_start_time[i] != 0) {
+                    TickType_t hold_duration = current_time - hold_start_time[i];
+                    if (hold_duration >= pdMS_TO_TICKS(TOUCH_HOLD_TIME_MS)) {
+                        log_i("Touch %d (CS%d) held for 5 seconds - calling hardreset", i, i+1);
+                        hold_triggered[i] = true;  // Đánh dấu đã gọi để tránh gọi nhiều lần
+                        GatewayConfig_hardResetInit();
+                    }
+                }
+            }
+            // Khi nhả nút - reset thời gian giữ
+            else if (!is_touched && was_touched) {
+                hold_start_time[i] = 0;
+                hold_triggered[i] = false;
+            }
 
-            // Không làm gì khi giữ/nhả, chỉ update last_state
+            // Update last_state
             last_state[i] = is_touched;
         }
 

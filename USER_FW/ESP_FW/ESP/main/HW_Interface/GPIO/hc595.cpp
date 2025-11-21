@@ -59,8 +59,6 @@ static void hc595_latch_pulse(void)
 
 static void hc595_shift_byte(uint8_t data)
 {
-    // Shift out 8 bits, MSB first (bit 7 -> Q7, bit 6 -> Q6, ..., bit 0 -> Q0)
-    // Vì relay 2,3,4 đã hoạt động với MSB first
     for (int i = 7; i >= 0; i--) {
         // Set data bit before clock
         gpio_set_level((gpio_num_t)HC595_SDAT_GPIO, (data >> i) & 0x01);
@@ -87,20 +85,11 @@ static esp_err_t hc595_update_outputs(void)
     uint8_t data = 0x00;
     
     // Map relay states: bit 0=RLY1, bit 1=RLY2, bit 2=RLY3, bit 3=RLY4
-    // Với MSB first: bit 3 -> Q3, bit 2 -> Q2, bit 1 -> Q1, bit 0 -> Q0
-    // Vì relay 2,3,4 hoạt động, có nghĩa là:
-    // - bit 1 (RLY2) -> Q1 ✓
-    // - bit 2 (RLY3) -> Q2 ✓
-    // - bit 3 (RLY4) -> Q3 ✓
-    // Nhưng bit 0 (RLY1) -> Q0 không hoạt động
-    
-    // Có thể Q0 bị lỗi hoặc cần đảo bit 0 với bit 3
-    // Thử: đảo bit 0 và bit 3, giữ nguyên bit 1 và bit 2
-    // bit 3 -> Q0 (RLY1), bit 1 -> Q1 (RLY2), bit 2 -> Q2 (RLY3), bit 0 -> Q3 (RLY4)
-    data = ((s_relay_states & 0x08) >> 3) |  // RLY4 (bit 3) -> Q0 (bit 0)
-           ((s_relay_states & 0x02) << 0) |  // RLY2 (bit 1) -> Q1 (bit 1) - giữ nguyên
-           ((s_relay_states & 0x04) >> 1) |  // RLY3 (bit 2) -> Q2 (bit 2) - giữ nguyên
-           ((s_relay_states & 0x01) << 3);   // RLY1 (bit 0) -> Q3 (bit 3)
+    // Với MSB first: bit 7 -> Q7, bit 6 -> Q6, ..., bit 3 -> Q3, bit 2 -> Q2, bit 1 -> Q1, bit 0 -> Q0
+    // Cần: RLY1 -> Q0, RLY2 -> Q1, RLY3 -> Q2, RLY4 -> Q3
+    // Vậy: bit 0 -> Q0, bit 1 -> Q1, bit 2 -> Q2, bit 3 -> Q3
+    // Direct mapping: data = relay_states (bits 0-3)
+    data = s_relay_states & 0x0F;
     
     // Debug log
     log_i("HC595 update: relay_states=0x%02X (RLY1=%d, RLY2=%d, RLY3=%d, RLY4=%d), data=0x%02X (Q0=%d, Q1=%d, Q2=%d, Q3=%d)",
