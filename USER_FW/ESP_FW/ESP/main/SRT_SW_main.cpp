@@ -2479,10 +2479,6 @@ void app_main()
     GPIO_Initialize();
     et6034a_init();
     ESP_ERROR_CHECK(tsm12_init_with_led());
-    // Uart_Touch_Initialize();
-    // IR and Voice features removed
-    // Uart_Voice_Initialize();
-    // Voice_Initialize();
     Gateway_Initialize();
     if (info_repeater.check_wifiRepeater) Wifi_Repeater_Initialize();
     else Wifi_Initialize();

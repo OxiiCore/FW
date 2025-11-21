@@ -413,6 +413,13 @@ static void tsm12_touch_led_task(void *arg)
                     if (hold_duration >= pdMS_TO_TICKS(TOUCH_HOLD_TIME_MS)) {
                         log_i("Touch %d (CS%d) held for 5 seconds - calling hardreset", i, i+1);
                         hold_triggered[i] = true;  // Đánh dấu đã gọi để tránh gọi nhiều lần
+                        
+                        // Bật hết LED RGB (R, G, B đều ON)
+                        et6034a_set_led(8, LED_BRIGHTNESS_ON);   // LED R (màu đỏ) ON
+                        et6034a_set_led(9, LED_BRIGHTNESS_ON);   // LED G (màu xanh lá) ON
+                        et6034a_set_led(10, LED_BRIGHTNESS_ON);  // LED B (màu xanh dương) ON
+                        log_i("RGB LED: All colors ON (hardreset mode)");
+                        
                         GatewayConfig_hardResetInit();
                     }
                 }
@@ -471,6 +478,12 @@ esp_err_t tsm12_init_with_led(void)
         hc595_set_relay(i, false);  // Relay OFF
     }
     log_i("Initial state: All RED LEDs ON (OFF state), All relays OFF");
+    
+    // 5. Set LED RGB màu đỏ ban đầu (LED8=R, LED9=G, LED10=B)
+    et6034a_set_led(8, LED_BRIGHTNESS_ON);   // LED R (màu đỏ) ON
+    et6034a_set_led(9, LED_BRIGHTNESS_OFF);  // LED G (màu xanh lá) OFF
+    et6034a_set_led(10, LED_BRIGHTNESS_OFF); // LED B (màu xanh dương) OFF
+    log_i("RGB LED: Red ON, Green OFF, Blue OFF");
 
     // 4. Tạo task đọc touch + điều khiển LED
     BaseType_t ret = xTaskCreate(
