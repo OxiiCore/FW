@@ -460,8 +460,42 @@ static void lock_connect_callback(bool success, ble_lock_connect_response_t *res
 
 static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *data, uint16_t data_len)
 {
-    log_info("*** LOCK RESPONSE ***");
-    log_info("    Command: 0x%02X, Result: %d, Data length: %d", command, result, data_len);
+    // Log tất cả phản hồi từ khóa một cách chi tiết
+    const char* cmd_name = "UNKNOWN";
+    switch (command) {
+        case CMD_CONNECT: cmd_name = "CMD_CONNECT (0x01)"; break;
+        case CMD_HEARTBEAT: cmd_name = "CMD_HEARTBEAT (0x02)"; break;
+        case CMD_UNLOCK: cmd_name = "CMD_UNLOCK (0x06)"; break;
+        case CMD_SET_MOTOR_PARAMS: cmd_name = "CMD_SET_MOTOR_PARAMS (0x07)"; break;
+        case CMD_SET_VOLUME_LANG: cmd_name = "CMD_SET_VOLUME_LANG (0x08)"; break;
+        case CMD_READ_VOLUME: cmd_name = "CMD_READ_VOLUME (0x09)"; break;
+        case CMD_ACTIVATE: cmd_name = "CMD_ACTIVATE (0x0B)"; break;
+        case CMD_UNBIND: cmd_name = "CMD_UNBIND (0x0C)"; break;
+        case CMD_ADD_PASSWORD: cmd_name = "CMD_ADD_PASSWORD (0x0D)"; break;
+        case CMD_ADD_LOCAL_KEY: cmd_name = "CMD_ADD_LOCAL_KEY (0x0E)"; break;
+        case CMD_SYNC_TIME: cmd_name = "CMD_SYNC_TIME (0x0F)"; break;
+        case CMD_ADD_KEY: cmd_name = "CMD_ADD_KEY (0x1E)"; break;
+        default: {
+            char buf[32];
+            snprintf(buf, sizeof(buf), "CMD_0x%02X", command);
+            cmd_name = buf;
+            break;
+        }
+    }
+    
+    log_info("*** LOCK RESPONSE RECEIVED ***");
+    log_info("    Command: %s (0x%02X)", cmd_name, command);
+    log_info("    Result: %d (0x%02X) - %s", result, result, result == ERR_SUCCESS ? "SUCCESS" : "FAILED");
+    log_info("    Data length: %d bytes", data_len);
+    
+    // Log raw data nếu có
+    if (data_len > 0 && data != NULL) {
+        log_info("    Response data (hex):");
+        esp_log_buffer_hex("Main App", data, data_len > 64 ? 64 : data_len);
+        if (data_len > 64) {
+            log_info("    ... (truncated, total %d bytes)", data_len);
+        }
+    }
     
     switch (command) {
         case CMD_CONNECT:
@@ -698,17 +732,61 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             break;
             
         case CMD_SYNC_TIME:
+            log_info("    *** CMD_SYNC_TIME RESPONSE RECEIVED ***");
+            log_info("    Result code: %d (0x%02X)", result, result);
             if (result == ERR_SUCCESS) {
-                log_info("    Time sync: SUCCESS");
+                log_info("    Time sync: SUCCESS - Lock time synchronized");
             } else {
-                log_error("    Time sync: FAILED (error %d)", result);
+                log_error("    Time sync: FAILED (error %d / 0x%02X)", result, result);
+            }
+            if (data_len > 0) {
+                log_info("    Sync time response data (%d bytes):", data_len);
+                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
+            }
+            break;
+            
+        case CMD_SET_MOTOR_PARAMS:
+            log_info("    *** CMD_SET_MOTOR_PARAMS RESPONSE RECEIVED ***");
+            log_info("    Result code: %d (0x%02X)", result, result);
+            if (result == ERR_SUCCESS) {
+                log_info("    Set motor params: SUCCESS - Motor parameters updated");
+            } else {
+                log_error("    Set motor params: FAILED (error %d / 0x%02X)", result, result);
+            }
+            if (data_len > 0) {
+                log_info("    Motor params response data (%d bytes):", data_len);
+                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
+            }
+            break;
+            
+        case CMD_UNBIND:
+            log_info("    *** CMD_UNBIND RESPONSE RECEIVED ***");
+            log_info("    Result code: %d (0x%02X)", result, result);
+            if (result == ERR_SUCCESS) {
+                log_info("    Unbind command: SUCCESS - Device unbound");
+            } else {
+                log_error("    Unbind command: FAILED (error %d / 0x%02X)", result, result);
+            }
+            if (data_len > 0) {
+                log_info("    Unbind response data (%d bytes):", data_len);
+                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
             }
             break;
             
         case CMD_HEARTBEAT:
-            // Heartbeat không có response, chỉ log nếu có
+            // Heartbeat response - thường không có data hoặc có data ngắn
+            log_info("    *** CMD_HEARTBEAT RESPONSE RECEIVED ***");
+            log_info("    Result code: %d (0x%02X)", result, result);
+            if (result == ERR_SUCCESS) {
+                log_info("    Heartbeat: SUCCESS - Lock is alive and responding");
+            } else {
+                log_warning("    Heartbeat: FAILED or WARNING (result=%d)", result);
+            }
             if (data_len > 0) {
-                log_debug("    Heartbeat response received");
+                log_info("    Heartbeat data (%d bytes):", data_len);
+                esp_log_buffer_hex("Main App", data, data_len > 32 ? 32 : data_len);
+            } else {
+                log_info("    Heartbeat: No additional data (normal)");
             }
             break;
             
