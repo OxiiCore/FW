@@ -343,11 +343,7 @@ static void send_add_key_from_mqtt_task(void *pvParameters)
 // Task để gửi lệnh thêm khóa cục bộ (thẻ/vân tay) - CMD 0x0E
 static void send_add_local_key_task(void *pvParameters)
 {
-    // Đợi đủ lâu để đảm bảo:
-    // 1. Connection ổn định
-    // 2. Session_key đã được lưu từ response CMD_CONNECT
-    // 3. BLE stack đã sẵn sàng nhận notification
-    vTaskDelay(2000 / portTICK_PERIOD_MS);  // 2 giây
+    vTaskDelay(2000 / portTICK_PERIOD_MS); 
     
     // Kiểm tra connection
     if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
@@ -356,8 +352,6 @@ static void send_add_local_key_task(void *pvParameters)
         return;
     }
     
-    // Tham số cho lệnh Add Local Key (0x0E)
-    // KeyID random với bit cao nhất được set (đảm bảo KeyID lớn, ít duplicate hơn)
     uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Key ID random lớn (bit 31 = 1)
     uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
     uint8_t enable_status = 1;  // 1=Enabled
@@ -406,8 +400,8 @@ static void send_set_volume_lang_task(void *pvParameters)
     // Thiết lập âm lượng và ngôn ngữ
     // Volume: 0 = Tắt, 1 = Nhẹ, 2 = To
     // Language: 0 = Tiếng Trung, 1 = Tiếng Anh
-    uint8_t volume = 2;      // 2 = To
-    uint8_t language = 1;    // 1 = Tiếng Anh
+    uint8_t volume = 2;    
+    uint8_t language = 1;  
     
     log_info("Setting volume=%d (2=To), language=%d (1=English)", volume, language);
     esp_err_t ret = BLE_LockClient_cmdSetVolumeLang(volume, language);
@@ -416,17 +410,14 @@ static void send_set_volume_lang_task(void *pvParameters)
     } else {
         log_info("Volume/lang command (0x09) sent successfully");
         
-        // Đợi một chút để lệnh được xử lý
         vTaskDelay(1000 / portTICK_PERIOD_MS);
         
-        // Gửi lệnh đọc lại để xác nhận thiết lập
         log_info("Reading volume/lang settings to verify...");
         ret = BLE_LockClient_cmdReadVolume();
         if (ret != ESP_OK) {
             log_error("Failed to read volume/lang: %s", esp_err_to_name(ret));
         } else {
             log_info("Read volume/lang command sent, waiting for response...");
-            // Đợi response
             vTaskDelay(3000 / portTICK_PERIOD_MS);
         }
     }
@@ -448,10 +439,6 @@ static void lock_connect_callback(bool success, ble_lock_connect_response_t *res
         log_info("    Device version: 0x%08" PRIx32, response->device_version);
         log_info("    Battery level: %d%%", response->battery_level);
         log_info("    Session key received - ready to send commands");
-        
-        // KHÔNG gửi CMD_CONNECT lần 2 nữa
-        // Session key đã được lưu, có thể gửi các lệnh khác ngay
-        // Unlock command sẽ được gửi từ lock_response_callback sau khi nhận response CMD_CONNECT
     } else {
         lock_connected = false;
         log_error("*** LOCK CONNECTION FAILED ***");
@@ -488,7 +475,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
     log_info("    Result: %d (0x%02X) - %s", result, result, result == ERR_SUCCESS ? "SUCCESS" : "FAILED");
     log_info("    Data length: %d bytes", data_len);
     
-    // Log raw data nếu có
     if (data_len > 0 && data != NULL) {
         log_info("    Response data (hex):");
         esp_log_buffer_hex("Main App", data, data_len > 64 ? 64 : data_len);
@@ -499,24 +485,20 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
     
     switch (command) {
         case CMD_CONNECT:
-            // result == 0 là success, result == 1 cũng có thể là success (already connected hoặc warning)
-            // Nếu có data_len >= 21, có nghĩa là đã parse được response data thành công
             if (result == ERR_SUCCESS || (result == 1 && data_len >= 21)) {
                 log_info("    Connect command: SUCCESS (result=%d)", result);
                 log_info("    Session key received - ready to send commands");
                 if (!unlock_command_sent) {
                     unlock_command_sent = true;
                     
-                    // Kiểm tra xem có yêu cầu add key từ MQTT không
                     if (add_key_requested_from_mqtt) {
-                        log_info("    Add key requested from MQTT - sending add key command...");
-                        add_key_requested_from_mqtt = false;  // Reset flag
+                        log_info("Add key requested from MQTT - sending add key command...");
+                        add_key_requested_from_mqtt = false; 
                         xTaskCreate(send_add_key_from_mqtt_task, "send_add_key_mqtt", 4096, NULL, 5, NULL);
                     }
-                    // Kiểm tra xem có được trigger từ W_SWITCH không
                     else if (unlock_requested_from_wswitch) {
                         log_info("    Unlock requested from W_SWITCH - sending unlock command...");
-                        unlock_requested_from_wswitch = false;  // Reset flag
+                        unlock_requested_from_wswitch = false;  
                         xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
                     } else {
                         // Gửi lệnh thiết lập âm lượng và ngôn ngữ
@@ -533,7 +515,7 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 }
             } else {
                 log_error("    Connect command: FAILED (error %d)", result);
-                unlock_requested_from_wswitch = false;  // Reset flag nếu connect failed
+                unlock_requested_from_wswitch = false;
             }
             break;
             
@@ -547,8 +529,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             break;
             
         case CMD_UNLOCK:
-            // Theo tài liệu: Response chỉ có Result (1 byte): 0 = thành công, khác 0 = lỗi
-            // Các lỗi có thể: low battery, chưa active, không có quyền...
             log_info("    *** CMD_UNLOCK RESPONSE RECEIVED ***");
             log_info("    Result code: %d, Data length: %d", result, data_len);
             if (data_len > 0) {
@@ -564,13 +544,11 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             break;
             
         case CMD_ADD_PASSWORD:
-            // Response format: Result đã được extract ở layer trên, data chỉ chứa KeyID (4B BE)
             log_info("    *** CMD_ADD_PASSWORD RESPONSE RECEIVED ***");
             log_info("    Result code: %d, Data length: %d", result, data_len);
             
             if (result == ERR_SUCCESS) {
                 if (data_len >= 4) {
-                    // Parse response: KeyID (4B BE) - Result đã được extract ở layer trên
                     uint32_t key_id = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
                     
                     log_info("    Add password command: SUCCESS");
@@ -589,10 +567,7 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 }
             } else {
                 log_error("    Add password command: FAILED (error %d / 0x%02X)", result, result);
-                // Error code meanings:
-                // 240 (0xF0) có thể là: Memory full, Duplicate key, Invalid parameter, Permission denied, etc.
-                // 252 (0xFC) = ERR_DUPLICATE (-4) as uint8_t
-                if (result == 252 || result == 0xFC) {  // ERR_DUPLICATE (-4) as uint8_t
+                if (result == 252 || result == 0xFC) { 
                     log_error("    Duplicate KeyID - KeyID already exists, try with different KeyID");
                     log_error("    Suggestion: Use a larger KeyID (e.g., 0x00002000, 0x00010000) or random KeyID");
                 } else if (result == 240) {
@@ -619,15 +594,10 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             break;
             
         case CMD_ADD_KEY:
-            // Response format theo tài liệu: Result (1B), KeyType (1B), KeyID (4B, echo)
-            // Nhưng từ log app (CMD 0x0D): Result (1B) + KeyID (4B BE) = 5 bytes
-            // Có thể CMD 0x1E có format: Result (1B) + KeyType (1B) + KeyID (4B BE) = 6 bytes
             log_info("    *** CMD_ADD_KEY RESPONSE RECEIVED ***");
             log_info("    Result code: %d, Data length: %d", result, data_len);
             
             if (result == ERR_SUCCESS) {
-                // Parse response: có thể là Result (1B) + KeyType (1B) + KeyID (4B BE) = 6 bytes
-                // hoặc Result (1B) + KeyID (4B BE) = 5 bytes (như CMD 0x0D)
                 if (data_len >= 5) {
                     uint8_t response_result = data[0];
                     uint32_t key_id;
@@ -662,8 +632,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 }
             } else {
                 log_error("    Add key command: FAILED (error %d / 0x%02X)", result, result);
-                // Error code meanings:
-                // 240 (0xF0) có thể là: Memory full, Duplicate key, Invalid parameter, Permission denied, etc.
                 if (result == 240) {
                     log_error("    Error 240 (0xF0) - Possible reasons:");
                     log_error("      - Memory full (key storage limit reached)");
@@ -671,11 +639,11 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                     log_error("      - Invalid parameter (password format, length, etc.)");
                     log_error("      - Permission denied (need Admin permission)");
                     log_error("    Suggestion: Try with a different KeyID (e.g., 0x00000002)");
-                } else if (result == 0xF4) {  // ERR_DUPLICATE_ID (-15) as uint8_t
+                } else if (result == 0xF4) { 
                     log_error("    Duplicate KeyID - KeyID already exists, try with different KeyID");
-                } else if (result == 0xF7) {  // ERR_MEMORY_FULL (-9) as uint8_t
+                } else if (result == 0xF7) {  
                     log_error("    Memory full - Key storage limit reached");
-                } else if (result == 0xF8) {  // ERR_INVALID_PARAM (-8) as uint8_t
+                } else if (result == 0xF8) {  
                     log_error("    Invalid parameter - Check password format and length");
                 } else if (result != 0) {
                     log_error("    Unknown error code - Check lock documentation or try different parameters");
@@ -706,7 +674,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             break;
             
         case CMD_ADD_LOCAL_KEY:
-            // Response format: Result (1B): 0 = bắt đầu enroll thành công
             log_info("    *** CMD_ADD_LOCAL_KEY RESPONSE RECEIVED ***");
             log_info("    Result code: %d, Data length: %d", result, data_len);
             
