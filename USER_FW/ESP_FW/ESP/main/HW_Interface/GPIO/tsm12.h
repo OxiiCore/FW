@@ -27,6 +27,7 @@ typedef enum {
  * Gọi 1 lần trong app_main là đủ.
  */
 esp_err_t tsm12_init_with_led(void);
+void tsm12_set_touch_lock(uint8_t state);
 
 #ifdef __cplusplus
 }

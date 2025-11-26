@@ -681,5 +681,63 @@ bool FlashHandler_saveJobCountDownInStore()
         return false;
     }
 }
-
+uint8_t FlashHandler_getStateMode()
+{
+    uint8_t state_mode = 2;  // Default: giữ trạng thái cũ
+    if(FlashHandler_getData(NAMESPACE_GENARAL, KEY_STATE_MODE, &state_mode))
+    {
+        log_info("Got state mode from flash: %d", state_mode);
+        return state_mode;
+    }
+    else
+    {
+        log_warning("State mode not found in flash, using default: 2 (recover)");
+        return 2;  // Default: giữ trạng thái cũ
+    }
+}
+bool FlashHandler_saveStateMode(uint8_t state_mode)
+{
+    if(FlashHandler_setData(NAMESPACE_GENARAL, KEY_STATE_MODE, &state_mode, sizeof(state_mode)))
+    {
+        log_info("Saved state mode to flash: %d", state_mode);
+        return true;
+    }
+    else
+    {
+        log_error("Failed to save state mode to flash");
+        return false;
+    }
+}
+bool FlashHandler_getSwitchState(uint8_t switch_states[4])
+{
+    if(FlashHandler_getData(NAMESPACE_GENARAL, KEY_SWITCH_STATE, switch_states))
+    {
+        log_info("Got switch states from flash: [%d,%d,%d,%d]", 
+                 switch_states[0], switch_states[1], switch_states[2], switch_states[3]);
+        return true;
+    }
+    else
+    {
+        log_warning("Switch states not found in flash, using default: all OFF");
+        // Default: tất cả tắt
+        for(int i = 0; i < 4; i++) {
+            switch_states[i] = 0;
+        }
+        return false;
+    }
+}
+bool FlashHandler_saveSwitchState(uint8_t switch_states[4])
+{
+    if(FlashHandler_setData(NAMESPACE_GENARAL, KEY_SWITCH_STATE, switch_states, 4))
+    {
+        log_info("Saved switch states to flash: [%d,%d,%d,%d]", 
+                 switch_states[0], switch_states[1], switch_states[2], switch_states[3]);
+        return true;
+    }
+    else
+    {
+        log_error("Failed to save switch states to flash");
+        return false;
+    }
+}
 /***********************************************/

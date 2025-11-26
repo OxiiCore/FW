@@ -11,20 +11,14 @@
 #include "OutputControl.h"
 #include "DateTime.h"
 #include "MqttHandler.h"
-// #include "esp32/rom/rtc.h"  // ESP32 specific, not compatible with ESP32-C3
 #include "OTA_http.h"
 #include "HTG_Utility.h"
 #include "MqttHandler.h"
 #include "HttpHandler.h"
 #include "FlashHandler.h"
 #include "BLE_handler.h"
-// IR and Voice features removed
-// #include "UartVoice.h"
 #include "UartTouch.h"
-// #include "remoteControl.h"
 #include "myCronJob.h"
-// #include "voiceAuto.h"
-// #include "irRemoteLib.h"
 #include "wifi_repeater.h"
 #include "gateway_config.h"
 #include "timeCheck.h"
@@ -32,12 +26,12 @@
 #include "BLE_Mesh_flash.h"
 #include "BLE_Mesh_handler.h"
 #include "BLE_lock_client.h"
+#include <ctype.h>
+#include <esp_random.h>
+#include <inttypes.h>
+#include "tsm12.h"
 
-// Forward declaration for lock control function
-extern "C" {
-    void trigger_lock_control_from_wswitch(uint8_t state);
-    void handle_f_cronjob_setting(cJSON *json_data);
-}
+// Forward declarations removed - lock control now handled via control/config topics
 
 /*******************************************************************************
  * Definitions
@@ -92,6 +86,193 @@ uint16_t lenKey = 0;
 versionFwOld versionFwOld_t = {0, 0, 0, -1};
 confirmEndOta confirmEndOta_t;
 mqtt_certKey_t *pMqttCertKey = NULL;
+
+// Variables for lock control from MQTT topics
+typedef enum {
+	LOCK_CMD_NONE = 0,
+	LOCK_CMD_UNLOCK,
+	LOCK_CMD_ADD_PASSWORD,
+	LOCK_CMD_ADD_CARD
+} lock_command_type_t;
+
+typedef struct {
+	uint8_t mac[6];
+	uint8_t secret_key[16];
+	lock_command_type_t command_type;
+	union {
+		struct {
+			int unlock_action;  // 0 = close, 1 = open
+		} unlock;
+		struct {
+			char password[7];
+			uint32_t valid_from;
+			uint32_t valid_to;
+		} password;
+		struct {
+			int card_action;  // 0 = delete, 1 = add
+		} card;
+	} params;
+	bool is_valid;
+} lock_mqtt_command_t;
+
+static lock_mqtt_command_t pending_lock_command = {0};
+
+/*******************************************************************************
+ * Scan handler for lock control from MQTT topics
+ * This handler is called when scanning for a specific MAC from MQTT
+ ******************************************************************************/
+static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
+{
+	if (!pending_lock_command.is_valid) {
+		return;  // No pending command, ignore scan results
+	}
+	
+	uint8_t *bda = scan_result->scan_rst.bda;
+	int8_t rssi = scan_result->scan_rst.rssi;
+	
+	// Check if this is the target MAC
+	if (memcmp(bda, pending_lock_command.mac, 6) != 0) {
+		return;  // Not the target MAC, ignore
+	}
+	
+	log_info("*** TARGET LOCK FOUND FROM MQTT! ***");
+	log_info(">>> BLE LOCK: MAC=%02X:%02X:%02X:%02X:%02X:%02X, RSSI=%d dBm",
+	         bda[0], bda[1], bda[2], bda[3], bda[4], bda[5], rssi);
+	
+	// Check if it's a lock device (has service UUID 0xFFF0)
+	bool has_service_fff0 = false;
+	if (scan_result->scan_rst.adv_data_len > 0) {
+		has_service_fff0 = BLE_parseServiceUUID_FFF0(
+			scan_result->scan_rst.ble_adv, 
+			scan_result->scan_rst.adv_data_len
+		);
+	}
+	
+	if (!has_service_fff0 && scan_result->scan_rst.rssi > -100) {
+		// Still try to connect even if service UUID not in adv data
+		log_info("    Service UUID 0xFFF0 not found in adv data, will try to connect anyway");
+	}
+	
+	// Stop scanning
+	BLE_stopScanning();
+	
+	// Set comm_key
+	esp_err_t ret = BLE_LockClient_setCommKey(pending_lock_command.secret_key, true);
+	if (ret != ESP_OK) {
+		log_error("Failed to set comm_key: %s", esp_err_to_name(ret));
+		pending_lock_command.is_valid = false;
+		return;
+	}
+	
+	// Wait a bit for scan to stop
+	vTaskDelay(500 / portTICK_PERIOD_MS);
+	
+	// Connect to lock
+	log_info("    Connecting to lock from MQTT command...");
+	ret = BLE_LockClient_connect(bda);
+	if (ret != ESP_OK) {
+		log_error("    Failed to connect: %s", esp_err_to_name(ret));
+		pending_lock_command.is_valid = false;
+		return;
+	}
+	
+	log_info("    Connection initiated, will execute command after connection...");
+	// Command will be executed in connection callback
+}
+
+/*******************************************************************************
+ * Task to execute lock command after connection
+ ******************************************************************************/
+static void execute_lock_command_task(void *pvParameters)
+{
+	// Wait for connection and service discovery
+	int timeout = 0;
+	while (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED && timeout < 50) {
+		vTaskDelay(100 / portTICK_PERIOD_MS);
+		timeout++;
+	}
+	
+	if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
+		log_error("Lock connection timeout, cannot execute command");
+		pending_lock_command.is_valid = false;
+		vTaskDelete(NULL);
+		return;
+	}
+	
+	// Wait for service discovery
+	vTaskDelay(1000 / portTICK_PERIOD_MS);
+	
+	// Execute command based on type
+	esp_err_t ret = ESP_OK;
+	
+	switch (pending_lock_command.command_type) {
+		case LOCK_CMD_UNLOCK: {
+			if (pending_lock_command.params.unlock.unlock_action == 1) {
+				log_info("Executing UNLOCK command...");
+				ret = BLE_LockClient_cmdUnlock();
+				if (ret != ESP_OK) {
+					log_error("Failed to send unlock command: %s", esp_err_to_name(ret));
+				} else {
+					log_info("UNLOCK command sent successfully");
+				}
+			} else {
+				log_info("UNLOCK=0, no action (lock remains closed)");
+			}
+			break;
+		}
+			
+		case LOCK_CMD_ADD_PASSWORD: {
+			log_info("Executing ADD_PASSWORD command...");
+			uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
+			uint32_t valid_from_device = (pending_lock_command.params.password.valid_from > 0) ? 
+				BLE_LockClient_convertTimestamp(pending_lock_command.params.password.valid_from) : 0;
+			uint32_t valid_to_device = (pending_lock_command.params.password.valid_to > 0) ? 
+				BLE_LockClient_convertTimestamp(pending_lock_command.params.password.valid_to) : 0;
+			
+			ret = BLE_LockClient_cmdAddPassword(
+				key_id, KEY_PERM_ADMIN, 1, 0,  // key_id, permission, enable, duress
+				valid_from_device, valid_to_device, 
+				pending_lock_command.params.password.password, 6
+			);
+			if (ret != ESP_OK) {
+				log_error("Failed to send add password command: %s", esp_err_to_name(ret));
+			} else {
+				log_info("Add password command sent successfully");
+			}
+			break;
+		}
+			
+		case LOCK_CMD_ADD_CARD: {
+			if (pending_lock_command.params.card.card_action == 1) {
+				log_info("Executing ADD_CARD command...");
+				uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
+				ret = BLE_LockClient_cmdAddLocalKey(
+					key_id, KEY_PERM_ADMIN, 1, 0,  // key_id, permission, enable, duress
+					0, 0,  // valid_from, valid_to (0 = unlimited)
+					KEY_TYPE_CARD  // key_type = Card
+				);
+				if (ret != ESP_OK) {
+					log_error("Failed to send add card command: %s", esp_err_to_name(ret));
+				} else {
+					log_info("Add card command sent successfully");
+				}
+			} else {
+				log_info("DELETE card action (CARD=0) - Not implemented yet");
+			}
+			break;
+		}
+			
+		default: {
+			log_error("Unknown lock command type: %d", pending_lock_command.command_type);
+			break;
+		}
+	}
+	
+	// Clear pending command
+	pending_lock_command.is_valid = false;
+	
+	vTaskDelete(NULL);
+}
 
 /*******************************************************************************
  * Prototypes
@@ -764,87 +945,26 @@ void PROTO_processCmd(char *data)
 				}
 			}
 		}
-		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_W_SWITCH) == 0)
-		{
-			if (cJSON_HasObjectItem(msgObject,"d"))
-			{
-				uint8_t id = atoi(topic_filter[LOCAL_ID]);
-				uint8_t state = (uint8_t)cJSON_GetObjectItem(msgObject,"d")->valueint;
-
-				// Kiểm tra nếu có Mesh và biết Gateway thì gửi qua Mesh, không publish MQTT
-				bool hasMeshGateway = (info_active.checkBleMesh && BLE_Mesh_checkNodeProvisioned() && (info_provision.adr_gateway != 0));
-
-				if (id == TID_CP_BT_TURN_ON_OFF_ALL) 
-				{
-					if (hasMeshGateway)
-					{
-						log_info("Switch Control via Mesh: AllSwitchState=%d", state);
-						// Gửi qua Mesh thay vì WiFi
-						uint8_t data_mesh[3] = {TID_CP_BT_TURN_ON_OFF_ALL, state, 0};
-						BLE_Mesh_nodeSendArrayToNode(data_mesh, sizeof(data_mesh), info_provision.adr_gateway, 0);
-					}
-					else
-					{
-						log_info("Switch Control via WiFi: AllSwitchState=%d (no Mesh)", state);
-						uartTouch_sendAllSwitchState(state);
-						MQTT_PublishAllSwitchState(state);
-					}
-				}
-				else if (id == TID_CP_BT_SUM) 
-				{
-					if (hasMeshGateway)
-					{
-						log_info("Switch Control via Mesh: StateSum=%d", state);
-						uint8_t data_mesh[3] = {TID_CP_BT_SUM, state, 0};
-						BLE_Mesh_nodeSendArrayToNode(data_mesh, sizeof(data_mesh), info_provision.adr_gateway, 0);
-					}
-					else
-					{
-						log_info("Switch Control via WiFi: StateSum=%d (no Mesh)", state);
-						uartTouch_sendStateSum(state); 
-						MQTT_PublishSwitchState(TID_CP_BT_SUM, state);
-					}
-				}
-				else 
-				{
-					// Tất cả các switch ID 1-4 đều điều khiển khóa khi state=1
-					// Vừa điều khiển khóa, vừa gửi lệnh switch như bình thường
-					if (id >= 1 && id <= 4 && state == 1) {
-						// Điều khiển khóa
-						log_info("W_SWITCH: Lock control from switch id=%d, state=%d", id, state);
-						trigger_lock_control_from_wswitch(state);
-					}
-					
-					// Vẫn gửi lệnh switch như bình thường (qua Mesh hoặc WiFi)
-					if (hasMeshGateway)
-					{
-						log_info("Switch Control via Mesh: Switch id=%d, state=%d", id, state);
-						// Tính TID dựa trên id (1->TID_CP_BT_ID1, 2->TID_CP_BT_ID2, ...)
-						uint8_t tid_switch = TID_CP_BT_ID1 + (id - 1);
-						uint8_t data_mesh[3] = {tid_switch, state, 0};
-						BLE_Mesh_nodeSendArrayToNode(data_mesh, sizeof(data_mesh), info_provision.adr_gateway, 0);
-					}
-					else
-					{
-						log_info("Switch Control via WiFi: Switch id=%d, state=%d (no Mesh)", id, state);
-						uartTouch_sendSwitchState(id, state, false);
-						MQTT_PublishSwitchState(id, state);
-					}
-				}
-			}
-		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_LOCK_TOUCH) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))
 			{
+				uint8_t lock_state = cJSON_GetObjectItem(msgObject,"d")->valueint;
 				uartTouch_sendLockTouch(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				tsm12_set_touch_lock(lock_state);
+				log_info("Set touch lock state to: %d", lock_state);
 			}
 		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_STATE_MODE) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))
-			{
+			{   
+				uint8_t state_mode = cJSON_GetObjectItem(msgObject,"d")->valueint;
+				FlashHandler_saveStateMode(state_mode);
 				uartTouch_sendStateMode(cJSON_GetObjectItem(msgObject,"d")->valueint);
+								log_info("State mode set to: %d (%s)", state_mode, 
+				         state_mode == 0 ? "Always OFF" : 
+				         state_mode == 1 ? "Always ON" : "Recover state");
 			}
 		}
 		// else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_RC_LEARN) == 0)
@@ -860,34 +980,6 @@ void PROTO_processCmd(char *data)
 		// 	if (checIrSendCommand()) goto deleteMsgObject;
 		// 	remoteControl_testRc(cJSON_GetObjectItem(msgObject,"d")->valuestring);
 		// }
-		else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_F_CRONJOB_SETTING) == 0)
-		{
-			if (cJSON_HasObjectItem(msgObject,"d"))
-			{
-				cJSON* cronJobData = cJSON_GetObjectItem(msgObject,"d");
-				
-				// Kiểm tra xem có phải là lock control command không
-				// Format mới: có "sch" array với các JSON string trong "j"
-				// Format cũ: có trực tiếp CARD, PASS, UnLock
-				if (cJSON_HasObjectItem(cronJobData, "sch") || 
-				    cJSON_HasObjectItem(cronJobData, "CARD") || 
-				    cJSON_HasObjectItem(cronJobData, "PASS") || 
-				    cJSON_HasObjectItem(cronJobData, "UnLock") ||
-				    cJSON_HasObjectItem(cronJobData, "UNLOCK")) {
-					// Đây là lock control command từ f_cronjob_setting
-					log_info("f_cronjob_setting: Lock control command received");
-					handle_f_cronjob_setting(cronJobData);
-				} else {
-					// Đây là cronjob setting thông thường
-					cJSON* cronJobList = cronJobData;
-					if (myCronJob_getJobCallback(cronJobList) == true)
-					{
-						myCronJob_reportAllJob();
-					}
-					else PROTO_getCronJob(0);
-				}
-			}
-		}
 		else if (strcmp(topic_filter[PROPERTY_CODE], BLE_MESH_F_CRONJOB_SETTING) == 0)
 		{
 			if (cJSON_HasObjectItem(msgObject,"d"))
@@ -1035,6 +1127,16 @@ void PROTO_processCmd(char *data)
 				if (cJSON_GetObjectItem(msgObject,"d")->valueint) BLE_Mesh_resetListNodeGateway();
 			}
 		}
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_CONTROL) == 0)
+		{
+			// Handle control property code from standard topic
+			PROTO_processControlTopic(data);
+		}
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_CONFIG) == 0)
+		{
+			// Handle config property code from standard topic
+			PROTO_processConfigTopic(data);
+		}
 		// else if (strcmp(topic_filter[PROPERTY_CODE], PRO_CODE_ACTIVE_VOICE) == 0)
 		// {
 		// 	if (cJSON_HasObjectItem(msgObject,"d"))
@@ -1100,6 +1202,409 @@ void PROTO_processCmd(char *data)
 
 deleteMsgObject:
 	cJSON_Delete(msgObject);
+}
+
+/*******************************************************************************
+ * Helper function: Parse MAC address from string
+ * Format: "A4:C1:38:E1:EC:4D" or "A4C138E1EC4D"
+ ******************************************************************************/
+static bool parse_mac_address(const char *mac_str, uint8_t *mac_bytes)
+{
+	if (mac_str == NULL || mac_bytes == NULL) {
+		return false;
+	}
+	
+	char mac_clean[18] = {0};
+	int j = 0;
+	
+	// Remove colons and convert to uppercase
+	for (int i = 0; mac_str[i] != '\0' && j < 17; i++) {
+		if (mac_str[i] != ':' && mac_str[i] != '-') {
+			if ((mac_str[i] >= '0' && mac_str[i] <= '9') || 
+			    (mac_str[i] >= 'A' && mac_str[i] <= 'F') ||
+			    (mac_str[i] >= 'a' && mac_str[i] <= 'f')) {
+				mac_clean[j++] = toupper(mac_str[i]);
+			}
+		}
+	}
+	
+	if (j != 12) {
+		log_error("Invalid MAC format: %s (expected 12 hex chars)", mac_str);
+		return false;
+	}
+	
+	// Convert hex string to bytes
+	for (int i = 0; i < 6; i++) {
+		char hex_str[3] = {mac_clean[i*2], mac_clean[i*2+1], '\0'};
+		mac_bytes[i] = (uint8_t)strtoul(hex_str, NULL, 16);
+	}
+	
+	return true;
+}
+
+/*******************************************************************************
+ * Helper function: Parse SECRET_KEY from string (16 bytes)
+ ******************************************************************************/
+static bool parse_secret_key(const char *key_str, uint8_t *key_bytes)
+{
+	if (key_str == NULL || key_bytes == NULL) {
+		return false;
+	}
+	
+	size_t len = strlen(key_str);
+	if (len != 16) {
+		log_error("Invalid SECRET_KEY length: %d (expected 16)", len);
+		return false;
+	}
+	
+	memcpy(key_bytes, key_str, 16);
+	return true;
+}
+
+/*******************************************************************************
+ * Process Control Topic
+ * Format: {"UNLOCK": "1", "SECRET_KEY": "1234567891234567", "MAC": "A4:C1:38:E1:EC:4D"}
+ ******************************************************************************/
+void PROTO_processControlTopic(char *data)
+{
+	log_info("Processing control topic message: %s", data);
+	
+	if (data == NULL || strlen(data) == 0) {
+		log_error("Control topic: Empty data");
+		return;
+	}
+	
+	cJSON *json = cJSON_Parse(data);
+	if (json == NULL) {
+		log_error("Control topic: Invalid JSON format");
+		return;
+	}
+	
+	// Parse MAC address
+	uint8_t mac[6] = {0};
+	if (!cJSON_HasObjectItem(json, "MAC")) {
+		log_error("Control topic: MAC field not found");
+		cJSON_Delete(json);
+		return;
+	}
+	cJSON *mac_item = cJSON_GetObjectItem(json, "MAC");
+	if (!cJSON_IsString(mac_item)) {
+		log_error("Control topic: MAC must be a string");
+		cJSON_Delete(json);
+		return;
+	}
+	if (!parse_mac_address(mac_item->valuestring, mac)) {
+		log_error("Control topic: Failed to parse MAC address");
+		cJSON_Delete(json);
+		return;
+	}
+	log_info("Control topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
+	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	
+	// Parse SECRET_KEY
+	uint8_t secret_key[16] = {0};
+	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
+		log_error("Control topic: SECRET_KEY field not found");
+		cJSON_Delete(json);
+		return;
+	}
+	cJSON *key_item = cJSON_GetObjectItem(json, "SECRET_KEY");
+	if (!cJSON_IsString(key_item)) {
+		log_error("Control topic: SECRET_KEY must be a string");
+		cJSON_Delete(json);
+		return;
+	}
+	if (!parse_secret_key(key_item->valuestring, secret_key)) {
+		log_error("Control topic: Failed to parse SECRET_KEY");
+		cJSON_Delete(json);
+		return;
+	}
+	log_info("Control topic: SECRET_KEY received (16 bytes)");
+	
+	// Set comm_key from SECRET_KEY
+	esp_err_t ret = BLE_LockClient_setCommKey(secret_key, true);  // is_activated = true
+	if (ret != ESP_OK) {
+		log_error("Control topic: Failed to set comm_key: %s", esp_err_to_name(ret));
+		cJSON_Delete(json);
+		return;
+	}
+	log_info("Control topic: comm_key set successfully");
+	
+	// Parse UNLOCK command
+	if (!cJSON_HasObjectItem(json, "UNLOCK")) {
+		log_error("Control topic: UNLOCK field not found");
+		cJSON_Delete(json);
+		return;
+	}
+	
+	cJSON *unlock_item = cJSON_GetObjectItem(json, "UNLOCK");
+	int unlock_action = 0;  // 0 = đóng, 1 = mở
+	
+	if (cJSON_IsNumber(unlock_item)) {
+		unlock_action = unlock_item->valueint;
+	} else if (cJSON_IsString(unlock_item)) {
+		unlock_action = (strcmp(unlock_item->valuestring, "1") == 0) ? 1 : 0;
+	} else {
+		log_error("Control topic: UNLOCK must be number or string");
+		cJSON_Delete(json);
+		return;
+	}
+	
+	log_info("Control topic: UNLOCK = %d (%s)", unlock_action, unlock_action == 1 ? "OPEN" : "CLOSE");
+	
+	// Disconnect if already connected (to different lock)
+	ble_lock_state_t current_state = BLE_LockClient_getState();
+	if (current_state == BLE_LOCK_STATE_CONNECTED || current_state == BLE_LOCK_STATE_CONNECTING) {
+		log_info("Control topic: Disconnecting from current lock...");
+		BLE_LockClient_disconnect();
+		vTaskDelay(500 / portTICK_PERIOD_MS);
+	}
+	
+	// Save command to pending
+	memcpy(pending_lock_command.mac, mac, 6);
+	memcpy(pending_lock_command.secret_key, secret_key, 16);
+	pending_lock_command.command_type = LOCK_CMD_UNLOCK;
+	pending_lock_command.params.unlock.unlock_action = unlock_action;
+	pending_lock_command.is_valid = true;
+	
+	log_info("Control topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
+	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	
+	// Set scan callback to find the target MAC
+	BLE_setScanResultCallback(lock_scan_result_handler);
+	
+	// Start scanning
+	if (!BLE_isScanning()) {
+		BLE_startScanning(10);  // Scan for 10 seconds
+		log_info("Control topic: BLE scan started, looking for lock...");
+	} else {
+		log_info("Control topic: BLE scan already in progress, waiting for lock...");
+	}
+	
+	// Create task to execute command after connection
+	xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+	
+	cJSON_Delete(json);
+}
+
+/*******************************************************************************
+ * Process Config Topic
+ * Format: {"PASS": "225588,0,0", "SECRET_KEY": "1234567891234567", "MAC": "A4:C1:38:E1:EC:4D"}
+ *         {"CARD": 1, "SECRET_KEY": "1234567891234567", "MAC": "A4:C1:38:E1:EC:4D"}
+ ******************************************************************************/
+void PROTO_processConfigTopic(char *data)
+{
+	log_info("Processing config topic message: %s", data);
+	
+	if (data == NULL || strlen(data) == 0) {
+		log_error("Config topic: Empty data");
+		return;
+	}
+	
+	cJSON *json = cJSON_Parse(data);
+	if (json == NULL) {
+		log_error("Config topic: Invalid JSON format");
+		return;
+	}
+	
+	// Parse MAC address
+	uint8_t mac[6] = {0};
+	if (!cJSON_HasObjectItem(json, "MAC")) {
+		log_error("Config topic: MAC field not found");
+		cJSON_Delete(json);
+		return;
+	}
+	cJSON *mac_item = cJSON_GetObjectItem(json, "MAC");
+	if (!cJSON_IsString(mac_item)) {
+		log_error("Config topic: MAC must be a string");
+		cJSON_Delete(json);
+		return;
+	}
+	if (!parse_mac_address(mac_item->valuestring, mac)) {
+		log_error("Config topic: Failed to parse MAC address");
+		cJSON_Delete(json);
+		return;
+	}
+	log_info("Config topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
+	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	
+	// Parse SECRET_KEY
+	uint8_t secret_key[16] = {0};
+	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
+		log_error("Config topic: SECRET_KEY field not found");
+		cJSON_Delete(json);
+		return;
+	}
+	cJSON *key_item = cJSON_GetObjectItem(json, "SECRET_KEY");
+	if (!cJSON_IsString(key_item)) {
+		log_error("Config topic: SECRET_KEY must be a string");
+		cJSON_Delete(json);
+		return;
+	}
+	if (!parse_secret_key(key_item->valuestring, secret_key)) {
+		log_error("Config topic: Failed to parse SECRET_KEY");
+		cJSON_Delete(json);
+		return;
+	}
+	log_info("Config topic: SECRET_KEY received (16 bytes)");
+	
+	// Set comm_key from SECRET_KEY
+	esp_err_t ret = BLE_LockClient_setCommKey(secret_key, true);  // is_activated = true
+	if (ret != ESP_OK) {
+		log_error("Config topic: Failed to set comm_key: %s", esp_err_to_name(ret));
+		cJSON_Delete(json);
+		return;
+	}
+	log_info("Config topic: comm_key set successfully");
+	
+	// Disconnect if already connected (to different lock)
+	ble_lock_state_t current_state = BLE_LockClient_getState();
+	if (current_state == BLE_LOCK_STATE_CONNECTED || current_state == BLE_LOCK_STATE_CONNECTING) {
+		log_info("Config topic: Disconnecting from current lock...");
+		BLE_LockClient_disconnect();
+		vTaskDelay(500 / portTICK_PERIOD_MS);
+	}
+	
+	// Handle PASS command
+	if (cJSON_HasObjectItem(json, "PASS")) {
+		cJSON *pass_item = cJSON_GetObjectItem(json, "PASS");
+		if (!cJSON_IsString(pass_item)) {
+			log_error("Config topic: PASS must be a string");
+			cJSON_Delete(json);
+			return;
+		}
+		
+		const char *pass_str = pass_item->valuestring;
+		log_info("Config topic: PASS = %s", pass_str);
+		
+		// Parse PASS string: "225588,0,0" or "668899,1764141300000,1764141600000"
+		char password[7] = {0};
+		uint32_t valid_from = 0;
+		uint32_t valid_to = 0;
+		
+		// Parse password string
+		char *pass_copy = (char *)malloc(strlen(pass_str) + 1);
+		if (pass_copy == NULL) {
+			log_error("Config topic: Memory allocation failed");
+			cJSON_Delete(json);
+			return;
+		}
+		strcpy(pass_copy, pass_str);
+		
+		// Parse password (first 6 digits)
+		char *token = strtok(pass_copy, ",");
+		if (token == NULL || strlen(token) != 6) {
+			log_error("Config topic: Invalid password format in PASS");
+			free(pass_copy);
+			cJSON_Delete(json);
+			return;
+		}
+		strncpy(password, token, 6);
+		password[6] = '\0';
+		
+		// Parse valid_from
+		token = strtok(NULL, ",");
+		if (token != NULL) {
+			uint64_t valid_from_raw = strtoull(token, NULL, 10);
+			if (valid_from_raw > 2147483648ULL) {
+				valid_from = (uint32_t)(valid_from_raw / 1000);
+			} else {
+				valid_from = (uint32_t)valid_from_raw;
+			}
+		}
+		
+		// Parse valid_to
+		token = strtok(NULL, ",");
+		if (token != NULL) {
+			uint64_t valid_to_raw = strtoull(token, NULL, 10);
+			if (valid_to_raw > 2147483648ULL) {
+				valid_to = (uint32_t)(valid_to_raw / 1000);
+			} else {
+				valid_to = (uint32_t)valid_to_raw;
+			}
+		}
+		
+		free(pass_copy);
+		
+		log_info("Config topic: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
+		         password, valid_from, valid_to);
+		
+		// Save command to pending
+		memcpy(pending_lock_command.mac, mac, 6);
+		memcpy(pending_lock_command.secret_key, secret_key, 16);
+		pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
+		strncpy(pending_lock_command.params.password.password, password, 6);
+		pending_lock_command.params.password.password[6] = '\0';
+		pending_lock_command.params.password.valid_from = valid_from;
+		pending_lock_command.params.password.valid_to = valid_to;
+		pending_lock_command.is_valid = true;
+		
+		log_info("Config topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
+		         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+		
+		// Set scan callback to find the target MAC
+		BLE_setScanResultCallback(lock_scan_result_handler);
+		
+		// Start scanning
+		if (!BLE_isScanning()) {
+			BLE_startScanning(10);  // Scan for 10 seconds
+			log_info("Config topic: BLE scan started, looking for lock...");
+		} else {
+			log_info("Config topic: BLE scan already in progress, waiting for lock...");
+		}
+		
+		// Create task to execute command after connection
+		xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+	}
+	// Handle CARD command
+	else if (cJSON_HasObjectItem(json, "CARD")) {
+		cJSON *card_item = cJSON_GetObjectItem(json, "CARD");
+		int card_action = 0;
+		
+		if (cJSON_IsNumber(card_item)) {
+			card_action = card_item->valueint;
+		} else if (cJSON_IsString(card_item)) {
+			card_action = (strcmp(card_item->valuestring, "1") == 0) ? 1 : 0;
+		} else {
+			log_error("Config topic: CARD must be number or string");
+			cJSON_Delete(json);
+			return;
+		}
+		
+		log_info("Config topic: CARD = %d (%s)", card_action, card_action == 1 ? "ADD" : "DELETE");
+		
+		if (card_action == 1) {
+			// Save command to pending
+			memcpy(pending_lock_command.mac, mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = LOCK_CMD_ADD_CARD;
+			pending_lock_command.params.card.card_action = card_action;
+			pending_lock_command.is_valid = true;
+			
+			log_info("Config topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
+			         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+			
+			// Set scan callback to find the target MAC
+			BLE_setScanResultCallback(lock_scan_result_handler);
+			
+			// Start scanning
+			if (!BLE_isScanning()) {
+				BLE_startScanning(10);  // Scan for 10 seconds
+				log_info("Config topic: BLE scan started, looking for lock...");
+			} else {
+				log_info("Config topic: BLE scan already in progress, waiting for lock...");
+			}
+			
+			// Create task to execute command after connection
+			xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+		} else {
+			log_info("Config topic: DELETE card action (CARD=0) - Not implemented yet");
+		}
+	} else {
+		log_error("Config topic: Neither PASS nor CARD field found");
+	}
+	
+	cJSON_Delete(json);
 }
 
 /*******************************************************************************

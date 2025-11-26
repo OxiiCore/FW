@@ -9,6 +9,8 @@
 #include "et6034a.h"   // driver LED
 #include "hc595.h"     // driver relay
 #include "gateway_config.h"  // hardreset function
+#include "MqttHandler.h"
+#include "FlashHandler.h" 
 
 // ========= LOG =========
 static const char *TAG = "TSM12_TOUCH_LED";
@@ -96,7 +98,8 @@ static bool s_task_started = false;
 static TaskHandle_t s_task_handle = NULL;
 static TaskHandle_t s_rgb_task_handle = NULL;
 static bool s_rgb_hardreset_mode = false;  // Flag để tạm dừng chuyển màu khi hardreset
-
+static bool s_touch_locked = false;  // Nếu true thì không xử lý touch
+static bool s_switch_states[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
 // ========= I2C HELPERS =========
 
 static esp_err_t tsm12_i2c_init_if_needed(void)
@@ -417,7 +420,11 @@ static void tsm12_touch_led_task(void *arg)
 {
     tsm12_level_t levels[12];
     bool last_state[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
-    bool led_on[TOUCH_CHANNEL_COUNT] = {false, false, false, false};
+    // Khởi tạo từ trạng thái đã lưu (thay vì tất cả false)
+    bool led_on[TOUCH_CHANNEL_COUNT];
+    for(int i = 0; i < TOUCH_CHANNEL_COUNT; i++) {
+        led_on[i] = s_switch_states[i];  // Khởi tạo từ trạng thái đã lưu
+    }
     TickType_t hold_start_time[TOUCH_CHANNEL_COUNT] = {0, 0, 0, 0};  // Thời gian bắt đầu giữ nút
     bool hold_triggered[TOUCH_CHANNEL_COUNT] = {false, false, false, false};  // Đã gọi hardreset chưa
 
@@ -441,33 +448,55 @@ static void tsm12_touch_led_task(void *arg)
             bool was_touched = last_state[i];
 
             if (is_touched && !was_touched) {
-                // Bắt đầu giữ nút - lưu thời gian bắt đầu
+                if(s_touch_locked)
+                {
+                    log_i("Touch %d (CS%d) disable", i, i+1);
+                    continue;
+                }
                 hold_start_time[i] = current_time;
                 hold_triggered[i] = false;  // Reset flag
                 
                 led_on[i] = !led_on[i]; // toggle trạng thái
+                s_switch_states[i] = led_on[i];  // Cập nhật biến static
 
                 uint8_t ch_r = s_touch_led_pair[i].ch_red;
                 uint8_t ch_g = s_touch_led_pair[i].ch_green;
 
                 // Debug: Log tất cả levels và raw values để kiểm tra mapping
-                log_i("Touch %d (CS%d) detected (lvl=%d) -> LED R%d/G%d | All levels: [%d,%d,%d,%d] | Raw: [0x%02X,0x%02X,0x%02X]",
-                      i, i+1, levels[i], ch_r, ch_g, levels[0], levels[1], levels[2], levels[3],
-                      raw_out[0], raw_out[1], raw_out[2]);
+                // log_i("Touch %d (CS%d) detected (lvl=%d) -> LED R%d/G%d | All levels: [%d,%d,%d,%d] | Raw: [0x%02X,0x%02X,0x%02X]",
+                //       i, i+1, levels[i], ch_r, ch_g, levels[0], levels[1], levels[2], levels[3],
+                //       raw_out[0], raw_out[1], raw_out[2]);
 
                 if (led_on[i]) {
-                    // TRẠNG THÁI "BẬT" → LED XANH + RELAY ON
-                    log_i("  -> STATE=ON (GREEN) | Setting LED%d=ON, LED%d=OFF, Relay%d=ON", ch_g, ch_r, i + 1);
+                    // log_i("  -> STATE=ON (GREEN) | Setting LED%d=ON, LED%d=OFF, Relay%d=ON", ch_g, ch_r, i + 1);
                     et6034a_set_led(ch_g, LED_BRIGHTNESS_ON);
                     et6034a_set_led(ch_r, LED_BRIGHTNESS_OFF);
                     hc595_set_relay(i, true);  // Relay ON
                 } else {
-                    // TRẠNG THÁI "TẮT" → LED ĐỎ + RELAY OFF
-                    log_i("  -> STATE=OFF (RED) | Setting LED%d=ON, LED%d=OFF, Relay%d=OFF", ch_r, ch_g, i + 1);
+                    // log_i("  -> STATE=OFF (RED) | Setting LED%d=ON, LED%d=OFF, Relay%d=OFF", ch_r, ch_g, i + 1);
                     et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
                     et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);
                     hc595_set_relay(i, false);  // Relay OFF
                 }
+                uint8_t switch_state;
+                if (led_on[i]) {
+                    switch_state = 1;
+                } else {
+                    switch_state = 0;
+                }
+                MQTT_PublishSwitchState(i + 1, switch_state);
+                // log_i("Published MQTT switch state: button%d = %d", i + 1, switch_state);
+                
+                // Lưu trạng thái vào flash
+                s_switch_states[i] = led_on[i];
+                uint8_t switch_states_array[4] = {
+                    (uint8_t)(s_switch_states[0] ? 1 : 0),
+                    (uint8_t)(s_switch_states[1] ? 1 : 0),
+                    (uint8_t)(s_switch_states[2] ? 1 : 0),
+                    (uint8_t)(s_switch_states[3] ? 1 : 0)
+                };
+                FlashHandler_saveSwitchState(switch_states_array);
+                log_i("Saved switch state to flash: switch%d = %d", i + 1, switch_state);
             }
             // Xử lý khi đang giữ nút
             else if (is_touched && was_touched) {
@@ -478,7 +507,6 @@ static void tsm12_touch_led_task(void *arg)
                         log_i("Touch %d (CS%d) held for 5 seconds - calling hardreset", i, i+1);
                         hold_triggered[i] = true;  // Đánh dấu đã gọi để tránh gọi nhiều lần
                         
-                        // Bật chế độ hardreset: bật hết LED RGB và tạm dừng chuyển màu
                         s_rgb_hardreset_mode = true;
                         et6034a_set_led(RGB_LED_R, LED_BRIGHTNESS_ON);   // LED R (màu đỏ) ON
                         et6034a_set_led(RGB_LED_G, LED_BRIGHTNESS_ON);   // LED G (màu xanh lá) ON
@@ -533,15 +561,77 @@ esp_err_t tsm12_init_with_led(void)
         return err;
     }
 
-    // 4. Khởi động: Bật tất cả LED đỏ (trạng thái OFF), tắt LED xanh, tắt tất cả relay
+    // 4. Khởi động: Áp dụng trạng thái theo STATE_MODE
+    uint8_t state_mode = FlashHandler_getStateMode();
+    uint8_t switch_states[4] = {0, 0, 0, 0};
+    bool has_saved_state = FlashHandler_getSwitchState(switch_states);
+    
+    log_i("State mode: %d (%s), has_saved_state: %d", state_mode,
+          state_mode == 0 ? "Always OFF" : 
+          state_mode == 1 ? "Always ON" : "Recover state",
+          has_saved_state);
+    log_i("Switch states from flash: [%d,%d,%d,%d]", 
+          switch_states[0], switch_states[1], switch_states[2], switch_states[3]);
+    
     for (int i = 0; i < TOUCH_CHANNEL_COUNT; ++i) {
         uint8_t ch_r = s_touch_led_pair[i].ch_red;
         uint8_t ch_g = s_touch_led_pair[i].ch_green;
-        et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);   // LED đỏ ON
-        et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);  // LED xanh OFF
-        hc595_set_relay(i, false);  // Relay OFF
+        
+        // Xác định trạng thái ban đầu theo STATE_MODE
+        bool initial_state = false;
+        if (state_mode == 0) {
+            // STATE_MODE = 0: Tất cả tắt
+            initial_state = false;
+            log_i("Switch %d: STATE_MODE=0 (Always OFF) -> OFF", i+1);
+        } else if (state_mode == 1) {
+            // STATE_MODE = 1: Tất cả bật
+            initial_state = true;
+            log_i("Switch %d: STATE_MODE=1 (Always ON) -> ON", i+1);
+        } else {
+            // STATE_MODE = 2: Khôi phục trạng thái cũ
+            if (has_saved_state) {
+                // Có dữ liệu đã lưu, khôi phục từ flash
+                initial_state = (switch_states[i] == 1);
+                log_i("Switch %d: STATE_MODE=2 (Recover), saved_state=%d -> %s", 
+                      i+1, switch_states[i], initial_state ? "ON" : "OFF");
+            } else {
+                // Không có dữ liệu đã lưu, mặc định TẮT (không phải bật)
+                initial_state = false;
+                log_i("Switch %d: STATE_MODE=2 (Recover) but no saved state -> OFF (default)", i+1);
+            }
+        }
+        
+        // Lưu trạng thái vào biến static
+        s_switch_states[i] = initial_state;
+        
+        // Áp dụng trạng thái lên LED và Relay
+        if (initial_state) {
+            // TRẠNG THÁI "BẬT" → LED XANH + RELAY ON
+            et6034a_set_led(ch_g, LED_BRIGHTNESS_ON);
+            et6034a_set_led(ch_r, LED_BRIGHTNESS_OFF);
+            hc595_set_relay(i, true);  // Relay ON
+        } else {
+            // TRẠNG THÁI "TẮT" → LED ĐỎ + RELAY OFF
+            et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
+            et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);
+            hc595_set_relay(i, false);  // Relay OFF
+        }
     }
-    log_i("Initial state: All RED LEDs ON (OFF state), All relays OFF");
+    log_i("Initial state applied: mode=%d, states=[%d,%d,%d,%d]", 
+          state_mode, s_switch_states[0], s_switch_states[1], 
+          s_switch_states[2], s_switch_states[3]);
+    
+    // Lưu trạng thái ban đầu vào flash (để đảm bảo có dữ liệu cho lần khởi động sau)
+    uint8_t switch_states_array[4] = {
+        (uint8_t)(s_switch_states[0] ? 1 : 0),
+        (uint8_t)(s_switch_states[1] ? 1 : 0),
+        (uint8_t)(s_switch_states[2] ? 1 : 0),
+        (uint8_t)(s_switch_states[3] ? 1 : 0)
+    };
+    FlashHandler_saveSwitchState(switch_states_array);
+    log_i("Saved initial switch states to flash: [%d,%d,%d,%d]", 
+          switch_states_array[0], switch_states_array[1], 
+          switch_states_array[2], switch_states_array[3]);
 
     // 5. Khởi tạo flag RGB hardreset mode
     s_rgb_hardreset_mode = false;
@@ -581,4 +671,9 @@ esp_err_t tsm12_init_with_led(void)
     s_task_started = true;
     log_i("TSM12 touch-LED started");
     return ESP_OK;
+}
+void tsm12_set_touch_lock(uint8_t state)
+{
+    s_touch_locked = (state == 1);
+    log_i("Touch lock state changed: %s", s_touch_locked ? "LOCKED" : "UNLOCKED");
 }

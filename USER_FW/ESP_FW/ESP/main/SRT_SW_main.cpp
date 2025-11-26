@@ -61,10 +61,6 @@
 #define INFO_RAM_INTERNAL (MALLOC_CAP_8BIT | MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)
 #define INFO_RAM_EXTERNAL (MALLOC_CAP_SPIRAM)
 
-// Memory monitoring interval (milliseconds)
-// Recommend: 30000 (30s) for debugging, 60000 (60s) for production
-// #define MEMORY_MONITOR_INTERVAL_MS  30000 
-
 #define TIME_TASK_DELAY 200
 // IR feature removed
 // #define TIME_OUT_IR_SEND 2000
@@ -80,12 +76,10 @@
 // #define AUTO_HARD_RESET_DELAY_SEC 60  // Delay in seconds before auto hard reset (time to onboard)
 
 // BLE Scanning configuration
-#define ENABLE_BLE_SCANNING 1  // Set to 1 to enable BLE scanning, 0 to disable
+#define ENABLE_BLE_SCANNING 0 
 #define BLE_SCAN_INTERVAL_SEC 300  // Scan every 300 seconds (5 minutes)
 #define BLE_SCAN_DURATION_SEC 5  // Each scan lasts 5 seconds
 
-// BLE Lock target MAC (set to NULL to scan all locks, or specify MAC to filter)
-#define TARGET_LOCK_MAC {0xA4, 0xC1, 0x38, 0xE1, 0xEC, 0x4D}  // A4:C1:38:E1:EC:4D
 #define FILTER_BY_MAC 1  // Set to 1 to only show target MAC, 0 to show all locks
 #define DEBUG_SCAN_ALL_DEVICES 0  // Set to 1 to log all BLE devices (for debugging), 0 to only show locks
 #define FILTER_BY_NAME_PATTERN 1  // Set to 1 to filter by name pattern "TWJZ" + MAC, 0 to disable
@@ -98,14 +92,6 @@ extern bool isHardReset;
 extern bool needSendFirmVerMqtt; 
 extern bool g_isMqttConnected;
 extern bool g_newInfoWifiPass;
-// IR and Voice features removed
-// extern bool irRecording;
-// extern bool irSending;
-// extern bool isRmtInRx;
-// extern bool isLearningIr;
-// extern bool needStopSendToRecord;
-// extern bool checkStateIrSendCmd;
-// extern bool startLedVoice;
 extern bool checkStateOtaEsp;
 extern bool endProcessBuffer;
 extern bool state_bleWifi;
@@ -118,8 +104,6 @@ extern bool lock_connect_multi;
 extern bool s_mobile_join_mesh;
 extern uint8_t connect_count;
 extern uint8_t otaPhase;
-// Voice feature removed - ra_mcu_firm was in BLD_mcuVoice.cpp
-// extern uint16_t ra_mcu_firm;
 static uint16_t ra_mcu_firm = 0; // Stub variable - Voice feature removed
 extern uint16_t msp_mcu_firm;
 extern struct tm timeLocal;
@@ -129,9 +113,6 @@ extern ble_mesh_info_provision info_provision;
 extern info_gateway_node gateway_node;
 extern info_normal_node normal_node;
 extern ble_mesh_info_active info_active;
-// IR and Voice features removed
-// extern activeVoice_t active_voice;
-
 /*******************************************************************************
  * Typedef Variables
  ******************************************************************************/
@@ -172,9 +153,6 @@ uint32_t timeProgressProvisioning = 0;
 uint32_t timeUnlockConnectMulti = 0;
 uint32_t timeOutMobileJoinMesh = 0;
 uint32_t timeReportListNode = 0;
-// IR feature removed
-// ir_state_t irState = STATE_IR_NONE;
-// RingbufHandle_t rb = NULL;
 time_t time_now;
 // Alive Mesh periodic sender (Node side)
 uint32_t timeSendAliveMesh = 0;
@@ -231,10 +209,6 @@ static void send_unlock_command_task(void *pvParameters)
 // Task để gửi lệnh add key (tạo mật khẩu) sau khi có session_key
 static void send_add_key_command_task(void *pvParameters)
 {
-    // Đợi đủ lâu để đảm bảo:
-    // 1. Connection ổn định
-    // 2. Session_key đã được lưu từ response CMD_CONNECT
-    // 3. BLE stack đã sẵn sàng nhận notification
     vTaskDelay(3000 / portTICK_PERIOD_MS);
     
     // Kiểm tra xem đã kết nối chưa
@@ -1026,11 +1000,9 @@ static void app_bleScanResultHandler(esp_ble_gap_cb_param_t *scan_result)
     int8_t rssi = scan_result->scan_rst.rssi;
     char device_name[33] = {0};
     
-    // Filter: Chỉ xử lý thiết bị có MAC target
-    static const uint8_t target_mac[6] = TARGET_LOCK_MAC;
-    if (memcmp(bda, target_mac, 6) != 0) {
-        return; // Bỏ qua các thiết bị khác
-    }
+    // MAC filtering removed - MAC now comes from MQTT control/config topics
+    // No need to filter by hard-coded MAC anymore
+    // All BLE locks with service UUID 0xFFF0 will be processed
     
     // Parse device name
     parse_device_name(scan_result, device_name, sizeof(device_name));
@@ -1097,33 +1069,9 @@ static void app_bleScanResultHandler(esp_ble_gap_cb_param_t *scan_result)
         log_info("    Service UUID: 0xFFF0 (not found in adv data, may need to connect)");
     }
     
-    // Tự động kết nối với khóa nếu chưa kết nối
-    // Chỉ kết nối nếu RSSI tốt (>= -80 dBm) và chưa đang kết nối/đã kết nối
-    if (!lock_connecting && !lock_connected && rssi >= -80) {
-        log_info("    Attempting to connect to lock (RSSI: %d dBm)...", rssi);
-        lock_connecting = true;
-        
-        // Dừng scan để kết nối
-        BLE_stopScanning();
-        
-        // Đợi một chút để đảm bảo scan đã dừng và GATTC interface sẵn sàng
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-        
-        // Kết nối với khóa
-        unlock_command_sent = false;  // Reset flag khi bắt đầu connect mới
-        esp_err_t ret = BLE_LockClient_connect(bda);
-        if (ret != ESP_OK) {
-            log_error("    Failed to initiate connection: %s", esp_err_to_name(ret));
-            lock_connecting = false;
-            // Có thể retry sau, nên không dừng scan task
-        } else {
-            log_info("    Connection initiated, waiting for result...");
-        }
-    } else if (lock_connecting || lock_connected) {
-        log_debug("    Lock already connecting/connected, skipping...");
-    } else if (rssi < -80) {
-        log_debug("    RSSI too weak (%d dBm), skipping connection", rssi);
-    }
+    // Auto-connect removed - connection now only happens when receiving MQTT control/config topics
+    // This handler is only for logging/discovery, not for automatic connection
+    // Connection will be handled by lock_scan_result_handler() in SMT_Protocol.cpp when MQTT command received
 }
 #endif
 
@@ -1571,7 +1519,7 @@ static void app_bleScanTask(void *arg)
                 {
                     log_info("=== Starting BLE scan (duration: %u sec, next scan in: %u sec) ===", 
                              BLE_SCAN_DURATION_SEC, BLE_SCAN_INTERVAL_SEC);
-                    log_info("Looking for lock MAC: A4:C1:38:E1:EC:4D");
+                    log_info("BLE scanning for locks (MAC will be specified via MQTT control/config topics)");
                     BLE_startScanning(BLE_SCAN_DURATION_SEC);
                     lastScanTime = currentTime;
                     firstScan = false;
@@ -1740,168 +1688,6 @@ static void app_taskSubCommon(void *arg_sub)
 
     while (1)
     {
-        // IR processing disabled - skip all IR state handling
-        /*
-        switch (irState)
-        {
-            case STATE_IR_NONE:
-            {
-                irState = STATE_IR_TX;
-                // printf("Change To IR TX\n");
-                vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
-                break;
-            }
-            case STATE_IR_RX:
-            {
-                size_t rx_size = 0;
-                rmt_item32_t* item = (rmt_item32_t*) xRingbufferReceive(rb, &rx_size, TIME_TASK_DELAY/portTICK_PERIOD_MS);
-                raw_pul_t raw_test = {NULL, 0};
-
-                if (item) 
-                {
-                    printf("RMT RX: size %d\n", rx_size/2);
-                    if (rx_size/2 <= 10)
-                    {
-                        printf("Ignore For Noise\n");
-                        vRingbufferReturnItem(rb, (void*) item);
-                        break;
-                    }
-                    raw_test.len = 0;    
-                    raw_test.buf = (uint16_t*)malloc(sizeof(uint16_t)*MAX_PULSE_U16_LEN_BUFFER); 
-                    if (raw_test.buf == NULL)    
-                    {
-                        log_error("Pulse IR Malloc Fail");
-                        vRingbufferReturnItem(rb, (void*) item);
-                        break;
-                    }
-
-                    for (int i = 0; i< rx_size/4; i++)
-                    {
-                        uint16_t mark_us = 0, space_us = 0;
-                        mark_us = (uint32_t)(item[i].duration0) * 10 / RMT_TICK_10_US;
-                        space_us = (uint32_t)(item[i].duration1) * 10 / RMT_TICK_10_US;
-
-                        if (isLearningIr)
-                        {
-                            printf("Item %4d: +%5d, -%5d\n", i, mark_us, space_us);
-                        }
-                        if (rx_size/2 > MAX_PULSE_U16_LEN_BUFFER)
-                        {
-                            continue;
-                        }
-                        raw_test.buf[raw_test.len] = mark_us;
-                        raw_test.buf[raw_test.len +1] = space_us;
-                        raw_test.len += 2; 
-                    }
-
-                    vRingbufferReturnItem(rb, (void*) item);
-                    if (raw_test.len > 10)
-                    {
-                        irDecodeData_t decode = irRemoteLib_decodeTest((uint16_t*)raw_test.buf, raw_test.len);
-
-                        if (isLearningIr)
-                        {
-                            if (isLearningIr) 
-                            {
-                                remoteControl_logReturnLearn(decode);
-                                remoteControl_learnReturnCode((uint16_t*)raw_test.buf, raw_test.len);
-                                remoteControl_updateMode(false);
-                            }
-                            isLearningIr = false;
-                        }
-                        free(raw_test.buf);
-                        raw_test.len = 0;
-                        break;
-                    }
-                    free(raw_test.buf);
-                    raw_test.len = 0;               
-                } 
-                else 
-                {
-                    if (isLearningIr)
-                    {
-                        timeoutCnt++;
-                        if (timeoutCnt%2) Out_setLedColor(COLOR_PINK);
-                        else Out_setLedColor(COLOR_NONE);
-                        printf("%d\n",100-timeoutCnt);
-                    }
-                    else 
-                    {
-                        if (timeoutCnt > 0)
-                        {
-                            Out_setLedColor(COLOR_NONE);
-                        }
-                        timeoutCnt = 0;
-                    }
-
-                    if ((isLearningIr) && (timeoutCnt >= 100)) 
-                    {
-                        if (isLearningIr)
-                        {
-                            remoteControl_learnReturnCode(NULL, 0);
-                            remoteControl_updateMode(false);
-                            isLearningIr = false;
-                        }
-                        timeoutCnt = 0;
-                        if (raw_test.buf != NULL)
-                        {
-                            free(raw_test.buf);
-                            raw_test.len = 0;
-                        }
-                        break;
-                    }
-                }
-                if (irRecording && !isLearningIr)
-                {
-                    rmt_stopTxOrRx(false);
-                    irState = STATE_IR_TX;
-                    printf("Change To IR TX\n");
-                    irRecording = false;
-                    needStopSendToRecord = false;
-                }
-                break;
-            }
-            case STATE_IR_TX:
-            {
-                if (irSending)
-                {
-                    for(uint8_t i = 0; i < 4; i++)
-                    {
-                        Out_setLedColor(COLOR_PINK);
-                        vTaskDelay(30/portTICK_PERIOD_MS);
-                        Out_setLedColor(COLOR_NONE);
-                        vTaskDelay(30/portTICK_PERIOD_MS);
-                    }
-                    irSending = false;
-                }
-                if (isLearningIr)
-                {
-                    if (!needStopSendToRecord)
-                    {
-                        rmt_stopTxOrRx(true);
-                        vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
-                        IRrecord_start();
-                        needStopSendToRecord = true;
-                    }
-
-                    if (rmt_get_ringbuf_handle(RMT_RX_CHANNEL, &rb) == ESP_OK)
-                    {
-                        printf("Change To IR RX\n");
-                        irState = STATE_IR_RX;
-                        rmt_rx_start(RMT_RX_CHANNEL, 1);
-                        irRecording = true;
-                        irSending = false;
-                    }
-                }
-                vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
-                break;
-            }
-            default:
-                break;
-        }
-        */
-
-        // khi có mạng sẽ cập nhật thời gian online,start cron job
         if (countTime_1++ >= 5)
         {
             countTime_1 = 0;
@@ -1916,22 +1702,6 @@ static void app_taskSubCommon(void *arg_sub)
                 }
             }
         }
-
-        // IR command timeout handling disabled - IR feature not used
-        /*
-        // sau khi lệnh IR được bắt đầu,sau 2s nếu lệnh không đc thực hiện sẽ cho lệnh tiếp theo bắt đầu
-        if (checkStateIrSendCmd) 
-        {
-            if (timeOutIrSendCmd == 0) timeOutIrSendCmd = xTaskGetTickCount();
-            if ((xTaskGetTickCount() - timeOutIrSendCmd) > TIME_OUT_IR_SEND)
-            {
-                checkStateIrSendCmd = false;
-                timeOutIrSendCmd = 0;
-            }
-        }
-        */
-        
-        // Add delay to prevent task from consuming too much CPU
         vTaskDelay(TIME_TASK_DELAY/portTICK_PERIOD_MS);
 
         app_processLedIndication(); // Hàm xử lý Led chỉ thị
@@ -2075,9 +1845,6 @@ static void app_processBleMesh()
                 }
                 else if (checkUpdateInfoNormalNode && checkRealTimeLocal())
                 {
-                    // gửi trạng thái update info normal node
-                    // log_warning("=============>gửi trạng thái update info normal node");
-                    // khi wifi wake up để OTA và trạng thái xác nhận từ server chưa kết thúc thì không check điều kiện offline
                     if ((otaPhase == PHASE_OTA_NONE) && (confirmEndOta_t.state == false))
                     {
                         if (normal_node.state_connect == true)
@@ -2483,17 +2250,8 @@ static void Application_Initialize()
         BLE_LockClient_setConnectCallback(lock_connect_callback);
         BLE_LockClient_setResponseCallback(lock_response_callback);
         BLE_LockClient_setStateCallback(lock_state_callback);
-        
-        // Set communication key vì khóa đã được activate bởi app
-        // Communication key: "1234567891234567" (16 bytes ASCII)
-        uint8_t comm_key[16] = {'1', '2', '3', '4', '5', '6', '7', '8', 
-                                '9', '1', '2', '3', '4', '5', '6', '7'};
-        ret = BLE_LockClient_setCommKey(comm_key, true);  // is_activated = true
-        if (ret == ESP_OK) {
-            log_info("Communication key set successfully - device is already activated");
-        } else {
-            log_error("Failed to set communication key: %s", esp_err_to_name(ret));
-        }
+        // comm_key removed - now comes from MQTT control/config topics via SECRET_KEY
+        // comm_key will be set dynamically when receiving control/config messages
         
         // Tạo task heartbeat (tăng stack size để tránh overflow)
         xTaskCreatePinnedToCore(lock_heartbeat_task, "lock_heartbeat", 4096, NULL, 3, NULL, CPU_CORE_0);

@@ -92,17 +92,17 @@ static esp_err_t hc595_update_outputs(void)
     data = s_relay_states & 0x0F;
     
     // Debug log
-    log_i("HC595 update: relay_states=0x%02X (RLY1=%d, RLY2=%d, RLY3=%d, RLY4=%d), data=0x%02X (Q0=%d, Q1=%d, Q2=%d, Q3=%d)",
-          s_relay_states,
-          (s_relay_states >> 0) & 0x01,
-          (s_relay_states >> 1) & 0x01,
-          (s_relay_states >> 2) & 0x01,
-          (s_relay_states >> 3) & 0x01,
-          data,
-          (data >> 0) & 0x01,
-          (data >> 1) & 0x01,
-          (data >> 2) & 0x01,
-          (data >> 3) & 0x01);
+    // log_i("HC595 update: relay_states=0x%02X (RLY1=%d, RLY2=%d, RLY3=%d, RLY4=%d), data=0x%02X (Q0=%d, Q1=%d, Q2=%d, Q3=%d)",
+    //       s_relay_states,
+    //       (s_relay_states >> 0) & 0x01,
+    //       (s_relay_states >> 1) & 0x01,
+    //       (s_relay_states >> 2) & 0x01,
+    //       (s_relay_states >> 3) & 0x01,
+    //       data,
+    //       (data >> 0) & 0x01,
+    //       (data >> 1) & 0x01,
+    //       (data >> 2) & 0x01,
+    //       (data >> 3) & 0x01);
     
     // Shift out data (MSB first: bit 7 -> Q7, bit 6 -> Q6, ..., bit 0 -> Q0)
     hc595_shift_byte(data);
@@ -176,7 +176,7 @@ esp_err_t hc595_set_relay(uint8_t relay_idx, bool state)
     // Update hardware
     esp_err_t err = hc595_update_outputs();
     if (err == ESP_OK) {
-        log_i("Relay %d set to %s", relay_idx + 1, state ? "ON" : "OFF");
+        // log_i("Relay %d set to %s", relay_idx + 1, state ? "ON" : "OFF");
     }
 
     return err;

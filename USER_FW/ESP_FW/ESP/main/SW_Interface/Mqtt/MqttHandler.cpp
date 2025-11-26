@@ -108,6 +108,24 @@ void MQTT_SubscribeToDeviceTopic(char *product_Id)
 
 }
 
+void MQTT_SubscribeToControlTopic(char *product_Id)
+{
+	if(!g_mqttHaveNewCertificate) return;
+	char topicName[100] = "";
+	sprintf(topicName, "d/%s/s/control", product_Id);
+	int msg_id = esp_mqtt_client_subscribe(g_mqttClientOxii, topicName, 0);
+    log_info(" Subcribe to control topic: %s , id: %d", topicName, msg_id);
+}
+
+void MQTT_SubscribeToConfigTopic(char *product_Id)
+{
+	if(!g_mqttHaveNewCertificate) return;
+	char topicName[100] = "";
+	sprintf(topicName, "d/%s/s/config", product_Id);
+	int msg_id = esp_mqtt_client_subscribe(g_mqttClientOxii, topicName, 0);
+    log_info(" Subcribe to config topic: %s , id: %d", topicName, msg_id);
+}
+
 int MQTT_SubscribeTopicGetCert()
 {
 	char ptopic[100] = "";
@@ -158,6 +176,18 @@ void MQTT_data_cb(esp_mqtt_event_handle_t event)
 	{	
 		PROTO_processCertificate(topic, data);
 	}
+	else if(strstr(topic, "/control") != NULL)
+	{
+		// Handle control topic messages
+		log_info("[Control Topic] Received message: %s", data);
+		PROTO_processControlTopic(data);
+	}
+	else if(strstr(topic, "/config") != NULL)
+	{
+		// Handle config topic messages
+		log_info("[Config Topic] Received message: %s", data);
+		PROTO_processConfigTopic(data);
+	}
 	else
 	{
 		topic_name_filter(topic, event->topic_len);
@@ -190,6 +220,8 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 			count_restart_client = 0;
 
 			MQTT_SubscribeToDeviceTopic(g_product_Id);
+			MQTT_SubscribeToControlTopic(g_product_Id);
+			MQTT_SubscribeToConfigTopic(g_product_Id);
 
 			if (!g_mqttHaveNewCertificate) MQTT_SubscribeTopicGetCert();
 			if (needConfirmNewCerificate) msgIdSubConfirm = MQTT_SubscribeTopicConfirmCert();
@@ -611,6 +643,16 @@ void MQTT_PublishDataCommon(char* data, char* property)
     char pubTopicName[100] = {0};
     sprintf((char*)pData,"{\"d\":%s}",data);
 
+	// Check if property is control or config, use dedicated topic
+	if (strcmp(property, PROPERTY_CODE_CONTROL) == 0) {
+		MQTT_PublishToControlTopic(g_product_Id, pData);
+		return;
+	}
+	else if (strcmp(property, PROPERTY_CODE_CONFIG) == 0) {
+		MQTT_PublishToConfigTopic(g_product_Id, pData);
+		return;
+	}
+
     pubTopicFromProductId(g_product_Id,"UP","1",property,pubTopicName); 
     MQTT_PublishToDeviceTopic(pubTopicName,pData); 
 }
@@ -769,6 +811,55 @@ static void taskCheckFileCertificate(void* arg)
 void MqttHandle_startCheckNewCerificate()
 {
     xTaskCreatePinnedToCore(taskCheckFileCertificate, "taskFileCertificate", 4*1024, NULL, 5, NULL, CPU_CORE_0);
+}
+
+/*******************************************************************************
+ * Control and Config Topic Publish Functions
+ ******************************************************************************/
+int MQTT_PublishToControlTopic(char* product_Id, char* pubData)
+{
+	if (!g_mqttHaveNewCertificate)
+	{
+		return 0;
+	}
+	if (!g_isMqttConnected)
+	{
+		return -1;
+	}
+	
+	char pubTopicName[100] = "";
+	sprintf(pubTopicName, "d/%s/p/control", product_Id);
+	
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, pubData, strlen(pubData), 0, 0) == -1)
+	{
+		return -1;
+	}
+	log_info(" [Control] Publish Topic: %s", pubTopicName);
+	log_info(" [Control] Publish Data: %s", pubData);
+	return 0;
+}
+
+int MQTT_PublishToConfigTopic(char* product_Id, char* pubData)
+{
+	if (!g_mqttHaveNewCertificate)
+	{
+		return 0;
+	}
+	if (!g_isMqttConnected)
+	{
+		return -1;
+	}
+	
+	char pubTopicName[100] = "";
+	sprintf(pubTopicName, "d/%s/p/config", product_Id);
+	
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, pubData, strlen(pubData), 0, 0) == -1)
+	{
+		return -1;
+	}
+	log_info(" [Config] Publish Topic: %s", pubTopicName);
+	log_info(" [Config] Publish Data: %s", pubData);
+	return 0;
 }
 
 /***********************************************/

@@ -966,7 +966,6 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 break;
             }
             
-            // Handle connect response
             if (command == CMD_CONNECT) {
                 log_info("Processing CMD_CONNECT response: result=%d, data_len=%d", result, data_len);
                 
@@ -1099,6 +1098,35 @@ static void esp_gattc_cb(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if, esp
         return;
     }
     
+    // Handle connection open failure event (memory allocation failures)
+    if (event == ESP_GATTC_OPEN_EVT) {
+        if (param->open.status != ESP_GATT_OK) {
+            log_error("Connection open failed: status=%d", param->open.status);
+            // Clean up state on connection failure to free memory
+            is_connected = false;
+            is_service_discovered = false;
+            profile_inst.conn_id = 0;
+            set_state(BLE_LOCK_STATE_ERROR);
+            // Notify callback of connection failure
+            post_connect_callback(false, NULL);
+        } else {
+            log_info("Connection open event: conn_id=%d", param->open.conn_id);
+            // Connection will be handled by ESP_GATTC_CONNECT_EVT
+        }
+        return;
+    }
+    
+    // Handle connection close event for cleanup
+    if (event == ESP_GATTC_CLOSE_EVT) {
+        log_info("ESP_GATTC_CLOSE_EVT: status=%d", param->close.status);
+        // Ensure state is cleaned up
+        is_connected = false;
+        is_service_discovered = false;
+        profile_inst.conn_id = 0;
+        set_state(BLE_LOCK_STATE_DISCONNECTED);
+        return;
+    }
+    
     if (event == ESP_GATTC_CONNECT_EVT || event == ESP_GATTC_DISCONNECT_EVT || 
         event == ESP_GATTC_SEARCH_CMPL_EVT || event == ESP_GATTC_NOTIFY_EVT ||
         event == ESP_GATTC_SEARCH_RES_EVT || event == ESP_GATTC_WRITE_CHAR_EVT ||
@@ -1188,11 +1216,34 @@ esp_err_t BLE_LockClient_init(void)
     return ESP_OK;
 }
 
+/**
+ * @brief Connect to BLE lock device
+ * 
+ * This function includes memory management fixes to handle occasional malloc failures
+ * in the Bluetooth stack (l2cu_allocate_ccb, btc_transfer_context):
+ * - Forces cleanup of existing connections before new attempts
+ * - Adds delays to allow memory cleanup
+ * - Implements retry logic with exponential backoff
+ * - Handles connection failures gracefully
+ */
 esp_err_t BLE_LockClient_connect(uint8_t *mac)
 {
-    if (lock_state == BLE_LOCK_STATE_CONNECTING || lock_state == BLE_LOCK_STATE_CONNECTED) {
-        log_warning("Already connecting or connected");
-        return ESP_ERR_INVALID_STATE;
+    // Force cleanup of any existing connections first to free memory
+    if (lock_state == BLE_LOCK_STATE_CONNECTING || lock_state == BLE_LOCK_STATE_CONNECTED || is_connected) {
+        log_warning("Cleaning up existing connection before new connection attempt");
+        BLE_LockClient_disconnect();
+        // Wait for cleanup to complete and allow memory to be freed
+        vTaskDelay(500 / portTICK_PERIOD_MS);
+    }
+    
+    // Additional cleanup: ensure connection state is reset
+    if (profile_inst.conn_id != 0) {
+        log_warning("Force closing stale connection (conn_id=%d)", profile_inst.conn_id);
+        if (profile_inst.gattc_if != ESP_GATT_IF_NONE) {
+            esp_ble_gattc_close(profile_inst.gattc_if, profile_inst.conn_id);
+        }
+        profile_inst.conn_id = 0;
+        vTaskDelay(300 / portTICK_PERIOD_MS);
     }
     
     // Kiểm tra xem gattc_if đã được khởi tạo chưa
@@ -1235,30 +1286,78 @@ esp_err_t BLE_LockClient_connect(uint8_t *mac)
     esp_bd_addr_t remote_bda;
     memcpy(remote_bda, mac, 6);
     
-    log_info("Using GATTC interface: %d", profile_inst.gattc_if);
-    esp_err_t ret = esp_ble_gattc_open(profile_inst.gattc_if, remote_bda, BLE_ADDR_TYPE_PUBLIC, true);
-    if (ret != ESP_OK) {
-        log_error("Failed to open connection: %s", esp_err_to_name(ret));
-        set_state(BLE_LOCK_STATE_ERROR);
-        return ret;
+    // Retry logic with exponential backoff to handle memory allocation failures
+    esp_err_t ret = ESP_FAIL;
+    int max_retries = 3;
+    int retry_delay_ms = 200;
+    
+    for (int attempt = 0; attempt < max_retries; attempt++) {
+        if (attempt > 0) {
+            log_warning("Retry connection attempt %d/%d after %d ms delay", 
+                        attempt + 1, max_retries, retry_delay_ms);
+            vTaskDelay(retry_delay_ms / portTICK_PERIOD_MS);
+            retry_delay_ms *= 2; // Exponential backoff: 200ms, 400ms, 800ms
+        }
+        
+        log_info("Using GATTC interface: %d (attempt %d/%d)", 
+                profile_inst.gattc_if, attempt + 1, max_retries);
+        
+        ret = esp_ble_gattc_open(profile_inst.gattc_if, remote_bda, BLE_ADDR_TYPE_PUBLIC, true);
+        
+        if (ret == ESP_OK) {
+            log_info("Connection initiated successfully");
+            return ESP_OK;
+        }
+        
+        // Check if error is memory-related
+        if (ret == ESP_ERR_NO_MEM || ret == ESP_FAIL) {
+            log_warning("Memory allocation failed (attempt %d/%d): %s", 
+                       attempt + 1, max_retries, esp_err_to_name(ret));
+            // Force garbage collection by waiting longer
+            if (attempt < max_retries - 1) {
+                vTaskDelay(500 / portTICK_PERIOD_MS); // Additional delay for memory cleanup
+            }
+        } else {
+            // Other errors, don't retry
+            log_error("Failed to open connection: %s", esp_err_to_name(ret));
+            set_state(BLE_LOCK_STATE_ERROR);
+            return ret;
+        }
     }
     
-    return ESP_OK;
+    // All retries failed
+    log_error("Failed to open connection after %d attempts: %s", max_retries, esp_err_to_name(ret));
+    set_state(BLE_LOCK_STATE_ERROR);
+    return ret;
 }
 
 void BLE_LockClient_disconnect(void)
 {
-    if (is_connected) {
+    if (is_connected && profile_inst.gattc_if != ESP_GATT_IF_NONE && profile_inst.conn_id != 0) {
+        log_info("Closing GATTC connection (gattc_if=%d, conn_id=%d)", 
+                profile_inst.gattc_if, profile_inst.conn_id);
         esp_ble_gattc_close(profile_inst.gattc_if, profile_inst.conn_id);
+        // Wait a bit for the close to complete
+        vTaskDelay(100 / portTICK_PERIOD_MS);
     }
+    
+    // Force reset all connection state
     is_connected = false;
     is_service_discovered = false;
+    profile_inst.conn_id = 0;
+    
     // Reset seq khi disconnect (theo tài liệu: mỗi kết nối BLE bắt đầu từ 1)
     lock_device.seq = 0;
     // Reset session_key khi disconnect (session key chỉ có hiệu lực trong một BLE session)
     lock_device.has_session_key = false;
     memset(lock_device.session_key, 0, 16);
-    log_info("Disconnected: seq reset to 0, session key cleared");
+    
+    // Reset service handles
+    profile_inst.service_start_handle = 0;
+    profile_inst.service_end_handle = 0;
+    profile_inst.char_handle = 0;
+    
+    log_info("Disconnected: seq reset to 0, session key cleared, all state reset");
     set_state(BLE_LOCK_STATE_DISCONNECTED);
 }
 

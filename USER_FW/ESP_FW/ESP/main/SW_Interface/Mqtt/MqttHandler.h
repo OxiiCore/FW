@@ -55,6 +55,8 @@ void MQTT_restartClient();
 void MQTT_connectToServerDone();
 
 void MQTT_SubscribeToDeviceTopic(char* product_Id);
+void MQTT_SubscribeToControlTopic(char* product_Id);
+void MQTT_SubscribeToConfigTopic(char* product_Id);
 int MQTT_PublishRequestGetCeritificate(char* productId);
 int MQTT_PublishRequestConfirmCeritificate(char* productId);
 void MqttHandle_startCheckNewCerificate();
@@ -82,6 +84,10 @@ void MQTT_PublishOtherLog(char* log);
 void MQTT_PublishDataIR(char* data, char* property);
 int MQTT_publishWithData(char* pData, char* pCode);
 int MQTT_publishData(char* pValue, char* pCode);
+
+// Control and Config topic functions
+int MQTT_PublishToControlTopic(char* product_Id, char* pubData);
+int MQTT_PublishToConfigTopic(char* product_Id, char* pubData);
 
 }
 

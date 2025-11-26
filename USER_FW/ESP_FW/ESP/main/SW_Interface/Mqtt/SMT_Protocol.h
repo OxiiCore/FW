@@ -63,6 +63,9 @@ typedef struct
 #define PROPERTY_CODE_SMART_REPEATER 	"smartRepeater"
 #define PROPERTY_CODE_WIFI_RSSI			"rssi"
 
+#define PROPERTY_CODE_CONTROL			"control"
+#define PROPERTY_CODE_CONFIG			"config"
+
 #define PROPERTY_CODE_SAVE_IR_AC  		"saveAcIR"
 #define PROPERTY_CODE_SAVE_IR_NONAC  	"saveNonAcIR"
 #define PROPERTY_CODE_IR_LOCAL_SETTING  "irLocalSetting"
@@ -113,6 +116,8 @@ void PROTO_replyIrHvac(char* data);
 void PROTO_replyIrErrorCode(int error, char* propertyCode);
 void PROTO_processCertificate(char* topic, char* data);
 void PROTO_processCmd(char *data);
+void PROTO_processControlTopic(char *data);
+void PROTO_processConfigTopic(char *data);
 void PROTO_getCronJob(uint8_t valueSend);
 void PROTO_getJobCounDown(uint8_t valueSend);
 
