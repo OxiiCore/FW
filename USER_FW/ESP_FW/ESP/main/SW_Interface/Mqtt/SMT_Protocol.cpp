@@ -961,7 +961,11 @@ void PROTO_processCmd(char *data)
 			{   
 				uint8_t state_mode = cJSON_GetObjectItem(msgObject,"d")->valueint;
 				FlashHandler_saveStateMode(state_mode);
-				uartTouch_sendStateMode(cJSON_GetObjectItem(msgObject,"d")->valueint);
+				char stateStr[4]; // Enough for 1 digit + null terminator
+				itoa(state_mode, stateStr, 10); // Convert number to string
+				
+				// Publish the state mode
+				MQTT_PublishDataCommon(stateStr, (char*)PROPERTY_CODE_STATE_MODE);
 								log_info("State mode set to: %d (%s)", state_mode, 
 				         state_mode == 0 ? "Always OFF" : 
 				         state_mode == 1 ? "Always ON" : "Recover state");
