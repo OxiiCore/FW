@@ -1397,9 +1397,35 @@ void PROTO_processControlTopic(char *data)
 		return;
 	}
 	
-	cJSON *json = cJSON_Parse(data);
+	// Parse lớp JSON ngoài: {"d":"..."}
+	cJSON *outer_json = cJSON_Parse(data);
+	if (outer_json == NULL) {
+		log_error("Control topic: Invalid JSON format (outer)");
+		return;
+	}
+	
+	// Lấy field "d" (là một JSON string)
+	if (!cJSON_HasObjectItem(outer_json, "d")) {
+		log_error("Control topic: Field 'd' not found in outer JSON");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	cJSON *d_item = cJSON_GetObjectItem(outer_json, "d");
+	if (!cJSON_IsString(d_item)) {
+		log_error("Control topic: Field 'd' must be a string");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Parse lớp JSON trong từ giá trị của "d"
+	char *inner_json_str = d_item->valuestring;
+	log_info("Control topic: Inner JSON string: %s", inner_json_str);
+	
+	cJSON *json = cJSON_Parse(inner_json_str);
 	if (json == NULL) {
-		log_error("Control topic: Invalid JSON format");
+		log_error("Control topic: Invalid JSON format (inner)");
+		cJSON_Delete(outer_json);
 		return;
 	}
 	
@@ -1408,17 +1434,20 @@ void PROTO_processControlTopic(char *data)
 	if (!cJSON_HasObjectItem(json, "MAC")) {
 		log_error("Control topic: MAC field not found");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	cJSON *mac_item = cJSON_GetObjectItem(json, "MAC");
 	if (!cJSON_IsString(mac_item)) {
 		log_error("Control topic: MAC must be a string");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	if (!parse_mac_address(mac_item->valuestring, mac)) {
 		log_error("Control topic: Failed to parse MAC address");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	log_info("Control topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
@@ -1429,17 +1458,20 @@ void PROTO_processControlTopic(char *data)
 	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
 		log_error("Control topic: SECRET_KEY field not found");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	cJSON *key_item = cJSON_GetObjectItem(json, "SECRET_KEY");
 	if (!cJSON_IsString(key_item)) {
 		log_error("Control topic: SECRET_KEY must be a string");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	if (!parse_secret_key(key_item->valuestring, secret_key)) {
 		log_error("Control topic: Failed to parse SECRET_KEY");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	log_info("Control topic: SECRET_KEY received (16 bytes)");
@@ -1449,6 +1481,7 @@ void PROTO_processControlTopic(char *data)
 	if (ret != ESP_OK) {
 		log_error("Control topic: Failed to set comm_key: %s", esp_err_to_name(ret));
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	log_info("Control topic: comm_key set successfully");
@@ -1457,6 +1490,7 @@ void PROTO_processControlTopic(char *data)
 	if (!cJSON_HasObjectItem(json, "UNLOCK")) {
 		log_error("Control topic: UNLOCK field not found");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	
@@ -1470,6 +1504,7 @@ void PROTO_processControlTopic(char *data)
 	} else {
 		log_error("Control topic: UNLOCK must be number or string");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	
@@ -1508,6 +1543,7 @@ void PROTO_processControlTopic(char *data)
 	xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
 	
 	cJSON_Delete(json);
+	cJSON_Delete(outer_json);
 }
 
 /*******************************************************************************
@@ -1524,9 +1560,35 @@ void PROTO_processConfigTopic(char *data)
 		return;
 	}
 	
-	cJSON *json = cJSON_Parse(data);
+	// Parse lớp JSON ngoài: {"d":"..."}
+	cJSON *outer_json = cJSON_Parse(data);
+	if (outer_json == NULL) {
+		log_error("Config topic: Invalid JSON format (outer)");
+		return;
+	}
+	
+	// Lấy field "d" (là một JSON string)
+	if (!cJSON_HasObjectItem(outer_json, "d")) {
+		log_error("Config topic: Field 'd' not found in outer JSON");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	cJSON *d_item = cJSON_GetObjectItem(outer_json, "d");
+	if (!cJSON_IsString(d_item)) {
+		log_error("Config topic: Field 'd' must be a string");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Parse lớp JSON trong từ giá trị của "d"
+	char *inner_json_str = d_item->valuestring;
+	log_info("Config topic: Inner JSON string: %s", inner_json_str);
+	
+	cJSON *json = cJSON_Parse(inner_json_str);
 	if (json == NULL) {
-		log_error("Config topic: Invalid JSON format");
+		log_error("Config topic: Invalid JSON format (inner)");
+		cJSON_Delete(outer_json);
 		return;
 	}
 	
@@ -1535,17 +1597,20 @@ void PROTO_processConfigTopic(char *data)
 	if (!cJSON_HasObjectItem(json, "MAC")) {
 		log_error("Config topic: MAC field not found");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	cJSON *mac_item = cJSON_GetObjectItem(json, "MAC");
 	if (!cJSON_IsString(mac_item)) {
 		log_error("Config topic: MAC must be a string");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	if (!parse_mac_address(mac_item->valuestring, mac)) {
 		log_error("Config topic: Failed to parse MAC address");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	log_info("Config topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
@@ -1556,17 +1621,20 @@ void PROTO_processConfigTopic(char *data)
 	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
 		log_error("Config topic: SECRET_KEY field not found");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	cJSON *key_item = cJSON_GetObjectItem(json, "SECRET_KEY");
 	if (!cJSON_IsString(key_item)) {
 		log_error("Config topic: SECRET_KEY must be a string");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	if (!parse_secret_key(key_item->valuestring, secret_key)) {
 		log_error("Config topic: Failed to parse SECRET_KEY");
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	log_info("Config topic: SECRET_KEY received (16 bytes)");
@@ -1576,6 +1644,7 @@ void PROTO_processConfigTopic(char *data)
 	if (ret != ESP_OK) {
 		log_error("Config topic: Failed to set comm_key: %s", esp_err_to_name(ret));
 		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
 		return;
 	}
 	log_info("Config topic: comm_key set successfully");
@@ -1594,6 +1663,7 @@ void PROTO_processConfigTopic(char *data)
 		if (!cJSON_IsString(pass_item)) {
 			log_error("Config topic: PASS must be a string");
 			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
 			return;
 		}
 		
@@ -1610,6 +1680,7 @@ void PROTO_processConfigTopic(char *data)
 		if (pass_copy == NULL) {
 			log_error("Config topic: Memory allocation failed");
 			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
 			return;
 		}
 		strcpy(pass_copy, pass_str);
@@ -1620,6 +1691,7 @@ void PROTO_processConfigTopic(char *data)
 			log_error("Config topic: Invalid password format in PASS");
 			free(pass_copy);
 			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
 			return;
 		}
 		strncpy(password, token, 6);
@@ -1691,6 +1763,7 @@ void PROTO_processConfigTopic(char *data)
 		} else {
 			log_error("Config topic: CARD must be number or string");
 			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
 			return;
 		}
 		
@@ -1728,6 +1801,7 @@ void PROTO_processConfigTopic(char *data)
 	}
 	
 	cJSON_Delete(json);
+	cJSON_Delete(outer_json);
 }
 
 /*******************************************************************************
