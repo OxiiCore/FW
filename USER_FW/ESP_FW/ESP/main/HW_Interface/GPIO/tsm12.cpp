@@ -484,8 +484,31 @@ static void tsm12_touch_led_task(void *arg)
                 } else {
                     switch_state = 0;
                 }
-                MQTT_PublishSwitchState(i + 1, switch_state);
-                // log_i("Published MQTT switch state: button%d = %d", i + 1, switch_state);
+                
+                // Mapping switch physical → MQTT publish ID
+                // Switch 1 (i=0, Touch 0, CS1) → publish id = 3
+                // Switch 2 (i=1, Touch 1, CS2) → publish id = 1
+                // Switch 3 (i=2, Touch 2, CS3) → publish id = 2
+                // Switch 4 (i=3, Touch 3, CS4) → publish id = 4
+                uint8_t switch_id;
+                if (i == 0) {
+                    switch_id = 3;  // Switch 1 → id 3
+                }
+                else if (i == 1) {
+                    switch_id = 1;  // Switch 2 → id 1
+                }
+                else if (i == 2) {
+                    switch_id = 2;  // Switch 3 → id 2
+                }
+                else if (i == 3) {
+                    switch_id = 4;  // Switch 4 → id 4
+                }
+                else {
+                    switch_id = i + 1;  // Default fallback
+                }
+                
+                MQTT_PublishSwitchState(switch_id, switch_state);
+                log_i("Published MQTT: Switch %d (Touch %d, CS%d) → publish id = %d, state = %d", i+1, i, i+1, switch_id, switch_state);
                 
                 // Lưu trạng thái vào flash
                 s_switch_states[i] = led_on[i];

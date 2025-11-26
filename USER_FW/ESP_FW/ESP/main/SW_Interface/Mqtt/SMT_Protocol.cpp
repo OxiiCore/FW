@@ -30,6 +30,9 @@
 #include <esp_random.h>
 #include <inttypes.h>
 #include "tsm12.h"
+#include "et6034a.h"   // LED driver
+#include "hc595.h"     // Relay driver
+#include "FlashHandler.h"  // Flash save/load
 
 // Forward declarations removed - lock control now handled via control/config topics
 
@@ -941,6 +944,122 @@ void PROTO_processCmd(char *data)
 					if (cJSON_GetObjectItem(userData,"removeDevice")->valueint)
 					{
 						GatewayConfig_removeUser(cJSON_GetObjectItem(userData,"userId")->valueint);
+					}
+				}
+			}
+		}
+		else if (strcmp(topic_filter[PROPERTY_CODE], PROPERTY_CODE_W_SWITCH) == 0)
+		{
+			if (cJSON_HasObjectItem(msgObject,"d"))
+			{
+				uint8_t id = atoi(topic_filter[LOCAL_ID]);
+				uint8_t state = (uint8_t)cJSON_GetObjectItem(msgObject,"d")->valueint;
+
+				// Kiểm tra nếu có Mesh và biết Gateway thì gửi qua Mesh, không publish MQTT
+				bool hasMeshGateway = (info_active.checkBleMesh && BLE_Mesh_checkNodeProvisioned() && (info_provision.adr_gateway != 0));
+
+				if (id == TID_CP_BT_TURN_ON_OFF_ALL) 
+				{
+					if (hasMeshGateway)
+					{
+						log_info("Switch Control via Mesh: AllSwitchState=%d", state);
+						// Gửi qua Mesh thay vì WiFi
+						uint8_t data_mesh[3] = {TID_CP_BT_TURN_ON_OFF_ALL, state, 0};
+						BLE_Mesh_nodeSendArrayToNode(data_mesh, sizeof(data_mesh), info_provision.adr_gateway, 0);
+					}
+					else
+					{
+						log_info("Switch Control via WiFi: AllSwitchState=%d (no Mesh)", state);
+						uartTouch_sendAllSwitchState(state);
+						MQTT_PublishAllSwitchState(state);
+					}
+				}
+				else if (id == TID_CP_BT_SUM) 
+				{
+					if (hasMeshGateway)
+					{
+						log_info("Switch Control via Mesh: StateSum=%d", state);
+						uint8_t data_mesh[3] = {TID_CP_BT_SUM, state, 0};
+						BLE_Mesh_nodeSendArrayToNode(data_mesh, sizeof(data_mesh), info_provision.adr_gateway, 0);
+					}
+					else
+					{
+						log_info("Switch Control via WiFi: StateSum=%d (no Mesh)", state);
+						uartTouch_sendStateSum(state); 
+						MQTT_PublishSwitchState(TID_CP_BT_SUM, state);
+					}
+				}
+				else 
+				{
+					if (hasMeshGateway)
+					{   
+						log_info("Switch Control via Mesh: Switch id=%d, state=%d", id, state);
+						// Tính TID dựa trên id (1->TID_CP_BT_ID1, 2->TID_CP_BT_ID2, ...)
+						uint8_t tid_switch = TID_CP_BT_ID1 + (id - 1);
+						uint8_t data_mesh[3] = {tid_switch, state, 0};
+						BLE_Mesh_nodeSendArrayToNode(data_mesh, sizeof(data_mesh), info_provision.adr_gateway, 0);
+					}
+					else
+					{
+						log_info("Switch Control via WiFi: Switch id=%d, state=%d (no Mesh)", id, state);
+						
+						// Điều khiển trực tiếp LED và Relay trong ESP32
+						if (id >= 1 && id <= 4) {
+							// LED mapping: switch 1->{4,5}, switch 2->{6,7}, switch 3->{0,1}, switch 4->{2,3}
+							uint8_t led_red, led_green;
+							uint8_t switch_index = id - 1;  // Convert to 0-based index
+							
+							if (id == 1) {
+								led_red = 6;   // LED4 (R3)
+								led_green = 7; // LED5 (G3)
+							}
+							else if (id == 2) {
+								led_red = 0;   // LED6 (R4)
+								led_green = 1; // LED7 (G4)
+							}
+							else if (id == 3) {
+								led_red = 4;   // LED0 (R1)
+								led_green = 5; // LED1 (G1)
+							}
+							else if (id == 4) {
+								led_red = 2;   // LED2 (R2)
+								led_green = 3; // LED3 (G2)
+							}
+							
+							// Set LED and Relay based on state
+							if (state == 1) {
+								// TRẠNG THÁI "BẬT" → LED XANH + RELAY ON
+								et6034a_set_led(led_green, 0x7F);  // LED xanh ON
+								et6034a_set_led(led_red, 0x00);    // LED đỏ OFF
+								hc595_set_relay(switch_index, true);  // Relay ON
+								log_info("Switch %d: ON (GREEN LED, Relay ON)", id);
+							}
+							else {
+								// TRẠNG THÁI "TẮT" → LED ĐỎ + RELAY OFF
+								et6034a_set_led(led_green, 0x00);  // LED xanh OFF
+								et6034a_set_led(led_red, 0x7F);    // LED đỏ ON
+								hc595_set_relay(switch_index, false);  // Relay OFF
+								log_info("Switch %d: OFF (RED LED, Relay OFF)", id);
+							}
+							
+							// Đọc trạng thái hiện tại từ flash
+							uint8_t switch_states[4] = {0, 0, 0, 0};
+							FlashHandler_getSwitchState(switch_states);
+							
+							// Cập nhật trạng thái switch vừa thay đổi
+							switch_states[switch_index] = state;
+							
+							// Lưu lại vào flash
+							FlashHandler_saveSwitchState(switch_states);
+							log_info("Saved switch state to flash: switch%d = %d, all states=[%d,%d,%d,%d]", 
+							         id, state, switch_states[0], switch_states[1], switch_states[2], switch_states[3]);
+						}
+						
+						// Gửi qua UART đến MCU (nếu cần)
+						uartTouch_sendSwitchState(id, state, false);
+						
+						// Publish trạng thái lên MQTT
+						MQTT_PublishSwitchState(id, state);
 					}
 				}
 			}
