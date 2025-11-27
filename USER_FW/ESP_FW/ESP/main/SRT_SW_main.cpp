@@ -33,6 +33,7 @@
 #include <inttypes.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 #include "cJSON.h"
 #include "et6034a.h"
 #include "tsm12.h"
@@ -515,9 +516,46 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             }
             if (result == ERR_SUCCESS) {
                 log_info("    Unlock command: SUCCESS - Door unlocked!");
+                
+                // Publish lock status to MQTT
+                uint8_t lock_mac[6] = {0};
+                if (BLE_LockClient_getConnectedMac(lock_mac)) {
+                    // Format MAC address as string without colons: A4C138D5CCD3
+                    char mac_str[13] = {0};
+                    sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                            lock_mac[0], lock_mac[1], lock_mac[2],
+                            lock_mac[3], lock_mac[4], lock_mac[5]);
+                    
+                    // Get current timestamp in milliseconds
+                    time_t now;
+                    time(&now);
+                    uint64_t timestamp_ms = (uint64_t)now * 1000;  // Convert to milliseconds
+                    
+                    // Publish unlock status
+                    MQTT_PublishLockStatus("unlock", mac_str, timestamp_ms);
+                    log_info("    Lock status published: unlock, MAC=%s, timestamp=%llu", mac_str, timestamp_ms);
+                } else {
+                    log_warning("    Cannot publish lock status: lock MAC not available");
+                }
             } else {
                 log_error("    Unlock command: FAILED (error %d)", result);
                 log_error("    Possible reasons: low battery, not activated, no permission, etc.");
+                
+                // Publish lock status as "lock" (still locked) on failure
+                uint8_t lock_mac[6] = {0};
+                if (BLE_LockClient_getConnectedMac(lock_mac)) {
+                    char mac_str[13] = {0};
+                    sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                            lock_mac[0], lock_mac[1], lock_mac[2],
+                            lock_mac[3], lock_mac[4], lock_mac[5]);
+                    
+                    time_t now;
+                    time(&now);
+                    uint64_t timestamp_ms = (uint64_t)now * 1000;
+                    
+                    MQTT_PublishLockStatus("lock", mac_str, timestamp_ms);
+                    log_info("    Lock status published: lock (unlock failed), MAC=%s", mac_str);
+                }
             }
             break;
             

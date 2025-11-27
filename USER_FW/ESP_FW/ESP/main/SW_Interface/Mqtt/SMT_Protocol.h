@@ -35,6 +35,7 @@ typedef struct
 
 #define PROPERTY_CODE_W_SWITCH			"W_SWITCH"
 #define PROPERTY_CODE_LOCK_TOUCH		"lock_touch"
+#define PROPERTY_CODE_LOCK_STATUS		"lock_status"
 #define PROPERTY_CODE_STATE_MODE 		"STATE_MODE"
 #define PROPERTY_CODE_BUTTON_TOUCH 		"BT_TOUCH"
 

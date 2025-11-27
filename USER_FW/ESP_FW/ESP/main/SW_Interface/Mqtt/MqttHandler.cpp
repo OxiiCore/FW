@@ -594,6 +594,29 @@ void MQTT_PublishStateUpdateFirmware(char* data)
 	free(pData);                                   
 }
 
+void MQTT_PublishLockStatus(const char* status, const char* seriNumber, uint64_t timestamp)
+{
+	if(!g_mqttHaveNewCertificate)
+	{
+		return;
+	}
+	if (!g_isMqttConnected)
+	{
+		return;
+	}
+	
+	char pData[200] = {0};
+	char pubTopicName[100] = {0};
+	
+	// Format: {"d": {"status":"lock","seriNumber":"A4C138D5CCD3","timestamp":1764133517000}}
+	// Note: d is a JSON object, not a JSON string
+	sprintf(pData, "{\"d\":{\"status\":\"%s\",\"seriNumber\":\"%s\",\"timestamp\":%llu}}", 
+	        status, seriNumber, timestamp);
+	
+	pubTopicFromProductId(g_product_Id, "UP", "1", (char*)PROPERTY_CODE_LOCK_STATUS, pubTopicName);
+	MQTT_PublishToDeviceTopic(pubTopicName, pData);
+}
+
 // IR feature removed
 void MQTT_PublishDataIR(char* data, char* property)
 {
