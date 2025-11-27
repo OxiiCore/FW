@@ -114,21 +114,7 @@ extern ble_mesh_info_provision info_provision;
 extern info_gateway_node gateway_node;
 extern info_normal_node normal_node;
 extern ble_mesh_info_active info_active;
-/*******************************************************************************
- * Typedef Variables
- ******************************************************************************/
-// IR feature removed
-// typedef enum 
-// {
-//     STATE_IR_NONE = 0,
-//     STATE_IR_RX,
-//     STATE_IR_TX,
-//     STATE_IX_MAX
-// } ir_state_t;
 
-/*******************************************************************************
- * Variables
- ******************************************************************************/
 bool begin_active_device = false, end_active_device = false;
 bool needCheckVersionEspOta = true;
 bool getInfoWifiMobileToEsp = false;
@@ -144,8 +130,6 @@ uint8_t stateReportNodeAlive = 0;
 uint8_t count_proxy = 0;
 uint16_t count_timeResetNodeGateway = 0;
 uint32_t g_user_ID = 0;
-// IR feature removed
-// uint32_t timeOutIrSendCmd = 0;
 uint32_t timeCheckNodeAlive = 0; 
 uint32_t timeUpdateInfoNormalNode = 0;
 uint32_t timeCheckGatewayAlive = 0; 
@@ -163,13 +147,6 @@ uint32_t intervalSendAliveMesh = 0;
 static bool lock_connecting = false;
 static bool lock_connected = false;
 static bool unlock_command_sent = false;  // Flag để đảm bảo chỉ gửi unlock command một lần
-static bool unlock_requested_from_wswitch = false;  // Flag để biết unlock được yêu cầu từ W_SWITCH
-static bool add_key_requested_from_mqtt = false;  // Flag để biết add key được yêu cầu từ MQTT
-
-// Password from MQTT f_cronjob_setting
-static char password_from_mqtt[7] = {0};  // 6 digits + null terminator
-static uint32_t valid_from_mqtt = 0;
-static uint32_t valid_to_mqtt = 0;
 
 /*******************************************************************************
  * BLE Lock Client Task Functions
@@ -177,13 +154,7 @@ static uint32_t valid_to_mqtt = 0;
 // Task để gửi unlock command sau khi có session_key
 static void send_unlock_command_task(void *pvParameters)
 {
-    // Đợi đủ lâu để đảm bảo:
-    // 1. Connection ổn định
-    // 2. Session_key đã được lưu từ response CMD_CONNECT
-    // 3. BLE stack đã sẵn sàng nhận notification
     vTaskDelay(2000 / portTICK_PERIOD_MS);
-    
-    // Kiểm tra xem đã kết nối chưa
     if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
         log_error("Lock not connected, cannot send unlock command");
         vTaskDelete(NULL);
@@ -219,8 +190,6 @@ static void send_add_key_command_task(void *pvParameters)
         return;
     }
     
-    // Tạo mật khẩu thường (permanent) - ValidFrom = 0, ValidTo = 0
-    // KeyID random với bit cao nhất được set (đảm bảo KeyID lớn, ít duplicate hơn)
     uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Key ID random lớn (bit 31 = 1)
     uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
     uint8_t enable_status = 1;  // 1=Enabled
@@ -243,77 +212,12 @@ static void send_add_key_command_task(void *pvParameters)
         log_error("Failed to send add key command: %s", esp_err_to_name(ret));
     } else {
         log_info("Add password command (0x0D) sent successfully, waiting for response...");
-        
-        // Đợi response (theo tài liệu, lệnh 0x0D có phản hồi)
-        // Timeout 10 giây để đảm bảo không miss response
         vTaskDelay(10000 / portTICK_PERIOD_MS);
         log_info("Add key command: Process completed");
     }
-    
-    // Task tự xóa sau khi hoàn thành
     vTaskDelete(NULL);
 }
 
-// Task để gửi lệnh add key với password từ MQTT
-static void send_add_key_from_mqtt_task(void *pvParameters)
-{
-    // Đợi đủ lâu để đảm bảo:
-    // 1. Connection ổn định
-    // 2. Session_key đã được lưu từ response CMD_CONNECT
-    // 3. BLE stack đã sẵn sàng nhận notification
-    vTaskDelay(2000 / portTICK_PERIOD_MS);
-    
-    // Kiểm tra xem đã kết nối chưa
-    if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
-        log_error("Lock not connected, cannot send add key command from MQTT");
-        vTaskDelete(NULL);
-        return;
-    }
-    
-    // Kiểm tra password đã được set chưa
-    if (strlen(password_from_mqtt) != 6) {
-        log_error("Invalid password from MQTT: length=%d (must be 6)", strlen(password_from_mqtt));
-        vTaskDelete(NULL);
-        return;
-    }
-    
-    // KeyID random với bit cao nhất được set (đảm bảo KeyID lớn, ít duplicate hơn)
-    uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Key ID random lớn (bit 31 = 1)
-    uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
-    uint8_t enable_status = 1;  // 1=Enabled
-    uint8_t duress_flag = 0;  // 0=normal
-    
-    // Convert timestamp: TRỪ đi TIME_EPOCH_BASE khi gửi đến khóa
-    // Sử dụng hàm convert có sẵn trong BLE_lock_client
-    uint32_t valid_from_device = (valid_from_mqtt > 0) ? BLE_LockClient_convertTimestamp(valid_from_mqtt) : 0;
-    uint32_t valid_to_device = (valid_to_mqtt > 0) ? BLE_LockClient_convertTimestamp(valid_to_mqtt) : 0;
-    
-    log_info("Sending add password command from MQTT (0x0D):");
-    log_info("  Password: %s (len=6)", password_from_mqtt);
-    log_info("  KeyID: 0x%08" PRIx32, key_id);
-    log_info("  ValidFrom: %" PRIu32 " (Unix) -> %" PRIu32 " (deviceTime)", valid_from_mqtt, valid_from_device);
-    log_info("  ValidTo: %" PRIu32 " (Unix) -> %" PRIu32 " (deviceTime)", valid_to_mqtt, valid_to_device);
-    
-    // Dùng CMD 0x0D (CMD_ADD_PASSWORD) giống app
-    esp_err_t ret = BLE_LockClient_cmdAddPassword(
-        key_id, key_permission, enable_status, duress_flag,
-        valid_from_device, valid_to_device, password_from_mqtt, 6
-    );
-    
-    if (ret != ESP_OK) {
-        log_error("Failed to send add key command from MQTT: %s", esp_err_to_name(ret));
-    } else {
-        log_info("Add password command from MQTT (0x0D) sent successfully, waiting for response...");
-        
-        // Đợi response (theo tài liệu, lệnh 0x0D có phản hồi)
-        // Timeout 10 giây để đảm bảo không miss response
-        vTaskDelay(10000 / portTICK_PERIOD_MS);
-        log_info("Add key command from MQTT: Process completed");
-    }
-    
-    // Task tự xóa sau khi hoàn thành
-    vTaskDelete(NULL);
-}
 
 // Task để gửi lệnh thêm khóa cục bộ (thẻ/vân tay) - CMD 0x0E
 static void send_add_local_key_task(void *pvParameters)
@@ -331,13 +235,8 @@ static void send_add_local_key_task(void *pvParameters)
     uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
     uint8_t enable_status = 1;  // 1=Enabled
     uint8_t duress_flag = 0;  // 0=normal
-    
-    // ValidFrom và ValidTo: 0 = không giới hạn (permanent key)
     uint32_t valid_from = 0;
     uint32_t valid_to = 0;
-    
-    // KeyType: 2 = Card, 3 = Fingerprint
-    // Lưu ý: Nếu lock trả về ERR_NOT_SUPPORTED (-10) với Fingerprint, thử Card (2)
     uint8_t key_type = KEY_TYPE_CARD;  // 2 = Card (thử với Card nếu Fingerprint không được hỗ trợ)
     
     log_info("Sending add local key command (0x0E) - Add Local Key:");
@@ -358,11 +257,8 @@ static void send_add_local_key_task(void *pvParameters)
     } else {
         log_info("Add local key command (0x0E) sent successfully");
         log_info("Waiting for enroll progress (CMD 0x8F) and result (CMD 0x93)...");
-        // Đợi để nhận notify từ lock (0x8F và 0x93)
         vTaskDelay(30000 / portTICK_PERIOD_MS);  // 30 giây để enroll vân tay
     }
-    
-    // Task tự xóa sau khi hoàn thành
     vTaskDelete(NULL);
 }
 
@@ -396,8 +292,6 @@ static void send_set_volume_lang_task(void *pvParameters)
             vTaskDelay(3000 / portTICK_PERIOD_MS);
         }
     }
-    
-    // Task tự xóa sau khi hoàn thành
     vTaskDelete(NULL);
 }
 
@@ -422,126 +316,58 @@ static void lock_connect_callback(bool success, ble_lock_connect_response_t *res
 
 static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *data, uint16_t data_len)
 {
-    // Log tất cả phản hồi từ khóa một cách chi tiết
-    const char* cmd_name = "UNKNOWN";
-    switch (command) {
-        case CMD_CONNECT: cmd_name = "CMD_CONNECT (0x01)"; break;
-        case CMD_HEARTBEAT: cmd_name = "CMD_HEARTBEAT (0x02)"; break;
-        case CMD_UNLOCK: cmd_name = "CMD_UNLOCK (0x06)"; break;
-        case CMD_SET_MOTOR_PARAMS: cmd_name = "CMD_SET_MOTOR_PARAMS (0x07)"; break;
-        case CMD_SET_VOLUME_LANG: cmd_name = "CMD_SET_VOLUME_LANG (0x08)"; break;
-        case CMD_READ_VOLUME: cmd_name = "CMD_READ_VOLUME (0x09)"; break;
-        case CMD_ACTIVATE: cmd_name = "CMD_ACTIVATE (0x0B)"; break;
-        case CMD_UNBIND: cmd_name = "CMD_UNBIND (0x0C)"; break;
-        case CMD_ADD_PASSWORD: cmd_name = "CMD_ADD_PASSWORD (0x0D)"; break;
-        case CMD_ADD_LOCAL_KEY: cmd_name = "CMD_ADD_LOCAL_KEY (0x0E)"; break;
-        case CMD_SYNC_TIME: cmd_name = "CMD_SYNC_TIME (0x0F)"; break;
-        case CMD_ADD_KEY: cmd_name = "CMD_ADD_KEY (0x1E)"; break;
-        default: {
-            char buf[32];
-            snprintf(buf, sizeof(buf), "CMD_0x%02X", command);
-            cmd_name = buf;
-            break;
-        }
-    }
-    
-    log_info("*** LOCK RESPONSE RECEIVED ***");
-    log_info("    Command: %s (0x%02X)", cmd_name, command);
-    log_info("    Result: %d (0x%02X) - %s", result, result, result == ERR_SUCCESS ? "SUCCESS" : "FAILED");
-    log_info("    Data length: %d bytes", data_len);
-    
-    if (data_len > 0 && data != NULL) {
-        log_info("    Response data (hex):");
-        esp_log_buffer_hex("Main App", data, data_len > 64 ? 64 : data_len);
-        if (data_len > 64) {
-            log_info("    ... (truncated, total %d bytes)", data_len);
-        }
-    }
-    
     switch (command) {
         case CMD_CONNECT:
             if (result == ERR_SUCCESS || (result == 1 && data_len >= 21)) {
-                log_info("    Connect command: SUCCESS (result=%d)", result);
-                log_info("    Session key received - ready to send commands");
+                log_info("LOCK: CMD_CONNECT SUCCESS - Session key received");
                 if (!unlock_command_sent) {
                     unlock_command_sent = true;
                     
-                    if (add_key_requested_from_mqtt) {
-                        log_info("Add key requested from MQTT - sending add key command...");
-                        add_key_requested_from_mqtt = false; 
-                        xTaskCreate(send_add_key_from_mqtt_task, "send_add_key_mqtt", 4096, NULL, 5, NULL);
-                    }
-                    else if (unlock_requested_from_wswitch) {
-                        log_info("    Unlock requested from W_SWITCH - sending unlock command...");
-                        unlock_requested_from_wswitch = false;  
-                        xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-                    } else {
-                        // Check for pending lock command from MQTT control/config topics
-                        // This will execute unlock/add_password/add_card commands immediately after CMD_CONNECT succeeds
-                        // For activated locks: uses MAC + SECRET_KEY from MQTT, then sends unlock (0x06) right away
-                        PROTO_executePendingLockCommand();
-                        // Gửi lệnh thiết lập âm lượng và ngôn ngữ
-                        // Tăng stack size lên 4096 để tránh stack overflow
-                        // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
-                        // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
-                        // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
-                        // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-                        // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
-                    }
+                    // Check for pending lock command from MQTT control/config topics
+                    // This will execute unlock/add_password/add_card commands immediately after CMD_CONNECT succeeds
+                    // For activated locks: uses MAC + SECRET_KEY from MQTT, then sends unlock (0x06) right away
+                    PROTO_executePendingLockCommand();
+                    // Gửi lệnh thiết lập âm lượng và ngôn ngữ
+                    // Tăng stack size lên 4096 để tránh stack overflow
+                    // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
+                    // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
+                    // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
+                    // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+                    // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
             
                 } else {
                     log_warning("    Commands already sent, skipping duplicate request");
                 }
             } else {
-                log_error("    Connect command: FAILED (error %d)", result);
-                unlock_requested_from_wswitch = false;
+                log_error("LOCK: CMD_CONNECT FAILED (error %d)", result);
             }
             break;
             
         case CMD_ACTIVATE:
             if (result == ERR_SUCCESS) {
-                log_info("    Activate command: SUCCESS - Device activated!");
-                log_info("    All subsequent commands will now use comm_key for encryption");
+                log_info("LOCK: CMD_ACTIVATE SUCCESS - Device activated");
             } else {
-                log_error("    Activate command: FAILED (error %d)", result);
+                log_error("LOCK: CMD_ACTIVATE FAILED (error %d)", result);
             }
             break;
             
         case CMD_UNLOCK:
-            log_info("    *** CMD_UNLOCK RESPONSE RECEIVED ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            if (data_len > 0) {
-                log_info("    Response data (unexpected, should be empty):");
-                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-            }
             if (result == ERR_SUCCESS) {
-                log_info("    Unlock command: SUCCESS - Door unlocked!");
-                
-                // Publish lock status to MQTT
                 uint8_t lock_mac[6] = {0};
                 if (BLE_LockClient_getConnectedMac(lock_mac)) {
-                    // Format MAC address as string without colons: A4C138D5CCD3
                     char mac_str[13] = {0};
                     sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
                             lock_mac[0], lock_mac[1], lock_mac[2],
                             lock_mac[3], lock_mac[4], lock_mac[5]);
-                    
-                    // Get current timestamp in milliseconds
                     time_t now;
                     time(&now);
-                    uint64_t timestamp_ms = (uint64_t)now * 1000;  // Convert to milliseconds
+                    uint64_t timestamp_ms = (uint64_t)now * 1000; 
                     
                     // Publish unlock status
                     MQTT_PublishLockStatus("unlock", mac_str, timestamp_ms);
-                    log_info("    Lock status published: unlock, MAC=%s, timestamp=%llu", mac_str, timestamp_ms);
-                } else {
-                    log_warning("    Cannot publish lock status: lock MAC not available");
+                    log_info("LOCK: CMD_UNLOCK SUCCESS - Door unlocked, MAC=%s", mac_str);
                 }
             } else {
-                log_error("    Unlock command: FAILED (error %d)", result);
-                log_error("    Possible reasons: low battery, not activated, no permission, etc.");
-                
-                // Publish lock status as "lock" (still locked) on failure
                 uint8_t lock_mac[6] = {0};
                 if (BLE_LockClient_getConnectedMac(lock_mac)) {
                     char mac_str[13] = {0};
@@ -554,369 +380,60 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                     uint64_t timestamp_ms = (uint64_t)now * 1000;
                     
                     MQTT_PublishLockStatus("lock", mac_str, timestamp_ms);
-                    log_info("    Lock status published: lock (unlock failed), MAC=%s", mac_str);
+                    log_error("LOCK: CMD_UNLOCK FAILED (error %d), MAC=%s", result, mac_str);
+                } else {
+                    log_error("LOCK: CMD_UNLOCK FAILED (error %d)", result);
                 }
             }
             break;
             
         case CMD_ADD_PASSWORD:
-            log_info("    *** CMD_ADD_PASSWORD RESPONSE RECEIVED ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            
-            if (result == ERR_SUCCESS) {
-                if (data_len >= 4) {
-                    uint32_t key_id = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
-                    
-                    log_info("    Add password command: SUCCESS");
-                    log_info("    KeyID: 0x%08" PRIx32, key_id);
-                    
-                    if (data_len > 4) {
-                        log_warning("    Extra data in response (%d bytes):", data_len - 4);
-                        esp_log_buffer_hex("Main App", data + 4, data_len - 4);
-                    }
-                } else {
-                    log_warning("    Add password success but response data too short: %d bytes (expected at least 4)", data_len);
-                    if (data_len > 0) {
-                        log_info("    Response data:");
-                        esp_log_buffer_hex("Main App", data, data_len);
-                    }
-                }
+            if (result == ERR_SUCCESS && data_len >= 4) {
+                uint32_t key_id = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
+                log_info("LOCK: CMD_ADD_PASSWORD SUCCESS - KeyID=0x%08" PRIx32, key_id);
             } else {
-                log_error("    Add password command: FAILED (error %d / 0x%02X)", result, result);
-                if (result == 252 || result == 0xFC) { 
-                    log_error("    Duplicate KeyID - KeyID already exists, try with different KeyID");
-                    log_error("    Suggestion: Use a larger KeyID (e.g., 0x00002000, 0x00010000) or random KeyID");
-                } else if (result == 240) {
-                    log_error("    Error 240 (0xF0) - Possible reasons:");
-                    log_error("      - Memory full (key storage limit reached)");
-                    log_error("      - Duplicate KeyID (KeyID already exists)");
-                    log_error("      - Invalid parameter (password format, length, etc.)");
-                    log_error("      - Permission denied (need Admin permission)");
-                    log_error("    Suggestion: Try with a different KeyID (e.g., 0x00000002)");
-                } else if (result == 0xF4) {  // ERR_DUPLICATE_ID (-15) as uint8_t
-                    log_error("    Duplicate KeyID - KeyID already exists, try with different KeyID");
-                } else if (result == 0xF7) {  // ERR_MEMORY_FULL (-9) as uint8_t
-                    log_error("    Memory full - Key storage limit reached");
-                } else if (result == 0xF8) {  // ERR_INVALID_PARAM (-8) as uint8_t
-                    log_error("    Invalid parameter - Check password format and length");
-                } else if (result != 0) {
-                    log_error("    Unknown error code 0x%02X (%d) - Check lock documentation or try different parameters", result, result);
-                }
-                if (data_len > 0) {
-                    log_info("    Error response data:");
-                    esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-                }
+                log_error("LOCK: CMD_ADD_PASSWORD FAILED (error %d)", result);
             }
             break;
             
         case CMD_ADD_KEY:
-            log_info("    *** CMD_ADD_KEY RESPONSE RECEIVED ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            
-            if (result == ERR_SUCCESS) {
-                if (data_len >= 5) {
-                    uint8_t response_result = data[0];
-                    uint32_t key_id;
-                    uint8_t key_type = 0;
-                    
-                    if (data_len >= 6) {
-                        // Format: Result (1B) + KeyType (1B) + KeyID (4B BE)
-                        key_type = data[1];
-                        key_id = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
-                        log_info("    Add key command: SUCCESS (response result=%d)", response_result);
-                        log_info("    KeyType: %d (1=Password, 2=Card, 3=Fingerprint, 4=Offline Password, 5=Bluetooth)", key_type);
-                    } else {
-                        // Format: Result (1B) + KeyID (4B BE) - giống CMD 0x0D
-                        key_id = (data[1] << 24) | (data[2] << 16) | (data[3] << 8) | data[4];
-                        log_info("    Add key command: SUCCESS (response result=%d)", response_result);
-                        log_info("    KeyType: Not provided in response (assuming Password=1)");
-                        key_type = KEY_TYPE_PASSWORD;  // Assume password
-                    }
-                    
-                    log_info("    KeyID: 0x%08" PRIx32, key_id);
-                    
-                    if (data_len > (data_len >= 6 ? 6 : 5)) {
-                        log_warning("    Extra data in response (%d bytes):", data_len - (data_len >= 6 ? 6 : 5));
-                        esp_log_buffer_hex("Main App", data + (data_len >= 6 ? 6 : 5), data_len - (data_len >= 6 ? 6 : 5));
-                    }
+            if (result == ERR_SUCCESS && data_len >= 5) {
+                uint32_t key_id;
+                if (data_len >= 6) {
+                    key_id = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
                 } else {
-                    log_warning("    Add key success but response data too short: %d bytes (expected at least 5)", data_len);
-                    if (data_len > 0) {
-                        log_info("    Response data:");
-                        esp_log_buffer_hex("Main App", data, data_len);
-                    }
+                    key_id = (data[1] << 24) | (data[2] << 16) | (data[3] << 8) | data[4];
                 }
+                log_info("LOCK: CMD_ADD_KEY SUCCESS - KeyID=0x%08" PRIx32, key_id);
             } else {
-                log_error("    Add key command: FAILED (error %d / 0x%02X)", result, result);
-                if (result == 240) {
-                    log_error("    Error 240 (0xF0) - Possible reasons:");
-                    log_error("      - Memory full (key storage limit reached)");
-                    log_error("      - Duplicate KeyID (KeyID 0x00000001 already exists)");
-                    log_error("      - Invalid parameter (password format, length, etc.)");
-                    log_error("      - Permission denied (need Admin permission)");
-                    log_error("    Suggestion: Try with a different KeyID (e.g., 0x00000002)");
-                } else if (result == 0xF4) { 
-                    log_error("    Duplicate KeyID - KeyID already exists, try with different KeyID");
-                } else if (result == 0xF7) {  
-                    log_error("    Memory full - Key storage limit reached");
-                } else if (result == 0xF8) {  
-                    log_error("    Invalid parameter - Check password format and length");
-                } else if (result != 0) {
-                    log_error("    Unknown error code - Check lock documentation or try different parameters");
-                }
-                if (data_len > 0) {
-                    log_info("    Error response data:");
-                    esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-                }
-            }
-            break;
-            
-        case CMD_SET_VOLUME_LANG:
-            if (result == ERR_SUCCESS) {
-                log_info("    Set volume/lang command: SUCCESS");
-            } else {
-                log_error("    Set volume/lang command: FAILED (error %d)", result);
-            }
-            break;
-            
-        case CMD_READ_VOLUME:
-            if (result == ERR_SUCCESS && data_len >= 2) {
-                uint8_t volume = data[0];
-                uint8_t language = data[1];
-                log_info("    Read volume command: SUCCESS - Volume=%d, Language=%d", volume, language);
-            } else {
-                log_error("    Read volume command: FAILED (error %d, data_len=%d)", result, data_len);
+                log_error("LOCK: CMD_ADD_KEY FAILED (error %d)", result);
             }
             break;
             
         case CMD_ADD_LOCAL_KEY:
-            log_info("    *** CMD_ADD_LOCAL_KEY RESPONSE RECEIVED ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            
             if (result == ERR_SUCCESS) {
-                log_info("    Add local key command: SUCCESS - Enroll process started");
-                log_info("    Waiting for enroll progress (CMD 0x8F) and result (CMD 0x93)...");
+                log_info("LOCK: CMD_ADD_LOCAL_KEY SUCCESS - Enroll started");
             } else {
-                log_error("    Add local key command: FAILED (error %d / 0x%02X)", result, result);
-                if (result == 0xF4) {  // ERR_DUPLICATE_ID (-15) as uint8_t
-                    log_error("    Duplicate KeyID - KeyID already exists, try with different KeyID");
-                } else if (result == 0xF7) {  // ERR_MEMORY_FULL (-9) as uint8_t
-                    log_error("    Memory full - Key storage limit reached");
-                } else if (result == 0xF8) {  // ERR_INVALID_PARAM (-8) as uint8_t
-                    log_error("    Invalid parameter - Check key type (must be 2=Card or 3=Fingerprint)");
-                } else if (result != 0) {
-                    log_error("    Unknown error code 0x%02X (%d) - Check lock documentation", result, result);
-                }
-                if (data_len > 0) {
-                    log_info("    Error response data:");
-                    esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-                }
-            }
-            break;
-            
-        case CMD_SYNC_TIME:
-            log_info("    *** CMD_SYNC_TIME RESPONSE RECEIVED ***");
-            log_info("    Result code: %d (0x%02X)", result, result);
-            if (result == ERR_SUCCESS) {
-                log_info("    Time sync: SUCCESS - Lock time synchronized");
-            } else {
-                log_error("    Time sync: FAILED (error %d / 0x%02X)", result, result);
-            }
-            if (data_len > 0) {
-                log_info("    Sync time response data (%d bytes):", data_len);
-                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-            }
-            break;
-            
-        case CMD_SET_MOTOR_PARAMS:
-            log_info("    *** CMD_SET_MOTOR_PARAMS RESPONSE RECEIVED ***");
-            log_info("    Result code: %d (0x%02X)", result, result);
-            if (result == ERR_SUCCESS) {
-                log_info("    Set motor params: SUCCESS - Motor parameters updated");
-            } else {
-                log_error("    Set motor params: FAILED (error %d / 0x%02X)", result, result);
-            }
-            if (data_len > 0) {
-                log_info("    Motor params response data (%d bytes):", data_len);
-                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-            }
-            break;
-            
-        case CMD_UNBIND:
-            log_info("    *** CMD_UNBIND RESPONSE RECEIVED ***");
-            log_info("    Result code: %d (0x%02X)", result, result);
-            if (result == ERR_SUCCESS) {
-                log_info("    Unbind command: SUCCESS - Device unbound");
-            } else {
-                log_error("    Unbind command: FAILED (error %d / 0x%02X)", result, result);
-            }
-            if (data_len > 0) {
-                log_info("    Unbind response data (%d bytes):", data_len);
-                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-            }
-            break;
-            
-        case CMD_HEARTBEAT:
-            // Heartbeat response - thường không có data hoặc có data ngắn
-            log_info("    *** CMD_HEARTBEAT RESPONSE RECEIVED ***");
-            log_info("    Result code: %d (0x%02X)", result, result);
-            if (result == ERR_SUCCESS) {
-                log_info("    Heartbeat: SUCCESS - Lock is alive and responding");
-            } else {
-                log_warning("    Heartbeat: FAILED or WARNING (result=%d)", result);
-            }
-            if (data_len > 0) {
-                log_info("    Heartbeat data (%d bytes):", data_len);
-                esp_log_buffer_hex("Main App", data, data_len > 32 ? 32 : data_len);
-            } else {
-                log_info("    Heartbeat: No additional data (normal)");
-            }
-            break;
-            
-        case CMD_NOTIFICATION_EVENT:
-            // Đây là event notification từ lock (Type=0x01), không phải response
-            log_info("    Event notification received: CMD=0x%02X, Data length: %d", command, data_len);
-            if (data_len > 0) {
-                log_info("    Event data:");
-                esp_log_buffer_hex("Main App", data, data_len > 16 ? 16 : data_len);
-            }
-            // Có thể xử lý event cụ thể ở đây (ví dụ: lock status change, etc.)
-            break;
-            
-        case 0x85:
-            // Event notification về add key (có thể là async notification)
-            log_info("    *** EVENT 0x85 - Add Key Notification ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            if (data_len >= 5) {
-                // Parse notification data: KeyType (1B) + KeyID (4B, BE) + other data
-                uint8_t key_type = data[0];
-                uint32_t key_id = (data[1] << 24) | (data[2] << 16) | (data[3] << 8) | data[4];
-                
-                log_info("    KeyType: %d (1=Password, 2=Card, 3=Fingerprint, 4=Offline Password, 5=Bluetooth)", key_type);
-                log_info("    KeyID: 0x%08" PRIx32, key_id);
-                
-                if (data_len > 5) {
-                    log_info("    Additional notification data (%d bytes):", data_len - 5);
-                    esp_log_buffer_hex("Main App", data + 5, data_len - 5);
-                }
-                
-                // Nếu có KeyID và KeyType, có thể là notification thành công
-                if (key_type == KEY_TYPE_PASSWORD && key_id > 0) {
-                    log_info("    Password key added successfully via notification (KeyID: 0x%08" PRIx32 ")", key_id);
-                }
-            } else {
-                log_warning("    Event 0x85 data too short: %d bytes (expected at least 5)", data_len);
-                if (data_len > 0) {
-                    log_info("    Event data:");
-                    esp_log_buffer_hex("Main App", data, data_len);
-                }
-            }
-            break;
-            
-        case 0x8F:
-            // CMD 0x8F – Fingerprint Enroll Progress (notify từ khóa)
-            // Payload: RequestSeq (4B, BE) + TotalPressCount (1B) + SuccessPressCount (1B)
-            log_info("    *** EVENT 0x8F - Fingerprint Enroll Progress ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            if (data_len >= 6) {
-                uint32_t request_seq = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
-                uint8_t total_press_count = data[4];
-                uint8_t success_press_count = data[5];
-                
-                log_info("    RequestSeq: 0x%08" PRIx32, request_seq);
-                log_info("    TotalPressCount: %d", total_press_count);
-                log_info("    SuccessPressCount: %d", success_press_count);
-                log_info("    Progress: %d/%d (%.1f%%)", success_press_count, total_press_count, 
-                         total_press_count > 0 ? (100.0f * success_press_count / total_press_count) : 0.0f);
-                log_info("    Instruction: Place finger %d/%d", success_press_count + 1, total_press_count);
-            } else {
-                log_warning("    Event 0x8F data too short: %d bytes (expected at least 6)", data_len);
-                if (data_len > 0) {
-                    log_info("    Event data:");
-                    esp_log_buffer_hex("Main App", data, data_len);
-                }
+                log_error("LOCK: CMD_ADD_LOCAL_KEY FAILED (error %d)", result);
             }
             break;
             
         case 0x93:
-            // CMD 0x93 – Local Enroll Result (notify từ khóa)
-            // Format thực tế từ lock: có thể khác với tài liệu
-            // Từ log: data_len=5 bytes: 00 00 00 02 f6
-            // Có thể là: RequestSeq (4B) + ResultCode/KeyID_part (1B)
-            log_info("    *** EVENT 0x93 - Local Enroll Result ***");
-            log_info("    Result code: %d, Data length: %d", result, data_len);
-            
             if (data_len >= 5) {
-                // Parse format đơn giản: RequestSeq (4B) + ResultCode (1B)
-                uint32_t request_seq = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
-                uint8_t result_code = data[4];  // 0 = thành công, các mã âm khác = lỗi
-                
-                log_info("    RequestSeq: 0x%08" PRIx32 " (%" PRIu32 ")", request_seq, request_seq);
-                log_info("    ResultCode: %d (0x%02X)", result_code, result_code);
-                
+                uint8_t result_code = data[4];
                 if (result_code == 0) {
-                    log_info("    *** ENROLL SUCCESS ***");
-                    log_info("    Enroll process completed successfully");
+                    log_info("LOCK: ENROLL SUCCESS");
                 } else {
-                    // Convert unsigned to signed if needed
-                    int8_t signed_result = result_code > 127 ? result_code - 256 : result_code;
-                    log_error("    *** ENROLL FAILED ***");
-                    log_error("    Error code: %d (0x%02X)", signed_result, result_code);
-                    if (signed_result == ERR_USER_CANCEL) {
-                        log_error("    User canceled enroll");
-                    } else if (signed_result == ERR_REMOTE_CANCEL) {
-                        log_error("    Remote canceled enroll (via CMD 0x10)");
-                    } else if (signed_result == ERR_NOT_SUPPORTED) {
-                        log_error("    Feature not supported - Lock may not support fingerprint enroll");
-                        log_error("    Suggestion: Try with KeyType=Card (2) instead of Fingerprint (3)");
-                    } else if (signed_result == ERR_INVALID_PARAM) {
-                        log_error("    Invalid parameter - Check KeyType, KeyID, or other parameters");
-                    } else if (signed_result == ERR_MEMORY_FULL) {
-                        log_error("    Memory full - Key storage limit reached");
-                    } else {
-                        log_error("    Unknown error - Check lock documentation");
-                        log_error("    Common errors: -10=NotSupported, -8=InvalidParam, -9=MemoryFull");
-                    }
-                }
-                
-                // Nếu có thêm data (format đầy đủ hơn)
-                if (data_len >= 12) {
-                    // Format đầy đủ: RequestSeq (4B) + ResultCode (1B) + EnrolledKeyID (4B) + KeyType (1B) + TemplateLen (2B)
-                    uint32_t enrolled_key_id = (data[5] << 24) | (data[6] << 16) | (data[7] << 8) | data[8];
-                    uint8_t key_type = data[9];
-                    uint16_t template_len = (data[10] << 8) | data[11];
-                    
-                    log_info("    EnrolledKeyID: 0x%08" PRIx32, enrolled_key_id);
-                    log_info("    KeyType: %d (1=Password, 2=Card, 3=Fingerprint, 4=Offline Password, 5=Bluetooth)", key_type);
-                    log_info("    TemplateLen: %d bytes", template_len);
-                    
-                    if (result_code == 0 && template_len > 0 && data_len >= 12 + template_len) {
-                        log_info("    Template data (%d bytes):", template_len);
-                        esp_log_buffer_hex("Main App", data + 12, template_len > 32 ? 32 : template_len);
-                        if (template_len > 32) {
-                            log_info("    ... (truncated, total %d bytes)", template_len);
-                        }
-                    }
-                    
-                    if (data_len > 12 + template_len) {
-                        log_warning("    Extra data in notification (%d bytes):", data_len - 12 - template_len);
-                        esp_log_buffer_hex("Main App", data + 12 + template_len, data_len - 12 - template_len);
-                    }
-                } else if (data_len > 5) {
-                    log_info("    Additional data (%d bytes):", data_len - 5);
-                    esp_log_buffer_hex("Main App", data + 5, data_len - 5);
-                }
-            } else {
-                log_warning("    Event 0x93 data too short: %d bytes (expected at least 5)", data_len);
-                if (data_len > 0) {
-                    log_info("    Event data:");
-                    esp_log_buffer_hex("Main App", data, data_len);
+                    log_error("LOCK: ENROLL FAILED (error %d)", result_code);
                 }
             }
             break;
             
         default:
-            log_info("    Unknown command response: 0x%02X", command);
+            // Chỉ log các command không phổ biến nếu có lỗi
+            if (result != ERR_SUCCESS) {
+                log_warning("LOCK: CMD_0x%02X FAILED (error %d)", command, result);
+            }
             break;
     }
 }
@@ -1117,403 +634,6 @@ static void app_bleScanResultHandler(esp_ble_gap_cb_param_t *scan_result)
 }
 #endif
 
-/*******************************************************************************
- * BLE Lock Control from W_SWITCH
- * Hàm này được gọi từ SMT_Protocol khi nhận W_SWITCH để điều khiển khóa
- ******************************************************************************/
-
-// Task để đợi kết nối và gửi lệnh unlock khi nhận W_SWITCH
-static void wait_lock_connect_and_unlock_task(void *pvParameters)
-{
-    log_info("Waiting for lock connection (triggered by W_SWITCH)...");
-    
-    // Đợi tối đa 30 giây để kết nối
-    uint32_t waitStartTime = xTaskGetTickCount();
-    const uint32_t maxWaitTime = 30000 / portTICK_PERIOD_MS;
-    
-    while (xTaskGetTickCount() - waitStartTime < maxWaitTime) {
-        if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
-            log_info("Lock connected! Sending unlock command...");
-            vTaskDelay(2000 / portTICK_PERIOD_MS);  // Đợi connection ổn định
-            
-            unlock_command_sent = false;  // Reset để có thể gửi
-            xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-            vTaskDelete(NULL);
-            return;
-        }
-        vTaskDelay(500 / portTICK_PERIOD_MS);
-    }
-    
-    log_error("Timeout waiting for lock connection (W_SWITCH trigger)");
-    vTaskDelete(NULL);
-}
-
-extern "C" {
-    void trigger_lock_control_from_wswitch(uint8_t state);
-    void handle_f_cronjob_setting(cJSON *json_data);
-}
-
-// Hàm parse PASS string: "234534,0,0" hoặc "234534,17888777,17888788"
-// Format: "password,valid_from,valid_to"
-static bool parse_pass_string(const char *pass_str, char *password, uint32_t *valid_from, uint32_t *valid_to)
-{
-    if (pass_str == NULL || password == NULL || valid_from == NULL || valid_to == NULL) {
-        log_error("parse_pass_string: Invalid parameters");
-        return false;
-    }
-    
-    // Copy string để parse (strtok sẽ modify string)
-    char *pass_copy = (char *)malloc(strlen(pass_str) + 1);
-    if (pass_copy == NULL) {
-        log_error("parse_pass_string: malloc failed");
-        return false;
-    }
-    strcpy(pass_copy, pass_str);
-    
-    // Parse password (6 ký tự đầu)
-    char *token = strtok(pass_copy, ",");
-    if (token == NULL || strlen(token) != 6) {
-        log_error("parse_pass_string: Invalid password format (must be 6 digits)");
-        free(pass_copy);
-        return false;
-    }
-    
-    // Validate password chỉ chứa số
-    for (int i = 0; i < 6; i++) {
-        if (token[i] < '0' || token[i] > '9') {
-            log_error("parse_pass_string: Password must contain only digits");
-            free(pass_copy);
-            return false;
-        }
-    }
-    
-    strncpy(password, token, 6);
-    password[6] = '\0';
-    
-    // Parse valid_from
-    token = strtok(NULL, ",");
-    if (token == NULL) {
-        log_error("parse_pass_string: Missing valid_from");
-        free(pass_copy);
-        return false;
-    }
-    uint64_t valid_from_raw = strtoull(token, NULL, 10);
-    // Nếu timestamp > 2^31 (2147483648), có thể là milliseconds, convert sang seconds
-    if (valid_from_raw > 2147483648ULL) {
-        *valid_from = (uint32_t)(valid_from_raw / 1000);
-        log_info("parse_pass_string: valid_from converted from milliseconds: %llu -> %" PRIu32, 
-                 valid_from_raw, *valid_from);
-    } else {
-        *valid_from = (uint32_t)valid_from_raw;
-    }
-    
-    // Parse valid_to
-    token = strtok(NULL, ",");
-    if (token == NULL) {
-        log_error("parse_pass_string: Missing valid_to");
-        free(pass_copy);
-        return false;
-    }
-    uint64_t valid_to_raw = strtoull(token, NULL, 10);
-    // Nếu timestamp > 2^31 (2147483648), có thể là milliseconds, convert sang seconds
-    if (valid_to_raw > 2147483648ULL) {
-        *valid_to = (uint32_t)(valid_to_raw / 1000);
-        log_info("parse_pass_string: valid_to converted from milliseconds: %llu -> %" PRIu32, 
-                 valid_to_raw, *valid_to);
-    } else {
-        *valid_to = (uint32_t)valid_to_raw;
-    }
-    
-    free(pass_copy);
-    
-    log_info("parse_pass_string: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
-             password, *valid_from, *valid_to);
-    return true;
-}
-
-// Hàm xử lý CARD command: thêm/xóa card
-static void handle_card_command(cJSON *json_data)
-{
-    if (json_data == NULL) {
-        log_error("handle_card_command: json_data is NULL");
-        return;
-    }
-    
-    log_info("*** CARD command received ***");
-    
-    // Parse CARD: "1" hoặc 1 để thêm, "0" hoặc 0 để xóa
-    cJSON *card_item = cJSON_GetObjectItem(json_data, "CARD");
-    int card_action = 0;  // 0 = xóa, 1 = thêm
-    
-    if (card_item != NULL) {
-        if (cJSON_IsNumber(card_item)) {
-            card_action = card_item->valueint;
-        } else if (cJSON_IsString(card_item)) {
-            card_action = (strcmp(card_item->valuestring, "1") == 0) ? 1 : 0;
-        }
-        log_info("CARD: %d (%s)", card_action, card_action == 1 ? "ADD" : "DELETE");
-    } else {
-        log_warning("CARD field not found, defaulting to 0 (DELETE)");
-    }
-    
-    if (card_action == 1) {
-        // Thêm card - sử dụng send_add_local_key_task với KEY_TYPE_CARD
-        log_info("Adding card to lock...");
-        
-        ble_lock_state_t current_state = BLE_LockClient_getState();
-        
-        if (current_state == BLE_LOCK_STATE_CONNECTED) {
-            log_info("Lock already connected, sending add local key (card) command...");
-            xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
-        } else if (current_state == BLE_LOCK_STATE_DISCONNECTED && !lock_connecting) {
-            log_info("Lock not connected, starting scan to find and connect...");
-            lock_connecting = false;
-            lock_connected = false;
-            unlock_command_sent = false;
-            
-            if (!BLE_isScanning()) {
-                BLE_startScanning(10);
-                log_info("BLE scan started, waiting for lock to be found...");
-            }
-            // Khi kết nối thành công, sẽ gửi add_local_key (default behavior)
-        } else if (lock_connecting) {
-            log_info("Lock connection in progress, will send add card command after connection");
-        } else {
-            log_warning("Lock in unknown state: %d, cannot add card", current_state);
-        }
-    } else {
-        log_info("DELETE card action (CARD=0) - Not implemented yet");
-        // TODO: Implement delete key command
-    }
-}
-
-// Hàm xử lý PASS command: thêm password
-static void handle_pass_command(cJSON *json_data)
-{
-    if (json_data == NULL) {
-        log_error("handle_pass_command: json_data is NULL");
-        return;
-    }
-    
-    log_info("*** PASS command received ***");
-    
-    // Parse PASS: "252525,0,0" hoặc "363636,1763623320000,1763623800000"
-    cJSON *pass_item = cJSON_GetObjectItem(json_data, "PASS");
-    if (pass_item == NULL || !cJSON_IsString(pass_item)) {
-        log_error("PASS field not found or invalid");
-        return;
-    }
-    
-    const char *pass_str = pass_item->valuestring;
-    log_info("PASS string: %s", pass_str);
-    
-    // Parse PASS string
-    if (!parse_pass_string(pass_str, password_from_mqtt, &valid_from_mqtt, &valid_to_mqtt)) {
-        log_error("Failed to parse PASS string");
-        return;
-    }
-    
-    log_info("Adding password: %s (ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32 ")", 
-             password_from_mqtt, valid_from_mqtt, valid_to_mqtt);
-    
-    // Kiểm tra trạng thái kết nối
-    ble_lock_state_t current_state = BLE_LockClient_getState();
-    
-    if (current_state == BLE_LOCK_STATE_CONNECTED) {
-        // Đã kết nối, gửi lệnh add key ngay
-        log_info("Lock already connected, sending add key command...");
-        add_key_requested_from_mqtt = false;  // Reset flag (không cần vì đã kết nối)
-        xTaskCreate(send_add_key_from_mqtt_task, "send_add_key_mqtt", 4096, NULL, 5, NULL);
-    } else if (current_state == BLE_LOCK_STATE_DISCONNECTED && !lock_connecting) {
-        // Chưa kết nối, cần scan và kết nối trước
-        log_info("Lock not connected, starting scan to find and connect...");
-        
-        // Set flag để khi kết nối thành công, lock_response_callback sẽ gửi add key
-        add_key_requested_from_mqtt = true;
-        
-        // Reset flags
-        lock_connecting = false;
-        lock_connected = false;
-        unlock_command_sent = false;  // Reset để có thể gửi command sau khi kết nối
-        
-        // Start scanning để tìm lock
-        if (!BLE_isScanning()) {
-            BLE_startScanning(10);  // Scan 10 giây
-            log_info("BLE scan started, waiting for lock to be found...");
-        } else {
-            log_info("BLE scan already in progress, waiting for lock...");
-        }
-        
-        // Khi kết nối thành công, lock_response_callback sẽ kiểm tra add_key_requested_from_mqtt
-        // và gửi add key command thay vì add_local_key
-    } else if (lock_connecting) {
-        log_info("Lock connection in progress, will send add key command after connection");
-        // Set flag để khi kết nối thành công, lock_response_callback sẽ gửi add key
-        add_key_requested_from_mqtt = true;
-        unlock_command_sent = false;  // Reset để có thể gửi command sau khi kết nối
-    } else {
-        log_warning("Lock in unknown state: %d, cannot add key", current_state);
-        add_key_requested_from_mqtt = false;  // Reset flag nếu state không hợp lệ
-    }
-}
-
-// Hàm xử lý UNLOCK command: mở khóa
-static void handle_unlock_command(cJSON *json_data)
-{
-    if (json_data == NULL) {
-        log_error("handle_unlock_command: json_data is NULL");
-        return;
-    }
-    
-    log_info("*** UNLOCK command received ***");
-    
-    // Parse UNLOCK: "1" hoặc 1 để mở, "0" hoặc 0 để đóng
-    cJSON *unlock_item = cJSON_GetObjectItem(json_data, "UNLOCK");
-    int unlock_action = 0;  // 0 = đóng, 1 = mở
-    
-    if (unlock_item != NULL) {
-        if (cJSON_IsNumber(unlock_item)) {
-            unlock_action = unlock_item->valueint;
-        } else if (cJSON_IsString(unlock_item)) {
-            unlock_action = (strcmp(unlock_item->valuestring, "1") == 0) ? 1 : 0;
-        }
-        log_info("UNLOCK: %d (%s)", unlock_action, unlock_action == 1 ? "OPEN" : "CLOSE");
-    } else {
-        log_warning("UNLOCK field not found, defaulting to 0 (CLOSE)");
-    }
-    
-    if (unlock_action == 1) {
-        // Mở khóa
-        log_info("UNLOCK=1, triggering unlock...");
-        trigger_lock_control_from_wswitch(1);
-    } else {
-        // Đóng khóa (UNLOCK = 0)
-        log_info("UNLOCK=0, no unlock action");
-    }
-}
-
-// Hàm xử lý f_cronjob_setting từ MQTT - format mới: {"d":{"total":0,"sch":[{"e":1,"j":"{...}"}]}}
-void handle_f_cronjob_setting(cJSON *json_data)
-{
-    if (json_data == NULL) {
-        log_error("handle_f_cronjob_setting: json_data is NULL");
-        return;
-    }
-    
-    log_info("*** f_cronjob_setting received ***");
-    
-    // Kiểm tra format mới: có "sch" array
-    cJSON *sch_array = cJSON_GetObjectItem(json_data, "sch");
-    if (sch_array != NULL && cJSON_IsArray(sch_array)) {
-        // Format mới: parse từng item trong sch array
-        int sch_size = cJSON_GetArraySize(sch_array);
-        log_info("Found %d schedule items", sch_size);
-        
-        for (int i = 0; i < sch_size; i++) {
-            cJSON *sch_item = cJSON_GetArrayItem(sch_array, i);
-            if (sch_item == NULL) continue;
-            
-            // Lấy field "j" chứa JSON string
-            cJSON *j_item = cJSON_GetObjectItem(sch_item, "j");
-            if (j_item == NULL || !cJSON_IsString(j_item)) {
-                log_warning("Schedule item %d: 'j' field not found or invalid", i);
-                continue;
-            }
-            
-            const char *json_str = j_item->valuestring;
-            log_info("Schedule item %d: JSON string: %s", i, json_str);
-            
-            // Parse JSON string
-            cJSON *command_json = cJSON_Parse(json_str);
-            if (command_json == NULL) {
-                log_error("Failed to parse JSON string: %s", json_str);
-                continue;
-            }
-            
-            // Kiểm tra loại command
-            if (cJSON_HasObjectItem(command_json, "CARD")) {
-                handle_card_command(command_json);
-            } else if (cJSON_HasObjectItem(command_json, "PASS")) {
-                handle_pass_command(command_json);
-            } else if (cJSON_HasObjectItem(command_json, "UNLOCK")) {
-                handle_unlock_command(command_json);
-            } else {
-                log_warning("Unknown command in schedule item %d", i);
-            }
-            
-            cJSON_Delete(command_json);
-        }
-    } else {
-        // Format cũ: trực tiếp có CARD, PASS, UnLock
-        log_info("Using old format (direct CARD/PASS/UnLock)");
-        
-        if (cJSON_HasObjectItem(json_data, "CARD")) {
-            handle_card_command(json_data);
-        }
-        if (cJSON_HasObjectItem(json_data, "PASS")) {
-            handle_pass_command(json_data);
-        }
-        if (cJSON_HasObjectItem(json_data, "UnLock") || cJSON_HasObjectItem(json_data, "UNLOCK")) {
-            handle_unlock_command(json_data);
-        }
-    }
-}
-
-void trigger_lock_control_from_wswitch(uint8_t state)
-{
-    log_info("*** W_SWITCH received - Triggering lock control (state=%d) ***", state);
-    
-    // Nếu state = 0, không làm gì (tắt)
-    // Nếu state = 1, mở khóa
-    if (state == 0) {
-        log_info("W_SWITCH state=0 (OFF), no action needed");
-        unlock_requested_from_wswitch = false;  // Reset flag
-        return;
-    }
-    
-    // Set flag để biết unlock được yêu cầu từ W_SWITCH
-    unlock_requested_from_wswitch = true;
-    
-    // Kiểm tra trạng thái kết nối
-    ble_lock_state_t current_state = BLE_LockClient_getState();
-    
-    if (current_state == BLE_LOCK_STATE_CONNECTED) {
-        // Đã kết nối, gửi lệnh unlock ngay
-        log_info("Lock already connected, sending unlock command...");
-        unlock_command_sent = false;  // Reset để có thể gửi lại
-        xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-    } else if (current_state == BLE_LOCK_STATE_DISCONNECTED && !lock_connecting) {
-        // Chưa kết nối, cần scan và kết nối trước
-        log_info("Lock not connected, starting scan to find and connect...");
-        
-        // Reset flags
-        lock_connecting = false;
-        lock_connected = false;
-        unlock_command_sent = false;
-        
-        // Start scanning để tìm lock
-        if (!BLE_isScanning()) {
-            BLE_startScanning(10);  // Scan 10 giây
-            log_info("BLE scan started, waiting for lock to be found...");
-        } else {
-            log_info("BLE scan already in progress, waiting for lock...");
-        }
-        
-        // Tạo task để đợi kết nối và gửi lệnh unlock
-        // Khi kết nối thành công, lock_response_callback sẽ kiểm tra unlock_requested_from_wswitch
-        // và gửi unlock command thay vì add_local_key
-        xTaskCreate(wait_lock_connect_and_unlock_task, "wait_lock_connect", 4096, NULL, 3, NULL);
-        
-    } else if (lock_connecting) {
-        log_info("Lock connection in progress, will send unlock command after connection");
-        unlock_command_sent = false;  // Reset để gửi sau khi kết nối
-        // Khi kết nối thành công, lock_response_callback sẽ kiểm tra unlock_requested_from_wswitch
-        // và gửi unlock command
-    } else {
-        log_warning("Lock in unknown state: %d", current_state);
-        unlock_requested_from_wswitch = false;  // Reset flag nếu state không hợp lệ
-    }
-}
 
 /*******************************************************************************
  * BLE Scanning Task
@@ -2218,12 +1338,7 @@ static void app_taskMainCommon(void *arg_main)
                     Wifi_updateInfoWifi();
                     Wifi_updateStateWifiRepeater();
                     // update lại schedule
-                    myCronJob_reportAllJob();
-                    // IR and Voice features removed
-                    // update IR local setting
-                    // remoteControl_reportAllSettingIrLocal();
-                    // update voice local setting
-                    // voiceAuto_reportAllSetting();   
+                    myCronJob_reportAllJob();   
                     needUpdateAllSettingLocal = false;
                 }
             }
@@ -2264,17 +1379,9 @@ static void Application_Initialize()
     printDataSwitch();
     xTaskCreatePinnedToCore(app_taskMainCommon, "app_taskMainCommon", 6144, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
     xTaskCreatePinnedToCore(app_taskSubCommon, "app_taskSubCommon", 3072, (void *)CPU_CORE_0, 5, NULL, CPU_CORE_0);
-    
-    // Đảm bảo BLE được khởi tạo trước khi khởi tạo BLE Lock Client
-    // BLE Lock Client cần BLE thông thường để scan và kết nối, ngay cả khi BLE Mesh đang được sử dụng
     if (!BLE_isInitialized()) {
         log_info("BLE not initialized yet, initializing BLE for Lock Client...");
-        // Gọi BLE_init() trực tiếp - nó sẽ kiểm tra bleMesh_inited và return nếu đã có
-        // Nhưng nếu BLE Mesh chưa khởi tạo BLE, thì BLE_init() sẽ khởi tạo
         BLE_init();
-        
-        // Nếu vẫn chưa được khởi tạo (có thể do BLE Mesh đã khởi tạo nhưng không set ble_inited),
-        // thì đợi một chút để BLE Mesh hoàn thành khởi tạo
         if (!BLE_isInitialized()) {
             log_warning("BLE still not initialized, waiting for BLE Mesh initialization...");
             uint32_t waitStartTime = xTaskGetTickCount();
@@ -2292,10 +1399,6 @@ static void Application_Initialize()
         BLE_LockClient_setConnectCallback(lock_connect_callback);
         BLE_LockClient_setResponseCallback(lock_response_callback);
         BLE_LockClient_setStateCallback(lock_state_callback);
-        // comm_key removed - now comes from MQTT control/config topics via SECRET_KEY
-        // comm_key will be set dynamically when receiving control/config messages
-        
-        // Tạo task heartbeat (tăng stack size để tránh overflow)
         xTaskCreatePinnedToCore(lock_heartbeat_task, "lock_heartbeat", 4096, NULL, 3, NULL, CPU_CORE_0);
     } else {
         log_error("Failed to initialize BLE Lock Client: %s", esp_err_to_name(ret));

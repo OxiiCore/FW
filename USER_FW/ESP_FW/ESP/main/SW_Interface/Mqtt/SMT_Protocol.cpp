@@ -99,31 +99,192 @@ typedef enum {
 	LOCK_CMD_ADD_CARD
 } lock_command_type_t;
 
+// Parameter structures for different command types
+typedef struct {
+	int unlock_action;  // 0 = close, 1 = open
+} lock_unlock_params_t;
+
+typedef struct {
+	char password[7];
+	uint32_t valid_from;
+	uint32_t valid_to;
+} lock_password_params_t;
+
+typedef struct {
+	int card_action;  // 0 = delete, 1 = add
+} lock_card_params_t;
+
+// Main command structure for pending MQTT lock commands
 typedef struct {
 	uint8_t mac[6];
 	uint8_t secret_key[16];
 	lock_command_type_t command_type;
 	union {
-		struct {
-			int unlock_action;  // 0 = close, 1 = open
-		} unlock;
-		struct {
-			char password[7];
-			uint32_t valid_from;
-			uint32_t valid_to;
-		} password;
-		struct {
-			int card_action;  // 0 = delete, 1 = add
-		} card;
+		lock_unlock_params_t unlock;
+		lock_password_params_t password;
+		lock_card_params_t card;
 	} params;
 	bool is_valid;
 } lock_mqtt_command_t;
 
 static lock_mqtt_command_t pending_lock_command = {0};
 
+// Forward declarations
+static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result);
+static void execute_lock_command_task(void *pvParameters);
+
+/*******************************************************************************
+ * Helper function: Check if we need to switch to a different lock
+ * Returns: true if we need to disconnect and reconnect to a different MAC
+ ******************************************************************************/
+static bool need_to_switch_lock(const uint8_t *target_mac)
+{
+	ble_lock_state_t current_state = BLE_LockClient_getState();
+	
+	// If not connected, no need to switch
+	if (current_state != BLE_LOCK_STATE_CONNECTED && 
+	    current_state != BLE_LOCK_STATE_CONNECTING) {
+		return false;
+	}
+	
+	// Get currently connected MAC
+	uint8_t connected_mac[6] = {0};
+	if (!BLE_LockClient_getConnectedMac(connected_mac)) {
+		// Can't get MAC, assume we need to switch
+		return true;
+	}
+	
+	// Compare MACs
+	if (memcmp(connected_mac, target_mac, 6) == 0) {
+		// Same MAC, no need to switch
+		return false;
+	}
+	
+	// Different MAC, need to switch
+	return true;
+}
+
+/*******************************************************************************
+ * Helper function: Disconnect from current lock and cleanup
+ * This ensures clean state before connecting to a new lock
+ ******************************************************************************/
+static void disconnect_current_lock(void)
+{
+	ble_lock_state_t current_state = BLE_LockClient_getState();
+	
+	// Step 1: Stop any ongoing scan FIRST (before disconnect)
+	// This prevents memory issues from scan results being processed during disconnect
+	if (BLE_isScanning()) {
+		log_info("Control topic: Stopping existing scan before switching locks...");
+		BLE_stopScanning();
+		
+		// Wait for scan to fully stop - BLE stack needs time to cleanup
+		// Retry checking if scan is stopped
+		int retry_count = 0;
+		const int max_wait_retries = 10;  // Wait up to 1 second
+		while (BLE_isScanning() && retry_count < max_wait_retries) {
+			vTaskDelay(100 / portTICK_PERIOD_MS);
+			retry_count++;
+		}
+		
+		if (BLE_isScanning()) {
+			log_warning("Control topic: Scan still running after stop attempt, continuing anyway...");
+		} else {
+			log_info("Control topic: Scan stopped successfully");
+		}
+		
+		// Additional delay to ensure BLE stack cleanup completes
+		vTaskDelay(300 / portTICK_PERIOD_MS);
+	}
+	
+	// Step 2: Disconnect from current lock
+	if (current_state == BLE_LOCK_STATE_CONNECTED || 
+	    current_state == BLE_LOCK_STATE_CONNECTING) {
+		log_info("Control topic: Disconnecting from current lock before switching...");
+		BLE_LockClient_disconnect();
+		
+		// Wait for disconnect to complete
+		vTaskDelay(500 / portTICK_PERIOD_MS);
+	}
+	
+	// Step 3: Clear any pending commands from previous lock
+	pending_lock_command.is_valid = false;
+	
+	log_info("Control topic: Cleanup completed, ready for new lock");
+}
+
+/*******************************************************************************
+ * Helper function: Prepare to scan and connect to a new lock
+ * Sets up the scan callback and starts scanning for target MAC
+ ******************************************************************************/
+static esp_err_t prepare_scan_for_lock(const uint8_t *target_mac, const uint8_t *secret_key, 
+                                       lock_command_type_t command_type, void *command_params)
+{
+	// Save command to pending - will execute after connection
+	memcpy(pending_lock_command.mac, target_mac, 6);
+	memcpy(pending_lock_command.secret_key, secret_key, 16);
+	pending_lock_command.command_type = command_type;
+	pending_lock_command.is_valid = true;
+	
+	// Copy command-specific parameters
+	if (command_type == LOCK_CMD_UNLOCK) {
+		lock_unlock_params_t *unlock_params = (lock_unlock_params_t *)command_params;
+		pending_lock_command.params.unlock.unlock_action = unlock_params->unlock_action;
+	} else if (command_type == LOCK_CMD_ADD_PASSWORD) {
+		lock_password_params_t *pass_params = (lock_password_params_t *)command_params;
+		strncpy(pending_lock_command.params.password.password, pass_params->password, 6);
+		pending_lock_command.params.password.password[6] = '\0';
+		pending_lock_command.params.password.valid_from = pass_params->valid_from;
+		pending_lock_command.params.password.valid_to = pass_params->valid_to;
+	} else if (command_type == LOCK_CMD_ADD_CARD) {
+		lock_card_params_t *card_params = (lock_card_params_t *)command_params;
+		pending_lock_command.params.card.card_action = card_params->card_action;
+	}
+	
+	log_info("Control topic: Target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+	         target_mac[0], target_mac[1], target_mac[2], 
+	         target_mac[3], target_mac[4], target_mac[5]);
+	
+	// Ensure scan is stopped before starting new scan
+	// This prevents memory issues and ensures clean state
+	if (BLE_isScanning()) {
+		log_info("Control topic: Stopping any existing scan before starting new scan...");
+		BLE_stopScanning();
+		
+		// Wait for scan to fully stop
+		int retry_count = 0;
+		const int max_wait_retries = 10;  // Wait up to 1 second
+		while (BLE_isScanning() && retry_count < max_wait_retries) {
+			vTaskDelay(100 / portTICK_PERIOD_MS);
+			retry_count++;
+		}
+		
+		if (BLE_isScanning()) {
+			log_error("Control topic: Failed to stop existing scan, cannot start new scan");
+			return ESP_ERR_INVALID_STATE;
+		}
+		
+		// Additional delay to ensure BLE stack cleanup completes
+		vTaskDelay(200 / portTICK_PERIOD_MS);
+	}
+	
+	// Set scan callback to handle lock discovery
+	BLE_setScanResultCallback(lock_scan_result_handler);
+	
+	// Start scanning for the target MAC
+	BLE_startScanning(10);  // Scan for 10 seconds
+	log_info("Control topic: BLE scan started, looking for target lock...");
+	
+	// Create task to handle timeout
+	xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+	
+	return ESP_OK;
+}
+
 /*******************************************************************************
  * Scan handler for lock control from MQTT topics
  * This handler is called when scanning for a specific MAC from MQTT
+ * It will only process scan results that match the pending_lock_command.mac
  ******************************************************************************/
 static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
 {
@@ -157,8 +318,25 @@ static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
 		log_info("    Service UUID 0xFFF0 not found in adv data, will try to connect anyway");
 	}
 	
-	// Stop scanning
+	// Stop scanning - this is critical to prevent memory issues
 	BLE_stopScanning();
+	
+	// Wait for scan to fully stop before proceeding
+	// This prevents calloc failures from scan results being processed
+	int retry_count = 0;
+	const int max_wait_retries = 10;  // Wait up to 1 second
+	while (BLE_isScanning() && retry_count < max_wait_retries) {
+		vTaskDelay(100 / portTICK_PERIOD_MS);
+		retry_count++;
+	}
+	
+	if (BLE_isScanning()) {
+		log_warning("Scan still running after stop, but continuing with connection...");
+	}
+	
+	// Additional delay to ensure BLE stack cleanup completes
+	// This helps prevent memory allocation failures
+	vTaskDelay(300 / portTICK_PERIOD_MS);
 	
 	// Set comm_key
 	esp_err_t ret = BLE_LockClient_setCommKey(pending_lock_command.secret_key, true);
@@ -167,9 +345,6 @@ static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
 		pending_lock_command.is_valid = false;
 		return;
 	}
-	
-	// Wait a bit for scan to stop
-	vTaskDelay(500 / portTICK_PERIOD_MS);
 	
 	// Connect to lock
 	log_info("    Connecting to lock from MQTT command...");
@@ -1571,25 +1746,26 @@ void PROTO_processControlTopic(char *data)
 		return;
 	}
 	
-	// Check if already connected to the same lock
-	ble_lock_state_t current_state = BLE_LockClient_getState();
+	// ========================================================================
+	// STEP 1: Check if we're already connected to the target lock
+	// ========================================================================
+	bool is_connected_to_target = false;
 	uint8_t connected_mac[6] = {0};
-	bool is_connected_to_same_lock = false;
 	
-	if (current_state == BLE_LOCK_STATE_CONNECTED) {
+	if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
 		if (BLE_LockClient_getConnectedMac(connected_mac)) {
 			if (memcmp(connected_mac, mac, 6) == 0) {
-				is_connected_to_same_lock = true;
-				log_info("Control topic: Already connected to same lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+				is_connected_to_target = true;
+				log_info("Control topic: Already connected to target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
 				         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-			} else {
-				log_info("Control topic: Connected to different lock, will disconnect and reconnect");
 			}
 		}
 	}
 	
-	// If already connected to same lock, just send unlock command directly
-	if (is_connected_to_same_lock) {
+	// ========================================================================
+	// STEP 2: If connected to target lock, send command directly
+	// ========================================================================
+	if (is_connected_to_target) {
 		// Update comm_key in case it changed
 		esp_err_t ret = BLE_LockClient_setCommKey(secret_key, true);
 		if (ret != ESP_OK) {
@@ -1642,46 +1818,28 @@ void PROTO_processControlTopic(char *data)
 		return;
 	}
 	
-	// Not connected or connected to different lock - need to scan and connect
-	log_info("Control topic: Lock is already activated - will use MAC + SECRET_KEY to connect and send unlock (0x06)");
-	
-	// Disconnect if already connected to different lock
-	if (current_state == BLE_LOCK_STATE_CONNECTED || current_state == BLE_LOCK_STATE_CONNECTING) {
-		log_info("Control topic: Disconnecting from current lock...");
-		BLE_LockClient_disconnect();
-		vTaskDelay(500 / portTICK_PERIOD_MS);
-	}
-	
-	// Save command to pending
-	// When CMD_CONNECT succeeds, PROTO_executePendingLockCommand() will send unlock (0x06) immediately
-	memcpy(pending_lock_command.mac, mac, 6);
-	memcpy(pending_lock_command.secret_key, secret_key, 16);
-	pending_lock_command.command_type = LOCK_CMD_UNLOCK;
-	pending_lock_command.params.unlock.unlock_action = unlock_action;
-	pending_lock_command.is_valid = true;
-	log_info("Control topic: Pending unlock command saved - will execute after CMD_CONNECT succeeds");
-	
-	log_info("Control topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
+	// ========================================================================
+	// STEP 3: Not connected to target lock - need to scan and connect
+	// ========================================================================
+	log_info("Control topic: Need to connect to target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
 	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	
-	// Always set scan callback first to ensure it's set correctly
-	BLE_setScanResultCallback(lock_scan_result_handler);
-	log_info("Control topic: Scan callback set to lock_scan_result_handler");
-	
-	// If scan is already running, stop it first to ensure new callback is used
-	if (BLE_isScanning()) {
-		log_info("Control topic: Stopping existing scan to restart with new callback...");
-		BLE_stopScanning();
-		vTaskDelay(200 / portTICK_PERIOD_MS);  // Wait for scan to stop
+	// If connected to a different lock, disconnect first
+	if (need_to_switch_lock(mac)) {
+		disconnect_current_lock();
 	}
 	
-	// Start scanning with the new callback
-	BLE_startScanning(10);  // Scan for 10 seconds
-	log_info("Control topic: BLE scan started, looking for lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
-	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	// Prepare unlock command parameters
+	lock_unlock_params_t unlock_params = {
+		.unlock_action = unlock_action
+	};
 	
-	// Create task to execute command after connection
-	xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+	// Start scanning for the target lock
+	esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_UNLOCK, &unlock_params);
+	if (scan_ret != ESP_OK) {
+		log_error("Control topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
+		pending_lock_command.is_valid = false;
+	}
 	
 	cJSON_Delete(json);
 	cJSON_Delete(outer_json);
@@ -1790,12 +1948,9 @@ void PROTO_processConfigTopic(char *data)
 	}
 	log_info("Config topic: comm_key set successfully");
 	
-	// Disconnect if already connected (to different lock)
-	ble_lock_state_t current_state = BLE_LockClient_getState();
-	if (current_state == BLE_LOCK_STATE_CONNECTED || current_state == BLE_LOCK_STATE_CONNECTING) {
-		log_info("Config topic: Disconnecting from current lock...");
-		BLE_LockClient_disconnect();
-		vTaskDelay(500 / portTICK_PERIOD_MS);
+	// Check if we need to switch to a different lock
+	if (need_to_switch_lock(mac)) {
+		disconnect_current_lock();
 	}
 	
 	// Handle PASS command
@@ -1865,32 +2020,26 @@ void PROTO_processConfigTopic(char *data)
 		log_info("Config topic: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
 		         password, valid_from, valid_to);
 		
-		// Save command to pending
-		memcpy(pending_lock_command.mac, mac, 6);
-		memcpy(pending_lock_command.secret_key, secret_key, 16);
-		pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
-		strncpy(pending_lock_command.params.password.password, password, 6);
-		pending_lock_command.params.password.password[6] = '\0';
-		pending_lock_command.params.password.valid_from = valid_from;
-		pending_lock_command.params.password.valid_to = valid_to;
-		pending_lock_command.is_valid = true;
-		
-		log_info("Config topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
-		         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-		
-		// Set scan callback to find the target MAC
-		BLE_setScanResultCallback(lock_scan_result_handler);
-		
-		// Start scanning
-		if (!BLE_isScanning()) {
-			BLE_startScanning(10);  // Scan for 10 seconds
-			log_info("Config topic: BLE scan started, looking for lock...");
-		} else {
-			log_info("Config topic: BLE scan already in progress, waiting for lock...");
+		// Check if we need to switch to a different lock
+		if (need_to_switch_lock(mac)) {
+			disconnect_current_lock();
 		}
 		
-		// Create task to execute command after connection
-		xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+		// Prepare password command parameters
+		lock_password_params_t pass_params = {
+			.password = {0},
+			.valid_from = valid_from,
+			.valid_to = valid_to
+		};
+		strncpy(pass_params.password, password, 6);
+		pass_params.password[6] = '\0';
+		
+		// Start scanning for the target lock
+		esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_ADD_PASSWORD, &pass_params);
+		if (scan_ret != ESP_OK) {
+			log_error("Config topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
+			pending_lock_command.is_valid = false;
+		}
 	}
 	// Handle CARD command
 	else if (cJSON_HasObjectItem(json, "CARD")) {
@@ -1911,29 +2060,22 @@ void PROTO_processConfigTopic(char *data)
 		log_info("Config topic: CARD = %d (%s)", card_action, card_action == 1 ? "ADD" : "DELETE");
 		
 		if (card_action == 1) {
-			// Save command to pending
-			memcpy(pending_lock_command.mac, mac, 6);
-			memcpy(pending_lock_command.secret_key, secret_key, 16);
-			pending_lock_command.command_type = LOCK_CMD_ADD_CARD;
-			pending_lock_command.params.card.card_action = card_action;
-			pending_lock_command.is_valid = true;
-			
-			log_info("Config topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
-			         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-			
-			// Set scan callback to find the target MAC
-			BLE_setScanResultCallback(lock_scan_result_handler);
-			
-			// Start scanning
-			if (!BLE_isScanning()) {
-				BLE_startScanning(10);  // Scan for 10 seconds
-				log_info("Config topic: BLE scan started, looking for lock...");
-			} else {
-				log_info("Config topic: BLE scan already in progress, waiting for lock...");
+			// Check if we need to switch to a different lock
+			if (need_to_switch_lock(mac)) {
+				disconnect_current_lock();
 			}
 			
-			// Create task to execute command after connection
-			xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);
+			// Prepare card command parameters
+			lock_card_params_t card_params = {
+				.card_action = card_action
+			};
+			
+			// Start scanning for the target lock
+			esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_ADD_CARD, &card_params);
+			if (scan_ret != ESP_OK) {
+				log_error("Config topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
+				pending_lock_command.is_valid = false;
+			}
 		} else {
 			log_info("Config topic: DELETE card action (CARD=0) - Not implemented yet");
 		}

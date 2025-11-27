@@ -842,9 +842,9 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 break;
             }
             
-            // Log raw decrypted packet để debug
-            log_info("Decrypted packet (len=%d bytes):", packet_len);
-            esp_log_buffer_hex(TAG, packet, packet_len > 64 ? 64 : packet_len);
+            // Log raw decrypted packet - chỉ log khi debug
+            // log_info("Decrypted packet (len=%d bytes):", packet_len);
+            // esp_log_buffer_hex(TAG, packet, packet_len > 64 ? 64 : packet_len);
             
             // Parse packet - response packets có cấu trúc khác request
             // Response: Serial(4) + Type(1) + Result(1) + DataLen(2) + Data(n) + CRC(2)
@@ -911,8 +911,8 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                         }
                         memcpy(data, packet + pos, param_length);
                         data_len = param_length;
-                        log_info("Extracted %d bytes of response data (after Result)", param_length);
-                        esp_log_buffer_hex(TAG, data, param_length > 32 ? 32 : param_length);
+                        // log_info("Extracted %d bytes of response data (after Result)", param_length);
+                        // esp_log_buffer_hex(TAG, data, param_length > 32 ? 32 : param_length);
                     } else {
                         data_len = 0;
                     }
@@ -932,14 +932,14 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                                command, last_sent_command);
                 }
                 
-                log_info("Received response: type=0x%02X, cmd=0x%02X (last_sent=0x%02X), result=%d, data_len=%d", 
-                        packet_type, command, last_sent_command, result, data_len);
+                // log_info("Received response: type=0x%02X, cmd=0x%02X (last_sent=0x%02X), result=%d, data_len=%d", 
+                //         packet_type, command, last_sent_command, result, data_len);
                 
             } else if (packet_type == 0x01) {
                 // Đây là Notification/Event (Type = 0x01)
                 // Command (1 byte) - command của event (không phải echo)
                 uint8_t event_command = packet[pos++];
-                log_info("Received notification/event: CMD=0x%02X", event_command);
+                // log_info("Received notification/event: CMD=0x%02X", event_command);
                 
                 // ParamLen (2 byte, BE)
                 uint16_t param_length = 0;
@@ -960,8 +960,8 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                     }
                     memcpy(data, packet + pos, param_length);
                     data_len = param_length;
-                    log_info("Extracted %d bytes of event data", param_length);
-                    esp_log_buffer_hex(TAG, data, param_length > 32 ? 32 : param_length);
+                    // log_info("Extracted %d bytes of event data", param_length);
+                    // esp_log_buffer_hex(TAG, data, param_length > 32 ? 32 : param_length);
                 } else {
                     data_len = 0;
                 }
@@ -970,8 +970,8 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 command = event_command;
                 result = 0;  // Event không có result code
                 
-                log_info("Received event: type=0x%02X, cmd=0x%02X, data_len=%d", 
-                        packet_type, command, data_len);
+                // log_info("Received event: type=0x%02X, cmd=0x%02X, data_len=%d", 
+                //         packet_type, command, data_len);
                 post_response_callback(command, result, data, data_len);
                 
                 // Không xử lý tiếp như response, break để không vào phần xử lý response
@@ -983,21 +983,7 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
             }
             
             if (command == CMD_CONNECT) {
-                log_info("Processing CMD_CONNECT response: result=%d, data_len=%d", result, data_len);
-                
-                // Log chi tiết data để debug
-                if (data_len > 0) {
-                    log_info("Response data structure (after Result):");
-                    log_info("  First 4 bytes (version): %02X %02X %02X %02X", 
-                            data[0], data[1], data[2], data[3]);
-                    if (data_len >= 5) {
-                        log_info("  Byte 4 (battery): %02X", data[4]);
-                    }
-                    if (data_len >= 21) {
-                        log_info("  Bytes 5-20 (session_key):");
-                        esp_log_buffer_hex(TAG, data + 5, 16);
-                    }
-                }
+                // log_info("Processing CMD_CONNECT response: result=%d, data_len=%d", result, data_len);
                 
                 bool parse_success = false;
                 ble_lock_connect_response_t response;
@@ -1023,11 +1009,8 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                     memcpy(lock_device.session_key, response.session_key, 16);
                     lock_device.has_session_key = true;
                     
-                    log_info("Connection successful! Version=0x%08" PRIx32 ", Battery=%d%%, Result=%d", 
-                            response.device_version, response.battery_level, result);
-                    log_info("Session key received from CMD_CONNECT response - all commands in this BLE session will use session_key");
-                    log_info("NOTE: Session key is DIFFERENT from Communication key (comm_key is set by CMD_ACTIVATE)");
-                    esp_log_buffer_hex(TAG, lock_device.session_key, 16);
+                    log_info("LOCK: Connected - Version=0x%08" PRIx32 ", Battery=%d%%", 
+                            response.device_version, response.battery_level);
                     
                     post_connect_callback(true, &response);
                 } else {
@@ -1037,7 +1020,6 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
                 }
             }
             
-            // Handle activate response - set comm_key nếu activate thành công
             if (command == CMD_ACTIVATE) {
                 if (result == ERR_SUCCESS) {
                     lock_device.is_activated = true;
