@@ -123,6 +123,7 @@ void PROTO_getCronJob(uint8_t valueSend);
 void PROTO_getJobCounDown(uint8_t valueSend);
 void PROTO_executePendingLockCommand(void);
 bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t* valid_to, char* lock_name, uint32_t* key_id);
+bool PROTO_getPendingDeletePasswordInfo(uint32_t* key_id, uint8_t* key_type, char* lock_name);
 void PROTO_clearPendingLockCommand(void);
 
 void checkUpdateVerFwEsp();

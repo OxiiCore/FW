@@ -647,11 +647,45 @@ void MQTT_PublishLockControlAddPass(const char* seriNumber, const char* lock_nam
 	        success ? 1 : 0, seriNumber, key_id, name_str, password, permission, enabled ? "true" : "false", password_type, valid_from, valid_to);
 	
 	// Topic: d/MCTC3001/p/UP/1/lock_control/smarthiz
-	sprintf(pubTopicName, "d/%s/p/UP/1/lock_control/smarthiz", g_product_Id);
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_config/smarthiz", g_product_Id);
 	
 	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, pData, strlen(pData), 0, 0) == -1)
 	{
 		log_error("Failed to publish lock control add pass");
+		return;
+	}
+	log_info(" [Lock Control] Publish Topic: %s", pubTopicName);
+	log_info(" [Lock Control] Publish Data: %s", pData);
+}
+
+void MQTT_PublishLockControlDelPass(const char* seriNumber, const char* lock_name, uint32_t key_id, 
+                                     uint8_t key_type, bool success)
+{
+	if(!g_mqttHaveNewCertificate)
+	{
+		return;
+	}
+	if (!g_isMqttConnected)
+	{
+		return;
+	}
+	
+	char pData[400] = {0};
+	char pubTopicName[100] = {0};
+	
+	// Use empty string if lock_name is NULL or empty
+	const char* name_str = (lock_name && strlen(lock_name) > 0) ? lock_name : "";
+	
+	// Format: {"d": {"action":"DEL_PASS","success":"1","seriNumber":"A4C138E1EC4D","data":{"id":5424321,"name":"","type":"password"}}}
+	sprintf(pData, "{\"d\":{\"action\":\"DEL_PASS\",\"success\":\"%d\",\"seriNumber\":\"%s\",\"data\":{\"id\":%" PRIu32 ",\"name\":\"%s\",\"type\":\"password\"}}}",
+	        success ? 1 : 0, seriNumber, key_id, name_str);
+	
+	// Topic: d/MCTC3001/p/UP/1/lock_control/smarthiz
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_control/smarthiz", g_product_Id);
+	
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, pData, strlen(pData), 0, 0) == -1)
+	{
+		log_error("Failed to publish lock control del pass");
 		return;
 	}
 	log_info(" [Lock Control] Publish Topic: %s", pubTopicName);

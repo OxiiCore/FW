@@ -83,6 +83,8 @@ void MQTT_PublishLockStatus(const char* status, const char* seriNumber, uint64_t
 void MQTT_PublishLockControlAddPass(const char* seriNumber, const char* lock_name, uint32_t key_id, 
                                      const char* password, uint8_t permission, bool enabled, 
                                      uint32_t valid_from, uint32_t valid_to, bool success);
+void MQTT_PublishLockControlDelPass(const char* seriNumber, const char* lock_name, uint32_t key_id, 
+                                     uint8_t key_type, bool success);
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishOtherLog(char* log);
 void MQTT_PublishDataIR(char* data, char* property);

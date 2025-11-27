@@ -96,7 +96,8 @@ typedef enum {
 	LOCK_CMD_NONE = 0,
 	LOCK_CMD_UNLOCK,
 	LOCK_CMD_ADD_PASSWORD,
-	LOCK_CMD_ADD_CARD
+	LOCK_CMD_ADD_CARD,
+	LOCK_CMD_DELETE_PASSWORD
 } lock_command_type_t;
 
 // Parameter structures for different command types
@@ -115,6 +116,11 @@ typedef struct {
 			int card_action;  // 0 = delete, 1 = add
 } lock_card_params_t;
 
+typedef struct {
+			uint32_t key_id;  // Key ID to delete
+			uint8_t key_type; // Key type (1=password, 2=card, 3=fingerprint, etc.)
+} lock_delete_password_params_t;
+
 // Main command structure for pending MQTT lock commands
 typedef struct {
 	uint8_t mac[6];
@@ -125,6 +131,7 @@ typedef struct {
 		lock_unlock_params_t unlock;
 		lock_password_params_t password;
 		lock_card_params_t card;
+		lock_delete_password_params_t delete_password;
 	} params;
 	bool is_valid;
 } lock_mqtt_command_t;
@@ -287,6 +294,10 @@ static esp_err_t prepare_scan_for_lock(const uint8_t *target_mac, const uint8_t 
 				pending_lock_command.params.password.valid_from = pass_params->valid_from;
 				pending_lock_command.params.password.valid_to = pass_params->valid_to;
 				pending_lock_command.params.password.key_id = pass_params->key_id;
+			} else if (command_type == LOCK_CMD_DELETE_PASSWORD) {
+				lock_delete_password_params_t *del_params = (lock_delete_password_params_t *)command_params;
+				pending_lock_command.params.delete_password.key_id = del_params->key_id;
+				pending_lock_command.params.delete_password.key_type = del_params->key_type;
 			} else if (command_type == LOCK_CMD_ADD_CARD) {
 				lock_card_params_t *card_params = (lock_card_params_t *)command_params;
 				pending_lock_command.params.card.card_action = card_params->card_action;
@@ -313,6 +324,10 @@ static esp_err_t prepare_scan_for_lock(const uint8_t *target_mac, const uint8_t 
 		pending_lock_command.params.password.valid_from = pass_params->valid_from;
 		pending_lock_command.params.password.valid_to = pass_params->valid_to;
 		pending_lock_command.params.password.key_id = pass_params->key_id;
+	} else if (command_type == LOCK_CMD_DELETE_PASSWORD) {
+		lock_delete_password_params_t *del_params = (lock_delete_password_params_t *)command_params;
+		pending_lock_command.params.delete_password.key_id = del_params->key_id;
+		pending_lock_command.params.delete_password.key_type = del_params->key_type;
 	} else if (command_type == LOCK_CMD_ADD_CARD) {
 		lock_card_params_t *card_params = (lock_card_params_t *)command_params;
 		pending_lock_command.params.card.card_action = card_params->card_action;
@@ -552,6 +567,23 @@ void PROTO_executePendingLockCommand(void)
 			break;
 		}
 			
+		case LOCK_CMD_DELETE_PASSWORD: {
+			log_info("Executing DELETE_PASSWORD command from MQTT...");
+			
+			uint32_t key_id = pending_lock_command.params.delete_password.key_id;
+			uint8_t key_type = pending_lock_command.params.delete_password.key_type;
+			
+			log_info("Using KeyID: 0x%08" PRIx32 " (%" PRIu32 "), KeyType: %d", key_id, key_id, key_type);
+			
+			ret = BLE_LockClient_cmdDeleteKey(key_type, key_id);
+			if (ret != ESP_OK) {
+				log_error("Failed to send delete key command: %s", esp_err_to_name(ret));
+			} else {
+				log_info("Delete key command sent successfully");
+			}
+			break;
+		}
+			
 		default: {
 			log_error("Unknown lock command type: %d", pending_lock_command.command_type);
 			break;
@@ -589,6 +621,31 @@ bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t
 	}
 	if (key_id) {
 		*key_id = pending_lock_command.params.password.key_id;
+	}
+	
+	return true;
+}
+
+/*******************************************************************************
+ * Get pending delete password information (for publishing success response)
+ * Returns true if there's a valid delete password command pending
+ ******************************************************************************/
+bool PROTO_getPendingDeletePasswordInfo(uint32_t* key_id, uint8_t* key_type, char* lock_name)
+{
+	if (!pending_lock_command.is_valid || 
+	    pending_lock_command.command_type != LOCK_CMD_DELETE_PASSWORD) {
+		return false;
+	}
+	
+	if (key_id) {
+		*key_id = pending_lock_command.params.delete_password.key_id;
+	}
+	if (key_type) {
+		*key_type = pending_lock_command.params.delete_password.key_type;
+	}
+	if (lock_name) {
+		strncpy(lock_name, pending_lock_command.lock_name, 32);
+		lock_name[32] = '\0';
 	}
 	
 	return true;
@@ -1863,9 +1920,131 @@ void PROTO_processControlTopic(char *data)
 	// ========================================================================
 	bool has_unlock = cJSON_HasObjectItem(json, "UNLOCK");
 	bool has_pass = cJSON_HasObjectItem(json, "PASS");
+	bool has_del_pass = cJSON_HasObjectItem(json, "DEL_PASS");
 	
-	if (!has_unlock && !has_pass) {
-		log_error("Control topic: Neither UNLOCK nor PASS field found");
+	if (!has_unlock && !has_pass && !has_del_pass) {
+		log_error("Control topic: Neither UNLOCK, PASS, nor DEL_PASS field found");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Handle DEL_PASS command (delete password) - priority over PASS
+	if (has_del_pass) {
+		cJSON *del_pass_item = cJSON_GetObjectItem(json, "DEL_PASS");
+		int del_pass_action = 0;
+		
+		if (cJSON_IsNumber(del_pass_item)) {
+			del_pass_action = del_pass_item->valueint;
+		} else if (cJSON_IsString(del_pass_item)) {
+			del_pass_action = (strcmp(del_pass_item->valuestring, "1") == 0) ? 1 : 0;
+		} else {
+			log_error("Control topic: DEL_PASS must be number or string");
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		
+		if (del_pass_action != 1) {
+			log_info("Control topic: DEL_PASS=0, ignoring");
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		
+		log_info("Control topic: DEL_PASS = 1 (DELETE PASSWORD)");
+		
+		// Parse KEYID (required for delete)
+		uint32_t key_id = 0;
+		if (cJSON_HasObjectItem(json, "KEYID")) {
+			cJSON *keyid_item = cJSON_GetObjectItem(json, "KEYID");
+			if (cJSON_IsString(keyid_item)) {
+				key_id = (uint32_t)strtoul(keyid_item->valuestring, NULL, 10);
+				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			} else if (cJSON_IsNumber(keyid_item)) {
+				key_id = (uint32_t)keyid_item->valueint;
+				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			}
+		} else {
+			log_error("Control topic: KEYID is required for DEL_PASS");
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		
+		// Key type: 1 = Password (default for DEL_PASS)
+		uint8_t key_type = KEY_TYPE_PASSWORD;
+		
+		// Check if already connected to target lock
+		bool is_connected_to_target = false;
+		uint8_t connected_mac[6] = {0};
+		
+		if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
+			if (BLE_LockClient_getConnectedMac(connected_mac)) {
+				if (memcmp(connected_mac, mac, 6) == 0) {
+					is_connected_to_target = true;
+					log_info("Control topic: Already connected to target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+					         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+				}
+			}
+		}
+		
+		// If connected and has session_key, send command immediately
+		if (is_connected_to_target && BLE_LockClient_hasSessionKey()) {
+			log_info("Control topic: Connected and has session_key, sending DELETE_KEY command immediately...");
+			
+			// Save to pending command FIRST so response callback can publish the result
+			memcpy(pending_lock_command.mac, mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = LOCK_CMD_DELETE_PASSWORD;
+			pending_lock_command.params.delete_password.key_id = key_id;
+			pending_lock_command.params.delete_password.key_type = key_type;
+			pending_lock_command.is_valid = true;
+			
+			esp_err_t ret = BLE_LockClient_cmdDeleteKey(key_type, key_id);
+			
+			if (ret != ESP_OK) {
+				log_error("Control topic: Failed to send delete key command: %s", esp_err_to_name(ret));
+				// Keep pending command for retry
+			} else {
+				log_info("Control topic: *** DELETE_KEY command (0x11) sent successfully to connected lock ***");
+				log_info("Control topic: Pending command saved - response callback will publish result");
+			}
+		} else {
+			// Not connected or no session_key - need to scan and connect first
+			log_info("Control topic: Need to connect to lock first, then delete password");
+			
+			// Prepare delete password command parameters
+			lock_delete_password_params_t del_params = {
+				.key_id = key_id,
+				.key_type = key_type
+			};
+			
+			// Check if already processing same MAC
+			if (is_already_processing_same_mac(mac)) {
+				log_info("Control topic: Already processing same MAC, updating pending command...");
+				
+				// Update pending command
+				memcpy(pending_lock_command.mac, mac, 6);
+				memcpy(pending_lock_command.secret_key, secret_key, 16);
+				pending_lock_command.command_type = LOCK_CMD_DELETE_PASSWORD;
+				pending_lock_command.params.delete_password.key_id = key_id;
+				pending_lock_command.params.delete_password.key_type = key_type;
+				pending_lock_command.is_valid = true;
+				
+				log_info("Control topic: Pending command updated - will delete password after connection");
+			} else {
+				// Start scanning for the target lock
+				esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_DELETE_PASSWORD, &del_params);
+				if (scan_ret != ESP_OK) {
+					log_error("Control topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
+					pending_lock_command.is_valid = false;
+				} else {
+					log_info("Control topic: Will delete password after connection");
+				}
+			}
+		}
+		
 		cJSON_Delete(json);
 		cJSON_Delete(outer_json);
 		return;

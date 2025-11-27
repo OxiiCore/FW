@@ -316,6 +316,15 @@ esp_err_t BLE_LockClient_cmdAddKey(uint32_t key_id, uint8_t key_permission, uint
 esp_err_t BLE_LockClient_cmdUnbind(void);
 
 /**
+ * @brief Lệnh: Xóa key (0x11) - Delete Key (mật khẩu/vân tay/thẻ)
+ * @param key_type Key type: 1 = Password, 2 = Card, 3 = Fingerprint, 4 = Offline Password, 5 = Bluetooth key
+ * @param key_id Key ID (4 bytes, big-endian) - ID của key cần xóa
+ * @return ESP_OK nếu gửi thành công
+ * @note Sử dụng session_key để mã hóa
+ */
+esp_err_t BLE_LockClient_cmdDeleteKey(uint8_t key_type, uint32_t key_id);
+
+/**
  * @brief Tạo khóa mã hóa từ MAC address
  * @param mac Địa chỉ MAC (6 bytes)
  * @param key Buffer để lưu khóa (16 bytes)

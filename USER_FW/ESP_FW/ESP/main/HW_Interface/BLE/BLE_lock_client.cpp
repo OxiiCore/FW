@@ -1500,6 +1500,41 @@ esp_err_t BLE_LockClient_cmdUnbind(void)
     return send_command(CMD_UNBIND, NULL, 0);
 }
 
+esp_err_t BLE_LockClient_cmdDeleteKey(uint8_t key_type, uint32_t key_id)
+{
+    // Validate key_type
+    if (key_type != KEY_TYPE_PASSWORD && key_type != KEY_TYPE_CARD && 
+        key_type != KEY_TYPE_FINGERPRINT && key_type != KEY_TYPE_OFFLINE_PASSWORD && 
+        key_type != KEY_TYPE_BLUETOOTH) {
+        log_error("Invalid key_type: %d", key_type);
+        return ESP_ERR_INVALID_ARG;
+    }
+    
+    uint8_t params[8];
+    uint16_t param_pos = 0;
+    
+    // KeyType (1 byte)
+    params[param_pos++] = key_type;
+    
+    // KeyID (4 bytes, big-endian)
+    params[param_pos++] = (key_id >> 24) & 0xFF;
+    params[param_pos++] = (key_id >> 16) & 0xFF;
+    params[param_pos++] = (key_id >> 8) & 0xFF;
+    params[param_pos++] = key_id & 0xFF;
+    
+    uint16_t param_len = param_pos;
+    
+    log_info("Sending CMD_DELETE_KEY (0x11) - Delete Key:");
+    log_info("  KeyType: %d (1=Password, 2=Card, 3=Fingerprint, 4=Offline Password, 5=Bluetooth)", key_type);
+    log_info("  KeyID: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+    log_info("  Param length: %d bytes", param_len);
+    log_info("  Param data (hex):");
+    esp_log_buffer_hex(TAG, params, param_len);
+    log_info("  Using session_key for encryption");
+    
+    return send_command(CMD_DELETE_KEY, params, param_len);
+}
+
 esp_err_t BLE_LockClient_cmdAddPassword(uint32_t key_id, uint8_t key_permission, uint8_t enable_status,
                                          uint8_t duress_flag, uint32_t valid_from, uint32_t valid_to,
                                          const char *password, uint8_t password_len)

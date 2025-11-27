@@ -430,7 +430,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                     // FAILURE: Publish with success=0
                     log_error("LOCK: CMD_ADD_PASSWORD FAILED (error %d)", result);
                     
-                    // Use key_id from pending command (the one we tried to add)
                     uint32_t key_id = pending_key_id;
                     
                     if (has_mac && has_pending_info) {
@@ -474,6 +473,66 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 log_info("LOCK: CMD_ADD_LOCAL_KEY SUCCESS - Enroll started");
             } else {
                 log_error("LOCK: CMD_ADD_LOCAL_KEY FAILED (error %d)", result);
+            }
+            break;
+            
+        case CMD_DELETE_KEY:
+            {
+                uint8_t lock_mac[6] = {0};
+                bool has_mac = BLE_LockClient_getConnectedMac(lock_mac);
+                char mac_str[13] = {0};
+                
+                if (has_mac) {
+                    sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                            lock_mac[0], lock_mac[1], lock_mac[2],
+                            lock_mac[3], lock_mac[4], lock_mac[5]);
+                }
+                
+                // Get delete password info from pending command
+                uint32_t key_id = 0;
+                uint8_t key_type = KEY_TYPE_PASSWORD;
+                char lock_name[33] = {0};
+                
+                bool has_pending_info = PROTO_getPendingDeletePasswordInfo(&key_id, &key_type, lock_name);
+                
+                if (result == ERR_SUCCESS) {
+                    // SUCCESS: Publish with success=1
+                    log_info("LOCK: CMD_DELETE_KEY SUCCESS - KeyID=0x%08" PRIx32, key_id);
+                    
+                    if (has_mac && has_pending_info) {
+                        // Publish success response
+                        MQTT_PublishLockControlDelPass(mac_str, lock_name, key_id, key_type, true);
+                        log_info("LOCK: Published DEL_PASS success (success=1) to lock_control topic");
+                    } else {
+                        if (!has_mac) {
+                            log_error("LOCK: Could not get MAC address for publishing");
+                        }
+                        if (!has_pending_info) {
+                            log_error("LOCK: Could not get delete password info for publishing");
+                        }
+                    }
+                } else {
+                    // FAILURE: Publish with success=0
+                    log_error("LOCK: CMD_DELETE_KEY FAILED (error %d)", result);
+                    
+                    if (has_mac && has_pending_info) {
+                        // Publish failure response
+                        MQTT_PublishLockControlDelPass(mac_str, lock_name, key_id, key_type, false);
+                        log_info("LOCK: Published DEL_PASS failure (success=0) to lock_control topic");
+                    } else {
+                        if (!has_mac) {
+                            log_error("LOCK: Could not get MAC address for publishing failure");
+                        }
+                        if (!has_pending_info) {
+                            log_error("LOCK: Could not get delete password info for publishing failure");
+                        }
+                    }
+                }
+                
+                // Clear pending command after publishing (both success and failure)
+                if (has_pending_info) {
+                    PROTO_clearPendingLockCommand();
+                }
             }
             break;
             
