@@ -120,6 +120,7 @@ typedef struct {
 	uint8_t mac[6];
 	uint8_t secret_key[16];
 	lock_command_type_t command_type;
+	char lock_name[33];  // Device name from BLE scan (max 32 chars + null terminator)
 	union {
 		lock_unlock_params_t unlock;
 		lock_password_params_t password;
@@ -376,6 +377,43 @@ static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
 	log_info(">>> BLE LOCK: MAC=%02X:%02X:%02X:%02X:%02X:%02X, RSSI=%d dBm",
 	         bda[0], bda[1], bda[2], bda[3], bda[4], bda[5], rssi);
 	
+	// Parse and save device name from scan result
+	char device_name[33] = {0};
+	if (scan_result->scan_rst.adv_data_len > 0) {
+		uint8_t *adv_data = scan_result->scan_rst.ble_adv;
+		uint16_t adv_data_len = scan_result->scan_rst.adv_data_len;
+		uint8_t *p = adv_data;
+		uint8_t *end = adv_data + adv_data_len;
+		
+		while (p < end) {
+			uint8_t len = *p++;
+			if (len == 0 || p + len > end) break;
+			
+			uint8_t type = *p++;
+			len--;
+			
+			// Type 0x08 = Shortened Local Name, 0x09 = Complete Local Name
+			if ((type == 0x08 || type == 0x09) && len > 0) {
+				uint8_t name_len = len < 32 ? len : 32;
+				memcpy(device_name, p, name_len);
+				device_name[name_len] = '\0';
+				break;
+			}
+			
+			p += len;
+		}
+	}
+	
+	// Save device name to pending command
+	if (strlen(device_name) > 0) {
+		strncpy(pending_lock_command.lock_name, device_name, 32);
+		pending_lock_command.lock_name[32] = '\0';
+		log_info("    Device name: %s", device_name);
+	} else {
+		pending_lock_command.lock_name[0] = '\0';
+		log_info("    Device name: (none)");
+	}
+	
 	// Check if it's a lock device (has service UUID 0xFFF0)
 	bool has_service_fff0 = false;
 	if (scan_result->scan_rst.adv_data_len > 0) {
@@ -528,7 +566,7 @@ void PROTO_executePendingLockCommand(void)
  * Get pending password information (for publishing success response)
  * Returns true if there's a valid password command pending
  ******************************************************************************/
-bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t* valid_to)
+bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t* valid_to, char* lock_name, uint32_t* key_id)
 {
 	if (!pending_lock_command.is_valid || 
 	    pending_lock_command.command_type != LOCK_CMD_ADD_PASSWORD) {
@@ -545,23 +583,22 @@ bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t
 	if (valid_to) {
 		*valid_to = pending_lock_command.params.password.valid_to;
 	}
+	if (lock_name) {
+		strncpy(lock_name, pending_lock_command.lock_name, 32);
+		lock_name[32] = '\0';
+	}
+	if (key_id) {
+		*key_id = pending_lock_command.params.password.key_id;
+	}
 	
 	return true;
 }
 
-/*******************************************************************************
- * Clear pending lock command (for cleanup after publishing response)
- ******************************************************************************/
 void PROTO_clearPendingLockCommand(void)
 {
 	pending_lock_command.is_valid = false;
 }
 
-/*******************************************************************************
- * Task to execute lock command after connection (fallback if callback doesn't work)
- * Note: This is a fallback mechanism. The primary method is via lock_response_callback
- * which calls PROTO_executePendingLockCommand() when CMD_CONNECT succeeds.
- ******************************************************************************/
 static void execute_lock_command_task(void *pvParameters)
 {
 	// Wait for connection - increase timeout to 15 seconds to handle slow connections
@@ -574,8 +611,6 @@ static void execute_lock_command_task(void *pvParameters)
 	if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
 		log_warning("Lock connection timeout after %d seconds, but keeping pending command for callback", timeout / 10);
 		log_warning("If connection succeeds later, callback will execute the command");
-		// Don't clear pending_lock_command here - let callback handle it
-		// If connection truly fails, it will be cleared elsewhere
 		vTaskDelete(NULL);
 		return;
 	}

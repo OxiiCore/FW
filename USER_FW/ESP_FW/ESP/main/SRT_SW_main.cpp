@@ -388,39 +388,70 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             break;
             
         case CMD_ADD_PASSWORD:
-            if (result == ERR_SUCCESS && data_len >= 4) {
-                uint32_t key_id = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
-                log_info("LOCK: CMD_ADD_PASSWORD SUCCESS - KeyID=0x%08" PRIx32, key_id);
-                
-                // Publish success response to lock_control topic
+            {
                 uint8_t lock_mac[6] = {0};
-                if (BLE_LockClient_getConnectedMac(lock_mac)) {
-                    char mac_str[13] = {0};
+                bool has_mac = BLE_LockClient_getConnectedMac(lock_mac);
+                char mac_str[13] = {0};
+                
+                if (has_mac) {
                     sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
                             lock_mac[0], lock_mac[1], lock_mac[2],
                             lock_mac[3], lock_mac[4], lock_mac[5]);
+                }
+                
+                // Get password info from pending command
+                char password[7] = {0};
+                uint32_t valid_from = 0;
+                uint32_t valid_to = 0;
+                char lock_name[33] = {0};
+                uint32_t pending_key_id = 0;
+                
+                bool has_pending_info = PROTO_getPendingPasswordInfo(password, &valid_from, &valid_to, lock_name, &pending_key_id);
+                
+                if (result == ERR_SUCCESS && data_len >= 4) {
+                    // SUCCESS: Publish with success=1
+                    uint32_t key_id = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
+                    log_info("LOCK: CMD_ADD_PASSWORD SUCCESS - KeyID=0x%08" PRIx32, key_id);
                     
-                    // Get password info from pending command
-                    char password[7] = {0};
-                    uint32_t valid_from = 0;
-                    uint32_t valid_to = 0;
-                    
-                    if (PROTO_getPendingPasswordInfo(password, &valid_from, &valid_to)) {
-                        // Publish to lock_control topic
-                        MQTT_PublishLockControlAddPass(mac_str, key_id, password, 
-                                                       KEY_PERM_ADMIN, true, valid_from, valid_to);
-                        log_info("LOCK: Published ADD_PASS success to lock_control topic");
-                        
-                        // Clear pending command after successful publish
-                        PROTO_clearPendingLockCommand();
+                    if (has_mac && has_pending_info) {
+                        // Publish success response
+                        MQTT_PublishLockControlAddPass(mac_str, lock_name, key_id, password, 
+                                                       KEY_PERM_ADMIN, true, valid_from, valid_to, true);
+                        log_info("LOCK: Published ADD_PASS success (success=1) to lock_control topic");
                     } else {
-                        log_error("LOCK: Could not get password info for publishing");
+                        if (!has_mac) {
+                            log_error("LOCK: Could not get MAC address for publishing");
+                        }
+                        if (!has_pending_info) {
+                            log_error("LOCK: Could not get password info for publishing");
+                        }
                     }
                 } else {
-                    log_error("LOCK: Could not get MAC address for publishing");
+                    // FAILURE: Publish with success=0
+                    log_error("LOCK: CMD_ADD_PASSWORD FAILED (error %d)", result);
+                    
+                    // Use key_id from pending command (the one we tried to add)
+                    uint32_t key_id = pending_key_id;
+                    
+                    if (has_mac && has_pending_info) {
+                        // Publish failure response
+                        MQTT_PublishLockControlAddPass(mac_str, lock_name, key_id, password, 
+                                                       KEY_PERM_ADMIN, false, valid_from, valid_to, false);
+                        log_info("LOCK: Published ADD_PASS failure (success=0) to lock_control topic");
+                    } else {
+                        if (!has_mac) {
+                            log_error("LOCK: Could not get MAC address for publishing failure");
+                        }
+                        if (!has_pending_info) {
+                            log_error("LOCK: Could not get password info for publishing failure");
+                        }
+                    }
                 }
-            } else {
-                log_error("LOCK: CMD_ADD_PASSWORD FAILED (error %d)", result);
+                
+                // Clear pending command after publishing (both success and failure)
+                if (has_pending_info) {
+                    PROTO_clearPendingLockCommand();
+                }
             }
             break;
             

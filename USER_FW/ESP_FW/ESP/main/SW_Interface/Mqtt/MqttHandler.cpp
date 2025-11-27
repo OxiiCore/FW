@@ -617,8 +617,9 @@ void MQTT_PublishLockStatus(const char* status, const char* seriNumber, uint64_t
 	MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
-void MQTT_PublishLockControlAddPass(const char* seriNumber, uint32_t key_id, const char* password, 
-                                     uint8_t permission, bool enabled, uint32_t valid_from, uint32_t valid_to)
+void MQTT_PublishLockControlAddPass(const char* seriNumber, const char* lock_name, uint32_t key_id, 
+                                     const char* password, uint8_t permission, bool enabled, 
+                                     uint32_t valid_from, uint32_t valid_to, bool success)
 {
 	if(!g_mqttHaveNewCertificate)
 	{
@@ -629,7 +630,7 @@ void MQTT_PublishLockControlAddPass(const char* seriNumber, uint32_t key_id, con
 		return;
 	}
 	
-	char pData[400] = {0};
+	char pData[500] = {0};
 	char pubTopicName[100] = {0};
 	
 	// Determine passwordType based on valid_from and valid_to
@@ -638,9 +639,12 @@ void MQTT_PublishLockControlAddPass(const char* seriNumber, uint32_t key_id, con
 		password_type = "temporary";
 	}
 	
-	// Format: {"d": {"action":"ADD_PASS","seriNumber":"A4C138D5CCD3","data":{"id":3301510630,"password":"876877","permission":1,"enabled":true,"type":"password","passwordType":"permanent","validFrom":0,"validTo":0}}}
-	sprintf(pData, "{\"d\":{\"action\":\"ADD_PASS\",\"seriNumber\":\"%s\",\"data\":{\"id\":%" PRIu32 ",\"password\":\"%s\",\"permission\":%d,\"enabled\":%s,\"type\":\"password\",\"passwordType\":\"%s\",\"validFrom\":%" PRIu32 ",\"validTo\":%" PRIu32 "}}}",
-	        seriNumber, key_id, password, permission, enabled ? "true" : "false", password_type, valid_from, valid_to);
+	// Use empty string if lock_name is NULL or empty
+	const char* name_str = (lock_name && strlen(lock_name) > 0) ? lock_name : "";
+	
+	// Format: {"d": {"action":"ADD_PASS","success":"1","seriNumber":"A4C138E1EC4D","data":{"id":3746734,"name":"","password":"987654","permission":0,"enabled":true,"type":"password","passwordType":"permanent","validFrom":0,"validTo":0}}}
+	sprintf(pData, "{\"d\":{\"action\":\"ADD_PASS\",\"success\":\"%d\",\"seriNumber\":\"%s\",\"data\":{\"id\":%" PRIu32 ",\"name\":\"%s\",\"password\":\"%s\",\"permission\":%d,\"enabled\":%s,\"type\":\"password\",\"passwordType\":\"%s\",\"validFrom\":%" PRIu32 ",\"validTo\":%" PRIu32 "}}}",
+	        success ? 1 : 0, seriNumber, key_id, name_str, password, permission, enabled ? "true" : "false", password_type, valid_from, valid_to);
 	
 	// Topic: d/MCTC3001/p/UP/1/lock_control/smarthiz
 	sprintf(pubTopicName, "d/%s/p/UP/1/lock_control/smarthiz", g_product_Id);
