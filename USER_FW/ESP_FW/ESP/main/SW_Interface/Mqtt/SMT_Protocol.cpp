@@ -29,6 +29,7 @@
 #include <ctype.h>
 #include <esp_random.h>
 #include <inttypes.h>
+#include <time.h>
 #include "tsm12.h"
 #include "et6034a.h"   // LED driver
 #include "hc595.h"     // Relay driver
@@ -1547,12 +1548,88 @@ void PROTO_processControlTopic(char *data)
 	
 	log_info("Control topic: UNLOCK = %d (%s)", unlock_action, unlock_action == 1 ? "OPEN" : "CLOSE");
 	
-	if (unlock_action == 1) {
-		log_info("Control topic: Lock is already activated - will use MAC + SECRET_KEY to connect and send unlock (0x06)");
+	if (unlock_action != 1) {
+		log_info("Control topic: UNLOCK=0, no action needed");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
 	}
 	
-	// Disconnect if already connected (to different lock)
+	// Check if already connected to the same lock
 	ble_lock_state_t current_state = BLE_LockClient_getState();
+	uint8_t connected_mac[6] = {0};
+	bool is_connected_to_same_lock = false;
+	
+	if (current_state == BLE_LOCK_STATE_CONNECTED) {
+		if (BLE_LockClient_getConnectedMac(connected_mac)) {
+			if (memcmp(connected_mac, mac, 6) == 0) {
+				is_connected_to_same_lock = true;
+				log_info("Control topic: Already connected to same lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+				         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+			} else {
+				log_info("Control topic: Connected to different lock, will disconnect and reconnect");
+			}
+		}
+	}
+	
+	// If already connected to same lock, just send unlock command directly
+	if (is_connected_to_same_lock) {
+		// Update comm_key in case it changed
+		esp_err_t ret = BLE_LockClient_setCommKey(secret_key, true);
+		if (ret != ESP_OK) {
+			log_error("Control topic: Failed to update comm_key: %s", esp_err_to_name(ret));
+		} else {
+			log_info("Control topic: comm_key updated successfully");
+		}
+		
+		// Check if we have session_key (from previous CMD_CONNECT)
+		if (BLE_LockClient_hasSessionKey()) {
+			// Have session_key, can send unlock immediately
+			log_info("Control topic: Has session_key, sending unlock (0x06) command directly...");
+			ret = BLE_LockClient_cmdUnlock();
+			if (ret != ESP_OK) {
+				log_error("Control topic: Failed to send unlock command: %s", esp_err_to_name(ret));
+				// Save to pending for retry
+				memcpy(pending_lock_command.mac, mac, 6);
+				memcpy(pending_lock_command.secret_key, secret_key, 16);
+				pending_lock_command.command_type = LOCK_CMD_UNLOCK;
+				pending_lock_command.params.unlock.unlock_action = unlock_action;
+				pending_lock_command.is_valid = true;
+			} else {
+				log_info("Control topic: *** UNLOCK command (0x06) sent successfully to connected lock ***");
+			}
+		} else {
+			// No session_key, need to send CMD_CONNECT first
+			log_info("Control topic: No session_key, need to send CMD_CONNECT first, then unlock");
+			// Save command to pending for execution after CMD_CONNECT
+			memcpy(pending_lock_command.mac, mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = LOCK_CMD_UNLOCK;
+			pending_lock_command.params.unlock.unlock_action = unlock_action;
+			pending_lock_command.is_valid = true;
+			
+			// Send CMD_CONNECT to get session_key
+			time_t now;
+			time(&now);
+			uint32_t current_time = (now > 0) ? (uint32_t)now : 0;
+			ret = BLE_LockClient_cmdConnect(current_time);
+			if (ret != ESP_OK) {
+				log_error("Control topic: Failed to send CMD_CONNECT: %s", esp_err_to_name(ret));
+				pending_lock_command.is_valid = false;
+			} else {
+				log_info("Control topic: CMD_CONNECT sent, will unlock after receiving session_key");
+			}
+		}
+		
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Not connected or connected to different lock - need to scan and connect
+	log_info("Control topic: Lock is already activated - will use MAC + SECRET_KEY to connect and send unlock (0x06)");
+	
+	// Disconnect if already connected to different lock
 	if (current_state == BLE_LOCK_STATE_CONNECTED || current_state == BLE_LOCK_STATE_CONNECTING) {
 		log_info("Control topic: Disconnecting from current lock...");
 		BLE_LockClient_disconnect();
@@ -1571,16 +1648,21 @@ void PROTO_processControlTopic(char *data)
 	log_info("Control topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
 	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	
-	// Set scan callback to find the target MAC
+	// Always set scan callback first to ensure it's set correctly
 	BLE_setScanResultCallback(lock_scan_result_handler);
+	log_info("Control topic: Scan callback set to lock_scan_result_handler");
 	
-	// Start scanning
-	if (!BLE_isScanning()) {
-		BLE_startScanning(10);  // Scan for 10 seconds
-		log_info("Control topic: BLE scan started, looking for lock...");
-	} else {
-		log_info("Control topic: BLE scan already in progress, waiting for lock...");
+	// If scan is already running, stop it first to ensure new callback is used
+	if (BLE_isScanning()) {
+		log_info("Control topic: Stopping existing scan to restart with new callback...");
+		BLE_stopScanning();
+		vTaskDelay(200 / portTICK_PERIOD_MS);  // Wait for scan to stop
 	}
+	
+	// Start scanning with the new callback
+	BLE_startScanning(10);  // Scan for 10 seconds
+	log_info("Control topic: BLE scan started, looking for lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
+	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	
 	// Create task to execute command after connection
 	xTaskCreate(execute_lock_command_task, "exec_lock_cmd", 4096, NULL, 5, NULL);

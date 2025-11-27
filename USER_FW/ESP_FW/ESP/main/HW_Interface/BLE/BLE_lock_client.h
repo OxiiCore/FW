@@ -164,6 +164,19 @@ void BLE_LockClient_disconnect(void);
 ble_lock_state_t BLE_LockClient_getState(void);
 
 /**
+ * @brief Lấy MAC của lock đang kết nối
+ * @param mac Buffer để lưu MAC (6 bytes), NULL nếu chưa kết nối
+ * @return true nếu đang kết nối và MAC được copy, false nếu chưa kết nối
+ */
+bool BLE_LockClient_getConnectedMac(uint8_t *mac);
+
+/**
+ * @brief Kiểm tra xem đã có session_key chưa (từ CMD_CONNECT response)
+ * @return true nếu có session_key, false nếu chưa có
+ */
+bool BLE_LockClient_hasSessionKey(void);
+
+/**
  * @brief Thiết lập callback khi kết nối
  * @param callback Callback function
  */

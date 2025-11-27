@@ -653,6 +653,22 @@ static void gattc_profile_event_handler(esp_gattc_cb_event_t event,
             // Scan params not needed for GATT client
             break;
         }
+        case ESP_GATTC_OPEN_EVT: {
+            log_info("ESP_GATTC_OPEN_EVT in gattc_profile_event_handler: status=%d, conn_id=%d", 
+                     param->open.status, param->open.conn_id);
+            if (param->open.status == ESP_GATT_OK) {
+                log_info("Connection open successful, waiting for ESP_GATTC_CONNECT_EVT");
+                profile_inst.conn_id = param->open.conn_id;
+                memcpy(profile_inst.remote_bda, param->open.remote_bda, sizeof(esp_bd_addr_t));
+            } else {
+                log_error("Connection open failed in handler: status=%d", param->open.status);
+                is_connected = false;
+                is_service_discovered = false;
+                profile_inst.conn_id = 0;
+                set_state(BLE_LOCK_STATE_ERROR);
+            }
+            break;
+        }
         case ESP_GATTC_CONNECT_EVT: {
             log_info("ESP_GATTC_CONNECT_EVT, conn_id=%d", param->connect.conn_id);
             esp_ble_conn_update_params_t conn_params = {0};
@@ -1098,10 +1114,15 @@ static void esp_gattc_cb(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if, esp
         return;
     }
     
-    // Handle connection open failure event (memory allocation failures)
+    // Handle connection open event - log but forward to handler
     if (event == ESP_GATTC_OPEN_EVT) {
+        log_info("ESP_GATTC_OPEN_EVT received in esp_gattc_cb: status=%d, conn_id=%d, remote_bda=%02X:%02X:%02X:%02X:%02X:%02X",
+                 param->open.status, param->open.conn_id,
+                 param->open.remote_bda[0], param->open.remote_bda[1], param->open.remote_bda[2],
+                 param->open.remote_bda[3], param->open.remote_bda[4], param->open.remote_bda[5]);
+        
         if (param->open.status != ESP_GATT_OK) {
-            log_error("Connection open failed: status=%d", param->open.status);
+            log_error("Connection open failed: status=%d (0x%02X)", param->open.status, param->open.status);
             // Clean up state on connection failure to free memory
             is_connected = false;
             is_service_discovered = false;
@@ -1109,11 +1130,12 @@ static void esp_gattc_cb(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if, esp
             set_state(BLE_LOCK_STATE_ERROR);
             // Notify callback of connection failure
             post_connect_callback(false, NULL);
+            return;  // Don't forward failed connection
         } else {
-            log_info("Connection open event: conn_id=%d", param->open.conn_id);
-            // Connection will be handled by ESP_GATTC_CONNECT_EVT
+            log_info("Connection open successful, forwarding to handler and waiting for ESP_GATTC_CONNECT_EVT");
+            // Forward to handler for further processing
         }
-        return;
+        // Continue to forward to handler
     }
     
     // Handle connection close event for cleanup
@@ -1127,10 +1149,11 @@ static void esp_gattc_cb(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if, esp
         return;
     }
     
-    if (event == ESP_GATTC_CONNECT_EVT || event == ESP_GATTC_DISCONNECT_EVT || 
+    // Forward all relevant events to gattc_profile_event_handler
+    if (event == ESP_GATTC_OPEN_EVT || event == ESP_GATTC_CONNECT_EVT || event == ESP_GATTC_DISCONNECT_EVT || 
         event == ESP_GATTC_SEARCH_CMPL_EVT || event == ESP_GATTC_NOTIFY_EVT ||
         event == ESP_GATTC_SEARCH_RES_EVT || event == ESP_GATTC_WRITE_CHAR_EVT ||
-        event == ESP_GATTC_REG_FOR_NOTIFY_EVT) {
+        event == ESP_GATTC_REG_FOR_NOTIFY_EVT || event == ESP_GATTC_CLOSE_EVT) {
         gattc_profile_event_handler(event, gattc_if, param);
     }
 }
@@ -1364,6 +1387,25 @@ void BLE_LockClient_disconnect(void)
 ble_lock_state_t BLE_LockClient_getState(void)
 {
     return lock_state;
+}
+
+bool BLE_LockClient_getConnectedMac(uint8_t *mac)
+{
+    if (mac == NULL) {
+        return false;
+    }
+    
+    if (lock_state == BLE_LOCK_STATE_CONNECTED && is_connected) {
+        memcpy(mac, lock_device.mac, 6);
+        return true;
+    }
+    
+    return false;
+}
+
+bool BLE_LockClient_hasSessionKey(void)
+{
+    return (lock_state == BLE_LOCK_STATE_CONNECTED && is_connected && lock_device.has_session_key);
 }
 
 void BLE_LockClient_setConnectCallback(ble_lock_connect_cb_t callback)
