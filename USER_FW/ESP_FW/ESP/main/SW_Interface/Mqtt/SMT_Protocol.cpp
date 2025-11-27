@@ -184,26 +184,16 @@ static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
 }
 
 /*******************************************************************************
- * Task to execute lock command after connection
+ * Execute pending lock command (called after CMD_CONNECT succeeds)
+ * This function should be called when session_key is available
  ******************************************************************************/
-static void execute_lock_command_task(void *pvParameters)
+void PROTO_executePendingLockCommand(void)
 {
-	// Wait for connection and service discovery
-	int timeout = 0;
-	while (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED && timeout < 50) {
-		vTaskDelay(100 / portTICK_PERIOD_MS);
-		timeout++;
+	if (!pending_lock_command.is_valid) {
+		return;  // No pending command
 	}
 	
-	if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
-		log_error("Lock connection timeout, cannot execute command");
-		pending_lock_command.is_valid = false;
-		vTaskDelete(NULL);
-		return;
-	}
-	
-	// Wait for service discovery
-	vTaskDelay(1000 / portTICK_PERIOD_MS);
+	log_info("PROTO_executePendingLockCommand: Executing pending command type=%d", pending_lock_command.command_type);
 	
 	// Execute command based on type
 	esp_err_t ret = ESP_OK;
@@ -211,12 +201,13 @@ static void execute_lock_command_task(void *pvParameters)
 	switch (pending_lock_command.command_type) {
 		case LOCK_CMD_UNLOCK: {
 			if (pending_lock_command.params.unlock.unlock_action == 1) {
-				log_info("Executing UNLOCK command...");
+				log_info("*** Executing UNLOCK command (0x06) from MQTT control topic ***");
+				log_info("Lock is already activated, using session_key from CMD_CONNECT response");
 				ret = BLE_LockClient_cmdUnlock();
 				if (ret != ESP_OK) {
-					log_error("Failed to send unlock command: %s", esp_err_to_name(ret));
+					log_error("Failed to send unlock command (0x06): %s", esp_err_to_name(ret));
 				} else {
-					log_info("UNLOCK command sent successfully");
+					log_info("*** UNLOCK command (0x06) sent successfully - door should open now ***");
 				}
 			} else {
 				log_info("UNLOCK=0, no action (lock remains closed)");
@@ -225,7 +216,7 @@ static void execute_lock_command_task(void *pvParameters)
 		}
 			
 		case LOCK_CMD_ADD_PASSWORD: {
-			log_info("Executing ADD_PASSWORD command...");
+			log_info("Executing ADD_PASSWORD command from MQTT config topic...");
 			uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
 			uint32_t valid_from_device = (pending_lock_command.params.password.valid_from > 0) ? 
 				BLE_LockClient_convertTimestamp(pending_lock_command.params.password.valid_from) : 0;
@@ -247,7 +238,7 @@ static void execute_lock_command_task(void *pvParameters)
 			
 		case LOCK_CMD_ADD_CARD: {
 			if (pending_lock_command.params.card.card_action == 1) {
-				log_info("Executing ADD_CARD command...");
+				log_info("Executing ADD_CARD command from MQTT config topic...");
 				uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
 				ret = BLE_LockClient_cmdAddLocalKey(
 					key_id, KEY_PERM_ADMIN, 1, 0,  // key_id, permission, enable, duress
@@ -271,8 +262,54 @@ static void execute_lock_command_task(void *pvParameters)
 		}
 	}
 	
-	// Clear pending command
+	// Clear pending command after execution
 	pending_lock_command.is_valid = false;
+}
+
+/*******************************************************************************
+ * Task to execute lock command after connection (fallback if callback doesn't work)
+ * Note: This is a fallback mechanism. The primary method is via lock_response_callback
+ * which calls PROTO_executePendingLockCommand() when CMD_CONNECT succeeds.
+ ******************************************************************************/
+static void execute_lock_command_task(void *pvParameters)
+{
+	// Wait for connection - increase timeout to 15 seconds to handle slow connections
+	int timeout = 0;
+	while (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED && timeout < 150) {
+		vTaskDelay(100 / portTICK_PERIOD_MS);
+		timeout++;
+	}
+	
+	if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
+		log_warning("Lock connection timeout after %d seconds, but keeping pending command for callback", timeout / 10);
+		log_warning("If connection succeeds later, callback will execute the command");
+		// Don't clear pending_lock_command here - let callback handle it
+		// If connection truly fails, it will be cleared elsewhere
+		vTaskDelete(NULL);
+		return;
+	}
+	
+	log_info("Connection established, waiting for service discovery and CMD_CONNECT...");
+	
+	// Wait for service discovery and CMD_CONNECT to complete
+	// CMD_CONNECT response contains session_key which is needed for unlock
+	// Wait up to 10 seconds for CMD_CONNECT to complete
+	timeout = 0;
+	while (timeout < 100) {
+		vTaskDelay(100 / portTICK_PERIOD_MS);
+		timeout++;
+		// Check if command was already executed by callback
+		if (!pending_lock_command.is_valid) {
+			log_info("Pending command already executed by callback, task exiting");
+			vTaskDelete(NULL);
+			return;
+		}
+	}
+	
+	// If we get here, callback didn't execute the command (shouldn't happen normally)
+	// Execute it as fallback
+	log_warning("Fallback: Executing pending command from task (callback should have handled this)");
+	PROTO_executePendingLockCommand();
 	
 	vTaskDelete(NULL);
 }
@@ -1510,6 +1547,10 @@ void PROTO_processControlTopic(char *data)
 	
 	log_info("Control topic: UNLOCK = %d (%s)", unlock_action, unlock_action == 1 ? "OPEN" : "CLOSE");
 	
+	if (unlock_action == 1) {
+		log_info("Control topic: Lock is already activated - will use MAC + SECRET_KEY to connect and send unlock (0x06)");
+	}
+	
 	// Disconnect if already connected (to different lock)
 	ble_lock_state_t current_state = BLE_LockClient_getState();
 	if (current_state == BLE_LOCK_STATE_CONNECTED || current_state == BLE_LOCK_STATE_CONNECTING) {
@@ -1519,11 +1560,13 @@ void PROTO_processControlTopic(char *data)
 	}
 	
 	// Save command to pending
+	// When CMD_CONNECT succeeds, PROTO_executePendingLockCommand() will send unlock (0x06) immediately
 	memcpy(pending_lock_command.mac, mac, 6);
 	memcpy(pending_lock_command.secret_key, secret_key, 16);
 	pending_lock_command.command_type = LOCK_CMD_UNLOCK;
 	pending_lock_command.params.unlock.unlock_action = unlock_action;
 	pending_lock_command.is_valid = true;
+	log_info("Control topic: Pending unlock command saved - will execute after CMD_CONNECT succeeds");
 	
 	log_info("Control topic: Starting scan to find lock MAC=%02X:%02X:%02X:%02X:%02X:%02X...",
 	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

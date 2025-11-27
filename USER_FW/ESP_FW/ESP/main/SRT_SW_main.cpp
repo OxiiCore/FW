@@ -475,6 +475,10 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         unlock_requested_from_wswitch = false;  
                         xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
                     } else {
+                        // Check for pending lock command from MQTT control/config topics
+                        // This will execute unlock/add_password/add_card commands immediately after CMD_CONNECT succeeds
+                        // For activated locks: uses MAC + SECRET_KEY from MQTT, then sends unlock (0x06) right away
+                        PROTO_executePendingLockCommand();
                         // Gửi lệnh thiết lập âm lượng và ngôn ngữ
                         // Tăng stack size lên 4096 để tránh stack overflow
                         // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   

@@ -120,6 +120,7 @@ void PROTO_processControlTopic(char *data);
 void PROTO_processConfigTopic(char *data);
 void PROTO_getCronJob(uint8_t valueSend);
 void PROTO_getJobCounDown(uint8_t valueSend);
+void PROTO_executePendingLockCommand(void);
 
 void checkUpdateVerFwEsp();
 void checkEndOtaFromServer();
