@@ -617,6 +617,43 @@ void MQTT_PublishLockStatus(const char* status, const char* seriNumber, uint64_t
 	MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
+void MQTT_PublishLockControlAddPass(const char* seriNumber, uint32_t key_id, const char* password, 
+                                     uint8_t permission, bool enabled, uint32_t valid_from, uint32_t valid_to)
+{
+	if(!g_mqttHaveNewCertificate)
+	{
+		return;
+	}
+	if (!g_isMqttConnected)
+	{
+		return;
+	}
+	
+	char pData[400] = {0};
+	char pubTopicName[100] = {0};
+	
+	// Determine passwordType based on valid_from and valid_to
+	const char* password_type = "permanent";
+	if (valid_from > 0 || valid_to > 0) {
+		password_type = "temporary";
+	}
+	
+	// Format: {"d": {"action":"ADD_PASS","seriNumber":"A4C138D5CCD3","data":{"id":3301510630,"password":"876877","permission":1,"enabled":true,"type":"password","passwordType":"permanent","validFrom":0,"validTo":0}}}
+	sprintf(pData, "{\"d\":{\"action\":\"ADD_PASS\",\"seriNumber\":\"%s\",\"data\":{\"id\":%" PRIu32 ",\"password\":\"%s\",\"permission\":%d,\"enabled\":%s,\"type\":\"password\",\"passwordType\":\"%s\",\"validFrom\":%" PRIu32 ",\"validTo\":%" PRIu32 "}}}",
+	        seriNumber, key_id, password, permission, enabled ? "true" : "false", password_type, valid_from, valid_to);
+	
+	// Topic: d/MCTC3001/p/UP/1/lock_control/smarthiz
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_control/smarthiz", g_product_Id);
+	
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, pData, strlen(pData), 0, 0) == -1)
+	{
+		log_error("Failed to publish lock control add pass");
+		return;
+	}
+	log_info(" [Lock Control] Publish Topic: %s", pubTopicName);
+	log_info(" [Lock Control] Publish Data: %s", pData);
+}
+
 // IR feature removed
 void MQTT_PublishDataIR(char* data, char* property)
 {

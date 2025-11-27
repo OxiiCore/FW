@@ -101,17 +101,18 @@ typedef enum {
 
 // Parameter structures for different command types
 typedef struct {
-	int unlock_action;  // 0 = close, 1 = open
+			int unlock_action;  // 0 = close, 1 = open
 } lock_unlock_params_t;
 
 typedef struct {
-	char password[7];
-	uint32_t valid_from;
-	uint32_t valid_to;
+			char password[7];
+			uint32_t valid_from;
+			uint32_t valid_to;
+			uint32_t key_id;  // Key ID from MQTT or 0 if not provided (will use random)
 } lock_password_params_t;
 
 typedef struct {
-	int card_action;  // 0 = delete, 1 = add
+			int card_action;  // 0 = delete, 1 = add
 } lock_card_params_t;
 
 // Main command structure for pending MQTT lock commands
@@ -132,6 +133,44 @@ static lock_mqtt_command_t pending_lock_command = {0};
 // Forward declarations
 static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result);
 static void execute_lock_command_task(void *pvParameters);
+
+/*******************************************************************************
+ * Helper function: Check if we're already processing the same MAC
+ * Returns: true if we're connected, connecting, or scanning for the same MAC
+ ******************************************************************************/
+static bool is_already_processing_same_mac(const uint8_t *target_mac)
+{
+	ble_lock_state_t current_state = BLE_LockClient_getState();
+	
+	// Check if connected to the same MAC
+	if (current_state == BLE_LOCK_STATE_CONNECTED) {
+		uint8_t connected_mac[6] = {0};
+		if (BLE_LockClient_getConnectedMac(connected_mac)) {
+			if (memcmp(connected_mac, target_mac, 6) == 0) {
+				return true;
+			}
+		}
+	}
+	
+	// Check if connecting to the same MAC
+	if (current_state == BLE_LOCK_STATE_CONNECTING) {
+		uint8_t connected_mac[6] = {0};
+		if (BLE_LockClient_getConnectedMac(connected_mac)) {
+			if (memcmp(connected_mac, target_mac, 6) == 0) {
+				return true;
+			}
+		}
+	}
+	
+	// Check if scanning for the same MAC (pending command exists with same MAC)
+	if (BLE_isScanning() && pending_lock_command.is_valid) {
+		if (memcmp(pending_lock_command.mac, target_mac, 6) == 0) {
+			return true;
+		}
+	}
+	
+	return false;
+}
 
 /*******************************************************************************
  * Helper function: Check if we need to switch to a different lock
@@ -220,6 +259,42 @@ static void disconnect_current_lock(void)
 static esp_err_t prepare_scan_for_lock(const uint8_t *target_mac, const uint8_t *secret_key, 
                                        lock_command_type_t command_type, void *command_params)
 {
+	log_info("Control topic: Target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+	         target_mac[0], target_mac[1], target_mac[2], 
+	         target_mac[3], target_mac[4], target_mac[5]);
+	
+	// Check if already scanning for the same MAC
+	// If so, just update pending command and return (don't restart scan)
+	if (BLE_isScanning() && pending_lock_command.is_valid) {
+		if (memcmp(pending_lock_command.mac, target_mac, 6) == 0) {
+			log_info("Control topic: Already scanning for same MAC, updating pending command only");
+			
+			// Update pending command with new parameters
+			memcpy(pending_lock_command.mac, target_mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = command_type;
+			pending_lock_command.is_valid = true;
+			
+			// Copy command-specific parameters
+			if (command_type == LOCK_CMD_UNLOCK) {
+				lock_unlock_params_t *unlock_params = (lock_unlock_params_t *)command_params;
+				pending_lock_command.params.unlock.unlock_action = unlock_params->unlock_action;
+			} else if (command_type == LOCK_CMD_ADD_PASSWORD) {
+				lock_password_params_t *pass_params = (lock_password_params_t *)command_params;
+				strncpy(pending_lock_command.params.password.password, pass_params->password, 6);
+				pending_lock_command.params.password.password[6] = '\0';
+				pending_lock_command.params.password.valid_from = pass_params->valid_from;
+				pending_lock_command.params.password.valid_to = pass_params->valid_to;
+				pending_lock_command.params.password.key_id = pass_params->key_id;
+			} else if (command_type == LOCK_CMD_ADD_CARD) {
+				lock_card_params_t *card_params = (lock_card_params_t *)command_params;
+				pending_lock_command.params.card.card_action = card_params->card_action;
+			}
+			
+			return ESP_OK;
+		}
+	}
+	
 	// Save command to pending - will execute after connection
 	memcpy(pending_lock_command.mac, target_mac, 6);
 	memcpy(pending_lock_command.secret_key, secret_key, 16);
@@ -236,19 +311,16 @@ static esp_err_t prepare_scan_for_lock(const uint8_t *target_mac, const uint8_t 
 		pending_lock_command.params.password.password[6] = '\0';
 		pending_lock_command.params.password.valid_from = pass_params->valid_from;
 		pending_lock_command.params.password.valid_to = pass_params->valid_to;
+		pending_lock_command.params.password.key_id = pass_params->key_id;
 	} else if (command_type == LOCK_CMD_ADD_CARD) {
 		lock_card_params_t *card_params = (lock_card_params_t *)command_params;
 		pending_lock_command.params.card.card_action = card_params->card_action;
 	}
 	
-	log_info("Control topic: Target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
-	         target_mac[0], target_mac[1], target_mac[2], 
-	         target_mac[3], target_mac[4], target_mac[5]);
-	
-	// Ensure scan is stopped before starting new scan
+	// Ensure scan is stopped before starting new scan (only if scanning for different MAC)
 	// This prevents memory issues and ensures clean state
 	if (BLE_isScanning()) {
-		log_info("Control topic: Stopping any existing scan before starting new scan...");
+		log_info("Control topic: Stopping existing scan (different MAC) before starting new scan...");
 		BLE_stopScanning();
 		
 		// Wait for scan to fully stop
@@ -392,8 +464,18 @@ void PROTO_executePendingLockCommand(void)
 		}
 			
 		case LOCK_CMD_ADD_PASSWORD: {
-			log_info("Executing ADD_PASSWORD command from MQTT config topic...");
-			uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
+			log_info("Executing ADD_PASSWORD command from MQTT...");
+			
+			// Use key_id from MQTT if provided, otherwise generate random
+			uint32_t key_id = pending_lock_command.params.password.key_id;
+			if (key_id == 0) {
+				// No key_id provided, generate random
+				key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
+				log_info("Using random KeyID: 0x%08" PRIx32, key_id);
+			} else {
+				log_info("Using KeyID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			}
+			
 			uint32_t valid_from_device = (pending_lock_command.params.password.valid_from > 0) ? 
 				BLE_LockClient_convertTimestamp(pending_lock_command.params.password.valid_from) : 0;
 			uint32_t valid_to_device = (pending_lock_command.params.password.valid_to > 0) ? 
@@ -439,6 +521,39 @@ void PROTO_executePendingLockCommand(void)
 	}
 	
 	// Clear pending command after execution
+	pending_lock_command.is_valid = false;
+}
+
+/*******************************************************************************
+ * Get pending password information (for publishing success response)
+ * Returns true if there's a valid password command pending
+ ******************************************************************************/
+bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t* valid_to)
+{
+	if (!pending_lock_command.is_valid || 
+	    pending_lock_command.command_type != LOCK_CMD_ADD_PASSWORD) {
+		return false;
+	}
+	
+	if (password) {
+		strncpy(password, pending_lock_command.params.password.password, 6);
+		password[6] = '\0';
+	}
+	if (valid_from) {
+		*valid_from = pending_lock_command.params.password.valid_from;
+	}
+	if (valid_to) {
+		*valid_to = pending_lock_command.params.password.valid_to;
+	}
+	
+	return true;
+}
+
+/*******************************************************************************
+ * Clear pending lock command (for cleanup after publishing response)
+ ******************************************************************************/
+void PROTO_clearPendingLockCommand(void)
+{
 	pending_lock_command.is_valid = false;
 }
 
@@ -1666,6 +1781,15 @@ void PROTO_processControlTopic(char *data)
 	log_info("Control topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
 	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	
+	// ========================================================================
+	// IMMEDIATE ACTION: Disconnect from current lock if it's a different MAC
+	// This ensures we disconnect immediately when switching to a new lock
+	// ========================================================================
+	if (need_to_switch_lock(mac)) {
+		log_info("Control topic: Different lock detected, disconnecting from current lock immediately...");
+		disconnect_current_lock();
+	}
+	
 	// Parse SECRET_KEY
 	uint8_t secret_key[16] = {0};
 	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
@@ -1699,8 +1823,198 @@ void PROTO_processControlTopic(char *data)
 	}
 	log_info("Control topic: comm_key set successfully");
 	
-	// Parse UNLOCK command
-	if (!cJSON_HasObjectItem(json, "UNLOCK")) {
+	// ========================================================================
+	// Check command type: UNLOCK or PASS
+	// ========================================================================
+	bool has_unlock = cJSON_HasObjectItem(json, "UNLOCK");
+	bool has_pass = cJSON_HasObjectItem(json, "PASS");
+	
+	if (!has_unlock && !has_pass) {
+		log_error("Control topic: Neither UNLOCK nor PASS field found");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Handle PASS command (add password)
+	if (has_pass) {
+		cJSON *pass_item = cJSON_GetObjectItem(json, "PASS");
+		if (!cJSON_IsString(pass_item)) {
+			log_error("Control topic: PASS must be a string");
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		
+		const char *pass_str = pass_item->valuestring;
+		log_info("Control topic: PASS = %s", pass_str);
+		
+		// Parse PASS string: "021196,0,0" or "668899,1764141300000,1764141600000"
+		char password[7] = {0};
+		uint32_t valid_from = 0;
+		uint32_t valid_to = 0;
+		
+		// Parse password string
+		char *pass_copy = (char *)malloc(strlen(pass_str) + 1);
+		if (pass_copy == NULL) {
+			log_error("Control topic: Memory allocation failed");
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		strcpy(pass_copy, pass_str);
+		
+		// Parse password (first 6 digits)
+		char *token = strtok(pass_copy, ",");
+		if (token == NULL || strlen(token) != 6) {
+			log_error("Control topic: Invalid password format in PASS");
+			free(pass_copy);
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		strncpy(password, token, 6);
+		password[6] = '\0';
+		
+		// Parse valid_from
+		token = strtok(NULL, ",");
+		if (token != NULL) {
+			uint64_t valid_from_raw = strtoull(token, NULL, 10);
+			if (valid_from_raw > 2147483648ULL) {
+				valid_from = (uint32_t)(valid_from_raw / 1000);
+			} else {
+				valid_from = (uint32_t)valid_from_raw;
+			}
+		}
+		
+		// Parse valid_to
+		token = strtok(NULL, ",");
+		if (token != NULL) {
+			uint64_t valid_to_raw = strtoull(token, NULL, 10);
+			if (valid_to_raw > 2147483648ULL) {
+				valid_to = (uint32_t)(valid_to_raw / 1000);
+			} else {
+				valid_to = (uint32_t)valid_to_raw;
+			}
+		}
+		
+		free(pass_copy);
+		
+		log_info("Control topic: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
+		         password, valid_from, valid_to);
+		
+		// Parse KEYID if provided (optional)
+		uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Default: random
+		if (cJSON_HasObjectItem(json, "KEYID")) {
+			cJSON *keyid_item = cJSON_GetObjectItem(json, "KEYID");
+			if (cJSON_IsString(keyid_item)) {
+				key_id = (uint32_t)strtoul(keyid_item->valuestring, NULL, 10);
+				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			} else if (cJSON_IsNumber(keyid_item)) {
+				key_id = (uint32_t)keyid_item->valueint;
+				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			}
+		} else {
+			log_info("Control topic: KEYID not provided, using random: 0x%08" PRIx32, key_id);
+		}
+		
+		// Check if already connected to target lock
+		bool is_connected_to_target = false;
+		uint8_t connected_mac[6] = {0};
+		
+		if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
+			if (BLE_LockClient_getConnectedMac(connected_mac)) {
+				if (memcmp(connected_mac, mac, 6) == 0) {
+					is_connected_to_target = true;
+					log_info("Control topic: Already connected to target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+					         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+				}
+			}
+		}
+		
+		// If connected and has session_key, send command immediately
+		if (is_connected_to_target && BLE_LockClient_hasSessionKey()) {
+			log_info("Control topic: Connected and has session_key, sending ADD_PASSWORD command immediately...");
+			
+			// Save to pending command FIRST so response callback can publish the result
+			memcpy(pending_lock_command.mac, mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
+			strncpy(pending_lock_command.params.password.password, password, 6);
+			pending_lock_command.params.password.password[6] = '\0';
+			pending_lock_command.params.password.valid_from = valid_from;
+			pending_lock_command.params.password.valid_to = valid_to;
+			pending_lock_command.params.password.key_id = key_id;
+			pending_lock_command.is_valid = true;
+			
+			// Convert timestamps to device time format
+			uint32_t valid_from_device = (valid_from > 0) ? 
+				BLE_LockClient_convertTimestamp(valid_from) : 0;
+			uint32_t valid_to_device = (valid_to > 0) ? 
+				BLE_LockClient_convertTimestamp(valid_to) : 0;
+			
+			esp_err_t ret = BLE_LockClient_cmdAddPassword(
+				key_id, KEY_PERM_ADMIN, 1, 0,  // key_id, permission, enable, duress
+				valid_from_device, valid_to_device, 
+				password, 6
+			);
+			
+			if (ret != ESP_OK) {
+				log_error("Control topic: Failed to send add password command: %s", esp_err_to_name(ret));
+				// Keep pending command for retry
+			} else {
+				log_info("Control topic: *** ADD_PASSWORD command (0x0D) sent successfully to connected lock ***");
+				log_info("Control topic: Pending command saved - response callback will publish result");
+			}
+		} else {
+			// Not connected or no session_key - need to scan and connect first
+			log_info("Control topic: Need to connect to lock first, then add password");
+			
+			// Prepare password command parameters
+			lock_password_params_t pass_params = {
+				.password = {0},
+				.valid_from = valid_from,
+				.valid_to = valid_to,
+				.key_id = key_id
+			};
+			strncpy(pass_params.password, password, 6);
+			pass_params.password[6] = '\0';
+			
+			// Check if already processing same MAC
+			if (is_already_processing_same_mac(mac)) {
+				log_info("Control topic: Already processing same MAC, updating pending command...");
+				
+				// Update pending command
+				memcpy(pending_lock_command.mac, mac, 6);
+				memcpy(pending_lock_command.secret_key, secret_key, 16);
+				pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
+				strncpy(pending_lock_command.params.password.password, password, 6);
+				pending_lock_command.params.password.password[6] = '\0';
+				pending_lock_command.params.password.valid_from = valid_from;
+				pending_lock_command.params.password.valid_to = valid_to;
+				pending_lock_command.params.password.key_id = key_id;
+				pending_lock_command.is_valid = true;
+				
+				log_info("Control topic: Pending command updated - will add password after connection");
+			} else {
+				// Start scanning for the target lock
+				esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_ADD_PASSWORD, &pass_params);
+				if (scan_ret != ESP_OK) {
+					log_error("Control topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
+					pending_lock_command.is_valid = false;
+				} else {
+					log_info("Control topic: Will add password after connection");
+				}
+			}
+		}
+		
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Handle UNLOCK command (if PASS not present)
+	if (!has_unlock) {
 		log_error("Control topic: UNLOCK field not found");
 		cJSON_Delete(json);
 		cJSON_Delete(outer_json);
@@ -1723,28 +2037,8 @@ void PROTO_processControlTopic(char *data)
 	
 	log_info("Control topic: UNLOCK = %d (%s)", unlock_action, unlock_action == 1 ? "OPEN" : "CLOSE");
 	
-	if (unlock_action != 1) {
-		log_info("Control topic: UNLOCK=0, lock command (close lock)");
-		
-		// Publish lock status = "lock" when receiving UNLOCK=0
-		// Format MAC address as string without colons: A4C138D5CCD3
-		char mac_str[13] = {0};
-		sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
-		        mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-		
-		// Get current timestamp in milliseconds
-		time_t now;
-		time(&now);
-		uint64_t timestamp_ms = (uint64_t)now * 1000;  // Convert to milliseconds
-		
-		// Publish lock status
-		MQTT_PublishLockStatus("lock", mac_str, timestamp_ms);
-		log_info("Control topic: Lock status published: lock, MAC=%s, timestamp=%llu", mac_str, timestamp_ms);
-		
-		cJSON_Delete(json);
-		cJSON_Delete(outer_json);
-		return;
-	}
+	// Note: If UNLOCK=0, we will still connect to the lock but won't send unlock command
+	// This allows the system to connect to different locks flexibly based on MQTT data
 	
 	// ========================================================================
 	// STEP 1: Check if we're already connected to the target lock
@@ -1763,7 +2057,7 @@ void PROTO_processControlTopic(char *data)
 	}
 	
 	// ========================================================================
-	// STEP 2: If connected to target lock, send command directly
+	// STEP 2: If connected to target lock, handle command based on UNLOCK value
 	// ========================================================================
 	if (is_connected_to_target) {
 		// Update comm_key in case it changed
@@ -1774,43 +2068,66 @@ void PROTO_processControlTopic(char *data)
 			log_info("Control topic: comm_key updated successfully");
 		}
 		
-		// Check if we have session_key (from previous CMD_CONNECT)
-		if (BLE_LockClient_hasSessionKey()) {
-			// Have session_key, can send unlock immediately
-			log_info("Control topic: Has session_key, sending unlock (0x06) command directly...");
-			ret = BLE_LockClient_cmdUnlock();
-			if (ret != ESP_OK) {
-				log_error("Control topic: Failed to send unlock command: %s", esp_err_to_name(ret));
-				// Save to pending for retry
-				memcpy(pending_lock_command.mac, mac, 6);
-				memcpy(pending_lock_command.secret_key, secret_key, 16);
-				pending_lock_command.command_type = LOCK_CMD_UNLOCK;
-				pending_lock_command.params.unlock.unlock_action = unlock_action;
-				pending_lock_command.is_valid = true;
+		// Only send unlock command if UNLOCK=1
+		if (unlock_action == 1) {
+			// Check if we have session_key (from previous CMD_CONNECT)
+			if (BLE_LockClient_hasSessionKey()) {
+				// Have session_key, can send unlock immediately
+				log_info("Control topic: Has session_key, sending unlock (0x06) command directly...");
+				ret = BLE_LockClient_cmdUnlock();
+				if (ret != ESP_OK) {
+					log_error("Control topic: Failed to send unlock command: %s", esp_err_to_name(ret));
+					// Save to pending for retry
+					memcpy(pending_lock_command.mac, mac, 6);
+					memcpy(pending_lock_command.secret_key, secret_key, 16);
+					pending_lock_command.command_type = LOCK_CMD_UNLOCK;
+					pending_lock_command.params.unlock.unlock_action = unlock_action;
+					pending_lock_command.is_valid = true;
+				} else {
+					log_info("Control topic: *** UNLOCK command (0x06) sent successfully to connected lock ***");
+				}
 			} else {
-				log_info("Control topic: *** UNLOCK command (0x06) sent successfully to connected lock ***");
+				// No session_key, need to send CMD_CONNECT first
+				log_info("Control topic: No session_key, need to send CMD_CONNECT first, then unlock");
+				// Save command to pending for execution after CMD_CONNECT
+	memcpy(pending_lock_command.mac, mac, 6);
+	memcpy(pending_lock_command.secret_key, secret_key, 16);
+	pending_lock_command.command_type = LOCK_CMD_UNLOCK;
+	pending_lock_command.params.unlock.unlock_action = unlock_action;
+	pending_lock_command.is_valid = true;
+	
+				// Send CMD_CONNECT to get session_key
+				time_t now;
+				time(&now);
+				uint32_t current_time = (now > 0) ? (uint32_t)now : 0;
+				ret = BLE_LockClient_cmdConnect(current_time);
+				if (ret != ESP_OK) {
+					log_error("Control topic: Failed to send CMD_CONNECT: %s", esp_err_to_name(ret));
+					pending_lock_command.is_valid = false;
+				} else {
+					log_info("Control topic: CMD_CONNECT sent, will unlock after receiving session_key");
+				}
 			}
 		} else {
-			// No session_key, need to send CMD_CONNECT first
-			log_info("Control topic: No session_key, need to send CMD_CONNECT first, then unlock");
-			// Save command to pending for execution after CMD_CONNECT
-			memcpy(pending_lock_command.mac, mac, 6);
-			memcpy(pending_lock_command.secret_key, secret_key, 16);
-			pending_lock_command.command_type = LOCK_CMD_UNLOCK;
-			pending_lock_command.params.unlock.unlock_action = unlock_action;
-			pending_lock_command.is_valid = true;
+			// UNLOCK=0: Publish lock status = "lock" (close lock)
+			log_info("Control topic: UNLOCK=0, lock command (close lock)");
 			
-			// Send CMD_CONNECT to get session_key
+			// Format MAC address as string without colons: A4C138D5CCD3
+			char mac_str[13] = {0};
+			sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	
+			// Get current timestamp in milliseconds
 			time_t now;
 			time(&now);
-			uint32_t current_time = (now > 0) ? (uint32_t)now : 0;
-			ret = BLE_LockClient_cmdConnect(current_time);
-			if (ret != ESP_OK) {
-				log_error("Control topic: Failed to send CMD_CONNECT: %s", esp_err_to_name(ret));
-				pending_lock_command.is_valid = false;
-			} else {
-				log_info("Control topic: CMD_CONNECT sent, will unlock after receiving session_key");
-			}
+			uint64_t timestamp_ms = (uint64_t)now * 1000;  // Convert to milliseconds
+			
+			// Publish lock status
+			MQTT_PublishLockStatus("lock", mac_str, timestamp_ms);
+			log_info("Control topic: Lock status published: lock, MAC=%s, timestamp=%llu", mac_str, timestamp_ms);
+			
+			// Clear any pending command since we don't need to do anything
+			pending_lock_command.is_valid = false;
 		}
 		
 		cJSON_Delete(json);
@@ -1824,21 +2141,50 @@ void PROTO_processControlTopic(char *data)
 	log_info("Control topic: Need to connect to target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
 	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	
-	// If connected to a different lock, disconnect first
-	if (need_to_switch_lock(mac)) {
-		disconnect_current_lock();
+	// Check if we're already processing the same MAC (scanning or connecting)
+	if (is_already_processing_same_mac(mac)) {
+		log_info("Control topic: Already processing same MAC, updating pending command...");
+		
+		// Update pending command with new parameters
+		memcpy(pending_lock_command.mac, mac, 6);
+		memcpy(pending_lock_command.secret_key, secret_key, 16);
+		pending_lock_command.command_type = LOCK_CMD_UNLOCK;
+		pending_lock_command.params.unlock.unlock_action = unlock_action;
+		pending_lock_command.is_valid = true;
+		
+		if (unlock_action == 1) {
+			log_info("Control topic: Pending command updated - will send unlock after connection");
+	} else {
+			log_info("Control topic: Pending command updated - will connect but not unlock (UNLOCK=0)");
+		}
+		
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
 	}
 	
+	// Note: Disconnect was already handled at the beginning if needed
 	// Prepare unlock command parameters
+	// Note: We save unlock_action even if it's 0, so we know not to send unlock command after connection
 	lock_unlock_params_t unlock_params = {
 		.unlock_action = unlock_action
 	};
 	
 	// Start scanning for the target lock
+	// This will connect to the lock, and after CMD_CONNECT succeeds,
+	// PROTO_executePendingLockCommand() will check unlock_action:
+	// - If unlock_action=1: send unlock command
+	// - If unlock_action=0: do nothing (just connected, no command sent)
 	esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_UNLOCK, &unlock_params);
 	if (scan_ret != ESP_OK) {
 		log_error("Control topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
 		pending_lock_command.is_valid = false;
+	} else {
+		if (unlock_action == 1) {
+			log_info("Control topic: Will send unlock command after connection");
+		} else {
+			log_info("Control topic: Will connect to lock but not send unlock command (UNLOCK=0)");
+		}
 	}
 	
 	cJSON_Delete(json);
@@ -1915,6 +2261,15 @@ void PROTO_processConfigTopic(char *data)
 	log_info("Config topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
 	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	
+	// ========================================================================
+	// IMMEDIATE ACTION: Disconnect from current lock if it's a different MAC
+	// This ensures we disconnect immediately when switching to a new lock
+	// ========================================================================
+	if (need_to_switch_lock(mac)) {
+		log_info("Config topic: Different lock detected, disconnecting from current lock immediately...");
+		disconnect_current_lock();
+	}
+	
 	// Parse SECRET_KEY
 	uint8_t secret_key[16] = {0};
 	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
@@ -1947,11 +2302,6 @@ void PROTO_processConfigTopic(char *data)
 		return;
 	}
 	log_info("Config topic: comm_key set successfully");
-	
-	// Check if we need to switch to a different lock
-	if (need_to_switch_lock(mac)) {
-		disconnect_current_lock();
-	}
 	
 	// Handle PASS command
 	if (cJSON_HasObjectItem(json, "PASS")) {
@@ -2020,16 +2370,50 @@ void PROTO_processConfigTopic(char *data)
 		log_info("Config topic: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
 		         password, valid_from, valid_to);
 		
-		// Check if we need to switch to a different lock
-		if (need_to_switch_lock(mac)) {
-			disconnect_current_lock();
+		// Parse KEYID if provided (optional)
+		uint32_t key_id = 0;  // 0 = not provided, will use random in execute function
+		if (cJSON_HasObjectItem(json, "KEYID")) {
+			cJSON *keyid_item = cJSON_GetObjectItem(json, "KEYID");
+			if (cJSON_IsString(keyid_item)) {
+				key_id = (uint32_t)strtoul(keyid_item->valuestring, NULL, 10);
+				log_info("Config topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			} else if (cJSON_IsNumber(keyid_item)) {
+				key_id = (uint32_t)keyid_item->valueint;
+				log_info("Config topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+			}
+		} else {
+			log_info("Config topic: KEYID not provided, will use random");
 		}
 		
+		// Check if we're already processing the same MAC
+		if (is_already_processing_same_mac(mac)) {
+			log_info("Config topic: Already processing same MAC, updating pending command...");
+			
+			// Update pending command with new parameters
+			memcpy(pending_lock_command.mac, mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
+			strncpy(pending_lock_command.params.password.password, password, 6);
+			pending_lock_command.params.password.password[6] = '\0';
+			pending_lock_command.params.password.valid_from = valid_from;
+			pending_lock_command.params.password.valid_to = valid_to;
+			pending_lock_command.params.password.key_id = key_id;
+			pending_lock_command.is_valid = true;
+		
+			log_info("Config topic: Pending command updated - will add password after connection");
+			
+			cJSON_Delete(json);
+			cJSON_Delete(outer_json);
+			return;
+		}
+		
+		// Note: Disconnect was already handled at the beginning if needed
 		// Prepare password command parameters
 		lock_password_params_t pass_params = {
 			.password = {0},
 			.valid_from = valid_from,
-			.valid_to = valid_to
+			.valid_to = valid_to,
+			.key_id = key_id
 		};
 		strncpy(pass_params.password, password, 6);
 		pass_params.password[6] = '\0';
@@ -2060,11 +2444,25 @@ void PROTO_processConfigTopic(char *data)
 		log_info("Config topic: CARD = %d (%s)", card_action, card_action == 1 ? "ADD" : "DELETE");
 		
 		if (card_action == 1) {
-			// Check if we need to switch to a different lock
-			if (need_to_switch_lock(mac)) {
-				disconnect_current_lock();
+			// Check if we're already processing the same MAC
+			if (is_already_processing_same_mac(mac)) {
+				log_info("Config topic: Already processing same MAC, updating pending command...");
+				
+				// Update pending command with new parameters
+			memcpy(pending_lock_command.mac, mac, 6);
+			memcpy(pending_lock_command.secret_key, secret_key, 16);
+			pending_lock_command.command_type = LOCK_CMD_ADD_CARD;
+			pending_lock_command.params.card.card_action = card_action;
+			pending_lock_command.is_valid = true;
+			
+				log_info("Config topic: Pending command updated - will add card after connection");
+				
+				cJSON_Delete(json);
+				cJSON_Delete(outer_json);
+				return;
 			}
 			
+			// Note: Disconnect was already handled at the beginning if needed
 			// Prepare card command parameters
 			lock_card_params_t card_params = {
 				.card_action = card_action

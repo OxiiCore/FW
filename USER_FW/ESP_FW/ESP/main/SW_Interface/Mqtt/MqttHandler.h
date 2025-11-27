@@ -80,6 +80,8 @@ void MQTT_PublishIrNonAcSaveLocal(char* model, char* protocol, int8_t state);
 void MQTT_PublishAllIrLocalSetting(char* data);
 void MQTT_PublishStateUpdateFirmware(char* data);
 void MQTT_PublishLockStatus(const char* status, const char* seriNumber, uint64_t timestamp);
+void MQTT_PublishLockControlAddPass(const char* seriNumber, uint32_t key_id, const char* password, 
+                                     uint8_t permission, bool enabled, uint32_t valid_from, uint32_t valid_to);
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishOtherLog(char* log);
 void MQTT_PublishDataIR(char* data, char* property);
