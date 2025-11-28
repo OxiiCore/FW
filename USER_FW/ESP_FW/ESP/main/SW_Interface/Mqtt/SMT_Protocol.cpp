@@ -2063,7 +2063,10 @@ void PROTO_processControlTopic(char *data)
 		const char *pass_str = pass_item->valuestring;
 		log_info("Control topic: PASS = %s", pass_str);
 		
-		// Parse PASS string: "021196,0,0" or "668899,1764141300000,1764141600000"
+		// Parse PASS string: 
+		// - "021196,0,0" (permanent password, no time limit)
+		// - "021196,1764295983,1764299583" (temporary password with Unix timestamp in seconds)
+		// - "021196,1764141300000,1764141600000" (temporary password with Unix timestamp in milliseconds)
 		char password[7] = {0};
 		uint32_t valid_from = 0;
 		uint32_t valid_to = 0;
@@ -2090,32 +2093,50 @@ void PROTO_processControlTopic(char *data)
 		strncpy(password, token, 6);
 		password[6] = '\0';
 		
-		// Parse valid_from
+		// Parse valid_from timestamp
+		// If > 2147483648 (2^31), assume it's milliseconds and convert to seconds
+		// Otherwise, assume it's already in seconds (Unix timestamp)
 		token = strtok(NULL, ",");
-		if (token != NULL) {
+		if (token != NULL && strcmp(token, "0") != 0) {
 			uint64_t valid_from_raw = strtoull(token, NULL, 10);
 			if (valid_from_raw > 2147483648ULL) {
+				// Timestamp in milliseconds, convert to seconds
 				valid_from = (uint32_t)(valid_from_raw / 1000);
+				log_info("Control topic: ValidFrom parsed as milliseconds: %llu -> %" PRIu32 " seconds", 
+				         valid_from_raw, valid_from);
 			} else {
+				// Timestamp already in seconds (Unix timestamp)
 				valid_from = (uint32_t)valid_from_raw;
+				log_info("Control topic: ValidFrom parsed as seconds: %" PRIu32, valid_from);
 			}
 		}
 		
-		// Parse valid_to
+		// Parse valid_to timestamp
+		// If > 2147483648 (2^31), assume it's milliseconds and convert to seconds
+		// Otherwise, assume it's already in seconds (Unix timestamp)
 		token = strtok(NULL, ",");
-		if (token != NULL) {
+		if (token != NULL && strcmp(token, "0") != 0) {
 			uint64_t valid_to_raw = strtoull(token, NULL, 10);
 			if (valid_to_raw > 2147483648ULL) {
+				// Timestamp in milliseconds, convert to seconds
 				valid_to = (uint32_t)(valid_to_raw / 1000);
+				log_info("Control topic: ValidTo parsed as milliseconds: %llu -> %" PRIu32 " seconds", 
+				         valid_to_raw, valid_to);
 			} else {
+				// Timestamp already in seconds (Unix timestamp)
 				valid_to = (uint32_t)valid_to_raw;
+				log_info("Control topic: ValidTo parsed as seconds: %" PRIu32, valid_to);
 			}
 		}
 		
 		free(pass_copy);
 		
-		log_info("Control topic: Password=%s, ValidFrom=%" PRIu32 ", ValidTo=%" PRIu32, 
-		         password, valid_from, valid_to);
+		if (valid_from > 0 || valid_to > 0) {
+			log_info("Control topic: Password=%s (TEMPORARY), ValidFrom=%" PRIu32 " (Unix timestamp), ValidTo=%" PRIu32 " (Unix timestamp)", 
+			         password, valid_from, valid_to);
+		} else {
+			log_info("Control topic: Password=%s (PERMANENT), ValidFrom=0 (unlimited), ValidTo=0 (unlimited)", password);
+		}
 		
 		// Parse KEYID if provided (optional)
 		uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Default: random
