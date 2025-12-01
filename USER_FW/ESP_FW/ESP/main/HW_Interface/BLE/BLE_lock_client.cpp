@@ -1416,22 +1416,6 @@ esp_err_t BLE_LockClient_cmdConnect(uint32_t timestamp)
     return send_command(CMD_CONNECT, params, 4);
 }
 
-esp_err_t BLE_LockClient_cmdHeartbeat(void)
-{
-    return send_command(CMD_HEARTBEAT, NULL, 0);
-}
-
-esp_err_t BLE_LockClient_cmdSyncTime(uint32_t timestamp)
-{
-    // Convert timestamp: TRỪ đi TIME_EPOCH_BASE khi gửi đến khóa
-    uint32_t converted_time = BLE_LockClient_convertTimestamp(timestamp);
-    uint8_t params[4];
-    params[0] = (converted_time >> 24) & 0xFF;
-    params[1] = (converted_time >> 16) & 0xFF;
-    params[2] = (converted_time >> 8) & 0xFF;
-    params[3] = converted_time & 0xFF;
-    return send_command(CMD_SYNC_TIME, params, 4);
-}
 
 esp_err_t BLE_LockClient_cmdUnlock(void)
 {
@@ -1439,30 +1423,6 @@ esp_err_t BLE_LockClient_cmdUnlock(void)
     return send_command(CMD_UNLOCK, NULL, 0);
 }
 
-esp_err_t BLE_LockClient_cmdSetMotorParams(uint16_t forward_time, uint16_t reverse_time,
-                                            uint16_t auto_close_delay, uint8_t direction)
-{
-    uint8_t params[7];
-    params[0] = (forward_time >> 8) & 0xFF;
-    params[1] = forward_time & 0xFF;
-    params[2] = (reverse_time >> 8) & 0xFF;
-    params[3] = reverse_time & 0xFF;
-    params[4] = (auto_close_delay >> 8) & 0xFF;
-    params[5] = auto_close_delay & 0xFF;
-    params[6] = direction;
-    return send_command(CMD_SET_MOTOR_PARAMS, params, 7);
-}
-
-esp_err_t BLE_LockClient_cmdSetVolumeLang(uint8_t volume, uint8_t language)
-{
-    uint8_t params[2] = {volume, language};
-    return send_command(CMD_SET_VOLUME_LANG, params, 2);
-}
-
-esp_err_t BLE_LockClient_cmdReadVolume(void)
-{
-    return send_command(CMD_READ_VOLUME, NULL, 0);
-}
 
 esp_err_t BLE_LockClient_setCommKey(uint8_t *comm_key, bool is_activated)
 {

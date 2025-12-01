@@ -201,18 +201,6 @@ void BLE_LockClient_setStateCallback(ble_lock_state_cb_t callback);
  */
 esp_err_t BLE_LockClient_cmdConnect(uint32_t timestamp);
 
-/**
- * @brief Lệnh: Gửi nhịp tim (0x02)
- * @return ESP_OK nếu gửi thành công
- */
-esp_err_t BLE_LockClient_cmdHeartbeat(void);
-
-/**
- * @brief Lệnh: Đồng bộ thời gian (0x03)
- * @param timestamp Thời gian hiện tại (Unix timestamp, đã trừ TIME_EPOCH_BASE)
- * @return ESP_OK nếu gửi thành công
- */
-esp_err_t BLE_LockClient_cmdSyncTime(uint32_t timestamp);
 
 /**
  * @brief Lệnh: Mở/Đóng khóa (0x06)
@@ -220,30 +208,6 @@ esp_err_t BLE_LockClient_cmdSyncTime(uint32_t timestamp);
  */
 esp_err_t BLE_LockClient_cmdUnlock(void);
 
-/**
- * @brief Lệnh: Thiết lập tham số mô tơ (0x07)
- * @param forward_time Thời gian quay thuận (ms)
- * @param reverse_time Thời gian quay ngược (ms)
- * @param auto_close_delay Độ trễ đóng khóa tự động (ms, 0 = tắt)
- * @param direction Hướng quay (0 = thuận, 1 = ngược)
- * @return ESP_OK nếu gửi thành công
- */
-esp_err_t BLE_LockClient_cmdSetMotorParams(uint16_t forward_time, uint16_t reverse_time, 
-                                            uint16_t auto_close_delay, uint8_t direction);
-
-/**
- * @brief Lệnh: Thiết lập âm lượng và ngôn ngữ (0x09)
- * @param volume Âm lượng (0=tắt, 1=nhẹ, 2=to)
- * @param language Ngôn ngữ (0=Tiếng Trung, 1=Tiếng Anh)
- * @return ESP_OK nếu gửi thành công
- */
-esp_err_t BLE_LockClient_cmdSetVolumeLang(uint8_t volume, uint8_t language);
-
-/**
- * @brief Lệnh: Đọc thiết lập âm lượng (0x0A)
- * @return ESP_OK nếu gửi thành công
- */
-esp_err_t BLE_LockClient_cmdReadVolume(void);
 
 /**
  * @brief Thiết lập communication key và trạng thái activated

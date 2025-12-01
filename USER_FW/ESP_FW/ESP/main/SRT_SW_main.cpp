@@ -169,9 +169,6 @@ static void send_unlock_command_task(void *pvParameters)
         log_error("Failed to send unlock command: %s", esp_err_to_name(ret));
     } else {
         log_info("Unlock command (0x06) sent successfully, waiting for response...");
-        
-        // Đợi response (theo tài liệu, lệnh 0x06 có phản hồi)
-        // Timeout 10 giây để đảm bảo không miss response
         vTaskDelay(10000 / portTICK_PERIOD_MS);
         log_info("Unlock command: Process completed");
     }
@@ -181,122 +178,6 @@ static void send_unlock_command_task(void *pvParameters)
 }
 
 // Task để gửi lệnh add key (tạo mật khẩu) sau khi có session_key
-static void send_add_key_command_task(void *pvParameters)
-{
-    vTaskDelay(3000 / portTICK_PERIOD_MS);
-    
-    // Kiểm tra xem đã kết nối chưa
-    if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
-        log_error("Lock not connected, cannot send add key command");
-        vTaskDelete(NULL);
-        return;
-    }
-    
-    uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Key ID random lớn (bit 31 = 1)
-    uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
-    uint8_t enable_status = 1;  // 1=Enabled
-    uint8_t duress_flag = 0;  // 0=normal
-    uint32_t valid_from = 0;  // 0 = không giới hạn (mật khẩu thường)
-    uint32_t valid_to = 0;  // 0 = không giới hạn (mật khẩu thường)
-    const char *password = "111212";  // Mật khẩu 6 chữ số
-    uint8_t password_len = 6;
-    
-    log_info("Sending add password command (0x0D) - same as app - will use session_key for encryption...");
-    log_info("Password: %s, KeyID: 0x%08" PRIx32, password, key_id);
-    
-    // Dùng CMD 0x0D (CMD_ADD_PASSWORD) giống app thay vì CMD 0x1E
-    esp_err_t ret = BLE_LockClient_cmdAddPassword(
-        key_id, key_permission, enable_status, duress_flag,
-        valid_from, valid_to, password, password_len
-    );
-    
-    if (ret != ESP_OK) {
-        log_error("Failed to send add key command: %s", esp_err_to_name(ret));
-    } else {
-        log_info("Add password command (0x0D) sent successfully, waiting for response...");
-        vTaskDelay(10000 / portTICK_PERIOD_MS);
-        log_info("Add key command: Process completed");
-    }
-    vTaskDelete(NULL);
-}
-
-
-// Task để gửi lệnh thêm khóa cục bộ (thẻ/vân tay) - CMD 0x0E
-static void send_add_local_key_task(void *pvParameters)
-{
-    vTaskDelay(2000 / portTICK_PERIOD_MS); 
-    
-    // Kiểm tra connection
-    if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
-        log_error("Cannot send add local key: not connected");
-        vTaskDelete(NULL);
-        return;
-    }
-    
-    uint32_t key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);  // Key ID random lớn (bit 31 = 1)
-    uint8_t key_permission = KEY_PERM_ADMIN;  // 0=Admin
-    uint8_t enable_status = 1;  // 1=Enabled
-    uint8_t duress_flag = 0;  // 0=normal
-    uint32_t valid_from = 0;
-    uint32_t valid_to = 0;
-    uint8_t key_type = KEY_TYPE_CARD;  // 2 = Card (thử với Card nếu Fingerprint không được hỗ trợ)
-    
-    log_info("Sending add local key command (0x0E) - Add Local Key:");
-    log_info("  KeyID: 0x%08" PRIx32, key_id);
-    log_info("  KeyType: %d (2=Card, 3=Fingerprint)", key_type);
-    log_info("  Permission: %d (0=Admin, 1=User)", key_permission);
-    log_info("  EnableStatus: %d (0=Disabled, 1=Enabled)", enable_status);
-    log_info("  ValidFrom: 0 (unlimited), ValidTo: 0 (unlimited)");
-    log_info("  Note: After this command, lock will send notify CMD 0x8F (progress) and 0x93 (result)");
-    
-    esp_err_t ret = BLE_LockClient_cmdAddLocalKey(
-        key_id, key_permission, enable_status, duress_flag,
-        valid_from, valid_to, key_type
-    );
-    
-    if (ret != ESP_OK) {
-        log_error("Failed to send add local key command: %s", esp_err_to_name(ret));
-    } else {
-        log_info("Add local key command (0x0E) sent successfully");
-        log_info("Waiting for enroll progress (CMD 0x8F) and result (CMD 0x93)...");
-        vTaskDelay(30000 / portTICK_PERIOD_MS);  // 30 giây để enroll vân tay
-    }
-    vTaskDelete(NULL);
-}
-
-// Task để gửi lệnh thiết lập âm lượng và ngôn ngữ
-static void send_set_volume_lang_task(void *pvParameters)
-{
-    // Đợi một chút để đảm bảo connection ổn định
-    vTaskDelay(500 / portTICK_PERIOD_MS);
-    
-    // Thiết lập âm lượng và ngôn ngữ
-    // Volume: 0 = Tắt, 1 = Nhẹ, 2 = To
-    // Language: 0 = Tiếng Trung, 1 = Tiếng Anh
-    uint8_t volume = 2;    
-    uint8_t language = 1;  
-    
-    log_info("Setting volume=%d (2=To), language=%d (1=English)", volume, language);
-    esp_err_t ret = BLE_LockClient_cmdSetVolumeLang(volume, language);
-    if (ret != ESP_OK) {
-        log_error("Failed to set volume/lang: %s", esp_err_to_name(ret));
-    } else {
-        log_info("Volume/lang command (0x09) sent successfully");
-        
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-        
-        log_info("Reading volume/lang settings to verify...");
-        ret = BLE_LockClient_cmdReadVolume();
-        if (ret != ESP_OK) {
-            log_error("Failed to read volume/lang: %s", esp_err_to_name(ret));
-        } else {
-            log_info("Read volume/lang command sent, waiting for response...");
-            vTaskDelay(3000 / portTICK_PERIOD_MS);
-        }
-    }
-    vTaskDelete(NULL);
-}
-
 /*******************************************************************************
  * BLE Lock Client Callbacks
  ******************************************************************************/
@@ -377,11 +258,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                     // This will execute unlock/add_password/add_card commands immediately after CMD_CONNECT succeeds
                     // For activated locks: uses MAC + SECRET_KEY from MQTT, then sends unlock (0x06) right away
                     PROTO_executePendingLockCommand();
-                        // Gửi lệnh thiết lập âm lượng và ngôn ngữ
-                        // Tăng stack size lên 4096 để tránh stack overflow
-                        // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
-                        // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
-                        // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
                         // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
                         // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
             
@@ -643,9 +519,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                     log_info("LOCK: No alarms to report");
                     break;
                 }
-                
-                // Minimum size: 1 (alarm_count) + (Alarm ID 4 + Alarm Type 1 + Key ID 2 + Key Type 1 + Timestamp 4) * N
-                // But Key ID and Key Type are optional, so minimum is: 1 + (4 + 1 + 4) * N = 1 + 9 * N
                 uint16_t min_expected_size = 1 + (9 * alarm_count);
                 if (data_len < min_expected_size) {
                     log_error("LOCK: Alarm Report data too short: expected at least %d, got %d", min_expected_size, data_len);
@@ -672,8 +545,6 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 time(&now);
                 uint64_t timestamp_ms = (uint64_t)now * 1000;
                 
-                // Build JSON array for alarms (use heap allocation to avoid stack overflow)
-                // Format: [{"alarmId":X,"alarmType":X,"keyId":X,"keyType":X,"timestamp":X},...]
                 char *alarms_json = (char *)malloc(2048);
                 if (alarms_json == NULL) {
                     log_error("LOCK: Failed to allocate memory for alarms JSON");
@@ -908,23 +779,6 @@ static void lock_state_callback(ble_lock_state_t state)
 /*******************************************************************************
  * BLE Lock Heartbeat Task
  ******************************************************************************/
-static void lock_heartbeat_task(void *pvParameters)
-{
-    log_info("Lock heartbeat task started");
-    
-    while (1) {
-        vTaskDelay(30000 / portTICK_PERIOD_MS); // 30 giây
-        
-        if (lock_connected && BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
-            esp_err_t ret = BLE_LockClient_cmdHeartbeat();
-            if (ret == ESP_OK) {
-                log_debug("Heartbeat sent");
-            } else {
-                log_warning("Failed to send heartbeat: %s", esp_err_to_name(ret));
-            }
-        }
-    }
-}
 
 /*******************************************************************************
  * BLE Scan Result Callback
@@ -1835,7 +1689,6 @@ static void Application_Initialize()
         BLE_LockClient_setConnectCallback(lock_connect_callback);
         BLE_LockClient_setResponseCallback(lock_response_callback);
         BLE_LockClient_setStateCallback(lock_state_callback);
-        xTaskCreatePinnedToCore(lock_heartbeat_task, "lock_heartbeat", 4096, NULL, 3, NULL, CPU_CORE_0);
     } else {
         log_error("Failed to initialize BLE Lock Client: %s", esp_err_to_name(ret));
     }

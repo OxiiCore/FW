@@ -674,17 +674,6 @@ bool PROTO_getPendingLockMac(uint8_t* mac)
 	return true;
 }
 
-/*******************************************************************************
- * Save MAC address for publishing when disconnect
- * This allows publishing disconnect status even if lock_device.mac is cleared
- ******************************************************************************/
-void PROTO_saveLockMacForDisconnect(uint8_t* mac)
-{
-	// This function will be called from SRT_SW_main.cpp to save MAC
-	// We'll use a static variable in SRT_SW_main.cpp instead
-	// This is just a placeholder to match the interface
-	(void)mac;
-}
 
 static void execute_lock_command_task(void *pvParameters)
 {
