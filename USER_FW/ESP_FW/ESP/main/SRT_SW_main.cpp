@@ -37,6 +37,7 @@
 #include "cJSON.h"
 #include "et6034a.h"
 #include "tsm12.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -147,6 +148,7 @@ uint32_t intervalSendAliveMesh = 0;
 static bool lock_connecting = false;
 static bool lock_connected = false;
 static bool unlock_command_sent = false;  // Flag để đảm bảo chỉ gửi unlock command một lần
+static uint8_t last_connected_lock_mac[6] = {0};  // Lưu MAC của lock đã kết nối để publish khi disconnect
 
 /*******************************************************************************
  * BLE Lock Client Task Functions
@@ -311,15 +313,63 @@ static void lock_connect_callback(bool success, ble_lock_connect_response_t *res
     } else {
         lock_connected = false;
         log_error("*** LOCK CONNECTION FAILED ***");
+        
+        // Publish connection failure status
+        uint8_t lock_mac[6] = {0};
+        bool has_mac = false;
+        
+        // Try to get MAC from pending_lock_command
+        if (PROTO_getPendingLockMac(lock_mac)) {
+            has_mac = true;
+        } else {
+            // Try to get from BLE client (might still have MAC stored)
+            if (BLE_LockClient_getConnectedMac(lock_mac)) {
+                has_mac = true;
+            }
+        }
+        
+        if (has_mac) {
+            char mac_str[13] = {0};
+            sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                    lock_mac[0], lock_mac[1], lock_mac[2],
+                    lock_mac[3], lock_mac[4], lock_mac[5]);
+            MQTT_PublishLockConnection(mac_str, false);
+            log_info("LOCK: Published connection failure status: connected=0, MAC=%s", mac_str);
+        } else {
+            log_warning("LOCK: Could not get MAC address for publishing connection failure");
+        }
     }
 }
 
 static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *data, uint16_t data_len)
 {
+    // Log tất cả commands nhận được từ khóa để debug
+    log_info("LOCK: ========== Received command 0x%02X from lock ==========", command);
+    log_info("LOCK: Command: 0x%02X, Result: %d, Data length: %d bytes", command, result, data_len);
+    
+    if (data_len > 0) {
+        log_info("LOCK: Command 0x%02X raw data (first 32 bytes):", command);
+        esp_log_buffer_hex("LOCK", data, data_len > 32 ? 32 : data_len);
+    }
+    
     switch (command) {
         case CMD_CONNECT:
             if (result == ERR_SUCCESS || (result == 1 && data_len >= 21)) {
                 log_info("LOCK: CMD_CONNECT SUCCESS - Session key received");
+                
+                // Publish connection status
+                uint8_t lock_mac[6] = {0};
+                if (BLE_LockClient_getConnectedMac(lock_mac)) {
+                    char mac_str[13] = {0};
+                    sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                            lock_mac[0], lock_mac[1], lock_mac[2],
+                            lock_mac[3], lock_mac[4], lock_mac[5]);
+                    MQTT_PublishLockConnection(mac_str, true);
+                    log_info("LOCK: Published connection status: connected=1, MAC=%s", mac_str);
+                } else {
+                    log_warning("LOCK: Could not get MAC address for publishing connection status");
+                }
+                
                 if (!unlock_command_sent) {
                     unlock_command_sent = true;
                     
@@ -327,19 +377,45 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                     // This will execute unlock/add_password/add_card commands immediately after CMD_CONNECT succeeds
                     // For activated locks: uses MAC + SECRET_KEY from MQTT, then sends unlock (0x06) right away
                     PROTO_executePendingLockCommand();
-                    // Gửi lệnh thiết lập âm lượng và ngôn ngữ
-                    // Tăng stack size lên 4096 để tránh stack overflow
-                    // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
-                    // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
-                    // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
-                    // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
-                    // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
+                        // Gửi lệnh thiết lập âm lượng và ngôn ngữ
+                        // Tăng stack size lên 4096 để tránh stack overflow
+                        // xTaskCreate(send_set_volume_lang_task, "send_volume_lang", 4096, NULL, 5, NULL);                   
+                        // Gửi lệnh add key (tạo mật khẩu) sau khi nhận session_key từ CMD_CONNECT
+                        // xTaskCreate(send_add_key_command_task, "send_add_key", 4096, NULL, 5, NULL);
+                        // xTaskCreate(send_unlock_command_task, "send_unlock_key", 4096, NULL, 5, NULL);
+                        // xTaskCreate(send_add_local_key_task, "send_add_local_key", 4096, NULL, 5, NULL);
             
                 } else {
                     log_warning("    Commands already sent, skipping duplicate request");
                 }
             } else {
                 log_error("LOCK: CMD_CONNECT FAILED (error %d)", result);
+                
+                // Publish connection failure status
+                // Try to get MAC from pending_lock_command or from lock device
+                uint8_t lock_mac[6] = {0};
+                bool has_mac = false;
+                
+                // First try to get from connected lock (might still be in connecting state)
+                if (BLE_LockClient_getConnectedMac(lock_mac)) {
+                    has_mac = true;
+                } else {
+                    // Try to get from pending_lock_command
+                    if (PROTO_getPendingLockMac(lock_mac)) {
+                        has_mac = true;
+                    }
+                }
+                
+                if (has_mac) {
+                    char mac_str[13] = {0};
+                    sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                            lock_mac[0], lock_mac[1], lock_mac[2],
+                            lock_mac[3], lock_mac[4], lock_mac[5]);
+                    MQTT_PublishLockConnection(mac_str, false);
+                    log_info("LOCK: Published connection status: connected=0, MAC=%s", mac_str);
+                } else {
+                    log_warning("LOCK: Could not get MAC address for publishing connection failure");
+                }
             }
             break;
             
@@ -418,26 +494,34 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         MQTT_PublishLockControlAddPass(mac_str, lock_name, key_id, password, 
                                                        KEY_PERM_ADMIN, true, valid_from, valid_to, true);
                         log_info("LOCK: Published ADD_PASS success (success=1) to lock_control topic");
-                    } else {
+                } else {
                         if (!has_mac) {
                             log_error("LOCK: Could not get MAC address for publishing");
                         }
                         if (!has_pending_info) {
                             log_error("LOCK: Could not get password info for publishing");
-                        }
                     }
-                } else {
+                }
+            } else {
                     // FAILURE: Publish with success=0
                     log_error("LOCK: CMD_ADD_PASSWORD FAILED (error %d)", result);
                     
                     uint32_t key_id = pending_key_id;
+                    
+                    // Validate key_id - if it's invalid (0x7FFFFFFF or 0xFFFFFFFF), log warning
+                    if (key_id == 0x7FFFFFFF || key_id == 0xFFFFFFFF || key_id == 0) {
+                        log_warning("LOCK: Invalid key_id detected: 0x%08" PRIx32 " (%" PRIu32 "), this may indicate a parsing error", key_id, key_id);
+                        log_warning("LOCK: pending_key_id from PROTO_getPendingPasswordInfo: 0x%08" PRIx32, pending_key_id);
+                    }
+                    
+                    log_info("LOCK: Using key_id from pending command: 0x%08" PRIx32 " (%" PRIu32 ") for failure response", key_id, key_id);
                     
                     if (has_mac && has_pending_info) {
                         // Publish failure response
                         MQTT_PublishLockControlAddPass(mac_str, lock_name, key_id, password, 
                                                        KEY_PERM_ADMIN, false, valid_from, valid_to, false);
                         log_info("LOCK: Published ADD_PASS failure (success=0) to lock_control topic");
-                    } else {
+                } else {
                         if (!has_mac) {
                             log_error("LOCK: Could not get MAC address for publishing failure");
                         }
@@ -456,14 +540,14 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             
         case CMD_ADD_KEY:
             if (result == ERR_SUCCESS && data_len >= 5) {
-                uint32_t key_id;
-                if (data_len >= 6) {
-                    key_id = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
-                } else {
-                    key_id = (data[1] << 24) | (data[2] << 16) | (data[3] << 8) | data[4];
+                    uint32_t key_id;
+                    if (data_len >= 6) {
+                        key_id = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
+                    } else {
+                        key_id = (data[1] << 24) | (data[2] << 16) | (data[3] << 8) | data[4];
                 }
                 log_info("LOCK: CMD_ADD_KEY SUCCESS - KeyID=0x%08" PRIx32, key_id);
-            } else {
+                } else {
                 log_error("LOCK: CMD_ADD_KEY FAILED (error %d)", result);
             }
             break;
@@ -494,8 +578,8 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 char lock_name[33] = {0};
                 
                 bool has_pending_info = PROTO_getPendingDeletePasswordInfo(&key_id, &key_type, lock_name);
-                
-                if (result == ERR_SUCCESS) {
+            
+            if (result == ERR_SUCCESS) {
                     // SUCCESS: Publish with success=1
                     log_info("LOCK: CMD_DELETE_KEY SUCCESS - KeyID=0x%08" PRIx32, key_id);
                     
@@ -503,7 +587,7 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         // Publish success response
                         MQTT_PublishLockControlDelPass(mac_str, lock_name, key_id, key_type, true);
                         log_info("LOCK: Published DEL_PASS success (success=1) to lock_control topic");
-                    } else {
+            } else {
                         if (!has_mac) {
                             log_error("LOCK: Could not get MAC address for publishing");
                         }
@@ -519,7 +603,7 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         // Publish failure response
                         MQTT_PublishLockControlDelPass(mac_str, lock_name, key_id, key_type, false);
                         log_info("LOCK: Published DEL_PASS failure (success=0) to lock_control topic");
-                    } else {
+            } else {
                         if (!has_mac) {
                             log_error("LOCK: Could not get MAC address for publishing failure");
                         }
@@ -536,12 +620,177 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
             }
             break;
             
+        case 0x85:
+            // Alarm Report - Báo cáo cảnh báo
+            {
+                log_info("LOCK: ========== ALARM REPORT (0x85) RECEIVED ==========");
+                log_info("LOCK: Raw data length: %d bytes", data_len);
+                
+            if (data_len > 0) {
+                    log_info("LOCK: Raw alarm data from lock (first 64 bytes):");
+                    esp_log_buffer_hex("LOCK", data, data_len > 64 ? 64 : data_len);
+                }
+                
+                if (data_len < 1) {
+                    log_error("LOCK: Alarm Report data too short: %d", data_len);
+            break;
+                }
+                
+                uint8_t alarm_count = data[0];
+                log_info("LOCK: ========== Alarm Report - Alarm count: %d ==========", alarm_count);
+                
+                if (alarm_count == 0) {
+                    log_info("LOCK: No alarms to report");
+                    break;
+                }
+                
+                // Minimum size: 1 (alarm_count) + (Alarm ID 4 + Alarm Type 1 + Key ID 2 + Key Type 1 + Timestamp 4) * N
+                // But Key ID and Key Type are optional, so minimum is: 1 + (4 + 1 + 4) * N = 1 + 9 * N
+                uint16_t min_expected_size = 1 + (9 * alarm_count);
+                if (data_len < min_expected_size) {
+                    log_error("LOCK: Alarm Report data too short: expected at least %d, got %d", min_expected_size, data_len);
+            break;
+                }
+                
+                // Get MAC address
+                uint8_t lock_mac[6] = {0};
+                if (!BLE_LockClient_getConnectedMac(lock_mac)) {
+                    log_error("LOCK: Could not get MAC address for alarm report");
+                    break;
+                }
+                
+                char mac_str[13] = {0};
+                sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                        lock_mac[0], lock_mac[1], lock_mac[2],
+                        lock_mac[3], lock_mac[4], lock_mac[5]);
+                
+                // Get battery level (default 100 if not available)
+                uint8_t battery = 100;
+                
+                // Get current timestamp
+                time_t now;
+                time(&now);
+                uint64_t timestamp_ms = (uint64_t)now * 1000;
+                
+                // Build JSON array for alarms (use heap allocation to avoid stack overflow)
+                // Format: [{"alarmId":X,"alarmType":X,"keyId":X,"keyType":X,"timestamp":X},...]
+                char *alarms_json = (char *)malloc(2048);
+                if (alarms_json == NULL) {
+                    log_error("LOCK: Failed to allocate memory for alarms JSON");
+                    break;
+                }
+                
+                strcpy(alarms_json, "[");
+                
+                uint16_t pos = 1; // Skip alarm_count byte
+                bool first_alarm = true;
+                
+                for (uint8_t i = 0; i < alarm_count && pos < data_len; i++) {
+                    log_info("LOCK: --- Parsing Alarm Entry %d/%d (pos=%d) ---", i+1, alarm_count, pos);
+                    
+                    // Parse alarm entry: Alarm ID (4) + Alarm Type (1) + [Key ID (2) + Key Type (1)] + Timestamp (4)
+                    if (pos + 9 > data_len) {
+                        log_error("LOCK: Not enough data for alarm %d (need 9 bytes, have %d)", i+1, data_len - pos);
+            break;
+                    }
+                    
+                    uint32_t alarm_id = (data[pos] << 24) | (data[pos+1] << 16) | (data[pos+2] << 8) | data[pos+3];
+                    log_info("LOCK:   Alarm ID bytes [%02X %02X %02X %02X] = %" PRIu32 " (0x%08" PRIx32 ")",
+                            data[pos], data[pos+1], data[pos+2], data[pos+3], alarm_id, alarm_id);
+                    pos += 4;
+                    
+                    uint8_t alarm_type = data[pos++];
+                    log_info("LOCK:   Alarm Type byte [%02X] = %d", data[pos-1], alarm_type);
+                    
+                    // Key ID and Key Type are optional - check if we have enough data
+                    uint32_t key_id = 0;
+                    uint8_t key_type = 0;
+                    bool has_key_info = false;
+                    
+                    if (pos + 3 <= data_len) {
+                        // We have at least Key ID (2) + Key Type (1), check if timestamp follows
+                        // If we have 7 more bytes (2+1+4), assume key info is present
+                        if (pos + 7 <= data_len) {
+                            uint16_t key_id_short = (data[pos] << 8) | data[pos+1];
+                            pos += 2;
+                            key_id = key_id_short;
+                            key_type = data[pos++];
+                            has_key_info = true;
+                            log_info("LOCK:   Key ID bytes [%02X %02X] = %" PRIu32 " (0x%04X)",
+                                    data[pos-3], data[pos-2], key_id, key_id_short);
+                            log_info("LOCK:   Key Type byte [%02X] = %d", data[pos-1], key_type);
+                        }
+                    }
+                    
+                    // Timestamp from device (4 bytes BE) - convert from device time to Unix timestamp
+                    if (pos + 4 > data_len) {
+                        log_error("LOCK: Not enough data for alarm %d timestamp", i+1);
+            break;
+                    }
+                    
+                    uint32_t device_timestamp = (data[pos] << 24) | (data[pos+1] << 16) | (data[pos+2] << 8) | data[pos+3];
+                    log_info("LOCK:   Device Timestamp bytes [%02X %02X %02X %02X] = %" PRIu32 " (0x%08" PRIx32 ")",
+                            data[pos], data[pos+1], data[pos+2], data[pos+3], device_timestamp, device_timestamp);
+                    pos += 4;
+                    
+                    // Convert device timestamp to Unix timestamp
+                    uint32_t unix_timestamp = BLE_LockClient_restoreTimestamp(device_timestamp);
+                    uint64_t alarm_timestamp_ms = (uint64_t)unix_timestamp * 1000;
+                    log_info("LOCK:   Converted: Device=%" PRIu32 " → Unix=%" PRIu32 " → Timestamp_ms=%" PRIu64,
+                            device_timestamp, unix_timestamp, alarm_timestamp_ms);
+                    
+                    // Build alarm entry JSON
+                    char temp_alarm[256];
+                    if (!first_alarm) {
+                        strcat(alarms_json, ",");
+                    }
+                    first_alarm = false;
+                    
+                    if (has_key_info) {
+                        snprintf(temp_alarm, sizeof(temp_alarm),
+                                "{\"alarmId\":%" PRIu32 ",\"alarmType\":%d,\"keyId\":%" PRIu32 ",\"keyType\":%d,\"timestamp\":%" PRIu64 "}",
+                                alarm_id, alarm_type, key_id, key_type, alarm_timestamp_ms);
+                } else {
+                        snprintf(temp_alarm, sizeof(temp_alarm),
+                                "{\"alarmId\":%" PRIu32 ",\"alarmType\":%d,\"timestamp\":%" PRIu64 "}",
+                                alarm_id, alarm_type, alarm_timestamp_ms);
+                    }
+                    
+                    // Check if we have enough space
+                    if (strlen(alarms_json) + strlen(temp_alarm) + 1 < 2048) {
+                        strcat(alarms_json, temp_alarm);
+                    } else {
+                        log_error("LOCK: Alarms JSON buffer too small");
+                        break;
+                    }
+                    
+                    log_info("LOCK: Alarm %d - ID=%" PRIu32 ", Type=%d, KeyID=%" PRIu32 ", KeyType=%d, Timestamp=%" PRIu64,
+                            i+1, alarm_id, alarm_type, key_id, key_type, alarm_timestamp_ms);
+                }
+                
+                strcat(alarms_json, "]");
+                
+                log_info("LOCK: ========== Generated JSON for alarms ==========");
+                log_info("LOCK: JSON length: %d bytes", strlen(alarms_json));
+                log_info("LOCK: JSON content: %s", alarms_json);
+                log_info("LOCK: MAC: %s, Battery: %d%%, Timestamp: %" PRIu64, mac_str, battery, timestamp_ms);
+                
+                // Publish alarms (similar to open logs, but for alarms)
+                log_info("LOCK: ========== Publishing alarms to MQTT... ==========");
+                MQTT_PublishLockAlarms(mac_str, battery, timestamp_ms, alarms_json);
+                log_info("LOCK: ========== Published alarm report with %d alarms ==========", alarm_count);
+                
+                // Free allocated memory
+                free(alarms_json);
+            }
+            break;
+            
         case 0x93:
             if (data_len >= 5) {
                 uint8_t result_code = data[4];
                 if (result_code == 0) {
                     log_info("LOCK: ENROLL SUCCESS");
-                } else {
+            } else {
                     log_error("LOCK: ENROLL FAILED (error %d)", result_code);
                 }
             }
@@ -573,17 +822,86 @@ static void lock_state_callback(ble_lock_state_t state)
             lock_connected = true;
             lock_connecting = false;
             break;
-        case BLE_LOCK_STATE_DISCONNECTED:
+        case BLE_LOCK_STATE_DISCONNECTED: {
             log_info("Lock state: DISCONNECTED");
             lock_connected = false;
             lock_connecting = false;
             unlock_command_sent = false;  // Reset flag để có thể gửi lại khi connect mới
+            uint8_t lock_mac[6] = {0};
+            bool has_mac = false;
+            
+            // First try: Get from last_connected_lock_mac (saved when connected)
+            if (last_connected_lock_mac[0] != 0 || last_connected_lock_mac[1] != 0 || 
+                last_connected_lock_mac[2] != 0 || last_connected_lock_mac[3] != 0 ||
+                last_connected_lock_mac[4] != 0 || last_connected_lock_mac[5] != 0) {
+                memcpy(lock_mac, last_connected_lock_mac, 6);
+                has_mac = true;
+                log_info("LOCK: Using saved MAC from last connection for disconnect publish");
+            } else if (PROTO_getPendingLockMac(lock_mac)) {
+                // Second try: Get from pending_lock_command
+                has_mac = true;
+                log_info("LOCK: Using MAC from pending_lock_command for disconnect publish");
+            } else {
+                // Third try: Try to get from BLE client (might still have MAC stored)
+                if (BLE_LockClient_getConnectedMac(lock_mac)) {
+                    has_mac = true;
+                    log_info("LOCK: Using MAC from BLE client for disconnect publish");
+                }
+            }
+            
+            if (has_mac) {
+                char mac_str[13] = {0};
+                sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                        lock_mac[0], lock_mac[1], lock_mac[2],
+                        lock_mac[3], lock_mac[4], lock_mac[5]);
+                MQTT_PublishLockConnection(mac_str, false);
+                log_info("LOCK: Published disconnection status: connected=0, MAC=%s", mac_str);
+                
+                // Clear saved MAC after publishing
+                memset(last_connected_lock_mac, 0, 6);
+            } else {
+                log_warning("LOCK: Could not get MAC address for publishing disconnection status");
+            }
             break;
-        case BLE_LOCK_STATE_ERROR:
+        }
+        case BLE_LOCK_STATE_ERROR: {
             log_error("Lock state: ERROR");
             lock_connected = false;
             lock_connecting = false;
+            
+            // Publish connection error status
+            uint8_t lock_mac[6] = {0};
+            bool has_mac = false;
+            
+            // First try: Get from last_connected_lock_mac (saved when connected)
+            if (last_connected_lock_mac[0] != 0 || last_connected_lock_mac[1] != 0 || 
+                last_connected_lock_mac[2] != 0 || last_connected_lock_mac[3] != 0 ||
+                last_connected_lock_mac[4] != 0 || last_connected_lock_mac[5] != 0) {
+                memcpy(lock_mac, last_connected_lock_mac, 6);
+                has_mac = true;
+                log_info("LOCK: Using saved MAC from last connection for error publish");
+            } 
+            // Second try: Get from pending_lock_command
+            if (!has_mac && PROTO_getPendingLockMac(lock_mac)) {
+                has_mac = true;
+                log_info("LOCK: Using MAC from pending_lock_command for error publish");
+            }
+            
+            if (has_mac) {
+                char mac_str[13] = {0};
+                sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                        lock_mac[0], lock_mac[1], lock_mac[2],
+                        lock_mac[3], lock_mac[4], lock_mac[5]);
+                MQTT_PublishLockConnection(mac_str, false);
+                log_info("LOCK: Published connection error status: connected=0, MAC=%s", mac_str);
+                
+                // Clear saved MAC after publishing
+                memset(last_connected_lock_mac, 0, 6);
+            } else {
+                log_warning("LOCK: Could not get MAC address for publishing connection error status");
+            }
             break;
+        }
     }
 }
 
@@ -1456,7 +1774,7 @@ static void app_taskMainCommon(void *arg_main)
                     Wifi_updateInfoWifi();
                     Wifi_updateStateWifiRepeater();
                     // update lại schedule
-                    myCronJob_reportAllJob();   
+                    myCronJob_reportAllJob();
                     needUpdateAllSettingLocal = false;
                 }
             }

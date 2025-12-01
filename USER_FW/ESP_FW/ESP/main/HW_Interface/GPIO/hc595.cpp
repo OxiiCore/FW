@@ -71,16 +71,7 @@ static void hc595_shift_byte(uint8_t data)
 
 static esp_err_t hc595_update_outputs(void)
 {
-    // 74HC595: Q0=RLY1, Q1=RLY2, Q2=RLY3, Q3=RLY4
-    // Khi shift MSB first: bit 7 -> Q7, bit 6 -> Q6, ..., bit 0 -> Q0
-    // Vậy relay_states: bit 0 = RLY1, bit 1 = RLY2, bit 2 = RLY3, bit 3 = RLY4
-    
-    // Vì relay 2,3,4 hoạt động nhưng relay 1 không, có thể bit 0 bị mất
-    // Thử đảo mapping: bit 3 -> Q0 (RLY1), bit 2 -> Q1 (RLY2), bit 1 -> Q2 (RLY3), bit 0 -> Q3 (RLY4)
-    // Nhưng điều này sẽ làm sai relay 2,3,4
-    
-    // Hoặc có thể cần shift LSB first thay vì MSB first cho bit 0
-    // Thử: đảo bit order trong data trước khi shift
+
     
     uint8_t data = 0x00;
     
@@ -89,7 +80,8 @@ static esp_err_t hc595_update_outputs(void)
     // Cần: RLY1 -> Q0, RLY2 -> Q1, RLY3 -> Q2, RLY4 -> Q3
     // Vậy: bit 0 -> Q0, bit 1 -> Q1, bit 2 -> Q2, bit 3 -> Q3
     // Direct mapping: data = relay_states (bits 0-3)
-    data = s_relay_states & 0x0F;
+    // data = s_relay_states & 0x0F;
+    data = (s_relay_states << 1) & 0x1E;
     
     // Debug log
     // log_i("HC595 update: relay_states=0x%02X (RLY1=%d, RLY2=%d, RLY3=%d, RLY4=%d), data=0x%02X (Q0=%d, Q1=%d, Q2=%d, Q3=%d)",

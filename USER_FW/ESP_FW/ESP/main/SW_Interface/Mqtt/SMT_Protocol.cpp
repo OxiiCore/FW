@@ -656,18 +656,99 @@ void PROTO_clearPendingLockCommand(void)
 	pending_lock_command.is_valid = false;
 }
 
+/*******************************************************************************
+ * Get pending lock MAC address
+ * Returns true if there's a valid pending command with MAC
+ ******************************************************************************/
+bool PROTO_getPendingLockMac(uint8_t* mac)
+{
+	if (mac == NULL) {
+		return false;
+	}
+	
+	if (!pending_lock_command.is_valid) {
+		return false;
+	}
+	
+	memcpy(mac, pending_lock_command.mac, 6);
+	return true;
+}
+
+/*******************************************************************************
+ * Save MAC address for publishing when disconnect
+ * This allows publishing disconnect status even if lock_device.mac is cleared
+ ******************************************************************************/
+void PROTO_saveLockMacForDisconnect(uint8_t* mac)
+{
+	// This function will be called from SRT_SW_main.cpp to save MAC
+	// We'll use a static variable in SRT_SW_main.cpp instead
+	// This is just a placeholder to match the interface
+	(void)mac;
+}
+
 static void execute_lock_command_task(void *pvParameters)
 {
 	// Wait for connection - increase timeout to 15 seconds to handle slow connections
 	int timeout = 0;
-	while (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED && timeout < 150) {
+	bool lock_found = false;
+	
+	// First, wait for scan to complete (10 seconds) and check if lock was found
+	while (BLE_isScanning() && timeout < 100) {
+		vTaskDelay(100 / portTICK_PERIOD_MS);
+		timeout++;
+	}
+	
+	// Check if lock was found (connection initiated)
+	if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTING || 
+	    BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
+		lock_found = true;
+		log_info("Lock found during scan, waiting for connection...");
+	} else {
+		// Scan completed but lock not found
+		log_warning("Scan completed but lock not found - lock may be powered off");
+		
+		// Publish connection failure (lock not found)
+		if (pending_lock_command.is_valid) {
+			uint8_t lock_mac[6] = {0};
+			if (PROTO_getPendingLockMac(lock_mac)) {
+				char mac_str[13] = {0};
+				sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+				        lock_mac[0], lock_mac[1], lock_mac[2],
+				        lock_mac[3], lock_mac[4], lock_mac[5]);
+				MQTT_PublishLockConnection(mac_str, false);
+				log_info("LOCK: Published connection failure (lock not found): connected=0, MAC=%s", mac_str);
+			}
+		}
+		
+		pending_lock_command.is_valid = false;
+		vTaskDelete(NULL);
+		return;
+	}
+	
+	// If lock was found, wait for connection to complete
+	timeout = 0;
+	while (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED && timeout < 50) {
 		vTaskDelay(100 / portTICK_PERIOD_MS);
 		timeout++;
 	}
 	
 	if (BLE_LockClient_getState() != BLE_LOCK_STATE_CONNECTED) {
-		log_warning("Lock connection timeout after %d seconds, but keeping pending command for callback", timeout / 10);
-		log_warning("If connection succeeds later, callback will execute the command");
+		log_warning("Lock connection timeout after %d seconds", (timeout + 100) / 10);
+		
+		// Publish connection timeout
+		if (pending_lock_command.is_valid) {
+			uint8_t lock_mac[6] = {0};
+			if (PROTO_getPendingLockMac(lock_mac)) {
+				char mac_str[13] = {0};
+				sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+				        lock_mac[0], lock_mac[1], lock_mac[2],
+				        lock_mac[3], lock_mac[4], lock_mac[5]);
+				MQTT_PublishLockConnection(mac_str, false);
+				log_info("LOCK: Published connection timeout: connected=0, MAC=%s", mac_str);
+			}
+		}
+		
+		log_warning("Keeping pending command for callback if connection succeeds later");
 		vTaskDelete(NULL);
 		return;
 	}
@@ -1456,8 +1537,8 @@ void PROTO_processCmd(char *data)
 							}
 							else {
 								// TRẠNG THÁI "TẮT" → LED ĐỎ + RELAY OFF
-								et6034a_set_led(led_green, 0x00);  // LED xanh OFF
 								et6034a_set_led(led_red, 0x7F);    // LED đỏ ON
+								et6034a_set_led(led_green, 0x00);  // LED xanh OFF
 								hc595_set_relay(switch_index, false);  // Relay OFF
 								log_info("Switch %d: OFF (RED LED, Relay OFF)", id);
 							}
@@ -1959,11 +2040,35 @@ void PROTO_processControlTopic(char *data)
 		if (cJSON_HasObjectItem(json, "KEYID")) {
 			cJSON *keyid_item = cJSON_GetObjectItem(json, "KEYID");
 			if (cJSON_IsString(keyid_item)) {
-				key_id = (uint32_t)strtoul(keyid_item->valuestring, NULL, 10);
-				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				char *endptr = NULL;
+				unsigned long parsed_key_id = strtoul(keyid_item->valuestring, &endptr, 10);
+				
+				// Validate: check for parse errors (endptr should point to end of string)
+				if (endptr != NULL && *endptr == '\0' && parsed_key_id != ULONG_MAX && parsed_key_id > 0 && parsed_key_id <= 0xFFFFFFFFUL) {
+					key_id = (uint32_t)parsed_key_id;
+					log_info("Control topic: KEYID from MQTT (string): 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				} else {
+					log_error("Control topic: Invalid KEYID string '%s' for DEL_PASS", keyid_item->valuestring);
+					cJSON_Delete(json);
+					cJSON_Delete(outer_json);
+					return;
+				}
 			} else if (cJSON_IsNumber(keyid_item)) {
-				key_id = (uint32_t)keyid_item->valueint;
-				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				long long num_value = keyid_item->valueint;
+				if (num_value > 0 && num_value <= 0xFFFFFFFFLL) {
+					key_id = (uint32_t)num_value;
+					log_info("Control topic: KEYID from MQTT (number): 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				} else {
+					log_error("Control topic: Invalid KEYID number %lld (out of range) for DEL_PASS", num_value);
+					cJSON_Delete(json);
+					cJSON_Delete(outer_json);
+					return;
+				}
+			} else {
+				log_error("Control topic: KEYID item is not string or number for DEL_PASS");
+				cJSON_Delete(json);
+				cJSON_Delete(outer_json);
+				return;
 			}
 		} else {
 			log_error("Control topic: KEYID is required for DEL_PASS");
@@ -2143,11 +2248,29 @@ void PROTO_processControlTopic(char *data)
 		if (cJSON_HasObjectItem(json, "KEYID")) {
 			cJSON *keyid_item = cJSON_GetObjectItem(json, "KEYID");
 			if (cJSON_IsString(keyid_item)) {
-				key_id = (uint32_t)strtoul(keyid_item->valuestring, NULL, 10);
-				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				char *endptr = NULL;
+				unsigned long parsed_key_id = strtoul(keyid_item->valuestring, &endptr, 10);
+				
+				// Validate: check for parse errors (endptr should point to end of string)
+				if (endptr != NULL && *endptr == '\0' && parsed_key_id != ULONG_MAX && parsed_key_id > 0 && parsed_key_id <= 0xFFFFFFFFUL) {
+					key_id = (uint32_t)parsed_key_id;
+					log_info("Control topic: KEYID from MQTT (string): 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				} else {
+					log_error("Control topic: Invalid KEYID string '%s', using random instead", keyid_item->valuestring);
+					key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
+				}
 			} else if (cJSON_IsNumber(keyid_item)) {
-				key_id = (uint32_t)keyid_item->valueint;
-				log_info("Control topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				long long num_value = keyid_item->valueint;
+				if (num_value > 0 && num_value <= 0xFFFFFFFFLL) {
+					key_id = (uint32_t)num_value;
+					log_info("Control topic: KEYID from MQTT (number): 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				} else {
+					log_error("Control topic: Invalid KEYID number %lld (out of range), using random instead", num_value);
+					key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
+				}
+			} else {
+				log_error("Control topic: KEYID item is not string or number, using random instead");
+				key_id = 0x80000000 | (esp_random() & 0x7FFFFFFF);
 			}
 		} else {
 			log_info("Control topic: KEYID not provided, using random: 0x%08" PRIx32, key_id);
@@ -2427,6 +2550,164 @@ void PROTO_processControlTopic(char *data)
 }
 
 /*******************************************************************************
+ * Process Lock Status Topic
+ * Format: {"d":"{\"SECRET_KEY\":\"1234567891234567\",\"MAC\":\"A4:C1:38:E1:EC:4D\"}"}
+ * Purpose: Connect to lock (no command, just establish connection)
+ ******************************************************************************/
+void PROTO_processLockStatusTopic(char *data)
+{
+	log_info("Processing lock_status topic message: %s", data);
+	
+	if (data == NULL || strlen(data) == 0) {
+		log_error("Lock status topic: Empty data");
+		return;
+	}
+	
+	// Parse lớp JSON ngoài: {"d":"..."}
+	cJSON *outer_json = cJSON_Parse(data);
+	if (outer_json == NULL) {
+		log_error("Lock status topic: Invalid JSON format (outer)");
+		return;
+	}
+	
+	// Lấy field "d" (là một JSON string)
+	if (!cJSON_HasObjectItem(outer_json, "d")) {
+		log_error("Lock status topic: Field 'd' not found in outer JSON");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	cJSON *d_item = cJSON_GetObjectItem(outer_json, "d");
+	if (!cJSON_IsString(d_item)) {
+		log_error("Lock status topic: Field 'd' must be a string");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Parse lớp JSON trong từ giá trị của "d"
+	char *inner_json_str = d_item->valuestring;
+	log_info("Lock status topic: Inner JSON string: %s", inner_json_str);
+	
+	cJSON *json = cJSON_Parse(inner_json_str);
+	if (json == NULL) {
+		log_error("Lock status topic: Invalid JSON format (inner)");
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Parse MAC address
+	uint8_t mac[6] = {0};
+	if (!cJSON_HasObjectItem(json, "MAC")) {
+		log_error("Lock status topic: MAC field not found");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	cJSON *mac_item = cJSON_GetObjectItem(json, "MAC");
+	if (!cJSON_IsString(mac_item)) {
+		log_error("Lock status topic: MAC must be a string");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	if (!parse_mac_address(mac_item->valuestring, mac)) {
+		log_error("Lock status topic: Failed to parse MAC address");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	log_info("Lock status topic: MAC = %02X:%02X:%02X:%02X:%02X:%02X", 
+	         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	
+	// Parse SECRET_KEY
+	uint8_t secret_key[16] = {0};
+	if (!cJSON_HasObjectItem(json, "SECRET_KEY")) {
+		log_error("Lock status topic: SECRET_KEY field not found");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	cJSON *key_item = cJSON_GetObjectItem(json, "SECRET_KEY");
+	if (!cJSON_IsString(key_item)) {
+		log_error("Lock status topic: SECRET_KEY must be a string");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	if (!parse_secret_key(key_item->valuestring, secret_key)) {
+		log_error("Lock status topic: Failed to parse SECRET_KEY");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	log_info("Lock status topic: SECRET_KEY received (16 bytes)");
+	
+	// Set comm_key from SECRET_KEY
+	esp_err_t ret = BLE_LockClient_setCommKey(secret_key, true);  // is_activated = true
+	if (ret != ESP_OK) {
+		log_error("Lock status topic: Failed to set comm_key: %s", esp_err_to_name(ret));
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	log_info("Lock status topic: comm_key set successfully");
+	
+	// Check if already connected to target lock
+	bool is_connected_to_target = false;
+	uint8_t connected_mac[6] = {0};
+	
+	if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
+		if (BLE_LockClient_getConnectedMac(connected_mac)) {
+			if (memcmp(connected_mac, mac, 6) == 0) {
+				is_connected_to_target = true;
+				log_info("Lock status topic: Already connected to target lock MAC=%02X:%02X:%02X:%02X:%02X:%02X",
+				         mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+			}
+		}
+	}
+	
+	// If already connected to target, just update comm_key and return
+	if (is_connected_to_target) {
+		log_info("Lock status topic: Already connected to target lock, comm_key updated");
+		cJSON_Delete(json);
+		cJSON_Delete(outer_json);
+		return;
+	}
+	
+	// Check if need to disconnect from current lock
+	if (need_to_switch_lock(mac)) {
+		log_info("Lock status topic: Different lock detected, disconnecting from current lock immediately...");
+		disconnect_current_lock();
+	}
+	
+	// Check if already processing same MAC
+	if (is_already_processing_same_mac(mac)) {
+		log_info("Lock status topic: Already processing same MAC, updating pending command...");
+		
+		// Update pending command (just connection, no specific command)
+		memcpy(pending_lock_command.mac, mac, 6);
+		memcpy(pending_lock_command.secret_key, secret_key, 16);
+		pending_lock_command.command_type = LOCK_CMD_NONE;
+		pending_lock_command.is_valid = true;
+		
+		log_info("Lock status topic: Pending command updated - will connect to lock");
+	} else {
+		// Start scanning for the target lock (no command, just connect)
+		lock_unlock_params_t dummy_params = {0};  // Dummy params for LOCK_CMD_NONE
+		esp_err_t scan_ret = prepare_scan_for_lock(mac, secret_key, LOCK_CMD_NONE, &dummy_params);
+		if (scan_ret != ESP_OK) {
+			log_error("Lock status topic: Failed to prepare scan: %s", esp_err_to_name(scan_ret));
+			pending_lock_command.is_valid = false;
+		} else {
+			log_info("Lock status topic: Will connect to lock after scan");
+		}
+	}
+	
+	cJSON_Delete(json);
+	cJSON_Delete(outer_json);
+}
+
+/*******************************************************************************
  * Process Config Topic
  * Format: {"PASS": "225588,0,0", "SECRET_KEY": "1234567891234567", "MAC": "A4:C1:38:E1:EC:4D"}
  *         {"CARD": 1, "SECRET_KEY": "1234567891234567", "MAC": "A4:C1:38:E1:EC:4D"}
@@ -2610,11 +2891,29 @@ void PROTO_processConfigTopic(char *data)
 		if (cJSON_HasObjectItem(json, "KEYID")) {
 			cJSON *keyid_item = cJSON_GetObjectItem(json, "KEYID");
 			if (cJSON_IsString(keyid_item)) {
-				key_id = (uint32_t)strtoul(keyid_item->valuestring, NULL, 10);
-				log_info("Config topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				char *endptr = NULL;
+				unsigned long parsed_key_id = strtoul(keyid_item->valuestring, &endptr, 10);
+				
+				// Validate: check for parse errors (endptr should point to end of string)
+				if (endptr != NULL && *endptr == '\0' && parsed_key_id != ULONG_MAX && parsed_key_id > 0 && parsed_key_id <= 0xFFFFFFFFUL) {
+					key_id = (uint32_t)parsed_key_id;
+					log_info("Config topic: KEYID from MQTT (string): 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				} else {
+					log_error("Config topic: Invalid KEYID string '%s', will use random instead", keyid_item->valuestring);
+					key_id = 0;  // Will use random in execute function
+				}
 			} else if (cJSON_IsNumber(keyid_item)) {
-				key_id = (uint32_t)keyid_item->valueint;
-				log_info("Config topic: KEYID from MQTT: 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				long long num_value = keyid_item->valueint;
+				if (num_value > 0 && num_value <= 0xFFFFFFFFLL) {
+					key_id = (uint32_t)num_value;
+					log_info("Config topic: KEYID from MQTT (number): 0x%08" PRIx32 " (%" PRIu32 ")", key_id, key_id);
+				} else {
+					log_error("Config topic: Invalid KEYID number %lld (out of range), will use random instead", num_value);
+					key_id = 0;  // Will use random in execute function
+				}
+			} else {
+				log_error("Config topic: KEYID item is not string or number, will use random instead");
+				key_id = 0;  // Will use random in execute function
 			}
 		} else {
 			log_info("Config topic: KEYID not provided, will use random");
@@ -2625,15 +2924,15 @@ void PROTO_processConfigTopic(char *data)
 			log_info("Config topic: Already processing same MAC, updating pending command...");
 			
 			// Update pending command with new parameters
-			memcpy(pending_lock_command.mac, mac, 6);
-			memcpy(pending_lock_command.secret_key, secret_key, 16);
-			pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
-			strncpy(pending_lock_command.params.password.password, password, 6);
-			pending_lock_command.params.password.password[6] = '\0';
-			pending_lock_command.params.password.valid_from = valid_from;
-			pending_lock_command.params.password.valid_to = valid_to;
+		memcpy(pending_lock_command.mac, mac, 6);
+		memcpy(pending_lock_command.secret_key, secret_key, 16);
+		pending_lock_command.command_type = LOCK_CMD_ADD_PASSWORD;
+		strncpy(pending_lock_command.params.password.password, password, 6);
+		pending_lock_command.params.password.password[6] = '\0';
+		pending_lock_command.params.password.valid_from = valid_from;
+		pending_lock_command.params.password.valid_to = valid_to;
 			pending_lock_command.params.password.key_id = key_id;
-			pending_lock_command.is_valid = true;
+		pending_lock_command.is_valid = true;
 		
 			log_info("Config topic: Pending command updated - will add password after connection");
 			

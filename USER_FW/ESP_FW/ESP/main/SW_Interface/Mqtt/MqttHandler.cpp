@@ -188,6 +188,12 @@ void MQTT_data_cb(esp_mqtt_event_handle_t event)
 		log_info("[Config Topic] Received message: %s", data);
 		PROTO_processConfigTopic(data);
 	}
+	else if(strstr(topic, "lock_status") != NULL)
+	{
+		// Handle lock_status topic messages (connect to lock)
+		log_info("[Lock Status Topic] Received message: %s", data);
+		PROTO_processLockStatusTopic(data);
+	}
 	else
 	{
 		topic_name_filter(topic, event->topic_len);
@@ -617,6 +623,34 @@ void MQTT_PublishLockStatus(const char* status, const char* seriNumber, uint64_t
 	MQTT_PublishToDeviceTopic(pubTopicName, pData);
 }
 
+void MQTT_PublishLockConnection(const char* seriNumber, bool connected)
+{
+	if(!g_mqttHaveNewCertificate)
+	{
+		return;
+	}
+	if (!g_isMqttConnected)
+	{
+		return;
+	}
+	
+	char pData[200] = {0};
+	char pubTopicName[100] = {0};
+	
+	// Format: {"d": {"seriNumber":"A4C138E1EC4D","connected":"1"}}
+	sprintf(pData, "{\"d\":{\"seriNumber\":\"%s\",\"connected\":\"%d\"}}", 
+	        seriNumber, connected ? 1 : 0);
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_connection/smarthiz", g_product_Id);
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, pData, strlen(pData), 0, 0) == -1)
+	{
+		log_error("Failed to publish lock connection status");
+		return;
+	}
+	
+	log_info(" [Lock Connection] Publish Topic: %s", pubTopicName);
+	log_info(" [Lock Connection] Publish Data: %s", pData);
+}
+
 void MQTT_PublishLockControlAddPass(const char* seriNumber, const char* lock_name, uint32_t key_id, 
                                      const char* password, uint8_t permission, bool enabled, 
                                      uint32_t valid_from, uint32_t valid_to, bool success)
@@ -690,6 +724,192 @@ void MQTT_PublishLockControlDelPass(const char* seriNumber, const char* lock_nam
 	}
 	log_info(" [Lock Control] Publish Topic: %s", pubTopicName);
 	log_info(" [Lock Control] Publish Data: %s", pData);
+}
+
+void MQTT_PublishLockOpenLogs(const char* seriNumber, uint8_t battery, uint64_t timestamp, 
+                               const char* unlock_logs_json)
+{
+	if(!g_mqttHaveNewCertificate)
+	{
+		return;
+	}
+	if (!g_isMqttConnected)
+	{
+		return;
+	}
+	
+	// Key type definitions
+	#define KEY_TYPE_PASSWORD            1
+	#define KEY_TYPE_CARD                2
+	#define KEY_TYPE_FINGERPRINT         3
+	#define KEY_TYPE_OFFLINE_PASSWORD    4
+	#define KEY_TYPE_BLUETOOTH           5
+	
+	// Parse unlock_logs_json to categorize by keyType
+	// unlock_logs_json is already a JSON array: [{"logId":X,"timestamp":X,"keyType":X,"keyId":X,"keyTypeName":"..."},...]
+	
+	// Use cJSON to parse and categorize logs
+	cJSON *logs_array = cJSON_Parse(unlock_logs_json);
+	if (logs_array == NULL || !cJSON_IsArray(logs_array)) {
+		log_error("Failed to parse unlock logs JSON");
+		return;
+	}
+	
+	// Create categorized arrays
+	cJSON *unlock_logs_by_password = cJSON_CreateArray();
+	cJSON *unlock_logs_by_card = cJSON_CreateArray();
+	cJSON *unlock_logs_by_ble = cJSON_CreateArray();
+	cJSON *unlock_logs_by_fingerprint = cJSON_CreateArray();
+	cJSON *unlock_logs_by_other = cJSON_CreateArray();
+	
+	// Categorize logs
+	int array_size = cJSON_GetArraySize(logs_array);
+	for (int i = 0; i < array_size; i++) {
+		cJSON *log_item = cJSON_GetArrayItem(logs_array, i);
+		if (log_item == NULL) continue;
+		
+		cJSON *key_type_item = cJSON_GetObjectItem(log_item, "keyType");
+		if (key_type_item == NULL || !cJSON_IsNumber(key_type_item)) continue;
+		
+		int key_type = key_type_item->valueint;
+		
+		// Create a copy of the log item for the categorized array
+		cJSON *log_copy = cJSON_Duplicate(log_item, 1);
+		
+		// Add "name" field for password logs (same as keyTypeName)
+		if (key_type == KEY_TYPE_PASSWORD) {
+			cJSON *key_type_name = cJSON_GetObjectItem(log_item, "keyTypeName");
+			if (key_type_name != NULL && cJSON_IsString(key_type_name)) {
+				cJSON_AddStringToObject(log_copy, "name", key_type_name->valuestring);
+			}
+		}
+		
+		// Categorize
+		switch (key_type) {
+			case KEY_TYPE_PASSWORD:
+				cJSON_AddItemToArray(unlock_logs_by_password, log_copy);
+				break;
+			case KEY_TYPE_CARD:
+				cJSON_AddItemToArray(unlock_logs_by_card, log_copy);
+				break;
+			case KEY_TYPE_FINGERPRINT:
+				cJSON_AddItemToArray(unlock_logs_by_fingerprint, log_copy);
+				break;
+			case KEY_TYPE_BLUETOOTH:
+				cJSON_AddItemToArray(unlock_logs_by_ble, log_copy);
+				break;
+			default:
+				cJSON_AddItemToArray(unlock_logs_by_other, log_copy);
+				break;
+		}
+	}
+	
+	// Build final JSON
+	cJSON *root = cJSON_CreateObject();
+	cJSON_AddStringToObject(root, "command", "lock");
+	cJSON_AddStringToObject(root, "commandType", "control");
+	cJSON_AddStringToObject(root, "info", "MCTTEST003");
+	cJSON_AddNumberToObject(root, "timestamp", timestamp);
+	cJSON_AddNumberToObject(root, "battery", battery);
+	cJSON_AddItemToObject(root, "unlockLogs", cJSON_Duplicate(logs_array, 1));
+	cJSON_AddItemToObject(root, "unlockLogsByPassword", unlock_logs_by_password);
+	cJSON_AddItemToObject(root, "unlockLogsByCard", unlock_logs_by_card);
+	cJSON_AddItemToObject(root, "unlockLogsByBLE", unlock_logs_by_ble);
+	cJSON_AddItemToObject(root, "unlockLogsByFingerprint", unlock_logs_by_fingerprint);
+	cJSON_AddItemToObject(root, "unlockLogsByOther", unlock_logs_by_other);
+	cJSON_AddItemToObject(root, "alarms", cJSON_CreateArray());
+	
+	// Convert to string
+	char *json_string = cJSON_Print(root);
+	if (json_string == NULL) {
+		log_error("Failed to create JSON string for open logs");
+		cJSON_Delete(root);
+		cJSON_Delete(logs_array);
+		return;
+	}
+	
+	// Publish
+	char pubTopicName[100] = {0};
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_status/smarthiz", g_product_Id);
+	
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, json_string, strlen(json_string), 0, 0) == -1)
+	{
+		log_error("Failed to publish lock open logs");
+		free(json_string);
+		cJSON_Delete(root);
+		cJSON_Delete(logs_array);
+		return;
+	}
+	
+	log_info(" [Lock Open Logs] Publish Topic: %s", pubTopicName);
+	log_info(" [Lock Open Logs] Publish Data: %s", json_string);
+	
+	// Cleanup
+	free(json_string);
+	cJSON_Delete(root);
+	cJSON_Delete(logs_array);
+}
+
+void MQTT_PublishLockAlarms(const char* seriNumber, uint8_t battery, uint64_t timestamp, 
+                            const char* alarms_json)
+{
+	if(!g_mqttHaveNewCertificate)
+	{
+		return;
+	}
+	if (!g_isMqttConnected)
+	{
+		return;
+	}
+	
+	// Parse alarms_json to build final JSON
+	// alarms_json is already a JSON array: [{"alarmId":X,"alarmType":X,"keyId":X,"keyType":X,"timestamp":X},...]
+	
+	// Use cJSON to parse alarms
+	cJSON *alarms_array = cJSON_Parse(alarms_json);
+	if (alarms_array == NULL || !cJSON_IsArray(alarms_array)) {
+		log_error("Failed to parse alarms JSON");
+		return;
+	}
+	
+	// Build final JSON (similar to open logs format)
+	cJSON *root = cJSON_CreateObject();
+	cJSON_AddStringToObject(root, "command", "lock");
+	cJSON_AddStringToObject(root, "commandType", "control");
+	cJSON_AddStringToObject(root, "info", "MCTTEST003");
+	cJSON_AddNumberToObject(root, "timestamp", timestamp);
+	cJSON_AddNumberToObject(root, "battery", battery);
+	cJSON_AddItemToObject(root, "alarms", cJSON_Duplicate(alarms_array, 1));
+	
+	// Convert to string
+	char *json_string = cJSON_Print(root);
+	if (json_string == NULL) {
+		log_error("Failed to create JSON string for alarms");
+		cJSON_Delete(root);
+		cJSON_Delete(alarms_array);
+		return;
+	}
+	
+	// Publish
+	char pubTopicName[100] = {0};
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_status/smarthiz", g_product_Id);
+	
+	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, json_string, strlen(json_string), 0, 0) == -1)
+	{
+		log_error("Failed to publish lock alarms");
+		free(json_string);
+		cJSON_Delete(root);
+		cJSON_Delete(alarms_array);
+		return;
+	}
+	
+	log_info(" [Lock Alarms] Publish Topic: %s", pubTopicName);
+	log_info(" [Lock Alarms] Publish Data: %s", json_string);
+	
+	// Cleanup
+	free(json_string);
+	cJSON_Delete(root);
+	cJSON_Delete(alarms_array);
 }
 
 // IR feature removed

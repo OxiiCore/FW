@@ -474,8 +474,8 @@ static void tsm12_touch_led_task(void *arg)
                     hc595_set_relay(i, true);  // Relay ON
                 } else {
                     // log_i("  -> STATE=OFF (RED) | Setting LED%d=ON, LED%d=OFF, Relay%d=OFF", ch_r, ch_g, i + 1);
-                    et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
                     et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);
+                    et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
                     hc595_set_relay(i, false);  // Relay OFF
                 }
                 uint8_t switch_state;
@@ -635,8 +635,8 @@ esp_err_t tsm12_init_with_led(void)
             hc595_set_relay(i, true);  // Relay ON
         } else {
             // TRẠNG THÁI "TẮT" → LED ĐỎ + RELAY OFF
-            et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
             et6034a_set_led(ch_r, LED_BRIGHTNESS_ON);
+            et6034a_set_led(ch_g, LED_BRIGHTNESS_OFF);
             hc595_set_relay(i, false);  // Relay OFF
         }
     }
