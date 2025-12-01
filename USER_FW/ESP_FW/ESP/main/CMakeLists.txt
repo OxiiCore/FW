@@ -3,6 +3,7 @@ idf_component_register(
         "SRT_SW_main.cpp"
         "HW_Interface/BLE/BLE_handler.cpp"
         "HW_Interface/BLE/BLE_lock_client.cpp"
+        "HW_Interface/BLE/BLE_lock_control.cpp"
         "HW_Interface/BLE/esp_eddystone_api.cpp"
         "HW_Interface/BLE/esp_ibeacon_api.cpp"
         "HW_Interface/BLE_Mesh/BLE_Mesh_flash.cpp"

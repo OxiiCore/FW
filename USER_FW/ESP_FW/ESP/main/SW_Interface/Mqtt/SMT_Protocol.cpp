@@ -484,10 +484,6 @@ static void lock_scan_result_handler(esp_ble_gap_cb_param_t *scan_result)
 	// Command will be executed in connection callback
 }
 
-/*******************************************************************************
- * Execute pending lock command (called after CMD_CONNECT succeeds)
- * This function should be called when session_key is available
- ******************************************************************************/
 void PROTO_executePendingLockCommand(void)
 {
 	if (!pending_lock_command.is_valid) {
@@ -594,10 +590,6 @@ void PROTO_executePendingLockCommand(void)
 	pending_lock_command.is_valid = false;
 }
 
-/*******************************************************************************
- * Get pending password information (for publishing success response)
- * Returns true if there's a valid password command pending
- ******************************************************************************/
 bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t* valid_to, char* lock_name, uint32_t* key_id)
 {
 	if (!pending_lock_command.is_valid || 
@@ -626,10 +618,6 @@ bool PROTO_getPendingPasswordInfo(char* password, uint32_t* valid_from, uint32_t
 	return true;
 }
 
-/*******************************************************************************
- * Get pending delete password information (for publishing success response)
- * Returns true if there's a valid delete password command pending
- ******************************************************************************/
 bool PROTO_getPendingDeletePasswordInfo(uint32_t* key_id, uint8_t* key_type, char* lock_name)
 {
 	if (!pending_lock_command.is_valid || 
@@ -656,10 +644,6 @@ void PROTO_clearPendingLockCommand(void)
 	pending_lock_command.is_valid = false;
 }
 
-/*******************************************************************************
- * Get pending lock MAC address
- * Returns true if there's a valid pending command with MAC
- ******************************************************************************/
 bool PROTO_getPendingLockMac(uint8_t* mac)
 {
 	if (mac == NULL) {
@@ -677,17 +661,13 @@ bool PROTO_getPendingLockMac(uint8_t* mac)
 
 static void execute_lock_command_task(void *pvParameters)
 {
-	// Wait for connection - increase timeout to 15 seconds to handle slow connections
 	int timeout = 0;
 	bool lock_found = false;
-	
-	// First, wait for scan to complete (10 seconds) and check if lock was found
 	while (BLE_isScanning() && timeout < 100) {
 		vTaskDelay(100 / portTICK_PERIOD_MS);
 		timeout++;
 	}
-	
-	// Check if lock was found (connection initiated)
+
 	if (BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTING || 
 	    BLE_LockClient_getState() == BLE_LOCK_STATE_CONNECTED) {
 		lock_found = true;
@@ -743,10 +723,6 @@ static void execute_lock_command_task(void *pvParameters)
 	}
 	
 	log_info("Connection established, waiting for service discovery and CMD_CONNECT...");
-	
-	// Wait for service discovery and CMD_CONNECT to complete
-	// CMD_CONNECT response contains session_key which is needed for unlock
-	// Wait up to 10 seconds for CMD_CONNECT to complete
 	timeout = 0;
 	while (timeout < 100) {
 		vTaskDelay(100 / portTICK_PERIOD_MS);
@@ -758,9 +734,6 @@ static void execute_lock_command_task(void *pvParameters)
 			return;
 		}
 	}
-	
-	// If we get here, callback didn't execute the command (shouldn't happen normally)
-	// Execute it as fallback
 	log_warning("Fallback: Executing pending command from task (callback should have handled this)");
 	PROTO_executePendingLockCommand();
 	
