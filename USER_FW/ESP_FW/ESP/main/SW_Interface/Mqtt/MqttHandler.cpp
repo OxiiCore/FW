@@ -808,7 +808,8 @@ void MQTT_PublishLockOpenLogs(const char* seriNumber, uint8_t battery, uint64_t 
 	cJSON *root = cJSON_CreateObject();
 	cJSON_AddStringToObject(root, "command", "lock");
 	cJSON_AddStringToObject(root, "commandType", "control");
-	cJSON_AddStringToObject(root, "info", "MCTTEST003");
+	// Use seriNumber for "info" field instead of hardcoded value
+	cJSON_AddStringToObject(root, "info", seriNumber);
 	cJSON_AddNumberToObject(root, "timestamp", timestamp);
 	cJSON_AddNumberToObject(root, "battery", battery);
 	cJSON_AddItemToObject(root, "unlockLogs", cJSON_Duplicate(logs_array, 1));
@@ -828,9 +829,9 @@ void MQTT_PublishLockOpenLogs(const char* seriNumber, uint8_t battery, uint64_t 
 		return;
 	}
 	
-	// Publish
+	// Publish to lock_control_histories topic
 	char pubTopicName[100] = {0};
-	sprintf(pubTopicName, "d/%s/p/UP/1/lock_status/smarthiz", g_product_Id);
+	sprintf(pubTopicName, "d/%s/p/UP/1/lock_control_histories/smarthiz", g_product_Id);
 	
 	if (esp_mqtt_client_publish(g_mqttClientOxii, pubTopicName, json_string, strlen(json_string), 0, 0) == -1)
 	{

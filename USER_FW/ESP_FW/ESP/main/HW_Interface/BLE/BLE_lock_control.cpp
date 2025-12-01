@@ -76,9 +76,31 @@ static void lock_connect_callback(bool success, ble_lock_connect_response_t *res
 
 static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *data, uint16_t data_len)
 {
+    // Phân biệt Response vs Event/Notification
+    // Event/Notification: command 0x84 (Open Log), 0x85 (Alarm Report) với result = 0
+    // Response: các command khác hoặc có result code khác 0
+    bool is_event = false;
+    const char* packet_type_str = "RESPONSE";
+    
+    if ((command == 0x84 || command == 0x85) && result == 0) {
+        is_event = true;
+        packet_type_str = "EVENT/NOTIFICATION";
+    }
+    
     // Log tất cả commands nhận được từ khóa để debug
-    ESP_LOGI(TAG, "LOCK: ========== Received command 0x%02X from lock ==========", command);
-    ESP_LOGI(TAG, "LOCK: Command: 0x%02X, Result: %d, Data length: %d bytes", command, result, data_len);
+    if (is_event) {
+        ESP_LOGI(TAG, "LOCK: ========== Received EVENT/NOTIFICATION 0x%02X from lock (khóa tự động gửi) ==========", command);
+        if (command == 0x84) {
+            ESP_LOGI(TAG, "LOCK: Event Type: OPEN LOG REPORT (0x84) - Khóa tự động báo cáo nhật ký mở khóa");
+        } else if (command == 0x85) {
+            ESP_LOGI(TAG, "LOCK: Event Type: ALARM REPORT (0x85) - Khóa tự động báo cáo cảnh báo");
+        }
+    } else {
+        ESP_LOGI(TAG, "LOCK: ========== Received RESPONSE 0x%02X from lock (phản hồi command) ==========", command);
+    }
+    
+    ESP_LOGI(TAG, "LOCK: Packet Type: %s, Command: 0x%02X, Result: %d, Data length: %d bytes", 
+             packet_type_str, command, result, data_len);
     
     if (data_len > 0) {
         ESP_LOGI(TAG, "LOCK: Command 0x%02X raw data (first 32 bytes):", command);
@@ -337,6 +359,164 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 if (has_pending_info) {
                     PROTO_clearPendingLockCommand();
                 }
+            }
+            break;
+            
+        case 0x84:
+            // Open Log Report - Báo cáo nhật ký mở khóa
+            {
+                ESP_LOGI(TAG, "LOCK: ========== OPEN LOG REPORT (0x84) RECEIVED ==========");
+                ESP_LOGI(TAG, "LOCK: Raw data length: %d bytes", data_len);
+                
+                if (data_len > 0) {
+                    ESP_LOGI(TAG, "LOCK: Raw open log data from lock (first 64 bytes):");
+                    esp_log_buffer_hex("LOCK", data, data_len > 64 ? 64 : data_len);
+                }
+                
+                if (data_len < 1) {
+                    ESP_LOGE(TAG, "LOCK: Open Log Report data too short: %d", data_len);
+                    break;
+                }
+                
+                uint8_t log_count = data[0];
+                ESP_LOGI(TAG, "LOCK: ========== Open Log Report - Log count: %d ==========", log_count);
+                
+                if (log_count == 0) {
+                    ESP_LOGI(TAG, "LOCK: No logs to report");
+                    break;
+                }
+                
+                // Mỗi log entry: Log ID (4) + Key ID (2) + Key Type (1) + Timestamp (4) = 11 bytes
+                uint16_t min_expected_size = 1 + (11 * log_count);
+                if (data_len < min_expected_size) {
+                    ESP_LOGE(TAG, "LOCK: Open Log Report data too short: expected at least %d, got %d", min_expected_size, data_len);
+                    break;
+                }
+                
+                // Get MAC address
+                uint8_t lock_mac[6] = {0};
+                if (!BLE_LockClient_getConnectedMac(lock_mac)) {
+                    ESP_LOGE(TAG, "LOCK: Could not get MAC address for open log report");
+                    break;
+                }
+                
+                char mac_str[13] = {0};
+                sprintf(mac_str, "%02X%02X%02X%02X%02X%02X",
+                        lock_mac[0], lock_mac[1], lock_mac[2],
+                        lock_mac[3], lock_mac[4], lock_mac[5]);
+                
+                // Get battery level (default 100 if not available)
+                uint8_t battery = 100;
+                
+                // Get current timestamp
+                time_t now;
+                time(&now);
+                uint64_t timestamp_ms = (uint64_t)now * 1000;
+                
+                char *logs_json = (char *)malloc(2048);
+                if (logs_json == NULL) {
+                    ESP_LOGE(TAG, "LOCK: Failed to allocate memory for logs JSON");
+                    break;
+                }
+                
+                strcpy(logs_json, "[");
+                
+                uint16_t pos = 1; // Skip log_count byte
+                bool first_log = true;
+                bool has_unlock_event = false; // Flag để biết có event unlock không
+                
+                for (uint8_t i = 0; i < log_count && pos < data_len; i++) {
+                    ESP_LOGI(TAG, "LOCK: --- Parsing Log Entry %d/%d (pos=%d) ---", i+1, log_count, pos);
+                    
+                    // Parse log entry: Log ID (4) + Key ID (2) + Key Type (1) + Timestamp (4) = 11 bytes
+                    if (pos + 11 > data_len) {
+                        ESP_LOGE(TAG, "LOCK: Not enough data for log %d (need 11 bytes, have %d)", i+1, data_len - pos);
+                        break;
+                    }
+                    
+                    uint32_t log_id = (data[pos] << 24) | (data[pos+1] << 16) | (data[pos+2] << 8) | data[pos+3];
+                    ESP_LOGI(TAG, "LOCK:   Log ID bytes [%02X %02X %02X %02X] = %" PRIu32 " (0x%08" PRIx32 ")",
+                            data[pos], data[pos+1], data[pos+2], data[pos+3], log_id, log_id);
+                    pos += 4;
+                    
+                    uint16_t key_id = (data[pos] << 8) | data[pos+1];
+                    ESP_LOGI(TAG, "LOCK:   Key ID bytes [%02X %02X] = %" PRIu16 " (0x%04X)",
+                            data[pos], data[pos+1], key_id, key_id);
+                    pos += 2;
+                    
+                    uint8_t key_type = data[pos++];
+                    ESP_LOGI(TAG, "LOCK:   Key Type byte [%02X] = %d", data[pos-1], key_type);
+                    
+                    uint32_t device_timestamp = (data[pos] << 24) | (data[pos+1] << 16) | (data[pos+2] << 8) | data[pos+3];
+                    ESP_LOGI(TAG, "LOCK:   Device Timestamp bytes [%02X %02X %02X %02X] = %" PRIu32 " (0x%08" PRIx32 ")",
+                            data[pos], data[pos+1], data[pos+2], data[pos+3], device_timestamp, device_timestamp);
+                    pos += 4;
+                    
+                    // Convert device timestamp to Unix timestamp
+                    uint32_t unix_timestamp = BLE_LockClient_restoreTimestamp(device_timestamp);
+                    uint64_t log_timestamp_ms = (uint64_t)unix_timestamp * 1000;
+                    ESP_LOGI(TAG, "LOCK:   Converted: Device=%" PRIu32 " → Unix=%" PRIu32 " → Timestamp_ms=%" PRIu64,
+                            device_timestamp, unix_timestamp, log_timestamp_ms);
+                    
+                    // Build log entry JSON
+                    char temp_log[256];
+                    if (!first_log) {
+                        strcat(logs_json, ",");
+                    }
+                    first_log = false;
+                    
+                    // Format JSON: {"logId":X,"keyId":X,"keyType":X,"timestamp":X}
+                    snprintf(temp_log, sizeof(temp_log),
+                            "{\"logId\":%" PRIu32 ",\"keyId\":%" PRIu16 ",\"keyType\":%d,\"timestamp\":%" PRIu64 "}",
+                            log_id, key_id, key_type, log_timestamp_ms);
+                    
+                    // Check if we have enough space
+                    if (strlen(logs_json) + strlen(temp_log) + 1 < 2048) {
+                        strcat(logs_json, temp_log);
+                    } else {
+                        ESP_LOGE(TAG, "LOCK: Logs JSON buffer too small");
+                        break;
+                    }
+                    
+                    ESP_LOGI(TAG, "LOCK: Log %d - ID=%" PRIu32 ", KeyID=%" PRIu16 ", KeyType=%d, Timestamp=%" PRIu64,
+                            i+1, log_id, key_id, key_type, log_timestamp_ms);
+                    
+                    // Đánh dấu có unlock event (log này cho biết khóa đã mở)
+                    has_unlock_event = true;
+                }
+                
+                strcat(logs_json, "]");
+                
+                ESP_LOGI(TAG, "LOCK: ========== Generated JSON for open logs ==========");
+                ESP_LOGI(TAG, "LOCK: JSON length: %d bytes", strlen(logs_json));
+                ESP_LOGI(TAG, "LOCK: JSON content: %s", logs_json);
+                ESP_LOGI(TAG, "LOCK: MAC: %s, Battery: %d%%, Timestamp: %" PRIu64, mac_str, battery, timestamp_ms);
+                
+                // Publish open logs
+                ESP_LOGI(TAG, "LOCK: ========== Publishing open logs to MQTT... ==========");
+                MQTT_PublishLockOpenLogs(mac_str, battery, timestamp_ms, logs_json);
+                ESP_LOGI(TAG, "LOCK: ========== Published open log report with %d logs ==========", log_count);
+                
+                // Nếu có unlock event, publish "unlock" status
+                // Đây là event tự động từ khóa khi có sự kiện mở khóa
+                if (has_unlock_event) {
+                    // Sử dụng timestamp từ log đầu tiên (hoặc current time)
+                    // Lấy timestamp từ log đầu tiên nếu có
+                    uint64_t unlock_timestamp_ms = timestamp_ms;
+                    if (log_count > 0 && data_len >= 12) {
+                        // Parse timestamp từ log đầu tiên (pos = 1 + 4 + 2 + 1 = 8, timestamp ở pos 8-11)
+                        uint32_t first_log_timestamp = (data[8] << 24) | (data[9] << 16) | (data[10] << 8) | data[11];
+                        uint32_t first_log_unix = BLE_LockClient_restoreTimestamp(first_log_timestamp);
+                        unlock_timestamp_ms = (uint64_t)first_log_unix * 1000;
+                    }
+                    
+                    MQTT_PublishLockStatus("unlock", mac_str, unlock_timestamp_ms);
+                    ESP_LOGI(TAG, "LOCK: Published unlock status from open log report, MAC=%s, timestamp=%" PRIu64, 
+                            mac_str, unlock_timestamp_ms);
+                }
+                
+                // Free allocated memory
+                free(logs_json);
             }
             break;
             

@@ -88,6 +88,8 @@ void MQTT_PublishLockControlDelPass(const char* seriNumber, const char* lock_nam
                                      uint8_t key_type, bool success);
 void MQTT_PublishLockAlarms(const char* seriNumber, uint8_t battery, uint64_t timestamp, 
                             const char* alarms_json);
+void MQTT_PublishLockOpenLogs(const char* seriNumber, uint8_t battery, uint64_t timestamp, 
+                              const char* unlock_logs_json);
 void MQTT_PublishActivityLog(uint8_t localId, uint8_t state, char* reason);
 void MQTT_PublishOtherLog(char* log);
 void MQTT_PublishDataIR(char* data, char* property);
