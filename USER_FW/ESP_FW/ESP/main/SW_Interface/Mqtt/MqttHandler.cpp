@@ -804,21 +804,33 @@ void MQTT_PublishLockOpenLogs(const char* seriNumber, uint8_t battery, uint64_t 
 		}
 	}
 	
-	// Build final JSON
+	// Build final JSON with new format: {"d": {"seriNumber":"...", "data":{...}}}
 	cJSON *root = cJSON_CreateObject();
-	cJSON_AddStringToObject(root, "command", "lock");
-	cJSON_AddStringToObject(root, "commandType", "control");
-	// Use seriNumber for "info" field instead of hardcoded value
-	cJSON_AddStringToObject(root, "info", seriNumber);
-	cJSON_AddNumberToObject(root, "timestamp", timestamp);
-	cJSON_AddNumberToObject(root, "battery", battery);
-	cJSON_AddItemToObject(root, "unlockLogs", cJSON_Duplicate(logs_array, 1));
-	cJSON_AddItemToObject(root, "unlockLogsByPassword", unlock_logs_by_password);
-	cJSON_AddItemToObject(root, "unlockLogsByCard", unlock_logs_by_card);
-	cJSON_AddItemToObject(root, "unlockLogsByBLE", unlock_logs_by_ble);
-	cJSON_AddItemToObject(root, "unlockLogsByFingerprint", unlock_logs_by_fingerprint);
-	cJSON_AddItemToObject(root, "unlockLogsByOther", unlock_logs_by_other);
-	cJSON_AddItemToObject(root, "alarms", cJSON_CreateArray());
+	cJSON *d_object = cJSON_CreateObject();
+	cJSON *data_object = cJSON_CreateObject();
+	
+	// Add seriNumber to d object
+	cJSON_AddStringToObject(d_object, "seriNumber", seriNumber);
+	
+	// Add all data fields to data object
+	cJSON_AddStringToObject(data_object, "command", "lock");
+	cJSON_AddStringToObject(data_object, "commandType", "control");
+	cJSON_AddStringToObject(data_object, "info", seriNumber);
+	cJSON_AddNumberToObject(data_object, "timestamp", timestamp);
+	cJSON_AddNumberToObject(data_object, "battery", battery);
+	cJSON_AddItemToObject(data_object, "unlockLogs", cJSON_Duplicate(logs_array, 1));
+	cJSON_AddItemToObject(data_object, "unlockLogsByPassword", unlock_logs_by_password);
+	cJSON_AddItemToObject(data_object, "unlockLogsByCard", unlock_logs_by_card);
+	cJSON_AddItemToObject(data_object, "unlockLogsByBLE", unlock_logs_by_ble);
+	cJSON_AddItemToObject(data_object, "unlockLogsByFingerprint", unlock_logs_by_fingerprint);
+	cJSON_AddItemToObject(data_object, "unlockLogsByOther", unlock_logs_by_other);
+	cJSON_AddItemToObject(data_object, "alarms", cJSON_CreateArray());
+	
+	// Add data object to d object
+	cJSON_AddItemToObject(d_object, "data", data_object);
+	
+	// Add d object to root
+	cJSON_AddItemToObject(root, "d", d_object);
 	
 	// Convert to string
 	char *json_string = cJSON_Print(root);

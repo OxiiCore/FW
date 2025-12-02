@@ -23,6 +23,7 @@ static bool lock_connecting = false;
 static bool lock_connected = false;
 static bool unlock_command_sent = false;  // Flag để đảm bảo chỉ gửi unlock command một lần
 static uint8_t last_connected_lock_mac[6] = {0};  // Lưu MAC của lock đã kết nối để publish khi disconnect
+static uint8_t current_battery_level = 100;  // Lưu battery level hiện tại từ CMD_CONNECT response
 
 /*******************************************************************************
  * BLE Lock Client Callbacks
@@ -37,6 +38,9 @@ static void lock_connect_callback(bool success, ble_lock_connect_response_t *res
         ESP_LOGI(TAG, "    Device version: 0x%08" PRIx32, response->device_version);
         ESP_LOGI(TAG, "    Battery level: %d%%", response->battery_level);
         ESP_LOGI(TAG, "    Session key received - ready to send commands");
+        
+        // Save battery level from connect response
+        current_battery_level = response->battery_level;
         
         // Save MAC address for disconnection publishing
         uint8_t lock_mac[6] = {0};
@@ -405,8 +409,8 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         lock_mac[0], lock_mac[1], lock_mac[2],
                         lock_mac[3], lock_mac[4], lock_mac[5]);
                 
-                // Get battery level (default 100 if not available)
-                uint8_t battery = 100;
+                // Get battery level from saved value (from CMD_CONNECT response)
+                uint8_t battery = current_battery_level;
                 
                 // Get current timestamp
                 time_t now;
@@ -497,14 +501,9 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 MQTT_PublishLockOpenLogs(mac_str, battery, timestamp_ms, logs_json);
                 ESP_LOGI(TAG, "LOCK: ========== Published open log report with %d logs ==========", log_count);
                 
-                // Nếu có unlock event, publish "unlock" status
-                // Đây là event tự động từ khóa khi có sự kiện mở khóa
                 if (has_unlock_event) {
-                    // Sử dụng timestamp từ log đầu tiên (hoặc current time)
-                    // Lấy timestamp từ log đầu tiên nếu có
                     uint64_t unlock_timestamp_ms = timestamp_ms;
                     if (log_count > 0 && data_len >= 12) {
-                        // Parse timestamp từ log đầu tiên (pos = 1 + 4 + 2 + 1 = 8, timestamp ở pos 8-11)
                         uint32_t first_log_timestamp = (data[8] << 24) | (data[9] << 16) | (data[10] << 8) | data[11];
                         uint32_t first_log_unix = BLE_LockClient_restoreTimestamp(first_log_timestamp);
                         unlock_timestamp_ms = (uint64_t)first_log_unix * 1000;
@@ -561,8 +560,8 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                         lock_mac[0], lock_mac[1], lock_mac[2],
                         lock_mac[3], lock_mac[4], lock_mac[5]);
                 
-                // Get battery level (default 100 if not available)
-                uint8_t battery = 100;
+                // Get battery level from saved value (from CMD_CONNECT response)
+                uint8_t battery = current_battery_level;
                 
                 // Get current timestamp
                 time_t now;
@@ -666,12 +665,9 @@ static void lock_response_callback(uint8_t command, uint8_t result, uint8_t *dat
                 ESP_LOGI(TAG, "LOCK: JSON content: %s", alarms_json);
                 ESP_LOGI(TAG, "LOCK: MAC: %s, Battery: %d%%, Timestamp: %" PRIu64, mac_str, battery, timestamp_ms);
                 
-                // Publish alarms (similar to open logs, but for alarms)
                 ESP_LOGI(TAG, "LOCK: ========== Publishing alarms to MQTT... ==========");
                 MQTT_PublishLockAlarms(mac_str, battery, timestamp_ms, alarms_json);
                 ESP_LOGI(TAG, "LOCK: ========== Published alarm report with %d alarms ==========", alarm_count);
-                
-                // Free allocated memory
                 free(alarms_json);
             }
             break;
